@@ -35,10 +35,13 @@ function primoMeseLavoro(l){const c=[];if(l.dal&&RE_YM.test(String(l.dal).slice(
   return c.length?c.sort()[0]:null;}
 function mesiDa(da,a){const out=[];if(!da||da>a)return out;for(let ym=da;ym<=a;ym=addMese(ym,1))out.push(ym);return out;}
 // stipendio di un lavoro per il mese di competenza: importo proposto (E-3) e da dove viene
-function propostaLav(l,ym){const {M,netto,busta}=datiMeseLavoro(l,ym);const T=M.T||{};
-  const c=!!busta||(T.lav||0)>0||(T.pagate||0)>0||(M.lordo||0)>0;if(!c)return null;
+// 24c.21 (D-187): la stima è quella di StipCalc.stimaStipendio (stimaLavoro in stipendio.js); la busta del mese vince sempre.
+// Fuori dal contratto (prima di «dal», dopo «al») nessuna stima (SP-K); nei mesi futuri la stima c'è anche senza turni (D-189).
+function propostaLav(l,ym){const {M,S,busta}=datiMeseLavoro(l,ym);const T=M.T||{};
+  const c=!!busta||(T.lav||0)>0||(T.pagate||0)>0||(M.lordo||0)>0||!!S;if(!c)return null;
   if(busta&&busta.netto!==''&&num(busta.netto)!=null)return {imp:num(busta.netto),fonte:'busta'};
-  if(netto!=null)return {imp:netto,fonte:'stima'};
+  if(S)return {imp:S.totale,fonte:'stima',st:S};
+  if(!StipCalc.SP.inContratto(l,ym))return null;
   return {imp:null,fonte:M.lordo?'lordo':null,lordo:M.lordo||null};}
 function propostaPen(ym){const x=pensioneMese(ym);if(!x||!(x.v>0))return null;return {imp:x.v,fonte:x.ced?'cedolino':'stima'};}
 function mesiPen(){const P=window.Pensione;const p=P&&P.profilo?P.profilo():null;const c=[];
@@ -163,7 +166,8 @@ async function forseChiedi(){if(chiesto)return;chiesto=true;const E=EN();if(E['v
   EN()['v24|risposta']={risposta:r,updatedAt:now};changed();render();
   if(r==='si')toast(`Segnati come entrati ${n} ${n===1?'mese':'mesi'} di stipendio e pensione.`);}
 // importo che la v23 contava per quel mese (anche il lordo, E-10)
-function valoreV23(v){if(v.tipo==='lav'){const pr=v.pr;return pr.imp!=null?pr.imp:(pr.lordo||0);}return v.pr.imp||0;}
+// 24c.21: la proposta dello stipendio è ora la stima con le regole (D-187); qui resta il valore della v23 (busta, percentuale o lordo)
+function valoreV23(v){if(v.tipo==='lav'){const pr=v.pr;if(pr.fonte==='busta')return pr.imp;return window.stipendioV23?stipendioV23(v.l,v.ym):(pr.imp!=null?pr.imp:(pr.lordo||0));}return v.pr.imp||0;}
 
 // ---------- collegamenti ----------
 document.addEventListener('click',e=>{const b=e.target.closest('[data-en]');if(b){e.preventDefault();e.stopPropagation();apri(b.getAttribute('data-en'));}},true);

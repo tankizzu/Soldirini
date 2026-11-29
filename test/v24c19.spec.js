@@ -56,7 +56,7 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     expect(await page.evaluate(() => impost().salvaToglie)).toBe(true);
     expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false]);
     // un movimento dalla sezione aperta
-    await page.click('#rsMv'); await page.locator('#mvImp').fill('20'); await page.locator('#mvData').fill('2026-12-19'); await page.click('#mvSave');
+    await page.click('#rsMv'); await expect(page.locator('#mvImp')).toBeFocused(); await page.locator('#mvImp').fill('20'); await page.locator('#mvData').fill('2026-12-19'); await page.click('#mvSave');
     await expect(page.locator('#mvModal')).toBeHidden();
     expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false]);
     // altra pagina e ritorno: tutte chiuse (D-010)
@@ -142,7 +142,7 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     await riep(page, '2026-12');
     await expect(casella(page, 'dlav')).toContainText('Lavoro dipendente');
     await expect(casella(page, 'dlav').locator('b')).toHaveText(await page.evaluate(v => eur(v), stima));
-    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('stipendio previsto');
+    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('previsto · senza buste'); // 24c.21: senza buste la stima è con le regole generali (D-190 p. 7)
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     await expect(page.locator('#rieTot .hero .rim .det')).toHaveText('Entrate 0,00 € · Uscite 0,00 €');
     expect(await page.evaluate(() => [contiMese('2026-12').entrate, contiMese('2026-12').rimanenti, contiMese('2026-12').lav.v])).toEqual([0, 0, 0]);
@@ -150,10 +150,14 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     // toccandola si apre la pagina del lavoro su dicembre
     await casella(page, 'dlav').click();
     expect(await page.evaluate(() => [tab, cur])).toEqual(['dlav', '2026-12']);
-    // gennaio senza turni né stima: come prima (nessuna casella, la frase)
+    // gennaio senza turni: 24c.21 (D-189) la stima c'è, dalla media di novembre e dicembre (mesi con turni negli ultimi 6)
+    const gen = await page.evaluate(lid => Entrate.voce(`lav|${lid}|2027-01`).pr.st, lid);
+    expect([gen.base, gen.lordo]).toEqual(['media', 200]); // (novembre 8 h + dicembre 32 h) × 10 € ÷ 2 mesi
     await riep(page, '2027-01');
-    await expect(casella(page, 'dlav')).toHaveCount(0);
-    await expect(page.locator('#heroDet .nient')).toHaveText('🙁Mi dispiace che non hai entrate');
+    await expect(casella(page, 'dlav').locator('b')).toHaveText(await page.evaluate(v => eur(v), gen.totale));
+    await expect(page.locator('#heroDet .nient')).toHaveCount(0);
+    // i 6 mesi si contano da oggi (04, R-SP-1 e caso SP-B): anche giugno 2027 usa la media di novembre e dicembre 2026
+    expect(await page.evaluate(lid => { const s = Entrate.voce(`lav|${lid}|2027-06`).pr.st; return [s.base, s.lordo]; }, lid)).toEqual(['media', 200]);
     expect(await diversiDa(page, prima)).toEqual([]);
     expect(errori).toEqual([]);
   });
@@ -161,11 +165,12 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
   test('vista Anno: il 2027 con turni solo a gennaio ha la casella con la stima e "stipendio previsto"; il 2026 come prima; segnato entrato a dicembre non c\'è più la stima', async ({ browser }) => {
     const { page, errori } = await oggi27(browser);
     const lid = await turni(page, ['2026-11-10', '2026-12-02', '2027-01-04', '2027-01-05']);
-    const gen = await page.evaluate(lid => { const p = Entrate.voce(`lav|${lid}|2027-01`).pr; return p.imp ?? p.lordo; }, lid);
-    expect(gen).toBeGreaterThan(0);
+    // 24c.21 (D-189, D-190 p. 10): nel 2027 la stima c'è per i mesi fino a novembre 2027 (12 mesi da oggi), anche senza turni
+    const gen = await page.evaluate(lid => { let t = 0, n = 0; for (let m = 1; m <= 12; m++) { const p = Entrate.voce(`lav|${lid}|2027-${pad(m)}`).pr; if (p.imp != null) { t += p.imp; n++; } } return [r2(t), n]; }, lid);
+    expect(gen[1]).toBe(11);
     await riep(page, '2027-01', 'anno');
-    await expect(casella(page, 'dlav').locator('b')).toHaveText(await page.evaluate(v => eur(v), gen));
-    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('stipendio previsto');
+    await expect(casella(page, 'dlav').locator('b')).toHaveText(await page.evaluate(v => eur(v), gen[0]));
+    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('previsto · senza buste');
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
     // anno di oggi: la casella c'era già (novembre) e resta com'era, senza nota

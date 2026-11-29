@@ -61,10 +61,10 @@ test.describe('24c.20 · D-182 Impostazioni più leggere', () => {
     expect(p).toContain('Impostazioni → Dati e copie di sicurezza → Copia di sicurezza → Salva una copia');
     expect(p).toContain('Impostazioni → Dati e copie di sicurezza → Copia di sicurezza → Riprendi da una copia');
     expect(p).toContain('Impostazioni → Account → Google Calendar di copiarli per esteso');
-    expect(p).toContain('Impostazioni → Account → Esci');
+    expect(p).toContain('Impostazioni → Account → <b>Esci</b>'); // 24c.21: «Cancellare i dati» di 03
     expect(p).toContain('le scelte che crei tu per le spese e le uscite fisse (il nome, l’icona e, se li scrivi, l’importo e il giorno di solito),');
     expect(p).toContain('Le scelte che hai creato tu per le spese e le uscite fisse non si cancellano con un mese: le togli dal loro elenco.');
-    expect(p).toContain('versione 24c.20');
+    expect(p).toMatch(/versione 24c\.(2\d)/); // 24c.21: la versione cambia con i rilasci che toccano l'informativa
     for (const f of ['privacy.html', 'index.html', 'copia.js', 'gcal.js']) {
       const t = await leggi(f);
       expect(t, f).not.toContain('Impostazioni → Copia di sicurezza');
@@ -211,6 +211,7 @@ test.describe('24c.20 · residui della tornata 60', () => {
     await expect(page.locator('#mvImp')).toHaveAttribute('placeholder', 'es. 50,00');
     await expect(page.locator('#mvObL')).toBeHidden(); // nessun obiettivo
     await expect(page.locator('#mvConta')).toBeHidden(); // scelta D-169 spenta
+    await expect(page.locator('#mvImp')).toBeFocused(); // il fuoco va sull'importo dopo 50 ms: prima di scrivere negli altri campi
     await page.click('#mvSave'); await expect(page.locator('#mvImpErr')).toHaveText('Scrivi un importo più grande di 0.');
     await page.fill('#mvImp', '50'); await expect(page.locator('#mvImpErr')).toBeHidden();
     await page.fill('#mvData', ''); await page.locator('#mvData').blur(); await expect(page.locator('#mvDataErr')).toHaveText('Scegli un giorno.');
@@ -218,6 +219,7 @@ test.describe('24c.20 · residui della tornata 60', () => {
     await expect(page.locator('#toast')).toHaveText('✓ Segnati 50,00 € messi da parte.');
     await page.click('#rsPrel');
     await expect(page.locator('#mvTit')).toHaveText('Ho prelevato'); await expect(page.locator('#mvSave')).toHaveText('Segna come prelevati');
+    await expect(page.locator('#mvImp')).toBeFocused();
     await page.fill('#mvImp', '80'); await page.fill('#mvData', '2026-12-15'); await page.click('#mvSave');
     await expect(page.locator('#toast')).toHaveText('✓ Segnati 80,00 € prelevati.');
     // prelevato più di quanto messo: «Presi dai risparmi in tutto», senza segno
@@ -233,6 +235,7 @@ test.describe('24c.20 · residui della tornata 60', () => {
     await apriSez(page, '#rsTogli'); await page.locator('#rsTogli').check();
     await apriSez(page, '#rsMv'); await page.click('#rsMv');
     await expect(page.locator('#mvConta')).toHaveText('Conta nei soldi di dicembre.');
+    await expect(page.locator('#mvImp')).toBeFocused();
     await page.fill('#mvData', '2027-01-02'); await expect(page.locator('#mvConta')).toHaveText('Conta nei soldi di gennaio 2027.');
     await page.click('#mvAnn');
     // T1 (04, SV57): un giorno che non esiste non compare

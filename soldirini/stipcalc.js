@@ -236,5 +236,172 @@
     if(l!=null&&t!=null&&n!=null&&Math.abs(r2(l-t)-n)>1)return {tipo:'conti',testo:`Lordo − trattenute = ${e(r2(l-t))}, ma il netto è ${e(n)}. Controlla i valori.`};
     return null;}
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi};
+
+  // ================= 24c.21 · D-187: stipendio previsto calcolato davvero (regole R-SP-1…R-SP-10 di 04, libro SP) =================
+  // Un solo calcolo per la pagina del lavoro, «In arrivo», «È entrato» e i mesi futuri del Riepilogo. Senza pagina: riceve turni e
+  // buste e restituisce numeri (prove: test/stima-stipendio.spec.js con i casi del libro SP). Il motore delle tasse è quello di
+  // pencalc.js (scaglioni IRPEF e valori per anno), caricato dopo questo file: si legge solo quando serve.
+  // La busta del mese vince sempre: lo decide chi chiama (propostaLav, pagina del lavoro). Mai nei soldi rimanenti (D-009, D-071).
+  // Contratti con tredicesima e quattordicesima (04, tornate 63-65; ⚠ da controllare sul testo dei CCNL prima della v25).
+  // m14 = mese della busta con la quattordicesima; meta = metà mensilità; pezzi = regola dei pezzi di mese
+  // ('ge15': 15 giorni o più = mese intero, anche nel lavoro domestico: SP-U3, 04 tornata 66; 'gt15': più di 15 giorni, i 15 esatti non contano: logistica artt. 18-19, SP-U2).
+  // Tornata 65: Studi professionali a giugno e Farmacie a luglio (prima erano invertiti).
+  const CONTRATTI=[
+    {id:'commercio',nome:'Commercio e terziario',m14:6,pezzi:'ge15',parole:/commercio|terziario/i},
+    {id:'turismo',nome:'Turismo e ristorazione',m14:7,pezzi:'ge15',parole:/turismo|pubblici\s+esercizi/i},
+    {id:'pulizie',nome:'Pulizie e multiservizi',m14:7,pezzi:'gt15',parole:/multiservizi|pulizi/i},
+    {id:'logistica',nome:'Trasporto merci e logistica',m14:7,pezzi:'gt15',parole:/logistica|trasporto\s+merci/i},
+    {id:'vigilanza',nome:'Vigilanza privata',m14:7,pezzi:'ge15',parole:/vigilanza/i},
+    {id:'farmacie',nome:'Farmacie private',m14:7,pezzi:'ge15',parole:/\bfarmacie\b/i},
+    {id:'studi',nome:'Studi professionali',m14:6,pezzi:'ge15',parole:/studi\s+professionali/i},
+    {id:'coopsociali',nome:'Cooperative sociali',m14:6,meta:true,pezzi:'ge15',parole:/cooperative\s+sociali/i},
+    {id:'metalmeccanici',nome:'Metalmeccanici',m14:null,pezzi:'ge15',parole:/metalmeccanic/i},
+    {id:'credito',nome:'Credito, gomma, grafica, calzature',m14:null,pezzi:'ge15',parole:/credito/i},
+    {id:'domestico',nome:'Lavoro domestico',m14:null,pezzi:'ge15',parole:/domestic/i},
+    {id:'pubblico',nome:'Pubblico impiego',m14:null,pezzi:'ge15',parole:null}];
+  // nome letto dal contratto o dalla busta (D-120) → voce del menu; prima le parole più precise, «commercio/terziario» per ultime
+  const ORDINE_PAROLE=['coopsociali','studi','farmacie','vigilanza','logistica','pulizie','turismo','metalmeccanici','credito','domestico','commercio'];
+  function contrattoDaNome(testo){const s=String(testo||'');if(!s.trim())return null;
+    for(const id of ORDINE_PAROLE){const c=CONTRATTI.find(x=>x.id===id);if(c.parole&&c.parole.test(s))return id;}return null;}
+  // tredicesima e quattordicesima del lavoro (campo «Tredicesima e quattordicesima», D-190 punto 8). Vuoto = nessuna mensilità (D-117).
+  // Dati da Drive controllati: solo voci dell'elenco, mese 1-12.
+  function mensilitaDi(lv){const m=lv&&lv.mens;if(!m||typeof m!=='object')return null;
+    if(m.c==='altro'){const t13=m.t13==='si';const mm=parseInt(m.m14,10);const m14=m.t14==='si'&&mm>=1&&mm<=12?mm:null;
+      return {id:'altro',nome:'Altro contratto',t13,m14,fraz:1,pezzi:'ge15'};}
+    const c=CONTRATTI.find(x=>x.id===m.c);if(!c)return null;
+    return {id:c.id,nome:c.nome,t13:true,m14:c.m14,fraz:c.meta?0.5:1,pezzi:c.pezzi};}
+
+  // arrotondamento al centesimo «per metà verso l'alto», come i conti di 04 (160,825 → 160,83: con i numeri del computer
+  // Math.round darebbe 160,82)
+  const rs=v=>{const x=+v||0;return Math.sign(x)*Math.round(+(Math.abs(x)*100).toFixed(6))/100;};
+  // IRPEF lorda senza arrotondare l'anno: quella del mese è IRPEF(imponibile × 12) ÷ 12 arrotondata una volta sola
+  const irpefGrezza=(R,y)=>{let t=0,prev=0;for(const [lim,al] of PC().valori(y).scaglioni){if(R>prev)t+=(Math.min(R,lim)-prev)*al/100;prev=lim;}return t;};
+  const addYm=(ym,n)=>{let y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return `${y}-${pad(m+1)}`;};
+  const ymOk=ym=>typeof ym==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
+  const giorniAnno=y=>((y%4===0&&y%100!==0)||y%400===0)?366:365;
+  const msG=iso=>Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10));
+  // contratto del lavoro: dal-al (AAAA-MM-GG); senza date vale sempre
+  const dalDi=lv=>dataOk(lv.dal)?lv.dal:null,alDi=lv=>dataOk(lv.al)?lv.al:null;
+  function giorniIn(lv,da,a){const d0=dalDi(lv),a0=alDi(lv);const s=d0&&d0>da?d0:da,e=a0&&a0<a?a0:a;return s>e?0:Math.round((msG(e)-msG(s))/864e5)+1;}
+  const inContratto=(lv,ym)=>{const d=dalDi(lv),a=alDi(lv);return !(d&&ym<d.slice(0,7))&&!(a&&ym>a.slice(0,7));};
+  const fineMese=ym=>`${ym}-${pad(giorniDelMese(ym))}`;
+  // mesi che maturano la mensilità (04 tornata 63 §1.4, tornata 65): mese intero, oppure pezzo di 15 giorni o più ('gt15': più di 15)
+  function mesiMaturati(lv,daYm,n,pezzi){let k=0;for(let i=0;i<n;i++){const ym=addYm(daYm,i);const gg=giorniIn(lv,ym+'-01',fineMese(ym)),tot=giorniDelMese(ym);
+    if(gg===tot||(pezzi==='gt15'?gg>15:gg>=15))k++;}return k;}
+  // paga di un mese per le mensilità: mensile = la paga; oraria = «ore al mese» (o il divisore, 168 di partenza) × paga oraria;
+  // a giornata = 26 giornate (⚠ scelta di 01: il divisore delle giornate non è nel lavoro)
+  function pagaMensilita(lv){const P=lv.paga||{};const imp=num(P.importo);if(imp==null||!(imp>0))return null;
+    if(P.tipo==='mensile')return imp;if(P.tipo==='giornaliera')return imp*26;return imp*(num(lv.oreMese)||num(P.divisore)||168);}
+  // mensilità pagate nell'anno y: tredicesima (gennaio-dicembre, a dicembre) e quattordicesima (luglio dell'anno prima - giugno,
+  // nel mese del contratto). Con il contratto che finisce prima, la mensilità va nel mese della fine (come il conguaglio, 04 §2.1).
+  function mensilitaPagate(lv,y){const MS=mensilitaDi(lv);const pm=pagaMensilita(lv);if(!MS||pm==null)return [];
+    const out=[];const a=alDi(lv),aYm=a?a.slice(0,7):null;
+    if(MS.t13){const n=mesiMaturati(lv,`${y}-01`,12,MS.pezzi);let pay=`${y}-12`;if(aYm&&aYm.slice(0,4)===String(y)&&aYm<pay)pay=aYm;
+      if(n>0)out.push({tipo:'13',ym:pay,mesi:n,lordo:rs(pm*n/12),meta:false});}
+    if(MS.m14)for(const py of [y,y+1]){const da=`${py-1}-07`,normale=`${py}-${pad(MS.m14)}`;let pay=normale;if(aYm&&aYm>=da&&aYm<normale)pay=aYm;
+      if(pay.slice(0,4)!==String(y))continue;const n=mesiMaturati(lv,da,12,MS.pezzi);
+      if(n>0)out.push({tipo:'14',ym:pay,mesi:n,lordo:rs(pm*n/12*MS.fraz),meta:MS.fraz<1});}
+    return out;}
+
+  // ---- regole fiscali del lavoro dipendente (04, tornata 62 R-SP-4, correzione della tornata 63; fascicolo FC-4) ----
+  // art. 13 c. 1 TUIR, con c. 1.1 (+65 € tra 25.000 e 35.000) e c. 6 (rapporto troncato a 4 decimali)
+  const tronca4=x=>Math.floor(x*1e4+1e-9)/1e4;
+  function detrArt13(R){let d;if(R<=15000)d=1955;else if(R<=28000)d=1910+1190*tronca4((28000-R)/13000);else if(R<=50000)d=1910*tronca4((50000-R)/22000);else d=0;
+    if(R>25000&&R<=35000)d+=65;return rs(d);}
+  // ulteriore detrazione L. 207/2024 c. 6
+  function ulteriore(R){if(R<=20000)return 0;if(R<=32000)return 1000;if(R<=40000)return rs(1000*(40000-R)/8000);return 0;}
+  // somma del cuneo L. 207/2024 c. 4: solo con R fino a 20.000; percentuale dal reddito dell'anno rapportato a 365 giorni (c. 5)
+  function cuneoPerc(R,teorico){if(!(R<=20000))return 0;return teorico<=8500?0.071:teorico<=15000?0.053:0.048;}
+  const PC=()=>{const P=g.PenCalc||(typeof window!=='undefined'&&window.PenCalc);if(!P)throw new Error('PenCalc mancante');return P;};
+  const mediana=a=>{const s=a.slice().sort((x,y)=>x-y);if(!s.length)return null;const k=s.length>>1;return s.length%2?s[k]:rs((s[k-1]+s[k])/2);};
+
+  // turni del lavoro, buste del lavoro (oggetto o elenco), oggi = 'AAAA-MM-GG'. cache: Map facoltativa (la riusa chi chiama più mesi)
+  function contesto(lv,{turni,buste,oggi,cache}){
+    const C=cache||new Map();const key=k=>'sp|'+(lv.id||'')+'|'+k;const memo=(k,f)=>{const kk=key(k);if(C.has(kk))return C.get(kk);const v=f();C.set(kk,v);return v;};
+    const B=(Array.isArray(buste)?buste:Object.values(buste||{})).filter(b=>b&&!b.deleted&&ymOk(b.mese)&&numB(b.lordo)>0&&numB(b.netto)>0);
+    const bustaDi=ym=>B.find(b=>b.mese===ym)||null;
+    const ymOggi=String(oggi||'').slice(0,7);const tipoPaga=(lv.paga||{}).tipo;
+    const T=(turni||[]).filter(t=>t&&!t.deleted);
+    const conTurni=M=>(M.T.lav||0)>0||(M.T.pagate||0)>0||(M.T.nonretr||0)>0;
+    const calc=ym=>memo('cm|'+ym,()=>calcolaMese(lv,T,ym));
+    // R-SP-1 · lordo del mese senza mensilità, e da dove viene
+    const baseMese=ym=>memo('bm|'+ym,()=>{
+      if(!inContratto(lv,ym))return null;const M=calc(ym);if(M.lordo==null)return null;
+      if(lv.modo==='fisso')return {lordo:M.lordo,base:'orario',M};
+      if(conTurni(M))return {lordo:M.lordo,base:'turni',M};
+      if(tipoPaga==='mensile')return {lordo:M.lordo,base:'contratto',M};
+      // D-189: fino a 3 mesi con turni, i più vicini prima del mese, tra quelli degli ultimi 6 mesi da oggi (anche futuri già segnati)
+      const da=addYm(ymOggi,-6),scelti=[];
+      for(let x=addYm(ym,-1);x>=da&&scelti.length<3;x=addYm(x,-1)){if(!inContratto(lv,x))continue;const Mx=calc(x);if(conTurni(Mx)&&Mx.lordo!=null)scelti.push(Mx.lordo);}
+      if(scelti.length>=2)return {lordo:rs(scelti.reduce((a,v)=>a+v,0)/scelti.length),base:'media',M,mesi:scelti.length};
+      const imp=num((lv.paga||{}).importo);
+      const lordo=tipoPaga==='giornaliera'?rs(giorniLavorativi(ym,parseLocali(lv.locali))*imp):rs(imp*(num(lv.oreMese)||num((lv.paga||{}).divisore)||168));
+      return {lordo,base:'contratto',M};});
+    // la mensilità di una busta già caricata è dentro la busta: non si conta di nuovo
+    const mensAnno=y=>memo('ma|'+y,()=>mensilitaPagate(lv,y).filter(x=>inContratto(lv,x.ym)&&!bustaDi(x.ym)));
+    // R-SP-2 · aliquota dei contributi senza buste: 9,19% (+1% oltre la prima fascia, contributiAttesi)
+    const aliqBase=y=>memo('ab|'+y,()=>{const P=PC();const v=P.valori(y);let L=0;for(let m=1;m<=12;m++){const b=baseMese(`${y}-${pad(m)}`);if(b)L+=b.lordo;}
+      for(const x of mensAnno(y))L+=x.lordo;const base=v.aliqDip/100;return L>v.primaFascia?P.contributiAttesi(L,y)/L:base;});
+    // R-SP-3 e R-SP-4 · reddito dell'anno e valori fiscali dell'anno (aliq = aliquota dei contributi da usare)
+    const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;
+      for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
+        if(b){const L=numB(b.lordo),c=numB(b.contribLav);R+=L-(c!=null?c:rs(L*a));continue;}
+        const bm=baseMese(ym);if(bm)R+=bm.lordo-rs(bm.lordo*a);}
+      for(const x of mensAnno(y))R+=x.lordo-rs(x.lordo*a);
+      R=rs(R);const ga=giorniAnno(y),gg=giorniIn(lv,`${y}-01-01`,`${y}-12-31`);
+      const a13=detrArt13(R),ult=ulteriore(R),a13g=gg?a13*gg/ga:0;
+      const Dm=mesiC?rs((a13+ult)*gg/ga/mesiC):0;const teorico=gg?R*ga/gg:R;const pct=cuneoPerc(R,teorico);
+      const lordaAnno=P.irpefLorda(R,y);let Tm=0;
+      if(R<=15000)Tm=lordaAnno>a13g-75?100:0;else if(R<=28000)Tm=rs(Math.min(1200,Math.max(0,a13g-lordaAnno))/12);
+      return {y,R,giorni:gg,mesi:mesiC,art13:a13,ulteriore:ult,Dm,pct,Tm,aliq:a,regole:P.valori(y).regole};});
+    // conti di un mese con le regole: L = lordo, A = valori dell'anno; contributi C (se letti dalla busta) e resto
+    const contiMese=(L,y,A,{C,resto=0,mensilita=false}={})=>{const P=PC();const c=C!=null?C:rs(L*A.aliq);const I=rs(L-c);
+      const lorda=rs(irpefGrezza(I*12,y)/12);const irpef=rs(Math.max(0,mensilita?lorda:lorda-A.Dm));const S=rs(I*A.pct);const ti=mensilita?0:A.Tm;
+      return {lordo:L,contributi:c,imponibile:I,irpefLorda:lorda,irpef,cuneo:S,ti,resto:mensilita?0:resto,netto:rs(L-c-irpef+S+ti-(mensilita?0:resto))};};
+    // R-SP-5 · «resto» di una busta: addizionali e altre trattenute che le regole non conoscono
+    const restoBusta=(b,aliq)=>{const y=+b.mese.slice(0,4);const A=anno(y,aliq);const L=numB(b.lordo),N=numB(b.netto),c=numB(b.contribLav);
+      const X=contiMese(L,y,A,{C:c!=null?c:undefined});return rs((L-N)-X.contributi-X.irpef+X.cuneo+X.ti);};
+    const aliqBuste=L=>{const v=L.map(b=>{const c=numB(b.contribLav),i=numB(b.imponibilePrev);return c!=null&&i>0?c/i:null;}).filter(v=>v!=null&&v>0&&v<0.2);
+      return v.length?v.reduce((a,x)=>a+x,0)/v.length:null;};
+    // R-SP-6 · buste da usare per il mese ym: ultimi 12 mesi, scartate le anomale, le 3 più recenti
+    const scelta=ym=>memo('sb|'+ym,()=>{const ref=ym>ymOggi?ymOggi:ym;const da=addYm(ref,-12);
+      const cand=B.filter(b=>b.mese<=ref&&b.mese>da&&b.mese!==ym).sort((a,c)=>c.mese.localeCompare(a.mese));
+      const medL=mediana(cand.map(b=>numB(b.lordo)));const scart=new Set();
+      for(const b of cand){const L=numB(b.lordo);const bm=baseMese(b.mese);
+        const conCalc=bm&&bm.base!=='media'&&!(bm.base==='contratto'&&tipoPaga!=='mensile');const rif=conCalc?bm.lordo:medL;
+        // a) mensilità dentro la busta (dicembre o mese della 14ª) e b) lordo lontano più del 20% dal calcolato (o dalla mediana)
+        if(rif>0&&Math.abs(L-rif)>0.2*rif)scart.add(b);}
+      const ok1=cand.filter(b=>!scart.has(b));const aliq1=aliqBuste(ok1.slice(0,3));
+      const resti=new Map(ok1.map(b=>[b,restoBusta(b,aliq1)]));const medR=mediana([...resti.values()]);
+      for(const b of ok1)if(Math.abs(resti.get(b)-medR)>100)scart.add(b); // c) resto lontano: rimborso del 730, conguaglio, recupero
+      const usate=cand.filter(b=>!scart.has(b)).slice(0,3);
+      let aliq=aliqBuste(usate);if(aliq==null&&!usate.length)aliq=aliqBuste(cand);
+      let resto=usate.length?mediana(usate.map(b=>resti.get(b))):0;
+      if(+ym.slice(5,7)===12){const bd=cand.find(b=>b.mese===`${+ym.slice(0,4)-1}-12`&&!scart.has(b));if(bd)resto=resti.get(bd);} // dicembre: il resto di dicembre dell'anno prima
+      return {usate:usate.length,scartate:scart.size,aliq,resto:resto||0,mesi:usate.map(b=>b.mese)};});
+    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc};
+  }
+
+  // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
+  function stimaStipendio(lv,ym,opz={}){
+    if(!lv||!ymOk(ym))return null;const X=contesto(lv,opz);
+    if(!inContratto(lv,ym))return null;
+    if(ym>X.ymOggi&&!alDi(lv)&&ym>addYm(X.ymOggi,12))return null;
+    const bm=X.baseMese(ym);if(!bm)return null;const y=+ym.slice(0,4);
+    const mens=X.mensAnno(y).filter(x=>x.ym===ym);
+    const p=num(lv.tratt);
+    if(p!=null){ // percentuale scritta nel lavoro: resta la regola di prima (l'ha scelta l'utente)
+      const q=1-p/100;const M=mens.map(x=>Object.assign({},x,{netto:rs(x.lordo*q)}));const netto=rs(bm.lordo*q);
+      return {ym,base:bm.base,lordo:bm.lordo,netto,mensilita:M,totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)),M:bm.M,
+        aff:{fonte:'percentuale',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:M.length>0,regole:y,mesiMedia:bm.mesi||0}};}
+    const S=X.scelta(ym);const A=X.anno(y,S.aliq);
+    const K=X.contiMese(bm.lordo,y,A,{resto:S.resto});
+    const M=mens.map(x=>Object.assign({},x,X.contiMese(x.lordo,y,A,{mensilita:true}),{tipo:x.tipo,meta:x.meta}));
+    const netto=Math.max(0,K.netto);
+    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)),reddito:A.R,detrazioni:A.Dm,M:bm.M,
+      aff:{fonte:'regole',buste:S.usate,scartate:S.scartate,base:bm.base,senzaBuste:S.usate===0&&S.scartate===0,mensilita:M.length>0,regole:A.regole,mesiMedia:bm.mesi||0}});
+  }
+  const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,cuneoPerc,addYm,contesto};
+
+  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP};
 })(typeof window!=='undefined'?window:globalThis);

@@ -26,6 +26,7 @@ const conti = page => page.evaluate(() => ['2026-11', '2026-12', '2027-01'].map(
 async function segna(page, pulsante, imp, data) {
   await page.click(pulsante);
   await expect(page.locator('#mvModal')).toBeVisible();
+  await expect(page.locator('#mvImp')).toBeFocused(); // il fuoco va sull'importo dopo 50 ms: prima di scrivere negli altri campi
   await page.locator('#mvImp').fill(imp);
   await page.locator('#mvData').fill(data);
   await page.click('#mvSave');
@@ -55,6 +56,7 @@ test.describe('24c.17 · D-176 salvadanaio senza quota', () => {
     await page.click('#rsPrel');
     await expect(page.locator('#mvTipo [data-t="out"]')).toHaveClass(/on/);
     await expect(page.locator('#mvTit')).toHaveText('Ho prelevato');
+    await expect(page.locator('#mvImp')).toBeFocused();
     await page.locator('#mvImp').fill('30'); await page.locator('#mvData').fill('2027-01-15'); await page.click('#mvSave');
     expect(await conti(page)).toEqual(c0);
     // accesa: il messo da parte è un'uscita a dicembre, il prelievo un'entrata a gennaio (nel mese della data)
@@ -103,6 +105,7 @@ test.describe('24c.17 · D-176 salvadanaio senza quota', () => {
     // modificare un movimento vecchio tiene il segno "salvadanaio"
     await page.evaluate(() => { document.querySelector('#v-ris [data-mved="s1"]').click(); });
     await expect(page.locator('#mvModal')).toBeVisible();
+    await expect(page.locator('#mvImp')).toBeFocused(); // il fuoco va sull'importo dopo 50 ms: prima di scrivere negli altri campi
     await page.locator('#mvNota').fill('nota inventata'); await page.click('#mvSave');
     // nessuna riscrittura né cancellazione dei dati vecchi
     const dopo = await page.evaluate(() => JSON.parse(JSON.stringify(D().risparmi)));
@@ -304,8 +307,8 @@ test.describe('24c.17 · D-160 file della banca dopo «Importa»', () => {
     expect(pr).toMatch(/\(versione 24c\.(1[7-9]|[2-9]\d)\)/); // 24c.20: la versione cambia con i rilasci che toccano l'informativa
     expect(pr).not.toContain('Il file non viene caricato su Google Drive, né altrove, e non viene conservato.');
     expect(pr).toContain('Con «Archivia su Drive» l’app mette una copia del file, così com’è, nella cartella “Soldirini/Movimenti banca” del <b>tuo</b> Google Drive.');
-    expect(pr).toContain('e la cartella “Movimenti banca” se hai archiviato le liste della banca');
-    expect(pr).toContain('Per togliere solo un mese: Impostazioni → Dati e copie di sicurezza → Copia di sicurezza → «Elimina i dati di un mese…».'); // 24c.20 (D-182)
+    expect(pr).toContain('(con buste paga, cedolini, foto degli scontrini delle note spese, “Copie di sicurezza” e “Movimenti banca”)'); // 24c.21: «Cancellare i dati» di 03
+    expect(pr).toContain('<b>Solo un mese.</b> Impostazioni → Dati e copie di sicurezza → Copia di sicurezza → «Elimina i dati di un mese…».'); // 24c.20 (D-182); 24c.21 testo di 03
     expect(errori).toEqual([]);
   });
 });

@@ -64,9 +64,12 @@ test.describe('v24 · stipendio (T-S)', () => {
   test('T-S10 stipendio di dicembre con data 15/11: conta a novembre', async () => {
     expect(await run(page, H => { const l = H.lavoro(); H.entra(`lav|${l.id}|2026-12`, '2026-11-15', 1500); return [H.c('2026-11').lav, H.c('2026-12').lav]; })).toEqual([1500, 0]);
   });
-  test('T-S11 solo il lordo: importo proposto vuoto e niente somma', async () => {
-    const r = await run(page, H => { const l = H.lavoro('Reparto', { tratt: '' }); const v = Entrate.voce(`lav|${l.id}|2026-11`); return [v.pr.imp, v.pr.fonte, v.pr.lordo, H.c('2026-11').lav]; });
-    expect(r).toEqual([null, 'lordo', 2000, 0]);
+  // 24c.21 (D-190 punto 7, D-187): senza buste né percentuale la proposta non è più il lordo ma la stima con le regole generali
+  // (contributi, IRPEF, detrazioni, cuneo; senza addizionali). Finché non è segnato entrato non conta (D-009).
+  test('T-S11 senza buste: importo proposto = stima con le regole, «senza buste», e niente somma', async () => {
+    const r = await run(page, H => { const l = H.lavoro('Reparto', { tratt: '' }); const v = Entrate.voce(`lav|${l.id}|2026-11`);
+      return [v.pr.fonte, v.pr.imp === v.pr.st.totale, v.pr.st.aff.senzaBuste, v.pr.st.lordo, v.pr.imp > 0 && v.pr.imp < 2000, H.c('2026-11').lav]; });
+    expect(r).toEqual(['stima', true, true, 2000, true, 0]);
   });
 });
 

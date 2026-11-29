@@ -489,7 +489,7 @@ renderDoc=function(){
           </div></details>
         <div class="acts"><button class="btn" data-pdf="${esc(p.id)}" ${d.tot?'':'disabled'}>Scarica PDF</button><button class="btn ghost" data-inv="${esc(p.id)}" ${d.tot?'':'disabled'}>Invia</button>
           ${fileLink(D().files[`rimb|${p.id}|${y}`],'ric','Ricevute')+fileLink(D().files[`rimb|${p.id}|${y}`],'nota','Nota')+fileLink(D().files[`pdf|${p.id}|${cur}`],'pdf','PDF su Drive')+(p.cartella?.link?`<a class="btn ghost sm" href="${esc(p.cartella.link)}" target="_blank" rel="noopener">Cartella ↗</a>`:'')}${payBtn(key,d.tot)}</div>
-        <p class="muted sm">Il PDF contiene ricevuta${D().profilo.firma?' firmata':''}, nota km${sp.foto.length?' e le foto degli scontrini':''}.${D().profilo.firma?'':' Aggiungi la tua firma in Progetti → I tuoi dati.'}</p></div>`;
+        <p class="muted sm">Il PDF contiene ricevuta${D().profilo.firma?' firmata':''}, nota km${sp.foto.length?' e le foto degli scontrini':''}.${D().profilo.firma?'':' Aggiungi la tua firma in Impostazioni → Account → La tua firma.'}</p></div>`;
     }
     if(p.ore.attivo){
       const ev=eventi().filter(e=>e.pid===p.id&&e.ore&&e.data.startsWith(cur));const S=ev.reduce((a,e)=>{const s=soldiOre(e);a.ore+=s.ore;a.lordo+=s.lordo;a.rit+=s.rit;a.netto+=s.netto;return a;},{ore:0,lordo:0,rit:0,netto:0});

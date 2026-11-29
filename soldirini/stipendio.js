@@ -72,10 +72,32 @@ function apriLavoro(l,isNew){
   $('lvNottDa').value=x.nott?.da||'';$('lvNottA').value=x.nott?.a||'';
   $('lvLocali').value=x.locali||'';$('lvFerieU').value=x.ferie.unita;$('lvFerieA').value=x.ferie.anno;$('lvFerieR').value=x.ferie.residuo;
   document.querySelectorAll('[name=lvCalMostra]').forEach(r=>r.checked=r.value===calMostra(x));$('lvPermU').value=x.perm.unita;$('lvPermA').value=x.perm.anno;$('lvTratt').value=x.tratt;$('lvContratto').value=x.contratto||'';
-  docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
+  apriMens(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
   $('lvContrFile').innerHTML=x.contrattoFile?(x.contrattoFile.file?.link?`Contratto su Drive: <a href="${esc(x.contrattoFile.file.link)}" target="_blank" rel="noopener">${esc(x.contrattoFile.nome)} ↗</a>`:`Contratto “${esc(x.contrattoFile.nome)}” da caricare su Drive`):'';
   renderSett();renderTipi();aggiornaModo();apri('lvModal');
 }
+// 24c.21 (D-190 punto 8, 04 tornate 63-65, testi di 02 tornata 64 §1): «Tredicesima e quattordicesima» con il menu dei contratti.
+// Si compila da solo dal nome del contratto (D-120) solo se il campo non è mai stato salvato; vuoto = nessuna mensilità (D-117).
+function preparaMens(){const s=$('lvMens');if(s.dataset.pronto)return;
+  s.innerHTML='<option value="">Scegli il contratto</option>'+C.SP.CONTRATTI.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')+'<option value="altro">Altro contratto</option>';
+  $('lvMensMese').innerHTML='<option value="">Scegli</option>'+MESI.map((m,i)=>`<option value="${i+1}">${m[0].toUpperCase()+m.slice(1)}</option>`).join('');s.dataset.pronto='1';}
+function apriMens(x){preparaMens();const m=x.mens&&typeof x.mens==='object'?x.mens:null;lv.mensToccato=false;lv.mensAuto=null;let v='';
+  if(m){v=m.c==='altro'||C.SP.CONTRATTI.some(c=>c.id===m.c)?m.c:'';if(m.auto&&v&&v!=='altro')lv.mensAuto=v;}
+  else{const id=C.SP.contrattoDaNome(x.contratto);if(id){v=id;lv.mensAuto=id;}}
+  $('lvMens').value=v;const sn=k=>m&&(m[k]==='si'||m[k]==='no')?m[k]:'';$('lvMens13').value=sn('t13');$('lvMens14').value=sn('t14');
+  const mm=m?parseInt(m.m14,10):NaN;$('lvMensMese').value=mm>=1&&mm<=12?String(mm):'';notaMens();}
+function notaMens(){const v=$('lvMens').value;const c=C.SP.CONTRATTI.find(x=>x.id===v);const altro=v==='altro';
+  $('lvMensAltro').hidden=!altro;$('lvMensMeseBox').hidden=!(altro&&$('lvMens14').value==='si');
+  const testo=$('lvContratto').value.trim();let t='';
+  if(c)t=c.m14?`Tredicesima a dicembre; quattordicesima${c.meta?' (metà)':''} a ${MESI[c.m14-1]}.`:'Tredicesima a dicembre; quattordicesima non prevista.';
+  else if(!v)t=testo&&!C.SP.contrattoDaNome(testo)?'Il contratto che hai caricato non è nell’elenco. Scegli «Altro contratto» e scrivi tu tredicesima e quattordicesima.':'La stima di dicembre non comprende la tredicesima. Scegli il contratto, oppure carica il contratto in «Compila dai documenti».';
+  $('lvMensNota').textContent=t;$('lvMensNota').hidden=!t;$('lvMensAuto').hidden=!(lv.mensAuto&&v===lv.mensAuto);}
+// nome del contratto letto o scritto: propone la voce solo se l'utente non ha già scelto lui
+function autoMens(nome){const v=$('lvMens').value;
+  if(!lv.mensToccato&&(!v||v===lv.mensAuto)){const id=C.SP.contrattoDaNome(nome);if(id){$('lvMens').value=id;lv.mensAuto=id;}else if(lv.mensAuto){$('lvMens').value='';lv.mensAuto=null;}}
+  notaMens();}
+function leggiMens(x){const v=$('lvMens').value;if(!(v||lv.mensToccato||x.mens))return;const altro=v==='altro';
+  x.mens={c:v,auto:!!lv.mensAuto&&v===lv.mensAuto,t13:altro?$('lvMens13').value:'',t14:altro?$('lvMens14').value:'',m14:altro&&$('lvMens14').value==='si'?$('lvMensMese').value:''};}
 // 24c.1 (02, tornata 30 §1): "Ore di una giornata", solo a turni. Vuoto = valido; altrimenti un numero tra 0,5 e 24 (con la virgola)
 const oreGiornoOk=v=>{v=String(v||'').trim();if(!v)return true;if(!/^\d{1,2}([.,]\d{1,2})?$/.test(v))return false;const n=C.num(v);return n>=0.5&&n<=24;};
 function notaOreGiorno(){$('lvOreGiornoVuoto').hidden=!!$('lvOreGiorno').value.trim()||!C.num($('lvOreMese').value);}
@@ -106,7 +128,7 @@ function leggiLavoro(){
   x.magg=Object.assign({},x.magg);for(const k of MAGG_K)x.magg[k]=$('lvM-'+k).value.trim();x.festePagate=$('lvFestePag').checked;
   x.nott={da:$('lvNottDa').value,a:$('lvNottA').value};x.locali=$('lvLocali').value.trim();
   x.ferie={unita:$('lvFerieU').value,anno:$('lvFerieA').value.trim(),residuo:$('lvFerieR').value.trim()};
-  x.perm={unita:$('lvPermU').value,anno:$('lvPermA').value.trim()};if(x.modo==='fisso')x.calMostra=document.querySelector('[name=lvCalMostra]:checked')?.value||'diversi';x.tratt=$('lvTratt').value.trim();x.contratto=$('lvContratto').value.trim();
+  x.perm={unita:$('lvPermU').value,anno:$('lvPermA').value.trim()};if(x.modo==='fisso')x.calMostra=document.querySelector('[name=lvCalMostra]:checked')?.value||'diversi';x.tratt=$('lvTratt').value.trim();x.contratto=$('lvContratto').value.trim();leggiMens(x);
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
 }
@@ -255,11 +277,45 @@ function togliTurno(){if(tu.id){const x=TUR()[tu.id];x.deleted=true;x.updatedAt=
 // ================= riepilogo =================
 // 24c.6 (P2): numeri della busta letti con numeri.js; "1.680" (ambiguo, salvato da una versione vecchia) vale vuoto
 const bn=v=>leggiNumero(v,true);
-function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const tr=C.trattenute(l,B);const b=B[`${l.id}|${ym}`];
-  return {M,tr,netto:M.lordo!=null&&tr?r2(M.lordo*(1-tr.p)):null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
+// 24c.21 (D-187): stipendio previsto con le regole di 04 (StipCalc.stimaStipendio). Una sola strada per la pagina del lavoro,
+// «In arrivo», «È entrato» e i mesi futuri del Riepilogo. I conti si tengono per il giro in corso e si rifanno a ogni modifica.
+const spCache=new Map();let spChiave=null,spGiro=false;
+function stimaLav(l,ym){const k={D:D(),seq:DB.meta.seq,oggi:today()};
+  if(!spChiave||spChiave.D!==k.D||spChiave.seq!==k.seq||spChiave.oggi!==k.oggi){spCache.clear();spChiave=k;}
+  if(!spGiro){spGiro=true;setTimeout(()=>{spCache.clear();spGiro=false;},0);}
+  const ck='st|'+l.id+'|'+ym;if(spCache.has(ck))return spCache.get(ck);
+  let S=null;try{S=C.stimaStipendio(l,ym,{turni:turniDi(l.id),buste:busteDi(l.id),oggi:today(),cache:spCache});}catch(e){S=null;}
+  spCache.set(ck,S);return S;}
+{const _changed=changed;changed=function(){spCache.clear();return _changed.apply(this,arguments);};}
+// nei mesi passati e in quello di oggi, senza turni con la paga oraria o a giornata, nessuna stima (come prima): la media e il
+// contratto servono solo per i mesi che devono ancora venire (D-189)
+function stimaVisibile(l,ym){const S=stimaLav(l,ym);if(!S)return null;if(ym>today().slice(0,7))return S;
+  if((S.base==='media'||S.base==='contratto')&&(l.paga||{}).tipo!=='mensile')return null;return S;}
+window.stimaLavoro=stimaVisibile;
+function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
+  return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
 window.datiMeseLavoro=datiMese;
+// stipendio come lo contava la v23 (percentuale dell'ultima busta, oppure il lordo): serve solo alla domanda del primo avvio
+// della v24 (E-10), che segna i mesi passati «con lo stesso importo di prima». Non è la stima (D-187).
+window.stipendioV23=(l,ym)=>{const M=C.calcolaMese(l,turniDi(l.id),ym);const tr=C.trattenute(l,busteDi(l.id));
+  return M.lordo!=null&&tr?r2(M.lordo*(1-tr.p)):(M.lordo||0);};
+// 24c.21 (D-187, testi di 02 tornate 63-64 §2): riga «Stipendio previsto» e frasi sotto, solo quando servono; con la busta del mese niente
+function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="muted sm">${t}</p>`;const mese=esc(monthName(ym));const out=[];
+  out.push(`<div class="kv"><span>Stipendio previsto</span><b>${eur(S.totale)}</b></div>`);
+  for(const x of S.mensilita)out.push(p(x.tipo==='13'?`Comprende la tredicesima (${eur(x.netto)}).`:x.meta?`Comprende la quattordicesima, metà mensilità (${eur(x.netto)}).`:`Comprende la quattordicesima (${eur(x.netto)}).`));
+  if(S.base==='media')out.push(p(`Nessun turno segnato in ${mese}: la stima usa la media dei mesi con turni.`));
+  else if(S.base==='contratto'&&l.modo==='turni')out.push(p(`Nessun turno segnato in ${mese}: la stima usa il contratto.`));
+  if(A.fonte==='percentuale')out.push(p(`Trattenute ${nf(C.num(l.tratt),1)}% impostate nel lavoro.`));
+  else{if(A.senzaBuste)out.push(p('Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.'));
+    else if(A.buste>=2)out.push(p(`Stima basata su ${A.buste} buste: contributi e tasse come nelle ultime buste.`));
+    else if(A.buste===1)out.push(p('Stima basata su 1 busta.'));
+    if(A.scartate)out.push(p(A.scartate===1?'1 busta non contata: ha importi fuori dal normale (tredicesima, conguaglio…).':`${A.scartate} buste non contate: hanno importi fuori dal normale (tredicesima, conguaglio…).`));
+    if(A.regole!==+ym.slice(0,4))out.push(p(`Tasse stimate con le regole del ${A.regole}.`));}
+  // il conguaglio di fine anno arriva con la 24c.22 (D-192): fino ad allora la frase «non stimabile» di 02
+  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(+ym.slice(5,7)===12||ym===al)out.push(p('Il conguaglio di fine anno non è nella stima: per calcolarlo servono le buste di quest’anno con le tasse trattenute.'));
+  return out.join('');}
 function cardMese(l,ym){
-  const {M,tr,netto,busta,saldi}=datiMese(l,ym);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+  const {M,S,busta,saldi}=datiMese(l,ym);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
   const ore=[`${nOre(T.lav)} ore lavorate`,T.stra?`${nOre(T.stra)} di straordinario`:'',T.nott?`${nOre(T.nott)} notturne`:'',T.fest?`${nOre(T.fest)} festive`:'',T.dom?`${nOre(T.dom)} di domenica`:'',T.festePag?`${nOre(T.festePag)} di feste pagate`:''].filter(Boolean);
   const ass=[T.ferie?`${T.ferie} ${T.ferie===1?'giorno':'giorni'} di ferie`:'',T.perm?`${nOre(T.perm)} ore di permesso`:'',T.mal?`${nOre(T.mal)} ore di malattia`:'',T.nonretr?`${nOre(T.nonretr)} ore non pagate`:''].filter(Boolean);
   const mg=(k,lab)=>M.magg[k]==null&&T[k==='stra'?'stra':k]?`<p class="muted sm">${lab}: maggiorazione non impostata, contata come ora normale.</p>`:'';
@@ -271,12 +327,12 @@ function cardMese(l,ym){
   return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· lavoro dipendente</small></span></h3>
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}
-      <div class="kv big"><span>Lordo stimato</span><b>${eur(M.lordo)}</b></div>${netto!=null?`<div class="kv"><span>Netto stimato</span><b>${eur(netto)}</b></div><p class="muted sm">Trattenute ${nf(tr.p*100,1)}% ${tr.fonte==='busta'?'ricavate dalla busta di '+esc(monthName(tr.mese)):'impostate nel lavoro'}.</p>`:'<p class="muted sm">Carica una busta paga per stimare anche il netto.</p>'}
+      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
     ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}
-    <p class="muted sm">Stima: per i valori esatti fa fede la busta paga.</p>
+    <p class="muted sm">È una stima: lo stipendio vero è quello della busta.</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
     <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
 }
@@ -522,7 +578,7 @@ function applicaDoc(){
     if(['stra','nott','fest','dom'].includes(k))$('lvM-'+k).value=v;
     if(k==='ferieGiorni'){$('lvFerieU').value='giorni';$('lvFerieA').value=v;}if(k==='ferieOre'){$('lvFerieU').value='ore';$('lvFerieA').value=v;}
     if(k==='rolOre'){$('lvPermU').value='ore';$('lvPermA').value=v;}
-    if(k==='ccnl'&&!$('lvContratto').value.trim())$('lvContratto').value=v;}
+    if(k==='ccnl'){if(!$('lvContratto').value.trim())$('lvContratto').value=v;autoMens(v);}}
   const arch=$('lvDocArch')?.checked;
   if(arch&&R.tipo==='busta')lv.pendBusta={file:R.file,bres:R.bres};
   if(arch&&R.tipo==='contratto')lv.pendContr={file:R.file};
@@ -551,7 +607,8 @@ function bind15(){
   $('lvOreGiorno').addEventListener('blur',controllaOreGiorno);
   $('lvOreGiorno').addEventListener('input',()=>{notaOreGiorno();if(!$('lvOreGiornoErr').hidden)controllaOreGiorno();});$('lvOreMese').addEventListener('input',notaOreGiorno);
   $('lvClose').onclick=()=>chiudi('lvModal');$('lvSave').onclick=salvaLavoro;$('lvDel').onclick=eliminaLavoro;
-  $('lvModal').addEventListener('change',e=>{if(e.target.name==='lvModo'||e.target.id==='lvPagaTipo'){leggiTipi();aggiornaModo();renderTipi();}if(['cat','aggiunta'].includes(e.target.dataset?.k)){leggiTipi();renderTipi();}});
+  $('lvModal').addEventListener('change',e=>{const id=e.target.id;if(id==='lvMens'){lv.mensToccato=true;lv.mensAuto=null;notaMens();}if(id==='lvMens14')notaMens();if(id==='lvContratto')autoMens(e.target.value);
+    if(e.target.name==='lvModo'||e.target.id==='lvPagaTipo'){leggiTipi();aggiornaModo();renderTipi();}if(['cat','aggiunta'].includes(e.target.dataset?.k)){leggiTipi();renderTipi();}});
   $('lvDocBusta').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)leggiDoc(f,'busta');};
   $('lvDocContr').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)leggiDoc(f,'contratto');};
   $('lvDocRis').addEventListener('click',e=>{if(e.target.id==='lvDocApplica')applicaDoc();});

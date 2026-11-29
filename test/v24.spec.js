@@ -102,15 +102,18 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
     expect(errori).toEqual([]);
   });
 
-  test('T-S11 solo il lordo: campo vuoto con "scrivi quanto è entrato", Salva solo con un importo', async ({ browser }) => {
+  // 24c.21 (D-190 punto 7, D-187): senza buste il campo propone la stima con le regole generali (non più vuoto con il solo lordo)
+  test('T-S11 senza buste: campo con la stima, nota «Stima», Salva subito; svuotato, Salva solo con un importo', async ({ browser }) => {
     const { page } = await telefono(browser);
     const lid = await page.evaluate(DATI);
     await page.evaluate(lid => { D().lavori[lid].tratt = ''; changed(); }, lid);
+    const st = await page.evaluate(lid => Entrate.voce(`lav|${lid}|2026-11`).pr.st, lid);
+    expect(st.aff.senzaBuste).toBe(true);
     await page.evaluate(lid => Entrate.apri(`lav|${lid}|2026-11`), lid);
-    await expect(page.locator('#enImp')).toHaveValue('');
-    await expect(page.locator('#enImp')).toHaveAttribute('placeholder', 'scrivi quanto è entrato');
-    await expect(page.locator('#enImpNota')).toHaveText('C’è solo il lordo: il netto lo trovi sull’estratto conto.');
-    await expect(page.locator('#enSave')).toBeDisabled();
+    await expect(page.locator('#enImp')).toHaveValue(await page.evaluate(v => v.toFixed(2).replace('.', ','), st.totale));
+    await expect(page.locator('#enImpNota')).toHaveText('Stima: correggila con quello che vedi in banca.');
+    await expect(page.locator('#enSave')).toBeEnabled();
+    await page.locator('#enImp').fill(''); await expect(page.locator('#enSave')).toBeDisabled();
     await page.locator('#enImp').fill('1410,50'); await expect(page.locator('#enSave')).toBeEnabled();
   });
 

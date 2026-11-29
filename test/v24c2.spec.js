@@ -69,7 +69,8 @@ test.describe('24c.2 · D-118: Permesso e Assenza non pagata senza ore a turni',
       cur = '2026-11'; rieMode = 'mese'; tab = 'rie'; render(); vaiA('dlav'); });
     expect(await page.evaluate(() => [eur(1500), eur(15000), eur(950), eur(-1234.5)])).toEqual(['1.500,00 €', '15.000,00 €', '950,00 €', '-1.234,50 €']);
     const sm = page.locator('#rieLav details.lavcard > summary');
-    await expect(sm.locator('.sum')).toHaveText('1.680,00 €');
+    // 24c.21 (D-187, D-190 p. 7): senza buste il numero della scheda è la stima del netto con le regole, non più il lordo
+    await expect(sm.locator('.sum')).toHaveText(await page.evaluate(() => eur(stimaLavoro(D().lavori.lf, '2026-11').totale)));
     const pos = await sm.locator('.st').evaluate(st => { const n = st.querySelector(':scope > span'), s = n.querySelector('small'); const r = n.getClientRects(), q = s.getClientRects();
       const u = r[r.length - 1], e = q[q.length - 1]; return { dentro: !!s, stessaRiga: e.top >= u.top - 1 && e.bottom <= u.bottom + 1, righe: r.length }; });
     expect(pos.dentro).toBe(true);

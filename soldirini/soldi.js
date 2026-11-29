@@ -139,12 +139,21 @@ renderRiepilogo=function(){_renderRie18();
   // con la stima e la nota "stipendio previsto"/"pensione prevista". Solo da vedere: non entra nei soldi rimanenti né in Entrate
   // (D-009, D-071), che restano a 0 finché lo stipendio non è segnato entrato. Le caselle che c'erano già non cambiano.
   const futuri=!window.Entrate?[]:anno?Array.from({length:12},(_,i)=>`${y}-${pad(i+1)}`).filter(m=>m>ora):cur>ora?[cur]:[];
-  const previsto=t=>{if(!futuri.length)return null;
-    const V=t==='lav'?Entrate.voci(futuri[futuri.length-1]).filter(v=>v.tipo==='lav'&&futuri.includes(v.ym)):futuri.map(m=>Entrate.voce('pen|'+m)).filter(v=>v&&v.pr&&v.pr.fonte);
-    return V.length?r2(V.reduce((a,v)=>a+(v.pr.imp??v.pr.lordo??0),0)):null;};
+  // 24c.21 (D-187): la stima è calcolata con le regole di 04; solo le voci con un importo (oltre i 12 mesi da oggi non c'è, R-SP-9)
+  const Vprev=t=>!futuri.length?[]:t==='lav'?Entrate.voci(futuri[futuri.length-1]).filter(v=>v.tipo==='lav'&&futuri.includes(v.ym)&&v.pr&&v.pr.imp!=null):futuri.map(m=>Entrate.voce('pen|'+m)).filter(v=>v&&v.pr&&v.pr.fonte);
+  const previsto=t=>{const V=Vprev(t);return V.length?r2(V.reduce((a,v)=>a+(v.pr.imp??v.pr.lordo??0),0)):null;};
   const lavP=lavV||(lavori().length&&conVoce('lav'))?null:previsto('lav'),penP=penV||conVoce('pen')?null:previsto('pen');
+  // nota della casella (02, tornata 63 §2.1 e regole grafiche §21): prima la mensilità, poi senza buste, dalla media, dal contratto
+  const notaPrev=()=>{const S=Vprev('lav').map(v=>v.pr.st).filter(Boolean);const busta=Vprev('lav').some(v=>v.pr.fonte==='busta');
+    const casi=[['tred','previsto + tredicesima','stipendio previsto, con la tredicesima'],['mens','previsto + mensilità','stipendio previsto, con la quattordicesima'],
+      ['senza','previsto · senza buste','stipendio previsto, stimato senza buste, con le regole generali'],['media','previsto · dalla media','stipendio previsto, stimato dalla media dei mesi con turni'],
+      ['contr','previsto · dal contratto','stipendio previsto, stimato dal contratto']];
+    const ha=k=>!anno&&S.some(x=>k==='tred'?x.mensilita.some(m=>m.tipo==='13'):k==='mens'?x.mensilita.some(m=>m.tipo==='14'):k==='senza'?x.aff.senzaBuste:k==='media'?x.base==='media':x.base==='contratto');
+    const c=casi.find(([k])=>k==='senza'?!busta&&S.length&&S.every(x=>x.aff.senzaBuste):ha(k));return c?{n:c[1],a:c[2]}:{n:'stipendio previsto',a:'stipendio previsto'};};
+  const np=lavP!=null?notaPrev():null;
+  const perP=anno?cur.slice(0,4):MESI[+cur.slice(5)-1]+' '+cur.slice(0,4);
   const entrate=[lavV||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',!lavV&&inArrivo('lav')?'stipendio in arrivo':'','dlav'):
-      lavP!=null?cella('Lavoro dipendente',eur(lavP),'','stipendio previsto','dlav'):null,
+      lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?'pensione in arrivo':'','pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
     anno&&r2(tot.netto+tot.rimb)?cella('Incassato dai progetti',eur(r2(tot.netto+tot.rimb)),'','','dinc'):null, // 02 (Decisione 3): "Mese per mese (incassi)"

@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='24c.20';
+const APP_VERSIONE='24c.21';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -183,5 +183,5 @@ openEv=function(dates,e){const r=_openEv10(dates,e);
 const _renderProg11=renderProgetti;
 // v21b: piede con i collegamenti Privacy e Licenze (stessa finestra), versione e nota d'autore su due righe (02, indicazione B)
 renderProgetti=function(){_renderProg11();let v=$('appVer');if(!v){v=document.createElement('div');v.id='appVer';v.className='piede';document.querySelector('#v-pro .two > .stack:last-child').appendChild(v);}
-  v.innerHTML=`<nav class="lnk" aria-label="Informazioni legali"><a href="privacy.html">Privacy</a><span class="muted" aria-hidden="true">·</span><a href="licenze/">Licenze</a></nav>
+  v.innerHTML=`<nav class="lnk" aria-label="Informazioni legali"><a href="privacy.html">Privacy</a><span class="muted" aria-hidden="true">·</span><a href="termini.html">Termini</a><span class="muted" aria-hidden="true">·</span><a href="licenze/">Licenze</a></nav>
     <p class="muted sm">Soldirini · versione ${APP_VERSIONE}</p><p class="muted sm">© 2026 Stefano Tanca · Ideato da Stefano Tanca</p>`;};
