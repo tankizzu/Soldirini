@@ -171,6 +171,27 @@ test.describe('24c.21 · stimaStipendio con le regole R-SP di 04 (libro SP)', ()
     expect(log).toMatchObject({ mesi: 8, lordo: 666.67 });
   });
 
+  test('24c.21b · D-195: paga mensile, mesi futuri senza turni dalla media dei mesi con turni (maggiorazioni comprese); con un solo mese con turni il contratto', () => {
+    const lv = lavoro({ dal: '2026-01-01', paga: { tipo: 'mensile', importo: '1500', divisore: 168 }, magg: { nott: '20' }, mens: {} });
+    const notti = (ym, k) => feriali(ym, k).map(d => turno(d, 'N'));
+    const T = [...notti('2026-09', 4), ...notti('2026-10', 8)];
+    const set = C.calcolaMese(lv, T, '2026-09').lordo, ott = C.calcolaMese(lv, T, '2026-10').lordo;
+    expect(set).toBeGreaterThan(1500); expect(ott).toBeGreaterThan(set); // le notti in più contano nel lordo
+    const gen = stima(lv, '2027-01', T);
+    expect(gen.base).toBe('media'); expect(gen.aff).toMatchObject({ base: 'media', mesiMedia: 2 });
+    expect(gen.lordo).toBe(Math.round((set + ott) / 2 * 100) / 100); expect(gen.lordo).not.toBe(1500);
+    expect(gen.mensilita).toHaveLength(0); // campo vuoto: nessuna mensilità, nessuna riga
+    expect(gen.imponibile).toBe(Math.round((gen.lordo - gen.contributi) * 100) / 100);
+    // i mesi con turni non cambiano: il lordo è quello di calcolaMese
+    expect(stima(lv, '2026-10', T).lordo).toBe(ott);
+    // R-SP-3: il reddito dell'anno usa il lordo nuovo (più alto di quello del solo contratto)
+    const solo = stima(lv, '2027-01', notti('2026-10', 8));
+    expect(solo).toMatchObject({ base: 'contratto', lordo: 1500 }); expect(solo.aff.base).toBe('contratto');
+    expect(gen.reddito).toBeGreaterThan(solo.reddito);
+    // senza nessun turno: il contratto, come nella 24c.21
+    expect(stima(lv, '2027-01', [])).toMatchObject({ base: 'contratto', lordo: 1500 });
+  });
+
   test('SP-V e D-117: contratto letto dal documento, campo vuoto = nessuna mensilità, «Altro contratto», dati sbagliati da Drive', () => {
     expect(C.SP.contrattoDaNome('CCNL TERZIARIO DISTRIBUZIONE E SERVIZI')).toBe('commercio');
     expect(C.SP.contrattoDaNome('CCNL METALMECCANICI INDUSTRIA')).toBe('metalmeccanici');

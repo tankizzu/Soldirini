@@ -186,6 +186,29 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     expect(await page.evaluate(() => Entrate.voce('lav|lt|2026-09').pr)).toEqual({ imp: null, fonte: null });
     expect(errori).toEqual([]);
   });
+
+  test('24c.21b · D-195: paga mensile con le notti, gennaio senza turni «previsto · dalla media» e la frase; un solo mese con turni «previsto · dal contratto»', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lm'; l.nome = 'Reparto Mensile'; l.dal = '2025-01-01'; l.paga = { tipo: 'mensile', importo: '1500', divisore: 168 };
+      l.magg = Object.assign({}, l.magg, { nott: '20' }); delete l.mens;
+      const tipo = l.tipi.find(t => t.nome === 'Notte').id; D().lavori = { lm: l }; D().turni = {};
+      for (const g of ['2026-10-05', '2026-10-06', '2026-10-07', '2026-11-03', '2026-11-04']) { const id = uid(); D().turni[id] = { id, lid: 'lm', data: g, tipo, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; }
+      D().buste = { 'lm|2026-10': { lid: 'lm', mese: '2026-10', lordo: '1.550,00', netto: '1.300,00', updatedAt: 1 } }; changed(); });
+    const S = await page.evaluate(() => stimaLavoro(D().lavori.lm, '2027-01'));
+    expect(S.base).toBe('media'); expect(S.lordo).toBeGreaterThan(1500);
+    await riep(page, '2027-01');
+    const cas = page.locator('#heroDet [data-vai="dlav"]');
+    await expect(cas.locator('.nota')).toHaveText('previsto · dalla media');
+    await page.evaluate(() => { vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
+    await expect(page.locator('#rieLav details.lavcard')).toContainText('Nessun turno segnato in gennaio 2027: la stima usa la media dei mesi con turni.');
+    // un solo mese con turni: il contratto
+    await page.evaluate(() => { for (const [id, t] of Object.entries(D().turni)) if (t.data.startsWith('2026-11')) D().turni[id] = { deleted: true, updatedAt: 2 }; changed(); });
+    const S2 = await page.evaluate(() => stimaLavoro(D().lavori.lm, '2027-01'));
+    expect(S2).toMatchObject({ base: 'contratto', lordo: 1500 });
+    await riep(page, '2027-01');
+    await expect(page.locator('#heroDet [data-vai="dlav"] .nota')).toHaveText('previsto · dal contratto');
+    expect(errori).toEqual([]);
+  });
 });
 
 test.describe('24c.21 · Termini e privacy (03), firma', () => {
@@ -226,8 +249,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-24c.21';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.21');
+    expect(sw).toContain("const VERSIONE = 'soldirini-24c.21b';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.21b');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

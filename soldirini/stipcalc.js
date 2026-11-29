@@ -329,11 +329,12 @@
       if(!inContratto(lv,ym))return null;const M=calc(ym);if(M.lordo==null)return null;
       if(lv.modo==='fisso')return {lordo:M.lordo,base:'orario',M};
       if(conTurni(M))return {lordo:M.lordo,base:'turni',M};
-      if(tipoPaga==='mensile')return {lordo:M.lordo,base:'contratto',M};
-      // D-189: fino a 3 mesi con turni, i più vicini prima del mese, tra quelli degli ultimi 6 mesi da oggi (anche futuri già segnati)
+      // D-189 (anche con la paga mensile, D-195): fino a 3 mesi con turni, i più vicini prima del mese, tra quelli degli ultimi 6 mesi da oggi (anche futuri già segnati)
       const da=addYm(ymOggi,-6),scelti=[];
       for(let x=addYm(ym,-1);x>=da&&scelti.length<3;x=addYm(x,-1)){if(!inContratto(lv,x))continue;const Mx=calc(x);if(conTurni(Mx)&&Mx.lordo!=null)scelti.push(Mx.lordo);}
       if(scelti.length>=2)return {lordo:rs(scelti.reduce((a,v)=>a+v,0)/scelti.length),base:'media',M,mesi:scelti.length};
+      // senza media: il contratto (paga mensile = la paga del mese di calcolaMese, senza maggiorazioni)
+      if(tipoPaga==='mensile')return {lordo:M.lordo,base:'contratto',M};
       const imp=num((lv.paga||{}).importo);
       const lordo=tipoPaga==='giornaliera'?rs(giorniLavorativi(ym,parseLocali(lv.locali))*imp):rs(imp*(num(lv.oreMese)||num((lv.paga||{}).divisore)||168));
       return {lordo,base:'contratto',M};});
@@ -368,7 +369,9 @@
       const cand=B.filter(b=>b.mese<=ref&&b.mese>da&&b.mese!==ym).sort((a,c)=>c.mese.localeCompare(a.mese));
       const medL=mediana(cand.map(b=>numB(b.lordo)));const scart=new Set();
       for(const b of cand){const L=numB(b.lordo);const bm=baseMese(b.mese);
-        const conCalc=bm&&bm.base!=='media'&&!(bm.base==='contratto'&&tipoPaga!=='mensile');const rif=conCalc?bm.lordo:medL;
+        // riferimento come nella 24c.21: con la paga mensile senza turni la paga del contratto, anche quando la stima usa la media (D-195)
+        const rifCalc=!bm?null:bm.base==='media'?(tipoPaga==='mensile'?bm.M.lordo:null):(bm.base==='contratto'&&tipoPaga!=='mensile'?null:bm.lordo);
+        const rif=rifCalc!=null?rifCalc:medL;
         // a) mensilità dentro la busta (dicembre o mese della 14ª) e b) lordo lontano più del 20% dal calcolato (o dalla mediana)
         if(rif>0&&Math.abs(L-rif)>0.2*rif)scart.add(b);}
       const ok1=cand.filter(b=>!scart.has(b));const aliq1=aliqBuste(ok1.slice(0,3));
