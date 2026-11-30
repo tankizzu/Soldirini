@@ -302,17 +302,31 @@ window.stipendioV23=(l,ym)=>{const M=C.calcolaMese(l,turniDi(l.id),ym);const tr=
 // 24c.21 (D-187, testi di 02 tornate 63-64 §2): riga «Stipendio previsto» e frasi sotto, solo quando servono; con la busta del mese niente
 function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="muted sm">${t}</p>`;const mese=esc(monthName(ym));const out=[];
   out.push(`<div class="kv"><span>Stipendio previsto</span><b>${eur(S.totale)}</b></div>`);
-  for(const x of S.mensilita)out.push(p(x.tipo==='13'?`Comprende la tredicesima (${eur(x.netto)}).`:x.meta?`Comprende la quattordicesima, metà mensilità (${eur(x.netto)}).`:`Comprende la quattordicesima (${eur(x.netto)}).`));
+  // 24c.22 (R-SP-11, 02 §21 e aggiunta t68): mensilità e conguaglio in una frase; nell'ultimo mese del contratto «maturata»
+  const cg=S.conguaglio,fine=!!(cg&&cg.fine),mat=fine?' maturata':'';
+  const parti=S.mensilita.map(x=>x.tipo==='13'?`la tredicesima${mat} (${eur(x.netto)})`:x.meta?`la quattordicesima${mat}, metà mensilità (${eur(x.netto)})`:`la quattordicesima${mat} (${eur(x.netto)})`);
+  if(cg&&cg.stato==='ok'&&cg.valore)parti.push(`il conguaglio di fine anno (${eur(Math.abs(cg.valore))} ${cg.valore>0?'in più':'in meno'})`);
+  if(parti.length)out.push(p('Comprende '+(parti.length>1?parti.slice(0,-1).join(', ')+' e '+parti[parti.length-1]:parti[0])+'.'));
+  if(cg&&cg.stato==='ok'&&cg.resto>0){const anno=+ym.slice(0,4);
+    out.push(`<div class="vcavv" role="note"><b>Il conguaglio è più grande dello stipendio.</b><br>${fine?`${esc((m=>m[0].toUpperCase()+m.slice(1))(monthName(ym).split(' ')[0]))} risulta a 0,00 €. Il resto, ${eur(cg.resto)}, non sta in questo stipendio: il datore di lavoro deve dirti quanto manca, e lo versi tu entro il 15 gennaio ${anno+1}.`
+      :`Dicembre risulta a 0,00 €. Il resto, ${eur(cg.resto)}, lo trattengono dalle buste dei mesi dopo, con un piccolo interesse, oppure lo versi tu: dipende da cosa scegli con il datore di lavoro.`}</div>`);}
+  if(fine)out.push(p(`Il contratto finisce a ${esc(monthName(ym).split(' ')[0])}: il conguaglio si fa nell’ultima busta, non a dicembre${S.mensilita.some(x=>x.tipo==='13')?', e la tredicesima è la parte maturata fino a quel mese':''}.`));
   if(S.base==='media')out.push(p(`Nessun turno segnato in ${mese}: la stima usa la media dei mesi con turni.`));
   else if(S.base==='contratto'&&l.modo==='turni')out.push(p(`Nessun turno segnato in ${mese}: la stima usa il contratto.`));
   if(A.fonte==='percentuale')out.push(p(`Trattenute ${nf(C.num(l.tratt),1)}% impostate nel lavoro.`));
   else{if(A.senzaBuste)out.push(p('Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.'));
     else if(A.buste>=2)out.push(p(`Stima basata su ${A.buste} buste: contributi e tasse come nelle ultime buste.`));
     else if(A.buste===1)out.push(p('Stima basata su 1 busta.'));
-    if(A.scartate)out.push(p(A.scartate===1?'1 busta non contata: ha importi fuori dal normale (tredicesima, conguaglio…).':`${A.scartate} buste non contate: hanno importi fuori dal normale (tredicesima, conguaglio…).`));
+    if(A.scartate)out.push(p(A.scartate===1?'1 busta non usata per calcolare le trattenute: è molto diversa dalle altre.':`${A.scartate} buste non usate per calcolare le trattenute: sono molto diverse dalle altre.`));
     if(A.regole!==+ym.slice(0,4))out.push(p(`Tasse stimate con le regole del ${A.regole}.`));}
-  // il conguaglio di fine anno arriva con la 24c.22 (D-192): fino ad allora la frase «non stimabile» di 02
-  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(+ym.slice(5,7)===12||ym===al)out.push(p('Il conguaglio di fine anno non è nella stima: per calcolarlo servono le buste di quest’anno con le tasse trattenute.'));
+  // 24c.22 (R-SP-11): conguaglio stimato o «non stimabile» (testi di 02 §21; a fine contratto con il contenuto di 04, tornata 68 §1)
+  if(cg&&cg.stato==='ok'){
+    if(cg.busta&&cg.k<cg.n)out.push(p(`Il conguaglio è calcolato con le tue buste fino a ${esc(monthName(cg.busta).split(' ')[0])} (${cg.k} mesi su ${cg.n}); per i mesi dopo si usa la stima.`));
+    if(cg.valore)out.push(p('Il conguaglio è il pareggio delle tasse che il datore di lavoro fa a dicembre o, se il contratto finisce prima, nell’ultima busta: può darti qualcosa in più o toglierti qualcosa. Qui è una stima, fatta con le tasse già trattenute nelle tue buste di quest’anno.'));}
+  else if(cg&&cg.stato==='non')out.push(p(fine?`Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di uno dei 3 mesi prima di ${esc(monthName(ym).split(' ')[0])}, con le tasse trattenute. Carica la più recente.`
+    :'Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di settembre, ottobre o novembre con le tasse trattenute. Carica la più recente.'));
+  // TFR nell'ultima busta (decisione 1 di 04 t68, consiglio A, provvisoria): non è nella stima
+  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(ym===al)out.push(p('Nell’ultima busta può esserci anche il TFR: non è nella stima.'));
   return out.join('');}
 function cardMese(l,ym){
   const {M,S,busta,saldi}=datiMese(l,ym);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
@@ -421,6 +435,7 @@ function apriBusta(lid,mese,esistente){
   // 24c.6 (P2): un numero salvato che non si capisce ("1.680": 1.680 € o 1,68 €?) non si indovina: campo vuoto con il bordo rosso.
   // Se resta vuoto, salvando il valore di prima non si tocca (R-D6: Drive cambia solo con quello che l'utente scrive).
   for(const k of NUM_B){const v=$('bp-'+k).value;if(v!==''&&capisciNumero(v,true).stato!=='ok'){bp.ambigui[k]=v;$('bp-'+k).value='';}}
+  bp.nonLetti=Array.isArray(b?.nonLetti)?b.nonLetti.filter(k=>ALT_K.includes(k)):[];bp.m14=!!b?.m14;altriBusta(b||{});
   $('bpPenNota').hidden=!(esistente&&PEN_B.every(k=>(b?.[k]??'')===''));penBusta();numeriBusta();
   $('bpNote').textContent=esistente?'':'';apri('bpModal');
 }
@@ -438,6 +453,8 @@ async function leggiBusta(file){
   for(const k of PEN_B){$('bp-'+k).value=r[k]==null?'':r[k];$('bp-'+k).classList.toggle('manca',!!(r.dubbi&&r.dubbi.includes(k)));} // 24b.1 (D-095): valore scartato → vuoto con il bordo rosso
   bp.dc=PEN_B.filter(k=>r[k]!=null);$('bpPenNota').hidden=true;penBusta();
   bp.toccati=new Set();bp.ambigui={};numeriBusta();
+  // 24c.22 (D-196): altri dati letti; TFR del mese = differenza con la busta del mese prima dello stesso lavoro (scelta di 01)
+  bp.nonLetti=(r.nonLetti||[]).filter(k=>ALT_K.includes(k));bp.m14=!!r.m14;const ra=Object.assign({},r,{tfrMese:tfrDelMese(bp.lid,r.mese,r.tfrTot,r.lordo)});altriBusta(ra);
   bp.letti=letteVoci(r);
   $('bpNote').innerHTML=`<b>${bp.letti.ok.length?'Busta letta':'Non ho trovato le voci'}</b><br>${bp.letti.html}<br>${bp.letti.manca.length?'Quelle mancanti (bordo rosso) scrivile tu o lasciale vuote.':'Controlla e salva.'}`;
 }
@@ -454,6 +471,9 @@ async function salvaBusta(){
   for(const k of ['lordo','trattenute','netto','ferie','rol','exfest'])b[k]=val(k);b.unitaFerie=$('bpUF').value;b.unitaPerm=$('bpUP').value;
   // v22: campi per la pensione; salvando dalla finestra l'utente li ha visti, quindi tolgo "da controllare"
   for(const k of PEN_B)b[k]=val(k);delete b.daControllare;
+  // 24c.22 (D-196): altri dati, tutti facoltativi: un numero che non si capisce non blocca il salvataggio e non si salva (resta ⚠)
+  const nl=[];for(const k of ALT_K){const v=$('bp-'+k).value.trim();const c=capisciScritto(k,v);b[k]=c.stato==='ok'?String(c.n):'';if(!b[k]&&(bp.nonLetti.includes(k)||(v!==''&&c.stato!=='ok')))nl.push(k);}
+  if(nl.length)b.nonLetti=nl;else delete b.nonLetti;if(bp.m14)b.m14=1;else delete b.m14;
   if(bp.file){await fset(key,{nome:bp.file.name,tipo:bp.file.type||'application/pdf',blob:bp.file});b.daCaricare=true;b.nomeFile=bp.file.name;}
   if(bp.letti)b.lettura={auto:bp.letti.ok,manca:bp.letti.manca.filter(k=>!b[k==='mese'?'mese':k])};else if(!bp.key)b.lettura={manuale:true};
   BUS()[key]=b;changed();chiudi('bpModal');render();
@@ -480,6 +500,43 @@ function letteVoci(r){const ok=VOCI_B.filter(([k])=>r[k]!=null).map(([k])=>k),ma
   return {ok,manca,html:VOCI_B.filter(([k])=>r[k]!=null||['mese','lordo','netto'].includes(k)).map(([k,t])=>r[k]!=null?`✓ ${t}`:`✗ ${t}`).join(' · ')};}
 function statoLettura(b){const L=b.lettura;if(!L)return '';if(L.manuale)return '<small class="bdg">✍️ scritta a mano</small>';
   return L.manca&&L.manca.length?`<small class="bdg warn">⚠ letta in parte: manca ${L.manca.join(', ')}</small>`:'<small class="bdg ok">✓ letta</small>';}
+// ---------- 24c.22 (D-196): «Altri dati» della busta (02 §23, mockup t68 A1-A7; elenco chiuso di 03, D1) ----------
+// [chiave, etichetta, nome nel ⚠, genere: m/f/p]. In vista c'è solo «IRPEF del mese»; le altre in 4 righe chiuse.
+const ALT_SEZ=[['Tasse e detrazioni',[['p1','Reddito su cui paghi le tasse, da gennaio €','Reddito su cui paghi le tasse','m'],['p4','IRPEF pagata, da gennaio €','IRPEF pagata','f'],
+    ['detrLav','Detrazione per lavoro dipendente, del mese €','Detrazione per lavoro dipendente','f'],['pfMese','Detrazioni per i familiari, totale del mese €','Detrazioni per i familiari','p','Solo il totale: Soldirini non salva né legge i nomi dei familiari.'],
+    ['p6','Taglio del cuneo fiscale, da gennaio €','Taglio del cuneo fiscale','m','È la somma che il datore di lavoro non ti tassa (reddito fino a 20.000 €).'],['p7','Trattamento integrativo, da gennaio €','Trattamento integrativo','m']]],
+  ['Addizionali',[['regDov','Regionale dovuta nell\'anno €','Regionale dovuta','f'],['regTratt','Regionale già trattenuta €','Regionale già trattenuta','f'],['regRata','Regionale, rata del mese €','Rata regionale','f'],
+    ['comDov','Comunale dovuta nell\'anno €','Comunale dovuta','f'],['comTratt','Comunale già trattenuta €','Comunale già trattenuta','f'],['comRata','Comunale, rata del mese €','Rata comunale','f'],['comAcc','Acconto comunale €','Acconto comunale','m']]],
+  ['Voci del mese',[['giornate','Giornate pagate','Giornate pagate','p'],['pagaGiorno','Paga per giornata €','Paga per giornata','f'],['straOre','Straordinari, ore','Ore di straordinario','p'],['straImp','Straordinari, importo €','Importo degli straordinari','m'],
+    ['nottiOre','Notti, ore','Ore di notte','p'],['festOre','Festivi, ore','Ore festive','p']]],
+  ['TFR e fondo pensione',[['tfrMese','TFR del mese €','TFR del mese','m'],['tfrTot','TFR in tutto €','TFR in tutto','m'],['fondoMese','Quota al fondo pensione, del mese €','Quota al fondo pensione','f','Il TFR è la liquidazione che si accumula ogni mese.']]]];
+const ALT_K=['irpefMese',...ALT_SEZ.flatMap(([,c])=>c.map(x=>x[0]))];
+const ALT_NOME=Object.fromEntries([['irpefMese','IRPEF del mese','f'],...ALT_SEZ.flatMap(([,c])=>c)].map(x=>[x[0],[x[2],x[3]]]));
+const avvisoAlt=k=>{const [n,g]=ALT_NOME[k];return `⚠ ${n} non ${g==='p'?'lette':g==='f'?'letta':'letto'}. ${g==='p'?'Scrivile':g==='f'?'Scrivila':'Scrivilo'} tu o lascia vuoto.`;};
+function altriBusta(v){const box=$('bpAltriBody');if(!box)return;
+  box.innerHTML=`<p class="muted sm" id="bpAltriFr"></p>`+ALT_SEZ.map(([t,campi],i)=>`<details class="subfold" data-altsez="${i}"><summary>${esc(t)} <span class="tag w" hidden></span></summary>`+
+    campi.map(([k,lab,,,sm])=>`<label>${esc(lab)}<input id="bp-${k}" inputmode="decimal" aria-describedby="bpW-${k}"><small class="sm warn bpw" id="bpW-${k}" hidden></small>${k==='giornate'?'<small class="muted sm bps" id="bpGgTurni" hidden></small>':''}${sm?`<small class="muted sm bps">${esc(sm)}</small>`:''}</label>`).join('')+'</details>').join('');
+  for(const k of ALT_K){const el=$('bp-'+k);el.value=v[k]==null?'':String(v[k]);el.addEventListener('input',()=>altriStato());}
+  $('bpAltri').open=false;box.querySelectorAll('details').forEach(d=>d.open=false); // chiuse a ogni apertura (D-010)
+  altriStato();}
+function altriStato(){if(!bp)return;let tot=0;
+  for(const k of ALT_K){const el=$('bp-'+k),w=$('bpW-'+k);if(!el||!w)continue;const dub=bp.nonLetti.includes(k)&&el.value.trim()==='';
+    el.classList.toggle('nonsicuro',dub);w.hidden=!dub;w.textContent=dub?avvisoAlt(k):'';if(dub&&k!=='irpefMese')tot++;}
+  document.querySelectorAll('#bpAltriBody [data-altsez]').forEach(d=>{const n=ALT_SEZ[+d.dataset.altsez][1].filter(([k])=>bp.nonLetti.includes(k)&&$('bp-'+k).value.trim()==='').length;
+    const t=d.querySelector('.tag');t.hidden=!n;t.textContent=n?'⚠ '+n:'';});
+  const tag=$('bpAltriTag');tag.hidden=!tot;tag.textContent=tot?`⚠ ${tot} da controllare`:'';
+  const vuota=ALT_K.filter(k=>k!=='irpefMese').every(k=>$('bp-'+k).value.trim()==='')&&!tot;
+  $('bpAltriFr').textContent=vuota?'Questa busta non ha altri dati. Se li trovi sulla busta puoi scriverli: sono facoltativi.':'Soldirini ha letto questi dati dalla busta. Sono facoltativi: puoi correggerli o lasciarli vuoti.';
+  ggTurni();}
+// confronto giornate in busta / giornate con un turno di lavoro nel mese (04 «altri dati» §4, 02 A5): frase grigia, mai ⚠
+function ggTurni(){const f=$('bpGgTurni');if(!f||!bp)return;const l=lav(bp.lid),m=$('bpMese').value;const v=capisciScritto('giornate',$('bp-giornate').value.trim());
+  let t='';if(l&&l.modo==='turni'&&/^\d{4}-\d{2}$/.test(m)&&v.stato==='ok'){const N=C.calcolaMese(l,turniDi(l.id),m).T.giorniLav||0;
+    if(N>0&&Math.abs(v.n-N)>=1)t=`Nei tuoi turni di ${monthName(m).split(" ")[0]} ${N===1?'c’è 1 giornata':`ci sono ${N} giornate`}, in busta ${nf(v.n,v.n%1?1:0)}. Può essere giusto: controlla se manca un turno.`;}
+  f.textContent=t;f.hidden=!t;}
+// TFR del mese: differenza tra il «TFR in tutto» di due buste consecutive dello stesso lavoro, mai con un mese in mezzo (⚠ ≤ lordo ÷ 13,5)
+function tfrDelMese(lid,mese,tot,lordo){if(tot==null||!/^\d{4}-\d{2}$/.test(mese||''))return null;const [y,m]=mese.split('-').map(Number);
+  const prima=BUS()[`${lid}|${m===1?y-1:y}-${String(m===1?12:m-1).padStart(2,'0')}`];const p=prima&&!prima.deleted?bn(prima.tfrTot):null;if(p==null)return null;
+  const d=Math.round((tot-p)*100)/100;return d>=0&&(lordo==null||d<=lordo/13.5+1)?d:null;}
 // ---------- v22: campi "Per la pensione" nella busta ----------
 const PEN_B=['imponibilePrev','contribLav','giorniInps'];
 // ---------- 24c.6: numeri della finestra della busta (P2) e controlli lordo / trattenute / netto (P1) ----------
@@ -489,7 +546,7 @@ const dueLetture=s=>`${s},00 oppure ${(+s).toFixed(2).replace('.',',')}`; // "1.
 // 24c.7 (D-142, 02 tornata 42 §1.2): negli importi in euro scritti adesso un punto con tre cifre ("1.680") vale le migliaia: 1.680,00 €.
 // Sotto il campo "Letto come 1.680,00 €" quando l'importo scritto ha un punto o uno spazio. I valori già salvati da versioni vecchie
 // restano come nella 24c.6 (bordo rosso, nessuna scelta da sola). Saldi e giorni (non euro): "1.680" resta da riscrivere.
-const EURO_B=['lordo','trattenute','netto','imponibilePrev','contribLav'];
+const EURO_B=['lordo','trattenute','netto','imponibilePrev','contribLav','irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','pagaGiorno','straImp','tfrMese','tfrTot','fondoMese'];
 function capisciScritto(k,v){const c=capisciNumero(v,true);
   if(c.stato==='ambiguo'&&EURO_B.includes(k)){const n=leggiNumero(String(v).replace(/\./g,''),true);if(n!=null)return {stato:'ok',n,migliaia:true};}
   return c;}
@@ -515,7 +572,9 @@ let molte=[];
 async function leggiMolte(files){
   $('bpStep1').hidden=true;$('bpStep2').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;$('bpRis').hidden=true;molte=[];
   const righe=[];const valori=r=>{const s=v=>v==null?'':String(v);return {lordo:s(r.lordo),trattenute:s(r.trattenute),netto:s(r.netto),ferie:s(r.ferie),rol:s(r.rol),exfest:s(r.exfest),
-    imponibilePrev:s(r.imponibilePrev),contribLav:s(r.contribLav),giorniInps:s(r.giorniInps),daControllare:PEN_B.filter(k=>r[k]!=null)};};
+    imponibilePrev:s(r.imponibilePrev),contribLav:s(r.contribLav),giorniInps:s(r.giorniInps),daControllare:PEN_B.filter(k=>r[k]!=null),
+    // 24c.22 (D-196): altri dati (solo numeri dell'elenco chiuso), quelli non letti, la voce della quattordicesima
+    ...Object.fromEntries(ALT_K.map(k=>[k,s(k==='tfrMese'?tfrDelMese(bp.lid,r.mese,r.tfrTot,r.lordo):r[k])])),nonLetti:(r.nonLetti||[]).length?r.nonLetti.filter(k=>ALT_K.includes(k)):undefined,m14:r.m14?1:undefined};};
   for(let i=0;i<files.length;i++){const f=files[i];
     const prog=(p,t)=>{$('bpBar').style.width=Math.round((i+p)/files.length*100)+'%';$('bpFase').textContent=`Busta ${i+1} di ${files.length} · ${t||''}`;};
     let r=null,err=null;try{r=Buste.analizzaBusta(await Buste.testoBusta(f,prog));}catch(e){err=errMsg(e);}
@@ -641,7 +700,7 @@ function bind15(){
   $('bpManuale').onclick=()=>{$('bpStep1').hidden=true;$('bpStep2').hidden=false;$('bpNote').textContent='Scrivi i valori della busta. Senza file la busta resta solo nell’app.';};
   for(const k of PEN_B)$('bp-'+k).addEventListener('input',()=>{bp.dc=bp.dc.filter(x=>x!==k);penBusta();});
   for(const k of NUM_B){$('bp-'+k).addEventListener('input',()=>numeriBusta());$('bp-'+k).addEventListener('change',()=>{if(bp&&bp.toccati)bp.toccati.add(k);numeriBusta();});}
-  $('bpMese').addEventListener('change',()=>{$('bpMese').classList.toggle('manca',!$('bpMese').value);if(bp)penBusta();});
+  $('bpMese').addEventListener('change',()=>{$('bpMese').classList.toggle('manca',!$('bpMese').value);if(bp){penBusta();ggTurni();}});
   $('bpClose').onclick=()=>chiudi('bpModal');$('bpSave').onclick=salvaBusta;$('bpDel').onclick=eliminaBusta;$('baClose').onclick=()=>chiudi('bpArch');
   for(const id of MODALI)$(id).addEventListener('click',e=>{if(e.target.id===id)chiudi(id);});
 }

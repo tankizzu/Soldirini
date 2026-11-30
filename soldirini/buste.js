@@ -110,9 +110,102 @@
     const conCentesimi = p => /[.,]\d{2}-?$/.test(p.t); // 24.2: importo stampato con i centesimi ("1.23500" o "1004" sono letti male)
     return { N, numero, P, H, righe, testo, trova, valoreDi, primo, primoCon, conCentesimi };
   }
+
+  // ===================== 24c.22 · D-196: altri dati della busta (gruppi A-E, consegna 04 «regole busta altri dati») =====================
+  // Forme: ALAPAGWIN (consegna 00: etichette su una riga e valori due righe sotto, in colonna; progressivi dell'anno nell'ultima riga
+  // fiscale) e TeamSystem (busta finta delle prove). Si restituiscono SOLO numeri dell'elenco chiuso ALTRI_DATI (03, requisito D1):
+  // mai testo, mai nomi delle voci, mai testata (D5, D6). Voci del mese: solo giornate, straordinari, notti, festivi (D2).
+  // «Meglio vuoto che sbagliato»: un numero letto che non passa i controlli resta vuoto e finisce in nonLetti (⚠ nella finestra).
+  const ALTRI_DATI=['irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','giornate','pagaGiorno','straOre','straImp','nottiOre','festOre','tfrTot','fondoMese'];
+  function altriDati(S,base){
+    const {P,H,righe,trova,valoreDi,conCentesimi}=S;const out={};const nonLetti=[];const dubbio=k=>{out[k]=null;if(!nonLetti.includes(k))nonLetti.push(k);};
+    const r2=v=>Math.round(v*100)/100,quasi=(a,b,t)=>Math.abs(a-b)<=t;
+    const numerico=p=>/^-?[\d.,]+-?$/.test(p.t),cifreStorte=p=>/\d/.test(p.t)&&/^[\dOoIl|.,\-]+$/.test(p.t)&&p.v==null;
+    // valore in colonna sotto l'etichetta (fino a circa 3 righe sotto): {v} oppure {ill:true} se c'è un pezzo con cifre che non è un importo
+    const colonna=e=>{const xs=e.x0-H*0.7,xe=e.x1+H*0.7;
+      const c=P.filter(p=>p.yc>e.yc+H*0.4&&p.yc<e.yc+H*3.6&&p.x1>xs&&p.x0<xe&&(numerico(p)||cifreStorte(p))).sort((a,b)=>a.yc-b.yc);
+      if(!c.length)return {v:null};const riga=c.filter(p=>Math.abs(p.yc-c[0].yc)<H*0.55);
+      if(riga.some(cifreStorte))return {v:null,ill:true};const n=riga.filter(p=>p.v!=null);
+      if(n.length!==1)return n.length?{v:null,ill:true}:{v:null};return conCentesimi(n[0])?{v:n[0].v}:{v:null,ill:true};};
+    // riga dei progressivi dell'anno: quella con «IMPONIBILE AI FINI IRE» o «IMPOSTA PAGATA»
+    const prog=(trova(/^IMPONIBILE AI FINI IRE$/)[0]||trova(/^IMPOSTA PAGATA$/)[0]||{}).riga||null;
+    const etA=re=>trova(re).filter(e=>prog&&e.riga===prog),etM=re=>trova(re).filter(e=>!prog||e.riga!==prog);
+    // un valore solo: etichetta unica (nella riga giusta), altrimenti vuoto
+    const uno=(L,k)=>{if(L.length!==1)return {v:null,c:L.length};const r=colonna(L[0]);return {v:r.v,ill:r.ill,c:1};};
+    const mese=base.mese,mm=mese?+mese.slice(5,7):null,anno=mese?+mese.slice(0,4):null,L=base.lordo;
+    // ---- gruppo B: tasse del mese ----
+    const doppiaLorda=trova(/^IMPOSTA LORDA$/).length>1&&!prog; // due «IMPOSTA LORDA» senza capire la riga: tutte e due vuote
+    const impL=uno(etM(/^IMP\.? FISCALE LORDO$/)).v,ritPrev=uno(etM(/^TOT\.? RIT\.? PREV\.?$/)).v;
+    let imp=uno(etM(/^IMP\.? FISCALE NETTO$/)).v;
+    if(imp!=null&&impL!=null&&ritPrev!=null&&!quasi(imp,impL-ritPrev,1))imp=null;
+    if(imp==null)imp=S.primoCon(conCentesimi,/^IMPONIBILE IRPEF$/,/^IMPON(IBILE|\.)? ?FISCALE$/); // TeamSystem: sulla stessa riga
+    const PC=g.PenCalc;const attesa=imp!=null&&PC&&anno?r2(PC.irpefLorda(imp*12,anno)/12):null;
+    let lorda=doppiaLorda?null:uno(etM(/^IMPOSTA LORDA$/)).v;
+    if(lorda!=null&&attesa!=null&&!quasi(lorda,attesa,Math.max(1,attesa*0.01)))lorda=null; // BU-B3: lorda dell'anno presa per sbaglio
+    const L2=lorda!=null?lorda:attesa;const totDetr=uno(etM(/^TOT\.? DETRAZ\.?$/)).v;
+    let netta=uno(etM(/^IMPOSTA NETTA$/)).v;if(netta==null)netta=S.primoCon(conCentesimi,/^IRPEF NETTA$/,/^IRPEF (DEL MESE|TRATTENUTA)$/);
+    if(netta!=null){let ok=netta>=0;
+      if(ok&&L2!=null&&netta>L2+1)ok=false;
+      if(ok&&L2!=null&&totDetr!=null&&!(quasi(L2-totDetr,netta,1)||(netta===0&&totDetr>=L2)))ok=false;
+      if(ok&&L2==null&&imp!=null&&netta>imp*0.43)ok=false;if(ok&&L2==null&&imp==null&&L!=null&&netta>L*0.43)ok=false;
+      if(ok)out.irpefMese=netta;else dubbio('irpefMese');}
+    const dl=uno(etM(/^DETRAZ\.? \/ DEDUZ\.? LAV\.? DIPEND\.?$/));if(dl.v!=null){if(dl.v>=0&&dl.v<=166.04)out.detrLav=dl.v;else dubbio('detrLav');}else if(dl.ill)dubbio('detrLav');
+    // ---- gruppo A: tasse dell'anno fino a questo mese (progressivi) ----
+    const a1=uno(etA(/^IMPONIBILE AI FINI IRE$/)),a4=uno(etA(/^IMPOSTA PAGATA$/)),lordaA=uno(etA(/^IMPOSTA LORDA$/)).v,detrA=uno(etA(/^DETRAZIONI APPLICATE$/)).v,cong=uno(etA(/^CONGUAGLIO$/)).v;
+    let p1=a1.v;if(p1!=null&&((imp!=null&&!(p1>imp))||(L!=null&&mm&&p1>L*mm*2)||!(p1>0)))p1=null;
+    if(p1!=null)out.p1=p1;else if(a1.v!=null||a1.ill)dubbio('p1');
+    let p4=a4.v;if(p4!=null){let ok=p4>=0;if(ok&&lordaA!=null&&p4>lordaA+0.005)ok=false;if(ok&&p1!=null&&p4>p1*0.43)ok=false;if(ok&&p1==null&&a1.v!=null)ok=false;
+      if(ok&&cong==null&&lordaA!=null&&detrA!=null&&!(quasi(p4,lordaA-detrA,1)||(p4===0&&detrA>=lordaA)))ok=false;if(ok)out.p4=p4;else dubbio('p4');}else if(a4.ill)dubbio('p4');
+    const c6=uno(etM(/^CU CREDITO L207 COMPLES\.?$/)),c7=uno(etM(/^CU CREDITO TIF COMPLES\.?$/));
+    if(c6.v!=null){if(c6.v>=0&&(out.p1==null||c6.v<=out.p1*0.071+0.005))out.p6=c6.v;else dubbio('p6');}else if(c6.ill)dubbio('p6');
+    if(c7.v!=null){if(c7.v>=0&&c7.v<=1200)out.p7=c7.v;else dubbio('p7');}else if(c7.ill)dubbio('p7');
+    // familiari: solo il totale (D-192, B2). Righe assenti → niente (PF = 0 nel conguaglio); una illeggibile → vuoto con ⚠ (SP-Z3)
+    const fam=[/^CONIUGE$/,/^FIGLI$/,/^ALTRI FAM\.?$/].map(re=>trova(re));
+    if(fam.some(x=>x.length)){let tot=0,ok=true;for(const x of fam){if(!x.length)continue;if(x.length>1){ok=false;break;}const r=colonna(x[0]);if(r.ill){ok=false;break;}if(r.v!=null)tot+=r.v;}
+      if(ok)out.pfMese=r2(tot);else dubbio('pfMese');}
+    // ---- gruppo C: addizionali (voci del mese; ALAPAGWIN «ADD.REG. …», TeamSystem «ADDIZIONALE REGIONALE») ----
+    const ultimoImporto=r=>{const n=r.el.filter(p=>p.v!=null&&conCentesimi(p));return n.length?n[n.length-1].v:null;};
+    const voce=re=>{const r=righe.filter(r=>re.test(r.testo));return r.length===1?ultimoImporto(r[0]):null;};
+    for(const [t,nome] of [['reg','REG'],['com','COM']]){
+      const dov=voce(new RegExp(`ADD\\.?\\s*${nome}\\.?.*DOVUTA`)),tr=voce(new RegExp(`ADD\\.?\\s*${nome}\\.?.*TRATT`));
+      let rata=voce(new RegExp(`ADD\\.?\\s*${nome}\\.?\\s*ANNO CORR`));if(rata==null)rata=voce(new RegExp(`^\\d*\\s*ADDIZIONALE ${nome==='REG'?'REGIONALE':'COMUNALE'}(?!.*ACCONTO)`));
+      if(dov!=null){if(dov>0)out[t+'Dov']=dov;else dubbio(t+'Dov');}
+      if(tr!=null){if(tr>=0&&(out[t+'Dov']==null||tr<=out[t+'Dov']))out[t+'Tratt']=tr;else dubbio(t+'Tratt');}
+      if(rata!=null){if(rata>0&&(out[t+'Dov']==null||rata<=out[t+'Dov']))out[t+'Rata']=rata;else dubbio(t+'Rata');}}
+    const acc=voce(/ADD(\.|IZIONALE)?\s*COM(\.|UNALE)?.*ACCONTO/);if(acc!=null){if(acc>=0&&(out.comDov==null||acc<=out.comDov*0.3+0.005))out.comAcc=acc;else dubbio('comAcc');}
+    // ---- gruppo D: voci del mese (solo giornate, straordinari, notti, festivi: D2) ----
+    const VIETATE=/MALATT|INFORT|MATERN|PATERN|CONGED|104|DONAZ|SINDAC|ASPETTAT|ASSENZ/;
+    const rigaVoce=re=>{const r=righe.filter(r=>re.test(r.testo)&&!VIETATE.test(r.testo)&&!/C\/AZIENDA|INAIL/.test(r.testo));return r.length===1?r[0]:null;};
+    const numeriVoce=r=>r.el.filter(p=>p.v!=null&&/[.,]\d+-?$/.test(p.t)); // solo importi e quantità con i decimali (non il codice della voce né «95» di «POST 95»)
+    const gp=rigaVoce(/GIORNI PRESTAZIONE|GIORNATE (LAVORATE|PAGATE)/);
+    if(gp){const n=numeriVoce(gp);const gm=mese?new Date(Date.UTC(anno,mm,0)).getUTCDate():31;
+      if(n.length>=3&&quasi(n[0].v*n[1].v,n[n.length-1].v,0.05)&&n[0].v>0&&n[0].v<=gm&&Math.abs(n[0].v*2-Math.round(n[0].v*2))<1e-9&&n[1].v>0){out.giornate=n[0].v;out.pagaGiorno=n[1].v;}
+      else{dubbio('giornate');dubbio('pagaGiorno');}}
+    const oreImp=(re,kOre,kImp)=>{const r=rigaVoce(re);if(!r)return;const n=numeriVoce(r);if(!n.length)return;
+      const ore=n[0].v;if(!(ore>0&&ore<400)){dubbio(kOre);return;}out[kOre]=ore;if(!kImp)return;
+      if(n.length>=3){if(quasi(n[0].v*n[1].v,n[n.length-1].v,0.05))out[kImp]=n[n.length-1].v;else dubbio(kImp);}};
+    oreImp(/STRAORD/,'straOre','straImp');oreImp(/NOTTURN|LAVORO NOTT|MAGG\.?\w*\s+NOTT/,'nottiOre');oreImp(/(MAGG\.?\w*|LAVORO|ORE)\s+FESTIV(?!ITA)/,'festOre');
+    // ---- gruppo E: TFR e fondo pensione (F.DO ASSIST. SANITARIA non si legge: D3) ----
+    const tf=uno(trova(/^TOTALE T\.?F\.?R\.?$/));let tfv=tf.v;if(tfv==null&&!tf.ill&&tf.c===1)tfv=valoreDi(trova(/^TOTALE T\.?F\.?R\.?$/)[0],conCentesimi);
+    if(tfv!=null){if(tfv>=0)out.tfrTot=tfv;else dubbio('tfrTot');}else if(tf.ill)dubbio('tfrTot');
+    const fp=uno(etM(/^F\.?DO PREVIDENZA COMPL\.?$/));if(fp.v!=null){if(fp.v>=0&&(L==null||fp.v<=L*0.2))out.fondoMese=fp.v;else dubbio('fondoMese');}else if(fp.ill)dubbio('fondoMese');
+    // ---- contributi ex-ENPALS (consegna 00): somma delle voci del lavoratore, base = imponibile previdenziale ----
+    const contr=[];for(const re of [/EX-?ENPALS.*IVS/,/F\.?DO INTEGR/]){const r=rigaVoce(re);if(r&&!/MAL\/MAT/.test(r.testo))contr.push(r);}
+    if(contr.length){let ok=true,somma=0,baseC=null;
+      for(const r of contr){const n=numeriVoce(r);if(n.length<3){ok=false;break;}const b=n[0].v,al=n[1].v,t=n[n.length-1].v;if(!quasi(b*al/100,t,0.02)){ok=false;break;}somma+=t;baseC=b;}
+      if(ok&&ritPrev!=null&&!quasi(somma,ritPrev,0.05))ok=false;if(ok&&baseC>0&&(somma/baseC<0.045||somma/baseC>0.2))ok=false;
+      out._contrib=ok?{contribLav:r2(somma),imponibilePrev:baseC}:{dubbio:true};}
+    const ip=uno(etM(/^IMP\.? PREVIDENZ\.?$/)).v;if(ip!=null)out._impPrev=ip;
+    const gg=uno(trova(/^GG$/).filter(e=>/GG DET/.test(e.riga.testo))).v;if(gg!=null&&Number.isInteger(gg)&&gg>=0&&gg<=31)out._gg=gg;
+    // R-SP-7 bis: la busta ha la quattordicesima solo con una voce riconosciuta (mai dal solo lordo alto), fuori da dicembre
+    const ifn=uno(trova(/^I\.?F\.?N\.? MENS\.? SUPPL\.?$/)).v;
+    const m14=mm&&mm!==12&&((ifn!=null&&ifn>0)||righe.some(r=>/QUATTORDICESIMA|\b14\s*[ªA^°]\s*(MENS|$)|MENSILITA'? AGGIUNTIVA/.test(r.testo)&&r.el.some(p=>p.v!=null&&p.v>0&&conCentesimi(p))));
+    for(const k of ALTRI_DATI)if(out[k]===undefined)out[k]=null;
+    return {dati:out,nonLetti,m14:!!m14};
+  }
   const MM = ['GENNAIO','FEBBRAIO','MARZO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE'];
   function analizzaBusta(pezzi) {
-    const { N, numero, P, H, righe, testo, primo, primoCon, conCentesimi } = struttura(pezzi);
+    const S = struttura(pezzi);const { N, numero, P, H, righe, testo, primo, primoCon, conCentesimi } = S;
     // 24.2: gli importi (netto, totali, imponibile, contributi) valgono solo se stampati con i centesimi: un pezzo letto a metà
     // ("1004") o con la virgola persa ("1.23500" → 1,235) resta vuoto invece di dare un valore sbagliato
     let netto = primoCon(conCentesimi, /^NETTO (DEL MESE|A PAGARE|IN BUSTA|BUSTA|DA PAGARE|IN PAGAMENTO)$/, /^NETTO$/);
@@ -220,7 +313,13 @@
     let contrib = contribLav; const dubbi = [];
     if (contrib != null && ((imponibilePrev != null && imponibilePrev > 0 && contrib < imponibilePrev * 0.045)
       || (imponibilePrev == null && lordo != null && lordo > 0 && contrib < lordo * 0.03))) { contrib = null; dubbi.push('contribLav'); }
-    return { mese, lordo, trattenute, netto: netto != null ? netto : (lordo != null && trattenute != null ? Math.round((lordo - trattenute) * 100) / 100 : null), ferie: ferieV, unita, rol: sr.v, exfest: sx.v, unitaPermessi: sr.unita || sx.unita || 'ore', imponibilePrev, contribLav: contrib, dubbi, giorniInps, testo };
+    const nettoF = netto != null ? netto : (lordo != null && trattenute != null ? Math.round((lordo - trattenute) * 100) / 100 : null);
+    // 24c.22 (D-196): altri dati; i contributi ex-ENPALS dalle voci, se tornano, valgono più del totale letto (con ⚠ se non tornano)
+    const A = altriDati(S, { mese, lordo });const D = A.dati;let impPrev = imponibilePrev, gInps = giorniInps;
+    if (D._contrib) { if (D._contrib.dubbio) { contrib = null; if (!dubbi.includes('contribLav')) dubbi.push('contribLav'); } else { contrib = D._contrib.contribLav; if (impPrev == null) impPrev = D._contrib.imponibilePrev; } }
+    if (impPrev == null && D._impPrev != null) impPrev = D._impPrev;if (gInps == null && D._gg != null) gInps = D._gg;
+    delete D._contrib; delete D._impPrev; delete D._gg;
+    return Object.assign({ mese, lordo, trattenute, netto: nettoF, ferie: ferieV, unita, rol: sr.v, exfest: sx.v, unitaPermessi: sr.unita || sx.unita || 'ore', imponibilePrev: impPrev, contribLav: contrib, dubbi, giorniInps: gInps, testo }, D, { nonLetti: A.nonLetti, m14: A.m14 });
   }
 
   // ---------- v22: cedolino della pensione INPS ----------
@@ -320,5 +419,5 @@
     }
     return out;
   }
-  g.Buste={testoBusta,analizzaBusta,senzaLinee,analizzaCedolino,testoDocumento,suggerisci};
+  g.Buste={testoBusta,analizzaBusta,senzaLinee,analizzaCedolino,testoDocumento,suggerisci,ALTRI_DATI};
 })(typeof window!=='undefined'?window:globalThis);

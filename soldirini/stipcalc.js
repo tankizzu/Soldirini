@@ -243,8 +243,10 @@
   // pencalc.js (scaglioni IRPEF e valori per anno), caricato dopo questo file: si legge solo quando serve.
   // La busta del mese vince sempre: lo decide chi chiama (propostaLav, pagina del lavoro). Mai nei soldi rimanenti (D-009, D-071).
   // Contratti con tredicesima e quattordicesima (04, tornate 63-65; ⚠ da controllare sul testo dei CCNL prima della v25).
-  // m14 = mese della busta con la quattordicesima; meta = metà mensilità; pezzi = regola dei pezzi di mese
-  // ('ge15': 15 giorni o più = mese intero, anche nel lavoro domestico: SP-U3, 04 tornata 66; 'gt15': più di 15 giorni, i 15 esatti non contano: logistica artt. 18-19, SP-U2).
+  // m14 = mese della busta con la quattordicesima; meta = metà mensilità; pezzi = regola dei pezzi di mese (libro SP §A.3, tornata 67):
+  // 'ge15' = 15 giorni o più contano (lavoro domestico SP-U3, turismo, studi professionali); 'gt15' = più di 15 giorni, i 15 esatti
+  // non contano (logistica SP-U2, metalmeccanici SP-U5, pulizie); 'ogni' = ogni pezzo di mese conta (credito, SP-U4).
+  // 24c.22: «Credito» separato da «Gomma, grafica, calzature» (04 tornate 66-67; nomi del menu provvisori per 02).
   // Tornata 65: Studi professionali a giugno e Farmacie a luglio (prima erano invertiti).
   const CONTRATTI=[
     {id:'commercio',nome:'Commercio e terziario',m14:6,pezzi:'ge15',parole:/commercio|terziario/i},
@@ -255,12 +257,13 @@
     {id:'farmacie',nome:'Farmacie private',m14:7,pezzi:'ge15',parole:/\bfarmacie\b/i},
     {id:'studi',nome:'Studi professionali',m14:6,pezzi:'ge15',parole:/studi\s+professionali/i},
     {id:'coopsociali',nome:'Cooperative sociali',m14:6,meta:true,pezzi:'ge15',parole:/cooperative\s+sociali/i},
-    {id:'metalmeccanici',nome:'Metalmeccanici',m14:null,pezzi:'ge15',parole:/metalmeccanic/i},
-    {id:'credito',nome:'Credito, gomma, grafica, calzature',m14:null,pezzi:'ge15',parole:/credito/i},
+    {id:'metalmeccanici',nome:'Metalmeccanici',m14:null,pezzi:'gt15',parole:/metalmeccanic/i},
+    {id:'credito',nome:'Credito (banche)',m14:null,pezzi:'ogni',parole:/credito|\bABI\b/i},
+    {id:'gomma',nome:'Gomma, grafica, calzature',m14:null,pezzi:'gt15',parole:/gomma|grafic|calzatur/i},
     {id:'domestico',nome:'Lavoro domestico',m14:null,pezzi:'ge15',parole:/domestic/i},
     {id:'pubblico',nome:'Pubblico impiego',m14:null,pezzi:'ge15',parole:null}];
   // nome letto dal contratto o dalla busta (D-120) → voce del menu; prima le parole più precise, «commercio/terziario» per ultime
-  const ORDINE_PAROLE=['coopsociali','studi','farmacie','vigilanza','logistica','pulizie','turismo','metalmeccanici','credito','domestico','commercio'];
+  const ORDINE_PAROLE=['coopsociali','studi','farmacie','vigilanza','logistica','pulizie','turismo','metalmeccanici','credito','gomma','domestico','commercio'];
   function contrattoDaNome(testo){const s=String(testo||'');if(!s.trim())return null;
     for(const id of ORDINE_PAROLE){const c=CONTRATTI.find(x=>x.id===id);if(c.parole&&c.parole.test(s))return id;}return null;}
   // tredicesima e quattordicesima del lavoro (campo «Tredicesima e quattordicesima», D-190 punto 8). Vuoto = nessuna mensilità (D-117).
@@ -285,20 +288,23 @@
   function giorniIn(lv,da,a){const d0=dalDi(lv),a0=alDi(lv);const s=d0&&d0>da?d0:da,e=a0&&a0<a?a0:a;return s>e?0:Math.round((msG(e)-msG(s))/864e5)+1;}
   const inContratto=(lv,ym)=>{const d=dalDi(lv),a=alDi(lv);return !(d&&ym<d.slice(0,7))&&!(a&&ym>a.slice(0,7));};
   const fineMese=ym=>`${ym}-${pad(giorniDelMese(ym))}`;
-  // mesi che maturano la mensilità (04 tornata 63 §1.4, tornata 65): mese intero, oppure pezzo di 15 giorni o più ('gt15': più di 15)
+  // mesi che maturano la mensilità (04 tornata 63 §1.4, tornate 65-67): mese intero, oppure pezzo di mese secondo il contratto
   function mesiMaturati(lv,daYm,n,pezzi){let k=0;for(let i=0;i<n;i++){const ym=addYm(daYm,i);const gg=giorniIn(lv,ym+'-01',fineMese(ym)),tot=giorniDelMese(ym);
-    if(gg===tot||(pezzi==='gt15'?gg>15:gg>=15))k++;}return k;}
+    if(gg===tot||(pezzi==='ogni'?gg>0:pezzi==='gt15'?gg>15:gg>=15))k++;}return k;}
   // paga di un mese per le mensilità: mensile = la paga; oraria = «ore al mese» (o il divisore, 168 di partenza) × paga oraria;
   // a giornata = 26 giornate (⚠ scelta di 01: il divisore delle giornate non è nel lavoro)
   function pagaMensilita(lv){const P=lv.paga||{};const imp=num(P.importo);if(imp==null||!(imp>0))return null;
     if(P.tipo==='mensile')return imp;if(P.tipo==='giornaliera')return imp*26;return imp*(num(lv.oreMese)||num(P.divisore)||168);}
   // mensilità pagate nell'anno y: tredicesima (gennaio-dicembre, a dicembre) e quattordicesima (luglio dell'anno prima - giugno,
   // nel mese del contratto). Con il contratto che finisce prima, la mensilità va nel mese della fine (come il conguaglio, 04 §2.1).
-  function mensilitaPagate(lv,y){const MS=mensilitaDi(lv);const pm=pagaMensilita(lv);if(!MS||pm==null)return [];
+  // 24c.22 (R-SP-7 bis, D-199 punto 8): m14busta = mese in cui la busta dell'anno prima aveva la quattordicesima; vince sul mese
+  // dell'elenco solo se il contratto ha la quattordicesima (campo vuoto o contratto senza 14ª: nessuna mensilità, D-195)
+  function mensilitaPagate(lv,y,m14busta){const MS=mensilitaDi(lv);const pm=pagaMensilita(lv);if(!MS||pm==null)return [];
     const out=[];const a=alDi(lv),aYm=a?a.slice(0,7):null;
     if(MS.t13){const n=mesiMaturati(lv,`${y}-01`,12,MS.pezzi);let pay=`${y}-12`;if(aYm&&aYm.slice(0,4)===String(y)&&aYm<pay)pay=aYm;
       if(n>0)out.push({tipo:'13',ym:pay,mesi:n,lordo:rs(pm*n/12),meta:false});}
-    if(MS.m14)for(const py of [y,y+1]){const da=`${py-1}-07`,normale=`${py}-${pad(MS.m14)}`;let pay=normale;if(aYm&&aYm>=da&&aYm<normale)pay=aYm;
+    const m14=MS.m14&&m14busta>=1&&m14busta<=12?m14busta:MS.m14;
+    if(m14)for(const py of [y,y+1]){const da=`${py-1}-07`,normale=`${py}-${pad(m14)}`;let pay=normale;if(aYm&&aYm>=da&&aYm<normale)pay=aYm;
       if(pay.slice(0,4)!==String(y))continue;const n=mesiMaturati(lv,da,12,MS.pezzi);
       if(n>0)out.push({tipo:'14',ym:pay,mesi:n,lordo:rs(pm*n/12*MS.fraz),meta:MS.fraz<1});}
     return out;}
@@ -338,8 +344,10 @@
       const imp=num((lv.paga||{}).importo);
       const lordo=tipoPaga==='giornaliera'?rs(giorniLavorativi(ym,parseLocali(lv.locali))*imp):rs(imp*(num(lv.oreMese)||num((lv.paga||{}).divisore)||168));
       return {lordo,base:'contratto',M};});
+    // 24c.22 (R-SP-7 bis): la busta più recente degli anni prima, da maggio ad agosto, con la voce della quattordicesima (m14)
+    const m14Busta=y=>{const b=B.filter(b=>b.m14&&+b.mese.slice(0,4)<y&&+b.mese.slice(5,7)>=5&&+b.mese.slice(5,7)<=8).sort((a,c)=>c.mese.localeCompare(a.mese))[0];return b?+b.mese.slice(5,7):null;};
     // la mensilità di una busta già caricata è dentro la busta: non si conta di nuovo
-    const mensAnno=y=>memo('ma|'+y,()=>mensilitaPagate(lv,y).filter(x=>inContratto(lv,x.ym)&&!bustaDi(x.ym)));
+    const mensAnno=y=>memo('ma|'+y,()=>mensilitaPagate(lv,y,m14Busta(y)).filter(x=>inContratto(lv,x.ym)&&!bustaDi(x.ym)));
     // R-SP-2 · aliquota dei contributi senza buste: 9,19% (+1% oltre la prima fascia, contributiAttesi)
     const aliqBase=y=>memo('ab|'+y,()=>{const P=PC();const v=P.valori(y);let L=0;for(let m=1;m<=12;m++){const b=baseMese(`${y}-${pad(m)}`);if(b)L+=b.lordo;}
       for(const x of mensAnno(y))L+=x.lordo;const base=v.aliqDip/100;return L>v.primaFascia?P.contributiAttesi(L,y)/L:base;});
@@ -365,24 +373,83 @@
     const aliqBuste=L=>{const v=L.map(b=>{const c=numB(b.contribLav),i=numB(b.imponibilePrev);return c!=null&&i>0?c/i:null;}).filter(v=>v!=null&&v>0&&v<0.2);
       return v.length?v.reduce((a,x)=>a+x,0)/v.length:null;};
     // R-SP-6 · buste da usare per il mese ym: ultimi 12 mesi, scartate le anomale, le 3 più recenti
+    // 24c.22 (R-BU-C2, consegna 04 «altri dati» §3): addizionali lette dalla busta. Valide solo con dovuta > 0, 0 ≤ già trattenuta ≤ dovuta
+    // e 0 < rata ≤ dovuta; altrimenti per quella addizionale il resto resta come prima
+    const addOk=(b,t)=>{const d=numB(b[t+'Dov']),tr=numB(b[t+'Tratt']),ra=numB(b[t+'Rata']);return d>0&&tr!=null&&tr>=0&&tr<=d&&ra>0&&ra<=d?{dov:d,tratt:tr,rata:ra,mese:b.mese}:null;};
+    const ultimoMese=ym=>{const a=alDi(lv);return !!a&&a.slice(0,7)===ym;};
     const scelta=ym=>memo('sb|'+ym,()=>{const ref=ym>ymOggi?ymOggi:ym;const da=addYm(ref,-12);
       const cand=B.filter(b=>b.mese<=ref&&b.mese>da&&b.mese!==ym).sort((a,c)=>c.mese.localeCompare(a.mese));
       const medL=mediana(cand.map(b=>numB(b.lordo)));const scart=new Set();
-      for(const b of cand){const L=numB(b.lordo);const bm=baseMese(b.mese);
+      const aGiornata=tipoPaga==='giornaliera'||tipoPaga==='oraria';
+      for(const b of cand){const L=numB(b.lordo);const bm=baseMese(b.mese);let rif;
+        if(aGiornata){ // 24c.22 (libro SP §A.4): giornate × paga lette dalla busta, altrimenti i turni del mese; mai la mediana dei lordi
+          const gg=numB(b.giornate),pg=numB(b.pagaGiorno);
+          rif=tipoPaga==='giornaliera'&&gg!=null&&gg>0&&pg>0?rs(gg*pg):bm&&(bm.base==='turni'||bm.base==='orario')?bm.lordo:null;
+        }else{
         // riferimento come nella 24c.21: con la paga mensile senza turni la paga del contratto, anche quando la stima usa la media (D-195)
         const rifCalc=!bm?null:bm.base==='media'?(tipoPaga==='mensile'?bm.M.lordo:null):(bm.base==='contratto'&&tipoPaga!=='mensile'?null:bm.lordo);
-        const rif=rifCalc!=null?rifCalc:medL;
+        rif=rifCalc!=null?rifCalc:medL;}
         // a) mensilità dentro la busta (dicembre o mese della 14ª) e b) lordo lontano più del 20% dal calcolato (o dalla mediana)
         if(rif>0&&Math.abs(L-rif)>0.2*rif)scart.add(b);}
       const ok1=cand.filter(b=>!scart.has(b));const aliq1=aliqBuste(ok1.slice(0,3));
-      const resti=new Map(ok1.map(b=>[b,restoBusta(b,aliq1)]));const medR=mediana([...resti.values()]);
+      // R-BU-C2 punto 1: addizionali dell'ultima busta che le ha valide; il resto di ogni busta senza le rate di quelle addizionali
+      const ADD={};for(const t of ['reg','com']){for(const b of cand){const a=addOk(b,t);if(a){ADD[t]=a;break;}}}
+      const acc=ADD.com?numB((cand.find(b=>b.mese===ADD.com.mese)||{}).comAcc):null;if(acc>0&&acc<=ADD.com.dov*0.3)ADD.acc=acc;
+      const conAdd=!!(ADD.reg||ADD.com);
+      const rateDi=b=>{let r=0;for(const t of ['reg','com'])if(ADD[t]){const v=numB(b[t+'Rata']);if(v>0)r+=v;}if(ADD.acc){const v=numB(b.comAcc);if(v>0)r+=v;}return r;};
+      const resti=new Map(ok1.map(b=>[b,rs(restoBusta(b,aliq1)-(conAdd?rateDi(b):0))]));const medR=mediana([...resti.values()]);
       for(const b of ok1)if(Math.abs(resti.get(b)-medR)>100)scart.add(b); // c) resto lontano: rimborso del 730, conguaglio, recupero
       const usate=cand.filter(b=>!scart.has(b)).slice(0,3);
       let aliq=aliqBuste(usate);if(aliq==null&&!usate.length)aliq=aliqBuste(cand);
       let resto=usate.length?mediana(usate.map(b=>resti.get(b))):0;
-      if(+ym.slice(5,7)===12){const bd=cand.find(b=>b.mese===`${+ym.slice(0,4)-1}-12`&&!scart.has(b));if(bd)resto=resti.get(bd);} // dicembre: il resto di dicembre dell'anno prima
-      return {usate:usate.length,scartate:scart.size,aliq,resto:resto||0,mesi:usate.map(b=>b.mese)};});
-    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc};
+      if(!conAdd&&+ym.slice(5,7)===12){const bd=cand.find(b=>b.mese===`${+ym.slice(0,4)-1}-12`&&!scart.has(b));if(bd)resto=resti.get(bd);} // dicembre: il resto di dicembre dell'anno prima
+      // R-BU-C2 punto 2-3: rate attese nel mese. Gennaio-novembre min(rata, residuo); dicembre 0; ultimo mese di un contratto che
+      // finisce prima di dicembre: tutto il residuo (⚠ art. 50 c. 4 D.Lgs. 446/1997). Anno dopo quello della busta: la stessa rata.
+      // Acconto comunale (⚠ non nella busta d'esempio): la stessa rata da marzo a novembre.
+      let rate=0;const mY=+ym.slice(5,7);
+      if(conAdd&&mY<12){for(const t of ['reg','com']){const a=ADD[t];if(!a)continue;
+          if(+ym.slice(0,4)>+a.mese.slice(0,4)){rate+=a.rata;continue;}
+          let res=rs(a.dov-a.tratt);for(let x=addYm(a.mese,1);x<ym;x=addYm(x,1)){if(+x.slice(5,7)<12&&inContratto(lv,x))res=rs(res-Math.min(a.rata,res));}
+          rate+=ultimoMese(ym)?Math.max(0,res):Math.max(0,Math.min(a.rata,res));}
+        if(ADD.acc&&mY>=3)rate+=ADD.acc;}
+      return {usate:usate.length,scartate:scart.size,aliq,resto:rs((resto||0)+rate),restoBase:resto||0,rateAdd:rs(rate),addizionali:conAdd,mesi:usate.map(b=>b.mese)};});
+    // ===== 24c.22 · R-SP-11: conguaglio (libro SP §A.2, D-192, D-197, D-199 punto 9) =====
+    // mese C: dicembre, oppure il mese di «al» se è tra gennaio e novembre dell'anno (ultimo mese del contratto)
+    const meseC=y=>{const a=alDi(lv);if(a&&+a.slice(0,4)===y&&+a.slice(5,7)<12)return a.slice(0,7);return `${y}-12`;};
+    // numeri delle tasse dell'anno di una busta (gruppo A): P1 e P4 obbligatori; PF «presente ma illeggibile» = non stimabile
+    const tasseDi=b=>{const p1=numB(b.p1),p4=numB(b.p4);if(!(p1>0)||p4==null||p4<0||p4>p1*0.43)return null;
+      const nl=Array.isArray(b.nonLetti)?b.nonLetti:[];const pfv=numB(b.pfMese);if(pfv==null&&nl.includes('pfMese'))return null;
+      const p6=numB(b.p6),p7=numB(b.p7);return {p1,p4,pf:pfv>0?pfv:0,p6:p6>0?p6:0,p7:p7>0?p7:0};};
+    // K = conti del mese C con le regole, mensC = mensilità del mese C (già con i conti), A = valori dell'anno, S = buste scelte
+    const conguaglio=(C,K,mensC,A,S)=>{const y=+C.slice(0,4),P=PC();
+      const mesiPrima=[];for(let m=1;m<+C.slice(5,7);m++){const x=`${y}-${pad(m)}`;if(inContratto(lv,x))mesiPrima.push(x);}
+      // busta tra C−3 e C−1, la più recente con P1 e P4 (D-192 risposta 2, D-197)
+      let bu=null,T0=null;
+      for(const b of B.filter(b=>b.mese<C&&b.mese>=addYm(C,-3)&&+b.mese.slice(0,4)===y).sort((a,c)=>c.mese.localeCompare(a.mese))){const t=tasseDi(b);if(t){bu=b;T0=t;break;}}
+      if(!bu){if(mesiPrima.length)return {stato:'non',mese:C};T0={p1:0,p4:0,pf:0,p6:0,p7:0};} // SP-X5: nessun mese prima nell'anno
+      const mb=bu?bu.mese:addYm(C,-1),pf=T0.pf;
+      // mesi dopo la busta: busta (se c'è) o stima, con i conti delle regole (IRPEF meno i familiari, precisazione T6)
+      const mensY=mensAnno(y);let R=T0.p1,irpefDopo=0,cuneoDopo=0,tiDopo=0;
+      for(let x=addYm(mb,1);x<C;x=addYm(x,1)){if(!inContratto(lv,x))continue;const bx=bustaDi(x);let L,c;
+        if(bx){L=numB(bx.lordo);c=numB(bx.contribLav);}else{const bm=baseMese(x);if(!bm)continue;L=bm.lordo;}
+        const k=contiMese(L,y,A,{C:c!=null?c:undefined,resto:0});R+=k.imponibile;irpefDopo+=k.irpef-pf;cuneoDopo+=k.cuneo;tiDopo+=k.ti;
+        for(const z of mensY.filter(z=>z.ym===x)){const kz=contiMese(z.lordo,y,A,{mensilita:true});R+=kz.imponibile;irpefDopo+=kz.irpef;cuneoDopo+=kz.cuneo;}}
+      R+=K.imponibile;for(const z of mensC)R+=z.imponibile;R=rs(R);
+      const ga=giorniAnno(y),g=A.giorni||ga;
+      const detr=(detrArt13(R)+ulteriore(R))*g/ga+pf*12;
+      const lorda=irpefGrezza(R,y);const irpefGiusta=Math.max(0,lorda-detr);
+      const irpefC=irpefGiusta-T0.p4-irpefDopo;
+      const teorico=g?R*ga/g:R;const cuneoGiusto=rs(R*cuneoPerc(R,teorico));const cuneoC=cuneoGiusto-T0.p6-cuneoDopo;
+      const a13g=detrArt13(R)*g/ga;let tiGiusto=0;
+      if(R<=15000)tiGiusto=lorda>a13g-75?rs(1200*g/ga):0;else if(R<=28000)tiGiusto=rs(Math.min(1200,Math.max(0,a13g-lorda)));
+      const tiC=tiGiusto-T0.p7-tiDopo;
+      const irpefMens=mensC.reduce((a,z)=>a+z.irpef,0),cuneoMens=mensC.reduce((a,z)=>a+z.cuneo,0);
+      let v=rs((K.irpef-pf+irpefMens-irpefC)+(cuneoC-K.cuneo-cuneoMens)+(tiC-K.ti));
+      if(Math.abs(v)<=1)v=0; // tra −1 € e +1 € si mostra 0, senza frase
+      // frase «{k} mesi su {n}»: n = mesi di contratto nell'anno prima di C, k = quelli fino alla busta
+      const n=mesiPrima.length,k=mesiPrima.filter(x=>x<=mb).length;
+      return {stato:'ok',valore:v,mese:C,busta:bu?mb:null,k,n,R,P:T0};};
+    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,conguaglio};
   }
 
   // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
@@ -400,9 +467,17 @@
     const S=X.scelta(ym);const A=X.anno(y,S.aliq);
     const K=X.contiMese(bm.lordo,y,A,{resto:S.resto});
     const M=mens.map(x=>Object.assign({},x,X.contiMese(x.lordo,y,A,{mensilita:true}),{tipo:x.tipo,meta:x.meta}));
-    const netto=Math.max(0,K.netto);
-    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)),reddito:A.R,detrazioni:A.Dm,M:bm.M,
-      aff:{fonte:'regole',buste:S.usate,scartate:S.scartate,base:bm.base,senzaBuste:S.usate===0&&S.scartate===0,mensilita:M.length>0,regole:A.regole,mesiMedia:bm.mesi||0}});
+    const netto=Math.max(0,K.netto);let totale=rs(netto+M.reduce((a,x)=>a+x.netto,0));
+    // 24c.22 · R-SP-11: conguaglio nel mese C (dicembre o ultimo mese del contratto). opz.forzaConguaglio solo per le prove (SP-AA, SP-AD)
+    let cong=null;
+    if(ym===X.meseC(y)){cong=X.conguaglio(ym,K,M,A,S);
+      if(cong.stato==='ok'&&opz.forzaConguaglio!=null)cong.valore=rs(opz.forzaConguaglio);
+      if(cong.stato==='ok'){const prima=totale;totale=rs(prima+cong.valore);cong.prima=prima;cong.resto=0;
+        // conguaglio in meno più grande dello stipendio: 0,00, mai sotto zero; il resto solo nella frase (riquadro se strettamente più grande)
+        if(totale<0){cong.resto=rs(-totale);totale=0;}}
+      cong.fine=ym!==`${y}-12`;}
+    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,totale,conguaglio:cong,reddito:A.R,detrazioni:A.Dm,M:bm.M,
+      aff:{fonte:'regole',buste:S.usate,scartate:S.scartate,base:bm.base,senzaBuste:S.usate===0&&S.scartate===0,mensilita:M.length>0,regole:A.regole,mesiMedia:bm.mesi||0,addizionali:S.addizionali}});
   }
   const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,cuneoPerc,addYm,contesto};
 

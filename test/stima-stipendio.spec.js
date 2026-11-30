@@ -214,3 +214,187 @@ test.describe('24c.21 · stimaStipendio con le regole R-SP di 04 (libro SP)', ()
   });
 });
 const r2 = v => Math.round(v * 100) / 100;
+
+// ===================== 24c.22: conguaglio (R-SP-11), buste a giornata (§A.4), addizionali (R-BU-C2), 14ª dalla busta (§A.5) =====================
+// buste con il «resto» (R-SP-5) voluto: il netto si ricava con le stesse regole dell'app (l'anno dipende solo da lordo e contributi)
+const conResto = (lv, B, resti, turni = []) => {
+  const X = C.SP.contesto(lv, { turni, buste: B.map(b => Object.assign({}, b, { netto: b.netto || '1' })), oggi: OGGI });
+  return B.map(b => { const r = resti[b.mese]; if (r == null) return b; const y = +b.mese.slice(0, 4); const L = +String(b.lordo).replace(',', '.');
+    const c = b.contribLav != null ? +b.contribLav : undefined; const i = +b.imponibilePrev; const A = X.anno(y, c != null && i > 0 ? c / i : undefined);
+    const k = X.contiMese(L, y, A, { C: c }); return Object.assign({}, b, { netto: String(r2(L - k.contributi - k.irpef + k.cuneo + k.ti - r)) }); });
+};
+const mesi = (da, a) => { const out = []; for (let x = da; x <= a; x = C.SP.addYm(x, 1)) out.push(x); return out; };
+const tutti25 = ms => Object.fromEntries(ms.map(m => [m, 25]));
+
+test.describe('24c.22 · pezzi di mese e quattordicesima dalla busta (libro SP §A.3, §A.5)', () => {
+  test('SP-U4 (Credito, ogni frazione), SP-U5 (Metalmeccanici, più di 15 giorni), SP-X6 (Metalmeccanici con al 15/12)', () => {
+    const cr = lavoro({ dal: '2026-04-20', paga: { tipo: 'mensile', importo: '2400', divisore: 168 }, mens: { c: 'credito' } });
+    expect(stima(cr, '2026-12').mensilita[0]).toMatchObject({ tipo: '13', mesi: 9, lordo: 1800 });
+    const mm = lavoro({ dal: '2026-04-16', paga: { tipo: 'mensile', importo: '2000', divisore: 168 }, mens: { c: 'metalmeccanici' } });
+    const t = stima(mm, '2026-12').mensilita; expect(t).toHaveLength(1); expect(t[0]).toMatchObject({ tipo: '13', mesi: 8, lordo: 1333.33 });
+    const x6 = lavoro({ dal: '2026-01-01', al: '2026-12-15', mens: { c: 'metalmeccanici' } });
+    const d = stima(x6, '2026-12'); expect(d.mensilita[0]).toMatchObject({ tipo: '13', mesi: 11, lordo: 1466.67 });
+    expect(d.conguaglio).toMatchObject({ mese: '2026-12', fine: false }); // conguaglio a dicembre come sempre
+    // gomma, grafica, calzature separati dal credito: più di 15 giorni
+    expect(C.SP.CONTRATTI.find(c => c.id === 'gomma').pezzi).toBe('gt15'); expect(C.SP.contrattoDaNome('CCNL GOMMA PLASTICA')).toBe('gomma');
+    expect(C.SP.contrattoDaNome('CCNL CREDITO')).toBe('credito');
+  });
+  test('SP-U6: la busta di luglio 2025 con la voce della quattordicesima porta la 14ª 2026 a luglio; (a) solo lordo alto: giugno; (b) campo vuoto: niente; (c) al 30/06: giugno', () => {
+    const lv = lavoro({ dal: '2025-01-01', mens: { c: 'commercio' } });
+    const B = [busta('2025-06', '1600', '1392.18'), busta('2025-07', '3200', '2580.70', { m14: 1 })];
+    expect(stima(lv, '2026-06', [], B).mensilita).toHaveLength(0);
+    expect(stima(lv, '2026-07', [], B).mensilita[0]).toMatchObject({ tipo: '14', mesi: 12, lordo: 1600 });
+    const Ba = [busta('2025-06', '1600', '1392.18'), busta('2025-07', '3200', '2580.70')];
+    expect(stima(lv, '2026-06', [], Ba).mensilita[0]).toMatchObject({ tipo: '14', lordo: 1600 });
+    expect(stima(lv, '2026-07', [], Ba).mensilita).toHaveLength(0);
+    expect(stima(lavoro({ dal: '2025-01-01', mens: {} }), '2026-07', [], B).mensilita).toHaveLength(0);
+    const fine = lavoro({ dal: '2025-01-01', al: '2026-06-30', mens: { c: 'commercio' } });
+    expect(stima(fine, '2026-06', [], B).mensilita.find(x => x.tipo === '14')).toMatchObject({ mesi: 12, lordo: 1600 });
+  });
+});
+
+test.describe('24c.22 · conguaglio R-SP-11 (libro SP §A.2, B.3)', () => {
+  const lv = lavoro();
+  const conTasse = (mese, x, extra = {}) => Object.assign(busta(mese, '1600', '1'), x, extra);
+  test('SP-M, SP-Z4, SP-X3: anno regolare con la busta di novembre → conguaglio 0, dicembre 2.580,70', () => {
+    const B = conResto(lv, [...mesi('2026-08', '2026-10').map(m => busta(m, '1600')), conTasse('2026-11', { p1: '15982.56', p4: '1160.72', p6: '767.16' })], tutti25(mesi('2026-08', '2026-11')));
+    const d = stima(lv, '2026-12', [], B);
+    expect(d.conguaglio).toMatchObject({ stato: 'ok', valore: 0, mese: '2026-12', busta: '2026-11', k: 11, n: 11, fine: false });
+    expect(d.totale).toBe(2580.7);
+    for (const al of ['2026-12-31', '2027-06-30', '']) expect(stima(lavoro({ al }), '2026-12', [], B)).toMatchObject({ totale: 2580.7, conguaglio: { stato: 'ok', valore: 0, mese: '2026-12' } });
+  });
+  test('SP-N: straordinari a giugno → conguaglio −38,05, dicembre 2.539,19', () => {
+    // la somma del cuneo di giugno è più alta (1.907,01 × 4,8%): P6 = 767,16 + 21,80 = 788,96
+    const base = [busta('2026-06', '2100', '1700'), ...mesi('2026-08', '2026-10').map(m => busta(m, '1600')), conTasse('2026-11', { p1: '16436.61', p4: '1265.15', p6: '788.96' })];
+    const B = conResto(lv, base, tutti25(mesi('2026-08', '2026-11')));
+    const d = stima(lv, '2026-12', [], B);
+    expect(d.conguaglio.valore).toBe(-38.05); expect(d.totale).toBe(2539.19);
+  });
+  test('SP-O: familiari 50 € al mese (pfMese 50) → IRPEF di dicembre meno i familiari (T6), conguaglio 0; senza PF il conguaglio non torna', () => {
+    const base = [...mesi('2026-08', '2026-10').map(m => busta(m, '1600')), conTasse('2026-11', { p1: '15982.56', p4: '610.72', p6: '767.16', pfMese: '50' })];
+    const B = conResto(lv, base, Object.fromEntries(mesi('2026-08', '2026-11').map(m => [m, -25])));
+    const d = stima(lv, '2026-12', [], B); expect(d.conguaglio.valore).toBe(0);
+    const senza = B.map(b => b.mese === '2026-11' ? Object.assign({}, b, { pfMese: '' }) : b);
+    expect(stima(lv, '2026-12', [], senza).conguaglio.valore).toBeLessThan(-500); // SP-O bis: senza PF il conguaglio sbaglia di molto
+  });
+  test('SP-P (premio a ottobre, oltre 20.000): +3,54 · SP-Q (part-time 900): 0 · SP-R (assunto il 01/04): +4,11', () => {
+    const P = conResto(lv, [busta('2026-08', '1600'), busta('2026-09', '1600'), busta('2026-10', '3600', '2800'), conTasse('2026-11', { p1: '17798.76', p4: '1672.03', p6: '854.34' })], { '2026-08': 25, '2026-09': 25, '2026-11': 25 });
+    expect(stima(lv, '2026-12', [], P).conguaglio.valore).toBe(3.54);
+    const q = lavoro({ paga: { tipo: 'mensile', importo: '900', divisore: 168 } });
+    const Q = conResto(q, [...mesi('2026-08', '2026-10').map(m => busta(m, '900')), Object.assign(busta('2026-11', '900'), { p1: '8990.19', p4: '275.66', p6: '476.48', p7: '1100' })], Object.fromEntries(mesi('2026-08', '2026-11').map(m => [m, 10])));
+    expect(stima(q, '2026-12', [], Q).conguaglio.valore).toBe(0);
+    const r = lavoro({ dal: '2026-04-01' });
+    const RR = conResto(r, [...mesi('2026-08', '2026-10').map(m => busta(m, '1600')), conTasse('2026-11', { p1: '11623.68', p4: '1364.16', p6: '557.94', p7: '800' })], tutti25(mesi('2026-08', '2026-11')));
+    const dr = stima(r, '2026-12', [], RR); expect(dr.conguaglio).toMatchObject({ valore: 4.11, k: 8, n: 8 });
+  });
+  test('SP-S, SP-Y, SP-Z1, SP-Z2, SP-Z3: quando si stima e quando no', () => {
+    const vecchie = conResto(lv, mesi('2026-08', '2026-11').map(m => busta(m, '1600')), tutti25(mesi('2026-08', '2026-11')));
+    const S = stima(lv, '2026-12', [], vecchie); expect(S.conguaglio).toMatchObject({ stato: 'non', mese: '2026-12' }); expect(S.totale).toBe(2580.7);
+    const y = vecchie.map(b => b.mese === '2026-11' ? Object.assign({}, b, { p1: '15982.56', p4: '7000.00' }) : b); // P4 > P1 × 43%
+    expect(stima(lv, '2026-12', [], y).conguaglio.stato).toBe('non');
+    const z1 = conResto(lv, [...mesi('2026-07', '2026-08').map(m => busta(m, '1600')), conTasse('2026-09', { p1: '13076.64', p4: '949.68', p6: '627.66' })], tutti25(mesi('2026-07', '2026-09')));
+    const d1 = stima(lv, '2026-12', [], z1); expect(d1.conguaglio).toMatchObject({ stato: 'ok', valore: 0, busta: '2026-09', k: 9, n: 11 }); expect(d1.totale).toBe(2580.7);
+    const z2 = conResto(lv, [busta('2026-07', '1600'), conTasse('2026-08', { p1: '11623.68', p4: '844.16', p6: '557.92' })], tutti25(mesi('2026-07', '2026-08')));
+    expect(stima(lv, '2026-12', [], z2).conguaglio.stato).toBe('non');
+    const z3 = vecchie.map(b => b.mese === '2026-11' ? Object.assign({}, b, { p1: '15982.56', p4: '1160.72', p6: '767.16', pfMese: '', nonLetti: ['pfMese'] }) : b);
+    expect(stima(lv, '2026-12', [], z3).conguaglio.stato).toBe('non');
+  });
+  test('SP-AA, SP-AB: conguaglio in meno più grande dello stipendio di dicembre → 0,00 e resto (solo se strettamente più grande)', () => {
+    const B = conResto(lv, [...mesi('2026-08', '2026-10').map(m => busta(m, '1600')), conTasse('2026-11', { p1: '15982.56', p4: '1160.72', p6: '767.16' })], tutti25(mesi('2026-08', '2026-11')));
+    const aa = C.stimaStipendio(lv, '2026-12', { turni: [], buste: B, oggi: OGGI, forzaConguaglio: -2900 });
+    expect(aa.totale).toBe(0); expect(aa.conguaglio).toMatchObject({ prima: 2580.7, resto: 319.3 });
+    const ab = C.stimaStipendio(lv, '2026-12', { turni: [], buste: B, oggi: OGGI, forzaConguaglio: -2580.7 });
+    expect(ab.totale).toBe(0); expect(ab.conguaglio.resto).toBe(0);
+    expect(stima(lv, '2027-01', [], B).totale).toBe(1392.18); // gennaio senza trattenute in più
+  });
+});
+
+test.describe('24c.22 · conguaglio nell\'ultimo mese del contratto (D-197, SP-X…SP-AD)', () => {
+  test('SP-X: al 30/09, busta di agosto → settembre 1.425,99 + 13ª 891,39 − 2,45 = 2.314,93; dopo niente', () => {
+    const lv = lavoro({ dal: '2026-01-01', al: '2026-09-30' });
+    const B = conResto(lv, [...mesi('2026-05', '2026-07').map(m => busta(m, '1600')), Object.assign(busta('2026-08', '1600'), { p1: '11623.68', p4: '1373.68', p6: '557.92', p7: '800' })], tutti25(mesi('2026-05', '2026-08')));
+    const s = stima(lv, '2026-09', [], B);
+    expect(s).toMatchObject({ contributi: 147.04, irpef: 171.71, cuneo: 69.74, ti: 100, resto: 25, netto: 1425.99 });
+    expect(s.mensilita[0]).toMatchObject({ tipo: '13', mesi: 9, lordo: 1200, netto: 891.39 });
+    expect(s.conguaglio).toMatchObject({ stato: 'ok', valore: -2.45, mese: '2026-09', busta: '2026-08', fine: true, k: 8, n: 8 });
+    expect(s.totale).toBe(2314.93);
+    expect(stima(lv, '2026-10', [], B)).toBeNull();
+    // SP-AD: conguaglio forzato −2.900 → settembre 0,00, resto 582,62; ottobre e dopo nessuna stima
+    const ad = C.stimaStipendio(lv, '2026-09', { turni: [], buste: B, oggi: OGGI, forzaConguaglio: -2900 });
+    expect(ad.totale).toBe(0); expect(ad.conguaglio.resto).toBe(582.62);
+  });
+  test('SP-X2 (al 31/10, busta di settembre): conguaglio 0, ottobre 2.406,50 · SP-X4 (busta con le tasse di giugno): non stimabile, la 13ª resta', () => {
+    const lv = lavoro({ dal: '2026-01-01', al: '2026-10-31' });
+    const B = conResto(lv, [...mesi('2026-06', '2026-08').map(m => busta(m, '1600')), Object.assign(busta('2026-09', '1600'), { p1: '13076.64', p4: '734.76', p6: '627.66' })], tutti25(mesi('2026-06', '2026-09')));
+    const o = stima(lv, '2026-10', [], B);
+    expect(o.netto).toBe(1416.06); expect(o.mensilita[0]).toMatchObject({ lordo: 1333.33, netto: 990.44 });
+    expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: 0, fine: true }); expect(o.totale).toBe(2406.5);
+    const B4 = conResto(lv, [Object.assign(busta('2026-06', '1600'), { p1: '8717.76', p4: '440.86', p6: '418.44' }), ...mesi('2026-07', '2026-09').map(m => busta(m, '1600'))], tutti25(mesi('2026-06', '2026-09')));
+    const o4 = stima(lv, '2026-10', [], B4); expect(o4.conguaglio).toMatchObject({ stato: 'non', mese: '2026-10', fine: true }); expect(o4.totale).toBe(2406.5);
+  });
+  test('SP-X5: contratto solo di ottobre, nessuna busta → conguaglio stimato con zeri sicuri, 0', () => {
+    const lv = lavoro({ dal: '2026-10-05', al: '2026-10-31' });
+    // ⚠ per 04: IRPEF e cuneo tornano a zero; resta il trattamento integrativo (R-SP: 100 € nel mese, giusto 1.200 × 27/365 = 88,77)
+    const o = stima(lv, '2026-10'); expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: -11.23, busta: null, n: 0 });
+  });
+  test('SP-AC: a giornata (101,37), dal 01/03 al 31/10, 21 giornate a ottobre, busta di settembre → ottobre 1.808,79, conguaglio −195,09, in tutto 1.613,70', () => {
+    const lv = lavoro({ dal: '2026-03-01', al: '2026-10-31', paga: { tipo: 'giornaliera', importo: '101.37', divisore: 168 }, mens: {} });
+    const T = feriali('2026-10', 21).map(d => turno(d, 'M'));
+    const gb = (m, gg, x = {}) => { const L = r2(gg * 101.37); return Object.assign(busta(m, String(L)), { contribLav: String(r2(L * 0.0946)), imponibilePrev: String(L), giornate: String(gg), pagaGiorno: '101.37' }, x); };
+    const B = conResto(lv, [gb('2026-07', 18), gb('2026-08', 19), gb('2026-09', 19, { p1: '12486.53', p4: '1502.17', p6: '578.43', p7: '700' })], { '2026-07': 31.84, '2026-08': 31.84, '2026-09': 31.84 }, T);
+    const o = stima(lv, '2026-10', T, B);
+    expect(o).toMatchObject({ lordo: 2128.77, contributi: 201.38, imponibile: 1927.39, detrazioni: 164.03, irpef: 279.27, cuneo: 92.51, ti: 100, netto: 1808.79 });
+    expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: -195.09 }); expect(o.totale).toBe(1613.7);
+  });
+});
+
+test.describe('24c.22 · buste da usare con la paga a giornata (libro SP §A.4)', () => {
+  const lv = lavoro({ dal: '2026-01-01', paga: { tipo: 'giornaliera', importo: '101.37', divisore: 168 }, mens: {} });
+  const gb = (m, gg, L, x = {}) => Object.assign(busta(m, String(L)), { contribLav: String(r2(L * 0.0946)), imponibilePrev: String(L) }, x);
+  const R4 = { '2026-07': 36.41, '2026-08': 37.02, '2026-09': 35.88, '2026-10': 36.77 };
+  const T = feriali('2026-10', 19).map(d => turno(d, 'M'));
+  const quattro = (x = {}) => [gb('2026-07', 9, 912.33, x['2026-07']), gb('2026-08', 21, 2128.77, x['2026-08']), gb('2026-09', 14, 1419.18, x['2026-09']), gb('2026-10', 19, 1926.03, x['2026-10'])];
+  test('SP-AE: buste vecchie, turni solo a ottobre → nessuna busta scartata, 3 buste, resto 36,77', () => {
+    const B = conResto(lv, quattro(), R4, T);
+    const n = stima(lv, '2026-11', T, B);
+    expect(n.aff).toMatchObject({ buste: 3, scartate: 0 }); expect(n.resto).toBeCloseTo(36.77, 1);
+  });
+  test('SP-AH: giornate lette 19 e lordo con gli arretrati → scartata; con il lordo giusto → usata. SP-AG: rimborso del 730 → scartata dal resto', () => {
+    const conGg = { '2026-10': { giornate: '19', pagaGiorno: '101.37' } };
+    const arr = quattro(conGg).map(b => b.mese === '2026-10' ? Object.assign({}, b, { lordo: '2398.51', contribLav: String(r2(2398.51 * 0.0946)), imponibilePrev: '2398.51' }) : b);
+    const B = conResto(lv, arr, R4);
+    expect(stima(lv, '2026-11', [], B).aff).toMatchObject({ buste: 3, scartate: 1 });
+    expect(stima(lv, '2026-11', [], conResto(lv, quattro(conGg), R4)).aff).toMatchObject({ buste: 3, scartate: 0 });
+    const G = conResto(lv, quattro(), Object.assign({}, R4, { '2026-09': -275.88 }));
+    expect(stima(lv, '2026-11', [], G).aff).toMatchObject({ buste: 3, scartate: 1 });
+  });
+  test('SP-AF: dicembre 2025 con la tredicesima: con le giornate lette scartata; senza giornate né turni resta e dà il resto di dicembre', () => {
+    const dic = (x = {}) => gb('2025-12', 15, 2570.55, x);
+    const conG = conResto(lv, [dic({ giornate: '15', pagaGiorno: '101.37' }), ...quattro()], Object.assign({ '2025-12': 61.9 }, R4));
+    expect(stima(lv, '2026-12', [], conG).aff.scartate).toBe(1);
+    const senza = conResto(lv, [dic(), ...quattro()], Object.assign({ '2025-12': 61.9 }, R4));
+    const d = stima(lv, '2026-12', [], senza); expect(d.aff.scartate).toBe(0); expect(d.resto).toBeCloseTo(61.9, 1);
+  });
+});
+
+test.describe('24c.22 · addizionali nella stima (R-BU-C2, consegna 04 «altri dati» §3)', () => {
+  const lv = lavoro();
+  const add = { regDov: '328.13', regRata: '29.83', comDov: '73.81', comRata: '6.71' };
+  test('BU-C1: busta di ottobre → novembre resto 47,36, dicembre 10,82 · BU-C3: trattenuta regionale sbagliata → solo la comunale', () => {
+    const B = conResto(lv, [Object.assign(busta('2026-10', '1600'), add, { regTratt: '298.30', comTratt: '67.10' })], { '2026-10': 47.36 });
+    expect(stima(lv, '2026-11', [], B)).toMatchObject({ resto: 47.36 });
+    expect(stima(lv, '2026-12', [], B)).toMatchObject({ resto: 10.82 });
+    const B3 = B.map(b => Object.assign({}, b, { regTratt: '2983.00' }));
+    expect(stima(lv, '2026-11', [], B3).resto).toBe(47.36); expect(stima(lv, '2026-12', [], B3).resto).toBe(40.65);
+    expect(stima(lv, '2027-03', [], B).resto).toBe(47.36); // anno dopo: la stessa rata dell'ultima busta
+  });
+  test('BU-C2: contratto fino al 30/09, busta di agosto → settembre con tutto il residuo, resto 120,44', () => {
+    const f = lavoro({ dal: '2026-01-01', al: '2026-09-30' });
+    const B = conResto(f, [Object.assign(busta('2026-08', '1600'), add, { regTratt: '238.64', comTratt: '53.68' })], { '2026-08': 47.36 });
+    expect(stima(f, '2026-09', [], B).resto).toBe(120.44);
+  });
+  test('buste senza i numeri delle addizionali: resto come prima', () => {
+    const B = conResto(lv, [busta('2026-10', '1600')], { '2026-10': 47.36 });
+    expect(stima(lv, '2026-12', [], B).resto).toBe(47.36);
+  });
+});

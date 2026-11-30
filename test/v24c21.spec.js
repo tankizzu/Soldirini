@@ -29,7 +29,7 @@ test.describe('24c.21 · «Tredicesima e quattordicesima» nel lavoro', () => {
     const { page, errori } = await telefono(browser); await LAVORO(page); await apriLavoro(page);
     await expect(page.locator('label:has(#lvMens)')).toContainText('Tredicesima e quattordicesima');
     expect(await opzioni(page)).toEqual(['Scegli il contratto', 'Commercio e terziario', 'Turismo e ristorazione', 'Pulizie e multiservizi', 'Trasporto merci e logistica',
-      'Vigilanza privata', 'Farmacie private', 'Studi professionali', 'Cooperative sociali', 'Metalmeccanici', 'Credito, gomma, grafica, calzature', 'Lavoro domestico', 'Pubblico impiego', 'Altro contratto']);
+      'Vigilanza privata', 'Farmacie private', 'Studi professionali', 'Cooperative sociali', 'Metalmeccanici', 'Credito (banche)', 'Gomma, grafica, calzature', 'Lavoro domestico', 'Pubblico impiego', 'Altro contratto']);
     await expect(page.locator('#lvMens')).toHaveValue('');
     await expect(page.locator('#lvMensNota')).toHaveText('La stima di dicembre non comprende la tredicesima. Scegli il contratto, oppure carica il contratto in «Compila dai documenti».');
     expect((await page.locator('#lvMens').boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -132,7 +132,7 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     await expect(card).toContainText('Stipendio previsto2.580,70 €');
     const righe = await card.locator('p.muted.sm').allTextContents();
     for (const r of ['Comprende la tredicesima (1.188,52 €).', 'Stima basata su 3 buste: contributi e tasse come nelle ultime buste.',
-      'Il conguaglio di fine anno non è nella stima: per calcolarlo servono le buste di quest’anno con le tasse trattenute.', 'È una stima: lo stipendio vero è quello della busta.'])
+      'Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di settembre, ottobre o novembre con le tasse trattenute. Carica la più recente.', 'È una stima: lo stipendio vero è quello della busta.'])
       expect(righe).toContain(r);
     expect(righe.filter(r => r.startsWith('Trattenute '))).toEqual([]); // la percentuale dell'ultima busta non c'è più
     expect(await diversiDa(page, prima)).toEqual([]);
@@ -227,7 +227,7 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     expect(t.split('<body>')[1]).not.toMatch(/\{[^}]+\}/); // nessun segnaposto rimasto
     expect(t).toContain('<a href="./">← Torna a Soldirini</a>');
     // informativa: sezioni nuove nel posto giusto, versione
-    expect(p).toContain('(versione 24c.21)');
+    expect(p).toMatch(/\(versione 24c\.(2[1-9])\)/); // 24c.22: la versione cambia con i rilasci che toccano l'informativa
     const i = s => p.indexOf(`<h2>${s}</h2>`);
     expect(i('Dove restano i dati')).toBeLessThan(i('Cookie e memoria del dispositivo'));
     expect(i('Cookie e memoria del dispositivo')).toBeLessThan(i('Accesso a Google'));
@@ -249,8 +249,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-24c.21b';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.21b');
+    expect(sw).toContain("const VERSIONE = 'soldirini-24c.22';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.22');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });
