@@ -388,6 +388,7 @@ body.nascondi :is(.hero b,.hero .rim b,.kv b,details.fold>summary .sum,#daySum b
 .dcnote{display:flex;align-items:center;gap:12px;margin:10px 0}.dcnote span{flex:1;min-width:0}.dcnote .btn{flex:none;width:auto;margin:0}
 .xescelte{border:0;padding:0;margin:4px 0 8px}.xescelte legend{color:var(--mut);margin-bottom:2px}.xescelte .check{padding:6px 0;min-height:44px;align-items:flex-start}.xescelte .check span{display:flex;flex-direction:column;gap:2px}.xescelte .check small{font-size:13px}
 .xesub{display:flex;flex-direction:column;gap:2px;margin:0 0 6px}.xesub b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#xeTipi .chip,#evExTipi .chip{min-height:44px}#xeConta{display:block;margin-top:4px}
+/* 24c.24 (02 §19): scontrino fotografato */.scofoto{display:flex;width:100%;justify-content:center}.scobox{margin:0 0 10px}.scobox .sm{margin:6px 0 0}#scoModal label{display:block;margin-top:12px}#scoModal label.scofoto{margin-top:10px}#scoModal input,#scoModal select{width:100%;min-height:44px}#scoModal input.nonsicuro{border-color:var(--warn)}#scoModal .sm.warn,#scoModal .sm.err{margin:4px 0 0}
 .vcavv{background:color-mix(in srgb,var(--warn) 14%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,var(--card));border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
 /* 24.2 (D-085): riquadro del Riepilogo riducibile */
 .hero button.rim{display:flex;flex-direction:column;align-items:flex-start;position:relative;width:100%;min-height:44px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.14);color:inherit;font:inherit;text-align:left;padding:0 44px 10px 0;margin:0;cursor:pointer;border-radius:0}
@@ -622,6 +623,8 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
     <div class="cards" id="rieFix"></div>
     <p class="muted sm spvuoto" id="rieFixVuoto" hidden>Nessuna uscita fissa in questo periodo. Le aggiungi da Nuova attività o da Impostazioni → Uscite fisse.</p>
     <div class="spparte" id="spGiorn"></div>
+    <!-- 24c.24 (D-181, 02 §19 C1): «📷 Fotografa lo scontrino» in cima alle spese giornaliere; scontrino.js -->
+    <div class="scobox"><label class="btn ghost filebtn scofoto">📷 Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">Soldirini usa la foto solo per leggere i numeri, sul telefono, e non la salva.</p></div>
     <div class="cards" id="rieSpese"></div>
     <p class="muted sm spvuoto" id="rieSpeseVuoto" hidden>Nessuna spesa giornaliera in questo periodo.</p>
     <div class="card bcimp"><h3><span aria-hidden="true">🏦</span> Movimenti della banca</h3><p class="muted sm">Scegli la lista movimenti della tua banca in CSV o Excel (per ora solo ING). Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».</p><button type="button" class="btn ghost" data-bcimp>🏦 Importa movimenti della banca</button><p class="muted sm">La lista si scarica dall'app o dal sito della banca, tra i movimenti del conto.</p><p class="sm bcerr" id="bcErr" role="alert" hidden></p></div>
@@ -1096,6 +1099,27 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
     <label class="s2">Nota<input id="spmNota" maxlength="60" placeholder="es. regalo, pranzo" autocomplete="off"></label></div>
   <p class="sm err" id="spmErr" role="alert" hidden></p>
   <div class="foot"><button type="button" class="btn danger" id="spmDel">Elimina</button><button type="button" class="btn ghost" id="spmAnnulla">Annulla</button><button type="button" class="btn" id="spmOk">Salva</button></div>
+</div></div>
+<!-- 24c.24 (D-181, D-190 punti 5-6): scontrino fotografato. C2 «Leggo lo scontrino…», C3 «Controlla la spesa», C4 lettura non riuscita (02 §19); scontrino.js -->
+<div class="modal" id="scoModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="scoTit">
+  <div class="sheethead"><h2 id="scoTit">Leggo lo scontrino…</h2><button class="x" id="scoClose" aria-label="Chiudi">×</button></div>
+  <div id="scoLeggo"><p class="sm" id="scoRiga" role="status"><span class="spin" aria-hidden="true"></span>Ci vogliono pochi secondi.</p>
+    <p class="sm" id="scoRete" role="alert" hidden>La prima volta per leggere gli scontrini serve Internet. Collegati e riprova, oppure scrivi i dati a mano.</p>
+    <p class="muted sm">La foto non viene salvata.</p>
+    <div class="foot"><button type="button" class="btn ghost" id="scoStop">Annulla</button></div></div>
+  <div id="scoForm" hidden>
+    <p class="muted sm" id="scoFrase" style="margin-top:0">Soldirini ha letto questi dati dallo scontrino. Controllali prima di salvare.</p>
+    <div class="vcavv" id="scoAvv" hidden><b>Lo scontrino non si è letto bene.</b><br>Scrivi i dati qui sotto, oppure riprova con un'altra foto: scontrino dritto, ben illuminato e tutto dentro l'immagine.</div>
+    <label class="btn ghost filebtn scofoto" id="scoRiprova" hidden>📷 Riprova con un'altra foto<input type="file" accept="image/*" capture="environment" hidden data-scofile></label>
+    <label>Totale €<input id="scoTot" inputmode="decimal" placeholder="es. 12,50" autocomplete="off"></label>
+    <p class="sm warn scow" id="scoTotW" hidden></p><p class="sm err" id="scoTotE" role="alert" hidden></p>
+    <label>Data<input id="scoData" type="date"></label>
+    <p class="sm warn scow" id="scoDataW" hidden></p><p class="sm err" id="scoDataE" role="alert" hidden></p>
+    <label>Nome della spesa<input id="scoNome" maxlength="60" placeholder="es. Caffè" autocomplete="off"></label>
+    <label>Categoria<select id="scoCat"></select></label>
+    <p class="muted sm" id="scoCatNota" hidden>Categoria proposta dal nome. Puoi cambiarla.</p>
+    <div class="foot"><button type="button" class="btn ghost" id="scoAnnulla">Annulla</button><button type="button" class="btn" id="scoOk" disabled>Segna la spesa</button></div>
+  </div>
 </div></div>
 <!-- 24c.20 (D-180): «Nuova scelta» / «Modifica scelta» per le spese giornaliere e le uscite fisse (02, tornata 62 §2.2, mockup B2-B4); scelte.js -->
 <div class="modal" id="scModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="scTit">

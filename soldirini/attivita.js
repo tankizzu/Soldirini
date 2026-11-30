@@ -203,7 +203,7 @@ function letturaLav(){const st=S.lav;if(!st)return;document.querySelectorAll('#e
 // ================= sezione Spese del giorno =================
 function renderSp(){
   const tot=S.sp.reduce((a,x)=>a+x.importo,0);
-  $('evSpP').innerHTML=`<p class="muted sm" style="margin-top:0">Le tue spese personali (non rimborsate): servono per vedere quanto spendi e quanto risparmi.</p>`+
+  $('evSpP').innerHTML=(window.Scontrino?Scontrino.bottone():'')+`<p class="muted sm" style="margin-top:0">Le tue spese personali (non rimborsate): servono per vedere quanto spendi e quanto risparmi.</p>`+
     S.sp.map((x,i)=>{const c=catDi(x.cat,x);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span><b>${eur(x.importo)}</b><button type="button" class="x" data-sprm="${i}" aria-label="Togli">×</button></div>`;}).join('')+
     `<div class="spcats" id="spPCats">${chipsSpese(S.cat,'spc')}</div>
     <div class="g2"><label>Importo €<input id="spPImp" inputmode="decimal" placeholder="0,00"></label><label>Nota<input id="spPNota" placeholder="es. regalo, pranzo"></label></div>

@@ -1,0 +1,56 @@
+{
+ "scontrino-supermercato.jpg": {
+  "totale": 7.95,
+  "data": "2026-11-27",
+  "negozio": "SUPERMERCATO ESEMPIO",
+  "cond": "pulita"
+ },
+ "scontrino-bar.jpg": {
+  "totale": 2.72,
+  "data": "2026-11-21",
+  "negozio": "BAR DELLA PIAZZA",
+  "cond": "pulita"
+ },
+ "scontrino-farmacia.jpg": {
+  "totale": 19.27,
+  "data": "2026-11-18",
+  "negozio": "FARMACIA ESEMPIO",
+  "cond": "pulita"
+ },
+ "scontrino-distributore.jpg": {
+  "totale": 37.83,
+  "data": "2026-11-14",
+  "negozio": "STAZIONE DI SERVIZIO ESEMPIO",
+  "cond": "storta"
+ },
+ "scontrino-negozio-sbiadito.jpg": {
+  "totale": 9.99,
+  "data": "2026-11-09",
+  "negozio": "NEGOZIO ESEMPIO",
+  "cond": "sbiadita"
+ },
+ "scontrino-ristorante-luce.jpg": {
+  "totale": 31.22,
+  "data": "2026-11-02",
+  "negozio": "TRATTORIA ESEMPIO",
+  "cond": "luce"
+ },
+ "scontrino-oltre-5000.jpg": {
+  "totale": 5348.72,
+  "data": "2026-11-25",
+  "negozio": "ELETTRODOMESTICI ESEMPIO",
+  "cond": "pulita"
+ },
+ "scontrino-senza-data.jpg": {
+  "totale": 6.12,
+  "data": null,
+  "negozio": "EDICOLA ESEMPIO",
+  "cond": "pulita"
+ },
+ "scontrino-vuoto.jpg": {
+  "totale": null,
+  "data": null,
+  "negozio": null,
+  "cond": "vuota"
+ }
+}

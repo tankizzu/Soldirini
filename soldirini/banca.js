@@ -398,5 +398,5 @@ function bind(){
     if(t.dataset.bccontrolla!=null){chiudi();document.querySelector('.dcnote [data-dcvai]')?.click();return;}
     if(t.dataset.bcpassi!=null){const b=t.closest('.bcresta').nextElementSibling;b.hidden=!b.hidden;t.setAttribute('aria-expanded',String(!b.hidden));}});}
 bind();
-window.Banca={analizza,analizzaXlsx,leggiCsv,proponi,apriFile,pulisci};
+window.Banca={analizza,analizzaXlsx,leggiCsv,proponi,apriFile,pulisci,catDaNome}; // 24c.24: catDaNome anche per lo scontrino (scontrino.js)
 })();
