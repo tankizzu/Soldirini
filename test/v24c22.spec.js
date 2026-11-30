@@ -124,14 +124,11 @@ test.describe('24c.22 · finestra della busta: «Altri dati» (02 §23, mockup A
     await expect(page.locator('#bpModal')).toBeHidden(); await page.waitForFunction(() => D().buste['lg|2026-09'].regRata === '');
     expect(await page.evaluate(() => D().buste['lg|2026-09'])).toMatchObject({ regRata: '', nonLetti: ['regRata'] });
   });
-  test('informativa: testo di 03 (D-196) e versione 24c.22', async ({ browser }) => {
+  test('informativa: testo di 03 (D-196); le righe e la versione dal 24c.23 sono in v24c23.spec.js', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('versione 24c.22');
     expect(t).toContain('Di ogni busta l\'app salva solo alcuni numeri, che servono a controllarla e a stimare lo stipendio dei mesi che verranno e il conguaglio delle tasse:');
     expect(t).toContain('Non salva il codice fiscale, l\'indirizzo, l\'IBAN né il nome del sindacato.');
-    expect(t).toContain('<li>le giornate lavorate e gli straordinari, le notti e i festivi del mese (quanti e quanto pagati), per confrontarli con i tuoi turni;</li>');
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.22');
   });
 });
 

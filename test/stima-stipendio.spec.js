@@ -332,10 +332,36 @@ test.describe('24c.22 · conguaglio nell\'ultimo mese del contratto (D-197, SP-X
     const B4 = conResto(lv, [Object.assign(busta('2026-06', '1600'), { p1: '8717.76', p4: '440.86', p6: '418.44' }), ...mesi('2026-07', '2026-09').map(m => busta(m, '1600'))], tutti25(mesi('2026-06', '2026-09')));
     const o4 = stima(lv, '2026-10', [], B4); expect(o4.conguaglio).toMatchObject({ stato: 'non', mese: '2026-10', fine: true }); expect(o4.totale).toBe(2406.5);
   });
-  test('SP-X5: contratto solo di ottobre, nessuna busta → conguaglio stimato con zeri sicuri, 0', () => {
+  test('SP-X5 (corretto t70): contratto solo di ottobre, nessuna busta → TI di ottobre 88,77, conguaglio 0, netto uguale alla 24c.22', () => {
     const lv = lavoro({ dal: '2026-10-05', al: '2026-10-31' });
-    // ⚠ per 04: IRPEF e cuneo tornano a zero; resta il trattamento integrativo (R-SP: 100 € nel mese, giusto 1.200 × 27/365 = 88,77)
-    const o = stima(lv, '2026-10'); expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: -11.23, busta: null, n: 0 });
+    // 04 t70 §1: contratto senza mesi prima di C nell'anno → TI del mese C = 1.200 × 27/365, non 100 €
+    const o = stima(lv, '2026-10'); expect(o).toMatchObject({ ti: 88.77, netto: 1421.91 }); // 24c.22: TI 100, netto 1.433,14, conguaglio −11,23
+    expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: 0, busta: null, n: 0 }); expect(o.totale).toBe(1520.95); // in tutto come nella 24c.22
+  });
+  test('SP-X5b: dal 01/10 al 31/10 (g 31) → TI di ottobre 101,92 (nessun tetto a 100 nel mese), conguaglio 0', () => {
+    const o = stima(lavoro({ dal: '2026-10-01', al: '2026-10-31' }), '2026-10');
+    expect(o.ti).toBe(101.92); expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: 0 }); expect(o.totale).toBe(1555.52);
+  });
+  test('SP-X5c: dal 01/08 al 30/09, busta di agosto → la regola nuova non si applica: TI di settembre 100, conguaglio con la formula di prima', () => {
+    const lv = lavoro({ dal: '2026-08-01', al: '2026-09-30' });
+    const B = [busta('2026-08', '1600', '1417.83', { contribLav: '147.04', p1: '1452.96', p4: '21.37', p6: '103.16', p7: '100' })];
+    const o = stima(lv, '2026-09', [], B);
+    expect(o.ti).toBe(100); expect(o.conguaglio).toMatchObject({ stato: 'ok', valore: -182.3, busta: '2026-08', k: 1, n: 1 }); // uguale alla 24c.22
+    expect(o.totale).toBe(1433.61);
+  });
+  test('SP-TI1…SP-TI4 (04 t70 §3): trattamento integrativo giusto tra 15.000 e 28.000, con i familiari e il tetto 1.200 × g/365', () => {
+    const ti = C.SP.tiGiusto;
+    expect(ti(18000, 365, 365, 4140, 0)).toBe(0); // SP-TI1: 2.825,35 < 4.140
+    expect(ti(18000, 365, 365, 4140, 1500)).toBe(185.35); // SP-TI2
+    expect(ti(15600, 245, 365, 3588, 1700)).toBe(155.92); // SP-TI3: 2.043,92 + 1.700 − 3.588, tetto 805,48
+    expect(ti(15600, 245, 365, 3588, 3000)).toBe(805.48); // tetto rapportato ai giorni
+    // SP-TI4: l'ulteriore detrazione non entra nella somma. A 18.000 vale 0, quindi la prova si fa anche a 21.000 (inventato):
+    // 2.550,70 + 2.500 − 4.830 = 220,70; con l'ulteriore (1.000) sarebbe 1.200
+    expect(C.SP.ulteriore(21000)).toBe(1000);
+    expect(ti(21000, 365, 365, 4830, 2500)).toBe(220.7);
+    // e nemmeno i +65 € dell'art. 13 c. 1.1 (26.000, inventato): 2.093,02 + 3.950 − 5.980 = 63,02; con i 65 sarebbe 128,02
+    expect(C.SP.detrArt13(26000)).toBe(2158.02); expect(ti(26000, 365, 365, 5980, 3950)).toBe(63.02);
+    expect(ti(28500, 365, 365, 6555, 9000)).toBe(0); // oltre 28.000 niente
   });
   test('SP-AC: a giornata (101,37), dal 01/03 al 31/10, 21 giornate a ottobre, busta di settembre → ottobre 1.808,79, conguaglio −195,09, in tutto 1.613,70', () => {
     const lv = lavoro({ dal: '2026-03-01', al: '2026-10-31', paga: { tipo: 'giornaliera', importo: '101.37', divisore: 168 }, mens: {} });

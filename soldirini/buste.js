@@ -152,7 +152,9 @@
     const dl=uno(etM(/^DETRAZ\.? \/ DEDUZ\.? LAV\.? DIPEND\.?$/));if(dl.v!=null){if(dl.v>=0&&dl.v<=166.04)out.detrLav=dl.v;else dubbio('detrLav');}else if(dl.ill)dubbio('detrLav');
     // ---- gruppo A: tasse dell'anno fino a questo mese (progressivi) ----
     const a1=uno(etA(/^IMPONIBILE AI FINI IRE$/)),a4=uno(etA(/^IMPOSTA PAGATA$/)),lordaA=uno(etA(/^IMPOSTA LORDA$/)).v,detrA=uno(etA(/^DETRAZIONI APPLICATE$/)).v,cong=uno(etA(/^CONGUAGLIO$/)).v;
-    let p1=a1.v;if(p1!=null&&((imp!=null&&!(p1>imp))||(L!=null&&mm&&p1>L*mm*2)||!(p1>0)))p1=null;
+    // P1 al massimo il doppio di (lordo × mese); con un lavoro a paga mensile vale il più alto tra lordo del mese e paga (04 t70 §2.2)
+    const Lp=L!=null&&base.pagaMese>0?Math.max(L,base.pagaMese):L;
+    let p1=a1.v;if(p1!=null&&((imp!=null&&!(p1>imp))||(Lp!=null&&mm&&p1>Lp*mm*2)||!(p1>0)))p1=null;
     if(p1!=null)out.p1=p1;else if(a1.v!=null||a1.ill)dubbio('p1');
     let p4=a4.v;if(p4!=null){let ok=p4>=0;if(ok&&lordaA!=null&&p4>lordaA+0.005)ok=false;if(ok&&p1!=null&&p4>p1*0.43)ok=false;if(ok&&p1==null&&a1.v!=null)ok=false;
       if(ok&&cong==null&&lordaA!=null&&detrA!=null&&!(quasi(p4,lordaA-detrA,1)||(p4===0&&detrA>=lordaA)))ok=false;if(ok)out.p4=p4;else dubbio('p4');}else if(a4.ill)dubbio('p4');
@@ -204,7 +206,7 @@
     return {dati:out,nonLetti,m14:!!m14};
   }
   const MM = ['GENNAIO','FEBBRAIO','MARZO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE'];
-  function analizzaBusta(pezzi) {
+  function analizzaBusta(pezzi, opz = {}) {
     const S = struttura(pezzi);const { N, numero, P, H, righe, testo, primo, primoCon, conCentesimi } = S;
     // 24.2: gli importi (netto, totali, imponibile, contributi) valgono solo se stampati con i centesimi: un pezzo letto a metà
     // ("1004") o con la virgola persa ("1.23500" → 1,235) resta vuoto invece di dare un valore sbagliato
@@ -315,7 +317,7 @@
       || (imponibilePrev == null && lordo != null && lordo > 0 && contrib < lordo * 0.03))) { contrib = null; dubbi.push('contribLav'); }
     const nettoF = netto != null ? netto : (lordo != null && trattenute != null ? Math.round((lordo - trattenute) * 100) / 100 : null);
     // 24c.22 (D-196): altri dati; i contributi ex-ENPALS dalle voci, se tornano, valgono più del totale letto (con ⚠ se non tornano)
-    const A = altriDati(S, { mese, lordo });const D = A.dati;let impPrev = imponibilePrev, gInps = giorniInps;
+    const A = altriDati(S, { mese, lordo, pagaMese: opz && opz.pagaMese > 0 ? opz.pagaMese : null });const D = A.dati;let impPrev = imponibilePrev, gInps = giorniInps;
     if (D._contrib) { if (D._contrib.dubbio) { contrib = null; if (!dubbi.includes('contribLav')) dubbi.push('contribLav'); } else { contrib = D._contrib.contribLav; if (impPrev == null) impPrev = D._contrib.imponibilePrev; } }
     if (impPrev == null && D._impPrev != null) impPrev = D._impPrev;if (gInps == null && D._gg != null) gInps = D._gg;
     delete D._contrib; delete D._impPrev; delete D._gg;

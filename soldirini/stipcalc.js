@@ -317,6 +317,13 @@
   // ulteriore detrazione L. 207/2024 c. 6
   function ulteriore(R){if(R<=20000)return 0;if(R<=32000)return 1000;if(R<=40000)return rs(1000*(40000-R)/8000);return 0;}
   // somma del cuneo L. 207/2024 c. 4: solo con R fino a 20.000; percentuale dal reddito dell'anno rapportato a 365 giorni (c. 5)
+  // trattamento integrativo giusto dell'anno (DL 3/2020 art. 1; 04 tornata 70 §3). Fino a 15.000: 1.200 × g/365 se l'imposta lorda supera
+  // le detrazioni art. 13 − 75. Tra 15.000 e 28.000: detrazioni art. 13 c. 1 (senza i +65 del c. 1.1) × g/365 + familiari dell'anno (pf12)
+  // − imposta lorda, al massimo 1.200 × g/365. L'ulteriore detrazione (L. 207/2024 c. 6) non conta.
+  function tiGiusto(R,g,ga,lorda,pf12){const f=ga?g/ga:1;
+    if(R<=15000)return lorda>detrArt13(R)*f-75?rs(1200*f):0;
+    if(R<=28000){const a13=detrArt13(R)-(R>25000?65:0);return rs(Math.min(1200*f,Math.max(0,a13*f+(pf12||0)-lorda)));}
+    return 0;}
   function cuneoPerc(R,teorico){if(!(R<=20000))return 0;return teorico<=8500?0.071:teorico<=15000?0.053:0.048;}
   const PC=()=>{const P=g.PenCalc||(typeof window!=='undefined'&&window.PenCalc);if(!P)throw new Error('PenCalc mancante');return P;};
   const mediana=a=>{const s=a.slice().sort((x,y)=>x-y);if(!s.length)return null;const k=s.length>>1;return s.length%2?s[k]:rs((s[k-1]+s[k])/2);};
@@ -416,13 +423,15 @@
     // ===== 24c.22 · R-SP-11: conguaglio (libro SP §A.2, D-192, D-197, D-199 punto 9) =====
     // mese C: dicembre, oppure il mese di «al» se è tra gennaio e novembre dell'anno (ultimo mese del contratto)
     const meseC=y=>{const a=alDi(lv);if(a&&+a.slice(0,4)===y&&+a.slice(5,7)<12)return a.slice(0,7);return `${y}-12`;};
+    // mesi del contratto nell'anno prima del mese C
+    const mesiPrimaDi=C=>{const y=+C.slice(0,4),r=[];for(let m=1;m<+C.slice(5,7);m++){const x=`${y}-${pad(m)}`;if(inContratto(lv,x))r.push(x);}return r;};
     // numeri delle tasse dell'anno di una busta (gruppo A): P1 e P4 obbligatori; PF «presente ma illeggibile» = non stimabile
     const tasseDi=b=>{const p1=numB(b.p1),p4=numB(b.p4);if(!(p1>0)||p4==null||p4<0||p4>p1*0.43)return null;
       const nl=Array.isArray(b.nonLetti)?b.nonLetti:[];const pfv=numB(b.pfMese);if(pfv==null&&nl.includes('pfMese'))return null;
       const p6=numB(b.p6),p7=numB(b.p7);return {p1,p4,pf:pfv>0?pfv:0,p6:p6>0?p6:0,p7:p7>0?p7:0};};
     // K = conti del mese C con le regole, mensC = mensilità del mese C (già con i conti), A = valori dell'anno, S = buste scelte
     const conguaglio=(C,K,mensC,A,S)=>{const y=+C.slice(0,4),P=PC();
-      const mesiPrima=[];for(let m=1;m<+C.slice(5,7);m++){const x=`${y}-${pad(m)}`;if(inContratto(lv,x))mesiPrima.push(x);}
+      const mesiPrima=mesiPrimaDi(C);
       // busta tra C−3 e C−1, la più recente con P1 e P4 (D-192 risposta 2, D-197)
       let bu=null,T0=null;
       for(const b of B.filter(b=>b.mese<C&&b.mese>=addYm(C,-3)&&+b.mese.slice(0,4)===y).sort((a,c)=>c.mese.localeCompare(a.mese))){const t=tasseDi(b);if(t){bu=b;T0=t;break;}}
@@ -440,16 +449,14 @@
       const lorda=irpefGrezza(R,y);const irpefGiusta=Math.max(0,lorda-detr);
       const irpefC=irpefGiusta-T0.p4-irpefDopo;
       const teorico=g?R*ga/g:R;const cuneoGiusto=rs(R*cuneoPerc(R,teorico));const cuneoC=cuneoGiusto-T0.p6-cuneoDopo;
-      const a13g=detrArt13(R)*g/ga;let tiGiusto=0;
-      if(R<=15000)tiGiusto=lorda>a13g-75?rs(1200*g/ga):0;else if(R<=28000)tiGiusto=rs(Math.min(1200,Math.max(0,a13g-lorda)));
-      const tiC=tiGiusto-T0.p7-tiDopo;
+      const tiC=tiGiusto(R,g,ga,lorda,pf*12)-T0.p7-tiDopo; // 24c.23: familiari nella somma, tetto 1.200 × g/365 (04 t70 §3)
       const irpefMens=mensC.reduce((a,z)=>a+z.irpef,0),cuneoMens=mensC.reduce((a,z)=>a+z.cuneo,0);
       let v=rs((K.irpef-pf+irpefMens-irpefC)+(cuneoC-K.cuneo-cuneoMens)+(tiC-K.ti));
       if(Math.abs(v)<=1)v=0; // tra −1 € e +1 € si mostra 0, senza frase
       // frase «{k} mesi su {n}»: n = mesi di contratto nell'anno prima di C, k = quelli fino alla busta
       const n=mesiPrima.length,k=mesiPrima.filter(x=>x<=mb).length;
       return {stato:'ok',valore:v,mese:C,busta:bu?mb:null,k,n,R,P:T0};};
-    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,conguaglio};
+    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio};
   }
 
   // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
@@ -466,6 +473,10 @@
         aff:{fonte:'percentuale',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:M.length>0,regole:y,mesiMedia:bm.mesi||0}};}
     const S=X.scelta(ym);const A=X.anno(y,S.aliq);
     const K=X.contiMese(bm.lordo,y,A,{resto:S.resto});
+    // 24c.23 (04 t70 §1): contratto senza mesi prima di C nell'anno → nel mese C il trattamento integrativo è già quello giusto
+    // (1.200 × g/365 se spetta, non 100 €): la busta del mese è anche quella del conguaglio, che esce 0
+    if(ym===X.meseC(y)&&K.ti>0&&!X.mesiPrimaDi(ym).length){
+      K.ti=tiGiusto(A.R,A.giorni,giorniAnno(y),irpefGrezza(A.R,y),0);K.netto=rs(K.lordo-K.contributi-K.irpef+K.cuneo+K.ti-K.resto);}
     const M=mens.map(x=>Object.assign({},x,X.contiMese(x.lordo,y,A,{mensilita:true}),{tipo:x.tipo,meta:x.meta}));
     const netto=Math.max(0,K.netto);let totale=rs(netto+M.reduce((a,x)=>a+x.netto,0));
     // 24c.22 · R-SP-11: conguaglio nel mese C (dicembre o ultimo mese del contratto). opz.forzaConguaglio solo per le prove (SP-AA, SP-AD)
@@ -479,7 +490,7 @@
     return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,totale,conguaglio:cong,reddito:A.R,detrazioni:A.Dm,M:bm.M,
       aff:{fonte:'regole',buste:S.usate,scartate:S.scartate,base:bm.base,senzaBuste:S.usate===0&&S.scartate===0,mensilita:M.length>0,regole:A.regole,mesiMedia:bm.mesi||0,addizionali:S.addizionali}});
   }
-  const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,cuneoPerc,addYm,contesto};
+  const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP};
 })(typeof window!=='undefined'?window:globalThis);

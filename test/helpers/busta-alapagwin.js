@@ -72,9 +72,9 @@ async function creaAlapagwin(page, varianti = {}) {
   return page.evaluate(([f, v]) => (new Function('return ' + f)())(v), [pdfAlapagwin.toString(), Object.assign({}, VALORI, varianti)]);
 }
 // lettura come fa l'app (testoBusta + analizzaBusta), sul PDF finto
-async function leggiAlapagwin(page, varianti = {}) {
+async function leggiAlapagwin(page, varianti = {}, opz) {
   const b64 = await creaAlapagwin(page, varianti);
-  return page.evaluate(async b64 => { const s = atob(b64); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-    const r = Buste.analizzaBusta(await Buste.testoBusta(new File([a], 'busta-finta.pdf', { type: 'application/pdf' }))); delete r.testo; return r; }, b64);
+  return page.evaluate(async ([b64, opz]) => { const s = atob(b64); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    const r = Buste.analizzaBusta(await Buste.testoBusta(new File([a], 'busta-finta.pdf', { type: 'application/pdf' })), opz); delete r.testo; return r; }, [b64, opz]);
 }
 module.exports = { VALORI, creaAlapagwin, leggiAlapagwin };

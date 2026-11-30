@@ -9,6 +9,8 @@ const TUR=()=>D().turni||(D().turni={});
 const BUS=()=>D().buste||(D().buste={});
 const lavori=()=>Object.values(LAV()).filter(l=>!l.deleted).sort((a,b)=>(a.ordine??0)-(b.ordine??0)||a.nome.localeCompare(b.nome));
 const lav=id=>LAV()[id];
+// 24c.23 (04 t70 §2.2): paga mensile del lavoro, per il controllo di P1 nella lettura della busta (mesi con il lordo basso)
+const opzLettura=lid=>{const l=lav(lid);const p=l&&l.paga&&l.paga.tipo==='mensile'?C.num(l.paga.importo):null;return p>0?{pagaMese:p}:{};};
 // 24c.6 (R-D9): un turno senza data valida (file su Drive rovinato) si salta in silenzio in calendario, ore, paga e saldi
 const turniDi=lid=>Object.values(TUR()).filter(t=>t&&t.lid===lid&&!t.deleted&&C.dataOk(t.data));
 const busteDi=lid=>{const o={};for(const [k,b] of Object.entries(BUS()))if(b.lid===lid&&!b.deleted)o[k]=b;return o;};
@@ -442,7 +444,7 @@ function apriBusta(lid,mese,esistente){
 async function leggiBusta(file){
   bp.file=file;$('bpStep1').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;
   const prog=(p,t)=>{$('bpBar').style.width=Math.round(p*100)+'%';if(t)$('bpFase').textContent=t;};
-  let r={};try{const pezzi=await Buste.testoBusta(file,prog);prog(.95,'Cerco le voci…');r=Buste.analizzaBusta(pezzi);}
+  let r={};try{const pezzi=await Buste.testoBusta(file,prog);prog(.95,'Cerco le voci…');r=Buste.analizzaBusta(pezzi,opzLettura(bp.lid));}
   catch(e){$('bpErr').textContent='Non sono riuscito a leggerla ('+errMsg(e)+'): scrivi tu i valori, la archivio lo stesso.';$('bpErr').hidden=false;}
   $('bpProg').hidden=true;$('bpStep2').hidden=false;
   // 24.2 (D-081): mese non sicuro → campo vuoto con il bordo rosso (meglio vuoto che sbagliato); si salva solo dopo averlo scelto
@@ -577,7 +579,7 @@ async function leggiMolte(files){
     ...Object.fromEntries(ALT_K.map(k=>[k,s(k==='tfrMese'?tfrDelMese(bp.lid,r.mese,r.tfrTot,r.lordo):r[k])])),nonLetti:(r.nonLetti||[]).length?r.nonLetti.filter(k=>ALT_K.includes(k)):undefined,m14:r.m14?1:undefined};};
   for(let i=0;i<files.length;i++){const f=files[i];
     const prog=(p,t)=>{$('bpBar').style.width=Math.round((i+p)/files.length*100)+'%';$('bpFase').textContent=`Busta ${i+1} di ${files.length} · ${t||''}`;};
-    let r=null,err=null;try{r=Buste.analizzaBusta(await Buste.testoBusta(f,prog));}catch(e){err=errMsg(e);}
+    let r=null,err=null;try{r=Buste.analizzaBusta(await Buste.testoBusta(f,prog),opzLettura(bp.lid));}catch(e){err=errMsg(e);}
     const lt=r?letteVoci(r):null;
     if(r&&r.mese){const key=`${bp.lid}|${r.mese}`;const vecchia=BUS()[key];
       BUS()[key]=Object.assign({},vecchia&&!vecchia.deleted?vecchia:{},valori(r),{lid:bp.lid,mese:r.mese,unitaFerie:r.unita||lav(bp.lid).ferie.unita,unitaPerm:r.unitaPermessi||lav(bp.lid).perm.unita,
