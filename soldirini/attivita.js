@@ -188,13 +188,14 @@ function renderLav(){
   const d0=md.dates[0];let oggi='';
   if(md.dates.length===1){const G=C.vociGiorno(l,turniDi(l.id).filter(t=>t.data===d0),d0);oggi=G.voci.map(v=>esc((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+(v.daS&&v.aS?' '+v.daS+'–'+v.aS:'')+(v.implicito?' (abituale)':''))).join(' · ');}
   const t=st.tipo?C.tipoDi(l,st.tipo):null;const scelto=st.tipo!==undefined;
-  const ass=scelto&&t&&window.testoAssenza?testoAssenza(l,t,d0.slice(0,7),true):null; // a turni: testo 1e (02, 04)
-  const servOrari=scelto&&(!t||t.cat==='lavoro'||t.cat==='variabile');const servOre=scelto&&(!t||!(t.da&&t.a)||!!ass);
+  const chiuso=t?.cat==='chiuso',per=chiuso&&md.dates.length===1; // 24c.24 (D-203): «Lavoro chiuso» vale il giorno intero; da un giorno solo, «Dal–Al»
+  const ass=scelto&&t&&!chiuso&&window.testoAssenza?testoAssenza(l,t,d0.slice(0,7),true):null; // a turni: testo 1e (02, 04)
+  const servOrari=scelto&&(!t||t.cat==='lavoro'||t.cat==='variabile');const servOre=scelto&&!chiuso&&(!t||!(t.da&&t.a)||!!ass);
   box.innerHTML=(L.length>1?`<label>Lavoro<select id="evLavSel">${L.map(x=>`<option value="${esc(x.id)}" ${x.id===l.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`:`<p class="sm" style="margin-top:0"><b>${esc(l.nome)}</b></p>`)+
     (oggi?`<p class="muted sm">Già segnato: ${oggi}</p>`:'')+
-    `<div class="tuchips">${l.tipi.map(x=>`<button type="button" class="chip ${st.tipo===x.id?'on':''}" style="--c:${colOk(x.colore||l.colore)}" data-lt="${esc(x.id)}">${esc((x.icona?x.icona+' ':'')+x.nome)}</button>`).join('')}<button type="button" class="chip ${st.tipo===null?'on':''}" data-lt="">Orario diverso</button></div>`+
-    (scelto?`<div class="g2" style="margin-top:8px">${servOrari?`<label>Dalle<input type="time" data-lk="da" value="${esc(st.da)}"></label><label>Alle<input type="time" data-lk="a" value="${esc(st.a)}"></label><label>Pausa (min)<input type="number" inputmode="numeric" data-lk="pausa" value="${esc(st.pausa)}"></label>`:''}${servOre?`<label>Ore<input type="number" inputmode="decimal" step="0.25" data-lk="ore" value="${esc(st.ore)}"></label>`:''}<label class="s2">Nota<input data-lk="nota" value="${esc(st.nota)}"></label></div>
-      <p class="muted sm">${!t?'Sostituisce l’orario di quel giorno.':ass?ass:t.da&&t.a?`Orario del tipo: ${t.da}–${t.a}. Cambialo solo se quel giorno è diverso.`:((t.cat==='permesso'||t.cat==='nonretr')&&t.ore===''?'Scrivi le ore (oppure dalle–alle).':C.PAGATE.includes(t.cat)||t.cat==='nonretr'?'Lascia vuote le ore per contare l’orario abituale del giorno.':'Scrivi le ore (oppure dalle–alle).')}</p>`:'<p class="muted sm">Tocca un tipo per segnarlo in questo giorno.</p>');
+    `<div class="tuchips">${Stip15.tipiCon(l).map(x=>`<button type="button" class="chip ${st.tipo===x.id?'on':''}" style="--c:${colOk(x.colore||l.colore)}" data-lt="${esc(x.id)}">${esc((x.icona?x.icona+' ':'')+x.nome)}</button>`).join('')}<button type="button" class="chip ${st.tipo===null?'on':''}" data-lt="">Orario diverso</button></div>`+
+    (scelto?`<div class="g2" style="margin-top:8px">${per?`<label>Dal<input type="date" data-lk="dal" value="${esc(st.dal||d0)}"></label><label>Al<input type="date" data-lk="al" value="${esc(st.al||d0)}"></label>`:''}${servOrari?`<label>Dalle<input type="time" data-lk="da" value="${esc(st.da)}"></label><label>Alle<input type="time" data-lk="a" value="${esc(st.a)}"></label><label>Pausa (min)<input type="number" inputmode="numeric" data-lk="pausa" value="${esc(st.pausa)}"></label>`:''}${servOre?`<label>Ore<input type="number" inputmode="decimal" step="0.25" data-lk="ore" value="${esc(st.ore)}"></label>`:''}<label class="s2">Nota<input data-lk="nota" value="${esc(st.nota)}"></label></div>
+      <p class="muted sm">${chiuso?esc((per?'Ogni giorno da «Dal» ad «Al» diventa una voce a sé, che puoi cambiare o togliere da sola. ':'')+Stip15.TESTO_CHIUSO):!t?'Sostituisce l’orario di quel giorno.':ass?ass:t.da&&t.a?`Orario del tipo: ${t.da}–${t.a}. Cambialo solo se quel giorno è diverso.`:((t.cat==='permesso'||t.cat==='nonretr')&&t.ore===''?'Scrivi le ore (oppure dalle–alle).':C.PAGATE.includes(t.cat)||t.cat==='nonretr'?'Lascia vuote le ore per contare l’orario abituale del giorno.':'Scrivi le ore (oppure dalle–alle).')}</p>`:'<p class="muted sm">Tocca un tipo per segnarlo in questo giorno.</p>');
 }
 const lav0=id=>(D().lavori||{})[id];
 function letturaLav(){const st=S.lav;if(!st)return;document.querySelectorAll('#evLav [data-lk]').forEach(i=>st[i.dataset.lk]=i.value.trim());}
@@ -270,6 +271,10 @@ saveEv=async function(){
   if(st){const l=lav0(st.lid),t=st.tipo?C.tipoDi(l,st.tipo):null;
     if(!t&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi l’orario (dalle–alle) o le ore.','err');$('secLav').open=true;return;}
     if(t&&serveOre(t,l)&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi quante ore.','err');$('secLav').open=true;return;}}
+  // 24c.24 (D-203): «Lavoro chiuso» dal–al. La domanda di sostituzione viene prima di salvare qualsiasi cosa: con «Annulla» non si salva niente
+  let giorniLav=dates;
+  if(st&&st.tipo==='chiuso'){if(dates.length===1){const g=Stip15.periodoChiuso(st.dal||dates[0],st.al||dates[0]);if(typeof g==='string'){toast('Lavoro: '+g.charAt(0).toLowerCase()+g.slice(1),'err');$('secLav').open=true;return;}giorniLav=g;}
+    if(!await Stip15.chiediChiuso(st.lid,giorniLav))return;st.da=st.a=st.pausa=st.ore='';}
   let parti=[];
   if(progOn){
     // rimborsi spesa: solo scontrini, senza km
@@ -283,7 +288,7 @@ saveEv=async function(){
     if(!$('evModal').hidden){md.dates=dates;return;} // salvataggio non riuscito: resto nella finestra
     parti.push('attività');
   } else {closeEv();if(multi){multi=false;selected.clear();}}
-  if(st){window.Stip15.metti(st.lid,dates,st.tipo||null,{da:st.da,a:st.a,pausa:st.pausa,ore:st.ore,nota:st.nota});parti.push(dates.length>1?`lavoro in ${dates.length} giorni`:'lavoro');}
+  if(st){window.Stip15.metti(st.lid,giorniLav,st.tipo||null,{da:st.da,a:st.a,pausa:st.pausa,ore:st.ore,nota:st.nota});parti.push(giorniLav.length>1?`lavoro in ${giorniLav.length} giorni`:'lavoro');}
   if(sp.length){const now=Date.now();let i=0;for(const d of dates)for(const x of sp){const id=uid();SP()[id]=Object.assign({id,data:d,created:now+i++,updatedAt:now},x);}
     parti.push(sp.length===1?'1 spesa':`${sp.length} spese`);}
   if(fx){FissaEv.salva();parti.push('uscita fissa');}

@@ -40,8 +40,16 @@
   // ---------- categorie dei tipi di turno ----------
   // lavoro: ore lavorate da orario · variabile: ore lavorate scritte a mano · ferie/permesso/malattia/retribuita: assenze pagate
   // nonretr: assenza non pagata · riposo: niente
-  const CAT={lavoro:'Lavoro',variabile:'Lavoro a ore',ferie:'Ferie',permesso:'Permesso',malattia:'Malattia',retribuita:'Altra assenza pagata',nonretr:'Assenza non pagata',riposo:'Riposo'};
-  const PAGATE=['ferie','permesso','malattia','retribuita'];
+  const CAT={lavoro:'Lavoro',variabile:'Lavoro a ore',ferie:'Ferie',permesso:'Permesso',malattia:'Malattia',retribuita:'Altra assenza pagata',nonretr:'Assenza non pagata',riposo:'Riposo',chiuso:'Lavoro chiuso'};
+  // 24c.24 (D-203): «Lavoro chiuso» (chiusura dell'azienda, sospensione) è un'assenza come le altre, ma non scala ferie né permessi
+  // e si paga solo con «Sì» nel lavoro (assenzaPagata). Un tipo unico per tutti i lavori, con id fisso: nessun lavoro salvato cambia
+  const PAGATE=['ferie','permesso','malattia','retribuita','chiuso'];
+  const TIPO_CHIUSO=Object.freeze({id:'chiuso',nome:'Lavoro chiuso',sigla:'Ch',icona:'🚧',cat:'chiuso',colore:'#6741d9',da:'',a:'',pausa:'',ore:''});
+  // 24c.24 (D-202): «Assenze pagate dal datore di lavoro» nel lavoro, una scelta per tipo. Vale «No» solo con false scritto;
+  // campo mancante (lavori già salvati, altri telefoni) o valore sconosciuto = «Sì», come prima (D-117)
+  const AP_CHIAVE={ferie:'ferie',permesso:'permessi',malattia:'malattia',retribuita:'altre',chiuso:'chiuso'};
+  // D-203: «Lavoro chiuso» al contrario: pagato solo con true scritto (categoria nuova, di partenza «No» in tutti i lavori)
+  const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';if(cat==='chiuso')return !!(ok&&ap.chiuso===true);return !(ok&&ap[AP_CHIAVE[cat]]===false);};
   const LAVORO=['lavoro','variabile'];
 
   const pct=v=>{const n=num(v);return n==null?null:n/100;};
@@ -59,7 +67,7 @@
     const fasce=a>b?[[a-1440,b],[a,b+1440],[a+1440,b+2880]]:[[a,b],[a+1440,b+1440]];
     let t=0;for(const [x,y] of fasce)t+=Math.max(0,Math.min(e,y)-Math.max(s,x));return t;
   }
-  const tipoDi=(lv,id)=>(lv.tipi||[]).find(t=>t.id===id)||null;
+  const tipoDi=(lv,id)=>(lv.tipi||[]).find(t=>t.id===id)||(id===TIPO_CHIUSO.id?TIPO_CHIUSO:null);
   // giorni dal lunedì al venerdì del mese che non sono festivi (anche le feste locali)
   function giorniLavorativi(ym,locali){let n=0;for(let d=1;d<=giorniDelMese(ym);d++){const iso=`${ym}-${pad(d)}`;if(giornoSett(iso)<=5&&!festivo(iso,locali))n++;}return n;}
   // 24c.1 · R-TURNI-1 (04, tornata 29) e D-110: ore di un giorno di assenza (ferie, permesso, malattia, altra assenza
@@ -101,13 +109,13 @@
     // altra assenza pagata → assenza non pagata (le pagate prima: un'unione di telefoni non toglie soldi dalla stima); le seguenti valgono 0
     if(senza.length){
       const scritte=voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore,0);let resto=Math.max(0,r2(senza[0].ass.ore-scritte));
-      const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,nonretr:4};
+      const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
       for(const v of senza.slice().sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat])){const o=resto;resto=0;v.ass=Object.assign({},v.ass,{ore:o,zero:o===0&&v.ass.punto!==8});}
     }
     // 24c.6 (T3 di 04, D-114 anche a orario fisso): due o più assenze senza ore nello stesso giorno (es. dall'unione di due telefoni)
     // valgono una giornata sola: la tiene la prima nell'ordine di D-114, le altre valgono 0. Una sola assenza resta com'era.
     if(lv.modo!=='turni'){const gior=voci.filter(v=>v.ass&&v.ass.punto===5);
-      if(gior.length>1){const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,nonretr:4};
+      if(gior.length>1){const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
         gior.sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat]).slice(1).forEach(v=>{v.ass=Object.assign({},v.ass,{ore:0,zero:true});});}}
     return {voci,fest,previsto:pv,annulla};
   }
@@ -128,7 +136,7 @@
     const tipoPaga=(lv.paga||{}).tipo;const festePag=!!lv.festePagate&&(tipoPaga==='oraria'||tipoPaga==='giornaliera'); // 24c.3 · D-121, R-FESTE-1 (§4)
     let straPay=0,exN=0,exF=0,exD=0,festeGg=0;
     const perData={};for(const t of turni)if(t&&dataOk(t.data)&&t.data.startsWith(ym))(perData[t.data]=perData[t.data]||[]).push(t);
-    const T={giorniPag:0,giorniLav:0,lav:0,ord:0,stra:0,nott:0,fest:0,dom:0,pagate:0,ferie:0,ferieOre:0,perm:0,mal:0,nonretr:0,variab:0,senzaOre:0,straNott:0,straFest:0,festePag:0};
+    const T={giorniPag:0,giorniLav:0,lav:0,ord:0,stra:0,nott:0,fest:0,dom:0,pagate:0,ferie:0,ferieOre:0,perm:0,mal:0,chiuso:0,nonretr:0,variab:0,senzaOre:0,straNott:0,straFest:0,festePag:0};
     const giorni=[];let cum=0;const soglia=lv.modo==='turni'?num(lv.oreMese):null;
     for(let d=1;d<=giorniDelMese(ym);d++){
       const iso=`${ym}-${pad(d)}`;const G=vociGiorno(lv,(perData[iso]||[]).filter(t=>!t.deleted),iso);
@@ -147,8 +155,10 @@
         } else if(PAGATE.includes(v.cat)||v.cat==='nonretr'){
           // ore dell'assenza: R-TURNI-1 (oreAssenza)
           const o=v.ass.ore;v.min=o*60;if(v.ass.punto===8)senzaOre=true;
-          if(v.cat==='nonretr')T.nonretr+=o;else{T.pagate+=o;if(!v.ass.zero)PG++;}
-          if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;
+          // D-202: un'assenza che il lavoro non paga vale come «Assenza non pagata» (niente giornata né ore pagate); il turno del giorno
+          // resta sostituito (D-110) e il saldo di ferie e permessi scende lo stesso (saldi() conta i giorni, non i soldi)
+          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(!v.ass.zero)PG++;}
+          if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;if(v.cat==='chiuso'&&!v.ass.zero)T.chiuso+=1;
         }
       }
       let S=0;
@@ -492,5 +502,5 @@
   }
   const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP};
+  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO};
 })(typeof window!=='undefined'?window:globalThis);

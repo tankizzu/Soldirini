@@ -486,6 +486,7 @@ button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav butto
 /* v22: turni a colpo d'occhio nel calendario (proposta di 02) */
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .ev.tu .tus{display:none}.ev.tu .tui{margin-right:3px}
+/* 24c.24 (D-202) */.lvap label{display:block;margin-top:10px}.lvap select{width:100%;min-height:44px}.lvap p{margin:4px 0 0}
 fieldset.lvcal{border:0;padding:0;margin:12px 0 4px}fieldset.lvcal legend{font-weight:700;font-size:14px;padding:0;margin-bottom:4px}fieldset.lvcal p{margin:2px 0 0}
 @media(max-width:520px){
  #grid .day .evs{flex:1}
@@ -913,6 +914,13 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
     <details class="card fold"><summary><span class="st">🏖️ Ferie e permessi</span></summary><div class="fbody"><div class="g2"><label>Ferie in<select id="lvFerieU"><option value="giorni">giorni</option><option value="ore">ore</option></select></label><label>Ferie all’anno<input id="lvFerieA" type="number" inputmode="decimal"></label>
       <label>Ferie residue anno prima<input id="lvFerieR" type="number" inputmode="decimal"></label><label>Permessi in<select id="lvPermU"><option value="ore">ore</option><option value="giorni">giorni</option></select></label>
       <label class="s2">Permessi (ROL) all’anno<input id="lvPermA" type="number" inputmode="decimal"></label></div><p class="muted sm">Quando carichi una busta paga, i saldi si prendono da lì.</p></div></details>
+    <!-- 24c.24 (D-202): assenze pagate o no, per tipo; stipendio.js (AP_K) e stipcalc.js (assenzaPagata) -->
+    <details class="card fold" id="lvApBox"><summary><span class="st">Assenze pagate dal datore di lavoro</span></summary><div class="fbody"><p class="muted sm" style="margin-top:0">Con «No» quei giorni non entrano nella stima dello stipendio, come un’assenza non pagata. Il saldo di ferie e permessi scende lo stesso.</p>
+      <div class="lvap"><label>Ferie<select id="lvAp-ferie" aria-describedby="lvApN-ferie"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-ferie">Un giorno di ferie è pagato come un giorno di lavoro.</p>
+      <label>Permessi<select id="lvAp-permessi" aria-describedby="lvApN-permessi"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-permessi">Le ore di permesso sono pagate come ore di lavoro.</p>
+      <label>Malattia<select id="lvAp-malattia" aria-describedby="lvApN-malattia"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-malattia">I giorni di malattia sono pagati nella busta paga.</p>
+      <label>Altre assenze pagate<select id="lvAp-altre" aria-describedby="lvApN-altre"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-altre">Le assenze segnate come «Altra assenza pagata».</p>
+      <label>Lavoro chiuso<select id="lvAp-chiuso" aria-describedby="lvApN-chiuso"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-chiuso">I giorni in cui l’azienda è chiusa o il lavoro è sospeso.</p></div></div></details>
     <details class="card fold"><summary><span class="st">📋 Netto e contratto</span></summary><div class="fbody"><label>Trattenute % (facoltativo)<input id="lvTratt" type="number" inputmode="decimal" placeholder="vuoto = le calcolo dalle buste paga"></label>
       <label>Contratto (facoltativo)<input id="lvContratto" placeholder="es. Commercio, livello 4"></label><p class="muted sm" id="lvContrFile"></p>
       <label>Tredicesima e quattordicesima<select id="lvMens" aria-describedby="lvMensNota lvMensAuto"><option value="">Scegli il contratto</option></select></label>
@@ -929,6 +937,7 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
   <label id="tuLavBox">Lavoro<select id="tuLav"></select></label>
   <div class="tuchips" id="tuTipi"></div>
   <p class="muted sm" id="tuHint"></p>
+  <div id="tuPeriodo" class="g2" hidden><label>Dal<input type="date" id="tuDal"></label><label>Al<input type="date" id="tuAl"></label></div>
   <div id="tuOrari" class="g2"><label>Dalle<input type="time" id="tuDa"></label><label>Alle<input type="time" id="tuA"></label><label>Pausa (minuti)<input type="number" inputmode="numeric" id="tuPausa"></label><label>Ore<input type="number" inputmode="decimal" step="0.25" id="tuOre"></label></div>
   <label>Nota<input id="tuNota"></label>
   <div class="foot"><button class="btn ghost" id="tuDel">Togli</button><button class="btn ghost" id="tuClear">Togli turni</button><button class="btn" id="tuSave">Salva</button></div></div></div>

@@ -65,7 +65,8 @@ function desiderati(){
         // come "Assenza", senza icona e senza note. Per esteso solo se l'utente lo sceglie in Impostazioni.
         const nascondi=v.cat==='malattia'&&!c.malattiaEstesa;
         const dopo=(l.modo==='turni'||lavori().length>1?' · '+l.nome:'');
-        const nome=v.implicito?l.nome:nascondi?'Assenza'+dopo:((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+dopo);
+        // 24c.24 (D-203): il lavoro chiuso va come le assenze, «Assenza · <lavoro>», con il nome del lavoro sempre
+        const nome=v.implicito?l.nome:v.cat==='chiuso'?'Assenza · '+l.nome:nascondi?'Assenza'+dopo:((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+dopo);
         const tempi=v.da!=null&&v.a!=null?orario(d,v.da,v.a):tuttoIlGiorno(d);
         out[evId(`l|${l.id}|${d}|${v.id||'abituale'}|${i}`)]=Object.assign({cal:'l:'+l.id,calNome:l.nome,summary:nome+(v.ore!=null&&v.da==null?` (${nf(v.ore)} h)`:''),description:nascondi?'':(v.nota||'')},tempi);});}}
   return out;
