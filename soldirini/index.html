@@ -490,7 +490,7 @@ button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav butto
 /* v22: turni a colpo d'occhio nel calendario (proposta di 02) */
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .ev.tu .tus{display:none}.ev.tu .tui{margin-right:3px}
-/* 24c.24 (D-202) */.lvap label{display:block;margin-top:10px}.lvtratt{display:flex;gap:8px;flex-wrap:wrap}.lvtratt .btn{min-height:44px}#lvTrattErr{color:var(--err);margin:4px 0 0}.lvap select{width:100%;min-height:44px}.lvap p{margin:4px 0 0}
+/* 24c.24 (D-202) */.lvap label{display:block;margin-top:10px}.rilbtn,#bpAnnulla{min-height:44px}.rilmesi{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.rilmesi .btn{min-height:44px}.lvtratt{display:flex;gap:8px;flex-wrap:wrap}.lvtratt .btn{min-height:44px}#lvTrattErr{color:var(--err);margin:4px 0 0}.lvap select{width:100%;min-height:44px}.lvap p{margin:4px 0 0}
 fieldset.lvcal{border:0;padding:0;margin:12px 0 4px}fieldset.lvcal legend{font-weight:700;font-size:14px;padding:0;margin-bottom:4px}fieldset.lvcal p{margin:2px 0 0}
 @media(max-width:520px){
  #grid .day .evs{flex:1}
@@ -953,7 +953,7 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
   <div id="bpStep1"><p>Carica il PDF della busta paga (o una foto): leggo io le voci principali. Puoi sceglierne anche più di una insieme.</p>
     <div class="acts"><label class="btn filebtn">Scegli il file<input type="file" id="bpFile" accept="application/pdf,image/*" multiple hidden></label><button class="btn ghost" id="bpManuale">Scrivo i valori a mano</button></div>
     <p class="muted sm">La busta viene letta sul telefono e salvata nella cartella del lavoro su Drive, divisa per anno.</p></div>
-  <div id="bpProg" hidden><div class="bpbar"><span id="bpBar"></span></div><p class="muted sm" id="bpFase"></p></div>
+  <div id="bpProg" hidden><div class="bpbar"><span id="bpBar"></span></div><p class="muted sm" id="bpFase" aria-live="polite"></p><button class="btn ghost" id="bpAnnulla" hidden>Annulla</button></div>
   <p class="warn sm" id="bpErr" hidden></p>
   <div id="bpRis" hidden></div>
   <div id="bpStep2" hidden><p class="muted sm" id="bpNote"></p>

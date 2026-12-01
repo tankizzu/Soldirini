@@ -411,8 +411,10 @@ function cardMese(l,ym){
     ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}
     <p class="muted sm">È una stima: lo stipendio vero è quello della busta.</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
-    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
+    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
 }
+// 24c.27 (D-213): il pulsante c'è solo se almeno una busta del lavoro ha il file su Drive
+const btnRileggi=l=>conFileDrive(l.id).length?`<button class="btn ghost sm rilbtn" data-bpril="${esc(l.id)}">🔄 Rileggi le buste</button>`:'';
 function cardAnno(l,y){
   const righe=[];let tl=0,to=0,tb=0;const B=busteDi(l.id);
   for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;const M=C.calcolaMese(l,turniDi(l.id),ym);const b=B[`${l.id}|${ym}`];if(!M.T.lav&&!M.T.pagate&&!b)continue;
@@ -420,7 +422,7 @@ function cardAnno(l,y){
     righe.push(`<div class="kv"><span>${MESI[m-1][0].toUpperCase()+MESI[m-1].slice(1)}</span><b>${nOre(M.T.lav)} ore${M.lordo!=null?' · '+eur(M.lordo):''}${bN!=null?' · busta '+eur(bN):''}</b></div>`+(ym<=today().slice(0,7)?(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):''):''));}
   return `<div class="card lavcard" style="--c:${colOk(l.colore)}"><h3><i></i>${esc(l.nome)} · ${y}</h3>${righe.join('')||'<p class="muted">Niente in questo anno.</p>'}
     <div class="kv big"><span>Totale</span><b>${nOre(r2(to))} ore${tl?' · lordo stimato '+eur(r2(tl)):''}</b></div>${tb?`<div class="kv"><span>Netto dalle buste</span><b>${eur(r2(tb))}</b></div>`:''}
-    <div class="acts"><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button></div></div>`;
+    <div class="acts"><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;
 }
 // netto del mese di un lavoro: dalla busta se c'è, altrimenti la stima (netto, o lordo se manca il netto)
 function nettoMese(l,ym){const {M,netto,busta}=datiMese(l,ym);const bN=busta?bn(busta.netto):null;if(bN!=null)return {v:bN,fonte:'busta'};if(netto!=null)return {v:netto,fonte:'stima'};if(M.lordo)return {v:M.lordo,fonte:'lordo'};return {v:0,fonte:null};}
@@ -550,7 +552,7 @@ function renderArchivio(){
   const l=lav(archLid);const B=Object.values(busteDi(archLid)).sort((a,b)=>b.mese.localeCompare(a.mese));
   $('baTit').textContent='Buste paga · '+l.nome;
   const anni=[...new Set(B.map(b=>b.mese.slice(0,4)))];const pend=B.filter(b=>b.daCaricare).length;
-  $('baBody').innerHTML=`<div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">+ Carica busta paga</button><button class="btn ghost sm" id="baTutte">Salva tutto su Drive${pend?` (${pend})`:''}</button>${l.drive?.buste?.link?`<a class="btn ghost sm" href="${esc(l.drive.buste.link)}" target="_blank" rel="noopener">Cartella su Drive ↗</a>`:''}</div>`+
+  $('baBody').innerHTML=`<div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">+ Carica busta paga</button><button class="btn ghost sm" id="baTutte">Salva tutto su Drive${pend?` (${pend})`:''}</button>${btnRileggi(l)}${l.drive?.buste?.link?`<a class="btn ghost sm" href="${esc(l.drive.buste.link)}" target="_blank" rel="noopener">Cartella su Drive ↗</a>`:''}</div>`+
     (anni.map(y=>`<h3 class="bay">${y}</h3>`+rigaContributi(B,y)+B.filter(b=>b.mese.startsWith(y)).map(b=>`<div class="bai"><span class="tx"><b>${(m=>m[0].toUpperCase()+m.slice(1))(MESI[+b.mese.slice(5)-1])}</b><small>${bn(b.netto)!=null?'netto '+eur(bn(b.netto)):''}${bn(b.lordo)!=null?' · lordo '+eur(bn(b.lordo)):''}${b.daCaricare?' · ⏳ da caricare su Drive':b.file?' · su Drive':' · senza file'}</small>${statoLettura(b)}${b.daControllare?.length?' <small class="dc">da controllare</small>':''}</span>
       ${b.file?.link?`<a class="btn ghost sm" href="${esc(b.file.link)}" target="_blank" rel="noopener">Apri</a>`:''}<button class="btn ghost sm" data-bped="${esc(b.lid+'|'+b.mese)}">Modifica</button></div>`).join('')).join('')||'<p class="muted" style="margin-top:12px">Ancora nessuna busta paga.</p>');
 }
@@ -598,7 +600,7 @@ function ggTurni(){const f=$('bpGgTurni');if(!f||!bp)return;const l=lav(bp.lid),
   f.textContent=t;f.hidden=!t;}
 // TFR del mese: differenza tra il «TFR in tutto» di due buste consecutive dello stesso lavoro, mai con un mese in mezzo (⚠ ≤ lordo ÷ 13,5)
 // 24c.26 (D-206): la competenza «T.F.R.» letta nella busta (TFR pagato in busta) vince sulla differenza dei totali
-const tfrLetto=r=>r.tfrMese!=null&&r.tfrMese!==''?r.tfrMese:tfrDelMese(bp.lid,r.mese,r.tfrTot,r.lordo);
+const tfrLetto=(r,lid=bp.lid)=>r.tfrMese!=null&&r.tfrMese!==''?r.tfrMese:tfrDelMese(lid,r.mese,r.tfrTot,r.lordo);
 function tfrDelMese(lid,mese,tot,lordo){if(tot==null||!/^\d{4}-\d{2}$/.test(mese||''))return null;const [y,m]=mese.split('-').map(Number);
   const prima=BUS()[`${lid}|${m===1?y-1:y}-${String(m===1?12:m-1).padStart(2,'0')}`];const p=prima&&!prima.deleted?bn(prima.tfrTot):null;if(p==null)return null;
   const d=Math.round((tot-p)*100)/100;return d>=0&&(lordo==null||d<=lordo/13.5+1)?d:null;}
@@ -634,12 +636,14 @@ function penBusta(){
 function rigaContributi(B,y){const C=PenCalc.contributiAnno(B.map(b=>({mese:b.mese,imponibilePrev:b.imponibilePrev,contribLav:b.contribLav})),y);
   return C.conContributi?`<p class="sm muted bacon"><a href="#" data-penapri="contributi">Contributi ${y}: <b>${eur(C.contributi)}</b> · ${C.buste} ${C.buste===1?'busta':'buste'} ›</a></p>`:'';}
 let molte=[];
-async function leggiMolte(files){
-  $('bpStep1').hidden=true;$('bpStep2').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;$('bpRis').hidden=true;molte=[];
-  const righe=[];const valori=r=>{const s=v=>v==null?'':String(v);return {lordo:s(r.lordo),trattenute:s(r.trattenute),netto:s(r.netto),ferie:s(r.ferie),rol:s(r.rol),exfest:s(r.exfest),
+// valori da salvare per una busta letta (caricamento di più buste e, dalla 24c.27, «Rileggi le buste»)
+function valoriBusta(r,lid){const s=v=>v==null?'':String(v);return {lordo:s(r.lordo),trattenute:s(r.trattenute),netto:s(r.netto),ferie:s(r.ferie),rol:s(r.rol),exfest:s(r.exfest),
     imponibilePrev:s(r.imponibilePrev),contribLav:s(r.contribLav),giorniInps:s(r.giorniInps),daControllare:PEN_B.filter(k=>r[k]!=null),
     // 24c.22 (D-196): altri dati (solo numeri dell'elenco chiuso), quelli non letti, la voce della quattordicesima
-    ...Object.fromEntries(ALT_K.map(k=>[k,s(k==='tfrMese'?tfrLetto(r):r[k])])),nonLetti:(r.nonLetti||[]).length?r.nonLetti.filter(k=>ALT_K.includes(k)):undefined,m14:r.m14?1:undefined};};
+    ...Object.fromEntries(ALT_K.map(k=>[k,s(k==='tfrMese'?tfrLetto(r,lid):r[k])])),nonLetti:(r.nonLetti||[]).length?r.nonLetti.filter(k=>ALT_K.includes(k)):undefined,m14:r.m14?1:undefined};}
+async function leggiMolte(files){
+  $('bpStep1').hidden=true;$('bpStep2').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;$('bpRis').hidden=true;molte=[];
+  const righe=[];const valori=r=>valoriBusta(r,bp.lid);
   for(let i=0;i<files.length;i++){const f=files[i];
     const prog=(p,t)=>{$('bpBar').style.width=Math.round((i+p)/files.length*100)+'%';$('bpFase').textContent=`Busta ${i+1} di ${files.length} · ${t||''}`;};
     let r=null,err=null;try{r=Buste.analizzaBusta(await Buste.testoBusta(f,prog),opzLettura(bp.lid));}catch(e){err=errMsg(e);}
@@ -658,6 +662,60 @@ async function leggiMolte(files){
   $('bpFine').onclick=()=>{chiudi('bpModal');if(!$('bpArch').hidden)renderArchivio();};
   if(DB.meta.account&&navigator.onLine)caricaPendenti(true).then(()=>{if(!$('bpArch').hidden)renderArchivio();toast('Buste salvate anche su Drive.');}).catch(()=>{});
 }
+// ================= 24c.27 (D-213): «🔄 Rileggi le buste» =================
+// Rilegge dal Drive dell'utente (drive.file, alt=media) le buste del lavoro che hanno il file, con la stessa lettura del caricamento,
+// e scrive SOLO i campi vuoti. Un campo già pieno non si tocca mai (D-117): se il valore letto è diverso, la busta va tra quelle
+// «da controllare». Il file vive solo in memoria e si lascia dopo ogni busta (mai IndexedDB, localStorage o console).
+const RIL_CAMPI=()=>['lordo','trattenute','netto','ferie','rol','exfest','imponibilePrev','contribLav','giorniInps',...ALT_K];
+const conFileDrive=lid=>Object.values(busteDi(lid)).filter(b=>!b.deleted&&b.file&&b.file.id);
+const vuoto=v=>v==null||String(v).trim()==='';
+let rilStop=false;
+// confronta un campo pieno con quello letto: numeri a meno di mezzo centesimo, altrimenti come testo
+const diverso=(ora,letto)=>{const a=bn(ora),c=bn(letto);return a!=null&&c!=null?Math.abs(a-c)>0.005:String(ora).trim()!==String(letto).trim();};
+function aggiornaDaLettura(b,r,lid){const v=valoriBusta(r,lid);const scritti=[],diversi=[];
+  for(const k of RIL_CAMPI()){const letto=v[k];if(vuoto(letto))continue;
+    if(vuoto(b[k])){b[k]=letto;scritti.push(k);}else if(diverso(b[k],letto))diversi.push(k);}
+  if(scritti.includes('ferie')&&!b.unitaFerie&&r.unita)b.unitaFerie=r.unita;
+  if((scritti.includes('rol')||scritti.includes('exfest'))&&!b.unitaPerm&&r.unitaPermessi)b.unitaPerm=r.unitaPermessi;
+  // campi della pensione letti in automatico: «da controllare» come al caricamento; campi non letti: ⚠ solo se il campo è ancora vuoto
+  const dc=PEN_B.filter(k=>scritti.includes(k)&&r[k]!=null);if(dc.length)b.daControllare=[...new Set([...(b.daControllare||[]),...dc])];
+  const nl=(v.nonLetti||[]).filter(k=>vuoto(b[k]));if(nl.length)b.nonLetti=[...new Set([...(b.nonLetti||[]),...nl])];
+  if(r.m14&&!b.m14){b.m14=1;scritti.push('m14');}
+  if(scritti.length)b.updatedAt=Date.now();
+  return {scritti,diversi};}
+async function rileggiBuste(lid){
+  if(!DB.meta.account||!navigator.onLine){toast('Serve la connessione e l’accesso con Google.','err');return;}
+  const tutte=Object.values(busteDi(lid)).filter(b=>!b.deleted).sort((a,b)=>a.mese.localeCompare(b.mese));
+  const lista=tutte.filter(b=>b.file&&b.file.id),senza=tutte.filter(b=>!(b.file&&b.file.id));
+  bp={lid,file:null,key:null};rilStop=false;$('bpAnnulla').disabled=false;
+  $('bpTit').textContent='Rileggi le buste · '+lav(lid).nome;$('bpStep1').hidden=true;$('bpStep2').hidden=true;$('bpErr').hidden=true;$('bpRis').hidden=true;
+  $('bpProg').hidden=false;$('bpAnnulla').hidden=false;$('bpBar').style.width='0%';apri('bpModal');
+  const es={agg:[],complete:[],diversi:[],errori:[],senza,fatte:0};
+  for(let i=0;i<lista.length;i++){if(rilStop)break;const b=lista[i];
+    $('bpFase').textContent=`Rileggo la busta ${i+1} di ${lista.length}…`;$('bpBar').style.width=Math.round(i/lista.length*100)+'%';
+    try{const blob=await (await gfetch('GET',`${DRIVE}/files/${encodeURIComponent(b.file.id)}?alt=media`,{raw:true})).blob();
+      const nome=b.nomeFile||'busta.pdf',tipo=/pdf|image\//i.test(blob.type)?blob.type:(/\.(jpe?g|png|webp)$/i.test(nome)?'image/jpeg':'application/pdf');
+      let file=new File([blob],nome,{type:tipo});
+      const r=Buste.analizzaBusta(await Buste.testoBusta(file,()=>{}),opzLettura(lid));file=null; // il file non serve più: niente copie
+      if(r.mese&&r.mese!==b.mese)throw new Error('mese diverso'); // il file non è la busta di quel mese: non si tocca niente
+      const x=aggiornaDaLettura(b,r,lid);(x.scritti.length?es.agg:es.complete).push(b.mese);if(x.diversi.length)es.diversi.push(b.mese);}
+    catch(e){es.errori.push(b.mese);}
+    es.fatte=i+1;}
+  $('bpBar').style.width='100%';$('bpAnnulla').hidden=true;$('bpProg').hidden=true;
+  if(es.agg.length){changed();render();if(!$('bpArch').hidden)renderArchivio();}
+  riepilogoRilettura(lid,es,lista.length);}
+// riepilogo finale (testi provvisori del compito, 02 decide la forma definitiva)
+function riepilogoRilettura(lid,es,n){const mese=m=>(x=>x[0].toUpperCase()+x.slice(1))(monthName(m));
+  const plur=(k,uno,tanti)=>k===1?uno:tanti.replace('{n}',k);
+  const elenco=(L,bottoni)=>`<div class="rilmesi">${L.map(m=>bottoni?`<button class="btn ghost sm" data-bped="${esc(lid+'|'+m)}">${esc(mese(m))}</button>`:`<span class="sm">${esc(mese(m))}</span>`).join(bottoni?'':' · ')}</div>`;
+  const lette=es.agg.length+es.complete.length,p=[];
+  p.push(`<p><b>${plur(lette,'Ho riletto 1 busta','Ho riletto {n} buste')}: ${plur(es.agg.length,'1 aggiornata','{n} aggiornate')}, ${plur(es.complete.length,'1 già completa','{n} già complete')}.</b></p>`);
+  if(es.fatte<n)p.push(`<p class="muted sm">Ti sei fermato alla busta ${es.fatte} di ${n}: le altre restano come prima.</p>`);
+  if(es.diversi.length)p.push(`<p>${plur(es.diversi.length,'1 busta ha numeri diversi da quelli salvati: controllala.','{n} buste hanno numeri diversi da quelli salvati: controllale.')}</p>`+elenco(es.diversi,true));
+  if(es.senza.length)p.push(`<p>${plur(es.senza.length,'1 busta non ha il file su Drive: ricaricala a mano.','{n} buste non hanno il file su Drive: ricaricale a mano.')}</p>`+elenco(es.senza.map(b=>b.mese),false));
+  if(es.errori.length)p.push(`<p>${plur(es.errori.length,'1 busta non si è potuta leggere.','{n} buste non si sono potute leggere.')}</p>`+elenco(es.errori,false));
+  $('bpRis').innerHTML=p.join('')+'<div class="foot"><button class="btn" id="bpFine">Fatto</button></div>';$('bpRis').hidden=false;
+  $('bpFine').onclick=()=>chiudi('bpModal');}
 async function salvaSenzaMese(j){const x=molte[j];const m=$('bpFixM'+j).value;if(!x||!/^\d{4}-\d{2}$/.test(m)){toast('Scegli il mese.','err');return;}
   const key=`${bp.lid}|${m}`;BUS()[key]=Object.assign({},x.valori,{lid:bp.lid,mese:m,unitaFerie:lav(bp.lid).ferie.unita,unitaPerm:lav(bp.lid).perm.unita,nomeFile:x.f.name,daCaricare:true,deleted:false,lettura:{auto:[],manca:['mese']},updatedAt:Date.now()});
   await fset(key,{nome:x.f.name,tipo:x.f.type||'application/pdf',blob:x.f});changed();render();
@@ -765,15 +823,18 @@ function bind15(){
       apriLavoro(l,false);const d=$('lvOreGiornoBox').closest('details');if(d)d.open=true;requestAnimationFrame(()=>{$('lvOreGiorno').focus();$('lvOreGiornoBox').scrollIntoView({block:'center'});});return;}
     const n=e.target.closest('[data-bpnew]');if(n){apriBusta(n.dataset.bpnew,cur);return;}
     const a=e.target.closest('[data-bparch]');if(a){apriArchivio(a.dataset.bparch);return;}
+    const ril=e.target.closest('[data-bpril]');if(ril){rileggiBuste(ril.dataset.bpril);return;} // 24c.27 (D-213)
     const ed=e.target.closest('[data-bped]');if(ed){const [lid,m]=ed.dataset.bped.split('|');apriBusta(lid,m,true);$('bpDel').hidden=false;return;}
     if(e.target.id==='baTutte')caricaPendenti(false).then(()=>renderArchivio());});
+  $('bpAnnulla').onclick=()=>{rilStop=true;$('bpAnnulla').disabled=true;$('bpFase').textContent='Finisco la busta in corso e mi fermo…';}; // 24c.27: si ferma dopo la busta in corso
   $('bpFile').onchange=e=>{const F=[...e.target.files];e.target.value='';if(F.length>1)leggiMolte(F);else if(F[0])leggiBusta(F[0]);};
   $('bpRis').addEventListener('click',e=>{const b=e.target.closest('[data-bpfix]');if(b)salvaSenzaMese(+b.dataset.bpfix);});
   $('bpManuale').onclick=()=>{$('bpStep1').hidden=true;$('bpStep2').hidden=false;$('bpNote').textContent='Scrivi i valori della busta. Senza file la busta resta solo nell’app.';};
   for(const k of PEN_B)$('bp-'+k).addEventListener('input',()=>{bp.dc=bp.dc.filter(x=>x!==k);penBusta();});
   for(const k of NUM_B){$('bp-'+k).addEventListener('input',()=>numeriBusta());$('bp-'+k).addEventListener('change',()=>{if(bp&&bp.toccati)bp.toccati.add(k);numeriBusta();});}
   $('bpMese').addEventListener('change',()=>{$('bpMese').classList.toggle('manca',!$('bpMese').value);if(bp){penBusta();ggTurni();}});
-  $('bpClose').onclick=()=>chiudi('bpModal');$('bpSave').onclick=salvaBusta;$('bpDel').onclick=eliminaBusta;$('baClose').onclick=()=>chiudi('bpArch');
+  $('bpClose').onclick=()=>{rilStop=true;chiudi('bpModal');}; // 24c.27: chiudendo si ferma anche «Rileggi le buste»
+  $('bpSave').onclick=salvaBusta;$('bpDel').onclick=eliminaBusta;$('baClose').onclick=()=>chiudi('bpArch');
   for(const id of MODALI)$(id).addEventListener('click',e=>{if(e.target.id===id)chiudi(id);});
 }
 // la barra dei più giorni mostra "Turno" solo se c'è un lavoro
