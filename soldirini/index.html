@@ -23,6 +23,9 @@
 :root[data-theme="light"]{color-scheme:only light} /* 24c.4 (D-128): tema Chiaro scelto in Impostazioni: il browser non scurisce la pagina da solo */
 :root[data-theme="dark"]{--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:none;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:none;color-scheme:dark}}
+/* 24c.26 (02 t71 §1.1): nel tema scuro il viola di «Lavoro chiuso», quando fa da linea o da barretta, è #9775fa (5,12:1 sul fondo scuro); le sigle restano in --ink */
+:root[data-theme="dark"] [style*="--c:#6741d9"]{--c:#9775fa}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) [style*="--c:#6741d9"]{--c:#9775fa}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);-webkit-tap-highlight-color:transparent}
 body.noscroll{overflow:hidden}
@@ -311,7 +314,7 @@ input.manca,input.nonvale{border-color:var(--err)}
 #bcList .bcrow{padding:8px 0 10px;border-bottom:1px dashed var(--line)}#bcList .bcrow.off .bchk{opacity:.6}#bcList .bcrow.gia{opacity:.6}
 #bcList .bchk{display:flex;align-items:center;gap:8px;padding:2px 0;min-height:44px}#bcList .bcd{color:var(--mut);font-weight:650;font-variant-numeric:tabular-nums}
 #bcList .bcn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bcList .bci{font-variant-numeric:tabular-nums;white-space:nowrap}#bcList .bci.ent{color:var(--ok)}
-/* 24c.21 (02, tornata 64 §1.1): menu della tredicesima e quattordicesima alti 44 px */#lvMens,#lvMensAltro select{min-height:44px}
+/* 24c.21 (02, tornata 64 §1.1): menu della tredicesima e quattordicesima alti 44 px */#lvMens,#lvMensAltro select,#lvTfr{min-height:44px}
 #bcList .bcinfo{display:block;margin:0 0 6px 30px}#bcList select,#bcList input:not([type=checkbox]){margin:4px 0 0 30px;width:calc(100% - 30px)}
 #rieRim{margin:14px 0}#rieRim p{margin:10px 0 0} /* 24c.11 (D-151): sezione "Rimasti dai mesi prima" */
 .bcimp .btn{width:100%}.bcimp p{margin:8px 0 0}.bcimp h3{margin:0 0 6px}#bcOk{color:var(--ok);margin:0 0 4px}
@@ -487,7 +490,7 @@ button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav butto
 /* v22: turni a colpo d'occhio nel calendario (proposta di 02) */
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .ev.tu .tus{display:none}.ev.tu .tui{margin-right:3px}
-/* 24c.24 (D-202) */.lvap label{display:block;margin-top:10px}.lvap select{width:100%;min-height:44px}.lvap p{margin:4px 0 0}
+/* 24c.24 (D-202) */.lvap label{display:block;margin-top:10px}.lvtratt{display:flex;gap:8px;flex-wrap:wrap}.lvtratt .btn{min-height:44px}#lvTrattErr{color:var(--err);margin:4px 0 0}.lvap select{width:100%;min-height:44px}.lvap p{margin:4px 0 0}
 fieldset.lvcal{border:0;padding:0;margin:12px 0 4px}fieldset.lvcal legend{font-weight:700;font-size:14px;padding:0;margin-bottom:4px}fieldset.lvcal p{margin:2px 0 0}
 @media(max-width:520px){
  #grid .day .evs{flex:1}
@@ -918,13 +921,13 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
       <label>Ferie residue anno prima<input id="lvFerieR" type="number" inputmode="decimal"></label><label>Permessi in<select id="lvPermU"><option value="ore">ore</option><option value="giorni">giorni</option></select></label>
       <label class="s2">Permessi (ROL) all’anno<input id="lvPermA" type="number" inputmode="decimal"></label></div><p class="muted sm">Quando carichi una busta paga, i saldi si prendono da lì.</p></div></details>
     <!-- 24c.24 (D-202): assenze pagate o no, per tipo; stipendio.js (AP_K) e stipcalc.js (assenzaPagata) -->
-    <details class="card fold" id="lvApBox"><summary><span class="st">Assenze pagate dal datore di lavoro</span></summary><div class="fbody"><p class="muted sm" style="margin-top:0">Con «No» quei giorni non entrano nella stima dello stipendio, come un’assenza non pagata. Il saldo di ferie e permessi scende lo stesso.</p>
-      <div class="lvap"><label>Ferie<select id="lvAp-ferie" aria-describedby="lvApN-ferie"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-ferie">Un giorno di ferie è pagato come un giorno di lavoro.</p>
-      <label>Permessi<select id="lvAp-permessi" aria-describedby="lvApN-permessi"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-permessi">Le ore di permesso sono pagate come ore di lavoro.</p>
-      <label>Malattia<select id="lvAp-malattia" aria-describedby="lvApN-malattia"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-malattia">I giorni di malattia sono pagati nella busta paga.</p>
-      <label>Altre assenze pagate<select id="lvAp-altre" aria-describedby="lvApN-altre"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-altre">Le assenze segnate come «Altra assenza pagata».</p>
-      <label>Lavoro chiuso<select id="lvAp-chiuso" aria-describedby="lvApN-chiuso"><option value="si">Sì</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-chiuso">I giorni in cui l’azienda è chiusa o il lavoro è sospeso.</p></div></div></details>
-    <details class="card fold"><summary><span class="st">📋 Netto e contratto</span></summary><div class="fbody"><label>Trattenute % (facoltativo)<input id="lvTratt" type="number" inputmode="decimal" placeholder="vuoto = le calcolo dalle buste paga"></label>
+    <details class="card fold" id="lvApBox"><summary><span class="st"><span aria-hidden="true">🏢</span> Quando non lavori, ti pagano?</span></summary><div class="fbody">
+      <div class="lvap"><label>Ferie<select id="lvAp-ferie"><option value="si">Pagate</option><option value="no">Non pagate</option></select></label>
+      <label>Permessi<select id="lvAp-permessi"><option value="si">Pagati</option><option value="no">Non pagati</option></select></label>
+      <label>Malattia<select id="lvAp-malattia"><option value="si">Pagata</option><option value="no">Non pagata</option></select></label>
+      <label>Lavoro chiuso<select id="lvAp-chiuso" aria-describedby="lvApN-chiuso"><option value="si">Pagato</option><option value="no">Non pagato</option></select></label><p class="muted sm" id="lvApN-chiuso">Solo i giorni in cui avresti lavorato (orario o turni segnati).</p></div>
+      <p class="muted sm" id="lvApNota">I giorni non pagati valgono 0 € nella stima. Le ferie e i permessi scendono lo stesso.</p></div></details>
+    <details class="card fold"><summary><span class="st">📋 Netto e contratto</span></summary><div class="fbody"><div id="lvTrattBox"><p id="lvTrattRiga" style="margin:0 0 8px"></p><label id="lvTrattCampo" hidden>Trattenute %<input id="lvTratt" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="es. 18,7" aria-describedby="lvTrattErr"></label><p class="sm err" id="lvTrattErr" role="alert" hidden></p><div class="lvtratt"><button type="button" class="btn ghost" id="lvTrattCorreggi">Correggi</button><button type="button" class="btn ghost" id="lvTrattBuste" hidden>Usa le buste</button></div></div>
       <label>Contratto (facoltativo)<input id="lvContratto" placeholder="es. Commercio, livello 4"></label><p class="muted sm" id="lvContrFile"></p>
       <label>Tredicesima e quattordicesima<select id="lvMens" aria-describedby="lvMensNota lvMensAuto"><option value="">Scegli il contratto</option></select></label>
       <p class="muted sm" id="lvMensNota"></p><p class="muted sm" id="lvMensAuto" hidden>Scelto dal contratto che hai caricato. Puoi cambiarlo.</p>
@@ -932,7 +935,8 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
         <label>Quattordicesima<select id="lvMens14"><option value="">Scegli</option><option value="no">Non prevista</option><option value="si">Prevista</option></select></label>
         <label id="lvMensMeseBox" hidden>Mese della quattordicesima<select id="lvMensMese"><option value="">Scegli</option></select></label>
         <p class="muted sm">La tredicesima si vede nella busta di dicembre, la quattordicesima in quella del mese in cui la ricevi.</p>
-        <p class="muted sm">Se la tredicesima te la paga la Cassa Edile (edilizia, operai), scegli «Non prevista»: non è nella busta.</p></div></div></details>
+        <p class="muted sm">Se la tredicesima te la paga la Cassa Edile (edilizia, operai), scegli «Non prevista»: non è nella busta.</p></div>
+      <label>Come ti pagano il TFR?<select id="lvTfr" aria-describedby="lvTfrNota"><option value="fine">Alla fine del contratto</option><option value="mese">Ogni mese in busta</option></select></label><p class="muted sm" id="lvTfrNota"></p></div></details>
   </div>
   <div class="foot"><button class="btn ghost" id="lvDel">Elimina</button><button class="btn" id="lvSave">Salva lavoro</button></div></div></div>
 <div class="modal" id="tuModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tuTitle">
@@ -940,7 +944,7 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
   <label id="tuLavBox">Lavoro<select id="tuLav"></select></label>
   <div class="tuchips" id="tuTipi"></div>
   <p class="muted sm" id="tuHint"></p>
-  <div id="tuPeriodo" class="g2" hidden><label>Dal<input type="date" id="tuDal"></label><label>Al<input type="date" id="tuAl"></label></div>
+  <div id="tuPeriodo" class="g2" hidden><label>Dal<input type="date" id="tuDal" aria-describedby="tuDalErr"><span class="sm err" id="tuDalErr" role="alert" hidden></span></label><label>Al<input type="date" id="tuAl" aria-describedby="tuAlErr"><span class="sm err" id="tuAlErr" role="alert" hidden></span></label></div>
   <div id="tuOrari" class="g2"><label>Dalle<input type="time" id="tuDa"></label><label>Alle<input type="time" id="tuA"></label><label>Pausa (minuti)<input type="number" inputmode="numeric" id="tuPausa"></label><label>Ore<input type="number" inputmode="decimal" step="0.25" id="tuOre"></label></div>
   <label>Nota<input id="tuNota"></label>
   <div class="foot"><button class="btn ghost" id="tuDel">Togli</button><button class="btn ghost" id="tuClear">Togli turni</button><button class="btn" id="tuSave">Salva</button></div></div></div>

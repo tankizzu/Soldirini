@@ -14,7 +14,7 @@ const VALORI = {
   coniuge: '41,67', figli: '23,58', altriFam: '', fondoSan: '8,13', fondoPrev: '19,26',
   ifnSuppl: '', impSuppl: '', tif: '', l207: '912,30',
   pImpNetto: '17.842,66', pDeduz: '', pIre: '17.842,66', pLorda: '4.103,81', pDetr: '1.612,84', pPagata: '2.490,97', pCong: '',
-  costo: '2.513,40', tfr: '1.987,36'
+  costo: '2.513,40', tfr: '1.987,36', tfrVoce: ''
 };
 async function pdfAlapagwin(v) {
   const { PDFDocument, StandardFonts } = window.PDFLib;
@@ -35,6 +35,7 @@ async function pdfAlapagwin(v) {
   T('COD', 34, y); T('DESCRIZIONE', 62, y); D('NUMERO', C.num, y); D('COMPENSO UNITARIO', C.uni + 10, y); D('COMPETENZE', C.comp, y); D('TRATTENUTE', C.tratt, y);
   const voce = (cod, desc, n, u, comp, tr) => { y += 13; T(cod, 34, y); T(desc, 62, y); D(n, C.num, y); D(u, C.uni, y); D(comp, C.comp, y); D(tr, C.tratt, y); };
   voce('1001', 'GIORNI PRESTAZIONE  ++', v.giornate, v.paga, v.competenzeGiorni, '');
+  if (v.tfrVoce) voce('1501', 'QUOTA T.F.R. MENSILE', '', '', v.tfrVoce, ''); // 24c.26: TFR pagato ogni mese (solo se chiesto)
   voce('5010', 'EX-ENPALS POST 95 IVS', v.ivsBase, v.ivsAliq, '', v.ivs);
   voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, '12,00', '', '');
   voce('5030', 'INPS F.DO INTEGR.SALAR.', v.fisBase, v.fisAliq, '', v.fis);

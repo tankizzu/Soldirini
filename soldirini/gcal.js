@@ -60,7 +60,7 @@ function desiderati(){
   for(const l of lavori()){const T=turniDi(l.id).filter(t=>t.data>=dal);const byD={};for(const t of T)(byD[t.data]=byD[t.data]||[]).push(t);
     const giorni=new Set(Object.keys(byD));if(l.modo==='fisso')for(let d=dal;d<=fine;d=piu1(d))giorni.add(d);
     for(const d of [...giorni].sort()){const G=C.vociGiorno(l,byD[d]||[],d);
-      G.voci.forEach((v,i)=>{if(v.cat==='riposo')return;
+      G.voci.forEach((v,i)=>{if(v.cat==='riposo'||v.sottoChiuso)return; // 24c.26 (D-209): niente evento per il turno sotto il lavoro chiuso
         // v23 (D-045, privacy prima di tutto): la malattia è un dato sulla salute; di base va su Google Calendar
         // come "Assenza", senza icona e senza note. Per esteso solo se l'utente lo sceglie in Impostazioni.
         const nascondi=v.cat==='malattia'&&!c.malattiaEstesa;

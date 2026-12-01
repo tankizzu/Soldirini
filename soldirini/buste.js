@@ -116,7 +116,7 @@
   // fiscale) e TeamSystem (busta finta delle prove). Si restituiscono SOLO numeri dell'elenco chiuso ALTRI_DATI (03, requisito D1):
   // mai testo, mai nomi delle voci, mai testata (D5, D6). Voci del mese: solo giornate, straordinari, notti, festivi (D2).
   // «Meglio vuoto che sbagliato»: un numero letto che non passa i controlli resta vuoto e finisce in nonLetti (⚠ nella finestra).
-  const ALTRI_DATI=['irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','giornate','pagaGiorno','straOre','straImp','nottiOre','festOre','tfrTot','fondoMese'];
+  const ALTRI_DATI=['irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','giornate','pagaGiorno','straOre','straImp','nottiOre','festOre','tfrTot','fondoMese','tfrMese'];
   function altriDati(S,base){
     const {P,H,righe,trova,valoreDi,conCentesimi}=S;const out={};const nonLetti=[];const dubbio=k=>{out[k]=null;if(!nonLetti.includes(k))nonLetti.push(k);};
     const r2=v=>Math.round(v*100)/100,quasi=(a,b,t)=>Math.abs(a-b)<=t;
@@ -190,6 +190,12 @@
     // ---- gruppo E: TFR e fondo pensione (F.DO ASSIST. SANITARIA non si legge: D3) ----
     const tf=uno(trova(/^TOTALE T\.?F\.?R\.?$/));let tfv=tf.v;if(tfv==null&&!tf.ill&&tf.c===1)tfv=valoreDi(trova(/^TOTALE T\.?F\.?R\.?$/)[0],conCentesimi);
     if(tfv!=null){if(tfv>=0)out.tfrTot=tfv;else dubbio('tfrTot');}else if(tf.ill)dubbio('tfrTot');
+    // 24c.26 (D-206, 04 t71 §1.4 T1): competenza «T.F.R.» fra le voci del mese = TFR pagato in busta. È tfrMese e vince sul calcolo
+    // (TOTALE T.F.R. di questo mese meno quello del mese prima). Mai le righe fiscali del TFR (I.F.N., imposta, aliquota), il totale o il fondo
+    const NO_TFR=/TOTALE|IMPOSTA|I\.?F\.?N|ALIQUOT|F\.?DO|FONDO|PREVID|ANTICIP|RIVALUT|IMPONIB|SOGGETT|FINE RAPP/;
+    const rTfr=righe.filter(r=>/(^|[^A-Z])(T\.\s?F\.\s?R\.?|TFR)([^A-Z]|$)/.test(r.testo)&&!NO_TFR.test(r.testo)&&!VIETATE.test(r.testo));
+    if(rTfr.length===1){const n=numeriVoce(rTfr[0]);const v=n.length?n[n.length-1].v:null;if(v!=null&&v>0&&(L==null||v<=L/13.5+1))out.tfrMese=v;else dubbio('tfrMese');}
+    else if(rTfr.length>1)dubbio('tfrMese');
     const fp=uno(etM(/^F\.?DO PREVIDENZA COMPL\.?$/));if(fp.v!=null){if(fp.v>=0&&(L==null||fp.v<=L*0.2))out.fondoMese=fp.v;else dubbio('fondoMese');}else if(fp.ill)dubbio('fondoMese');
     // ---- contributi ex-ENPALS (consegna 00): somma delle voci del lavoratore, base = imponibile previdenziale ----
     const contr=[];for(const re of [/EX-?ENPALS.*IVS/,/F\.?DO INTEGR/]){const r=rigaVoce(re);if(r&&!/MAL\/MAT/.test(r.testo))contr.push(r);}

@@ -106,6 +106,7 @@ function vociGia(d){
       const ore=v.ore!=null?v.ore:v.da!=null&&v.a!=null?Math.max(0,(((v.a-v.da+1440)%1440)||1440)-(v.pausa||0))/60:null;
       const scritte=TUR()[v.id]&&(String(TUR()[v.id].ore||'')!==''||!!TUR()[v.id].da);
       const r2a=lavoro?[orari,ore!=null?oreTesto(Math.round(ore*100)/100)+' ore':''].filter(Boolean):[scritte&&ore!=null?oreTesto(Math.round(ore*100)/100)+' ore':'Tutta la giornata'];
+      if(v.sottoChiuso)r2a.push('non conta: lavoro chiuso'); // 24c.26 (D-209): il turno resta, sotto il lavoro chiuso
       if(L.length>1)r2a.push(l.nome||'Lavoro');
       out.push({k:'tu',c:v.colore||l.colore,em:v.tipo?.icona||'💼',t1:esc(v.nome),t2:esc(r2a.join(' · ')),att:`data-giatu="${esc(l.id)}|${esc(v.id)}"`,
         lab:`Modifica ${lavoro?'il turno':'l’assenza'} ${v.nome} del ${gm(d)}`});}}
@@ -194,10 +195,12 @@ function renderLav(){
   box.innerHTML=(L.length>1?`<label>Lavoro<select id="evLavSel">${L.map(x=>`<option value="${esc(x.id)}" ${x.id===l.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label>`:`<p class="sm" style="margin-top:0"><b>${esc(l.nome)}</b></p>`)+
     (oggi?`<p class="muted sm">Già segnato: ${oggi}</p>`:'')+
     `<div class="tuchips">${Stip15.tipiCon(l).map(x=>`<button type="button" class="chip ${st.tipo===x.id?'on':''}" style="--c:${colOk(x.colore||l.colore)}" data-lt="${esc(x.id)}">${esc((x.icona?x.icona+' ':'')+x.nome)}</button>`).join('')}<button type="button" class="chip ${st.tipo===null?'on':''}" data-lt="">Orario diverso</button></div>`+
-    (scelto?`<div class="g2" style="margin-top:8px">${per?`<label>Dal<input type="date" data-lk="dal" value="${esc(st.dal||d0)}"></label><label>Al<input type="date" data-lk="al" value="${esc(st.al||d0)}"></label>`:''}${servOrari?`<label>Dalle<input type="time" data-lk="da" value="${esc(st.da)}"></label><label>Alle<input type="time" data-lk="a" value="${esc(st.a)}"></label><label>Pausa (min)<input type="number" inputmode="numeric" data-lk="pausa" value="${esc(st.pausa)}"></label>`:''}${servOre?`<label>Ore<input type="number" inputmode="decimal" step="0.25" data-lk="ore" value="${esc(st.ore)}"></label>`:''}<label class="s2">Nota<input data-lk="nota" value="${esc(st.nota)}"></label></div>
+    (scelto?`<div class="g2" style="margin-top:8px">${per?`<label>Dal<input type="date" data-lk="dal" value="${esc(st.dal||d0)}"><span class="sm err" data-lkerr="dal" role="alert" hidden></span></label><label>Al<input type="date" data-lk="al" value="${esc(st.al||d0)}"><span class="sm err" data-lkerr="al" role="alert" hidden></span></label>`:''}${servOrari?`<label>Dalle<input type="time" data-lk="da" value="${esc(st.da)}"></label><label>Alle<input type="time" data-lk="a" value="${esc(st.a)}"></label><label>Pausa (min)<input type="number" inputmode="numeric" data-lk="pausa" value="${esc(st.pausa)}"></label>`:''}${servOre?`<label>Ore<input type="number" inputmode="decimal" step="0.25" data-lk="ore" value="${esc(st.ore)}"></label>`:''}<label class="s2">Nota<input data-lk="nota" value="${esc(st.nota)}"></label></div>
       <p class="muted sm">${chiuso?esc((per?'Ogni giorno da «Dal» ad «Al» diventa una voce a sé, che puoi cambiare o togliere da sola. ':'')+Stip15.TESTO_CHIUSO):!t?'Sostituisce l’orario di quel giorno.':ass?ass:t.da&&t.a?`Orario del tipo: ${t.da}–${t.a}. Cambialo solo se quel giorno è diverso.`:((t.cat==='permesso'||t.cat==='nonretr')&&t.ore===''?'Scrivi le ore (oppure dalle–alle).':C.PAGATE.includes(t.cat)||t.cat==='nonretr'?'Lascia vuote le ore per contare l’orario abituale del giorno.':'Scrivi le ore (oppure dalle–alle).')}</p>`:'<p class="muted sm">Tocca un tipo per segnarlo in questo giorno.</p>');
 }
 const lav0=id=>(D().lavori||{})[id];
+// 24c.26 (02 t71 §1.5): errori delle date del lavoro chiuso sotto i campi «Dal» e «Al»; true = niente errori
+function erroriLav(g){const e=g&&g.errori||{};document.querySelectorAll('#evLav [data-lkerr]').forEach(x=>{const t=e[x.dataset.lkerr]||'';x.textContent=t;x.hidden=!t;});return !(g&&g.errori);}
 function letturaLav(){const st=S.lav;if(!st)return;document.querySelectorAll('#evLav [data-lk]').forEach(i=>st[i.dataset.lk]=i.value.trim());}
 
 // ================= sezione Spese del giorno =================
@@ -273,7 +276,7 @@ saveEv=async function(){
     if(t&&serveOre(t,l)&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi quante ore.','err');$('secLav').open=true;return;}}
   // 24c.24 (D-203): «Lavoro chiuso» dal–al. La domanda di sostituzione viene prima di salvare qualsiasi cosa: con «Annulla» non si salva niente
   let giorniLav=dates;
-  if(st&&st.tipo==='chiuso'){if(dates.length===1){const g=Stip15.periodoChiuso(st.dal||dates[0],st.al||dates[0]);if(typeof g==='string'){toast('Lavoro: '+g.charAt(0).toLowerCase()+g.slice(1),'err');$('secLav').open=true;return;}giorniLav=g;}
+  if(st&&st.tipo==='chiuso'){if(dates.length===1){const g=Stip15.periodoChiuso(st.dal||dates[0],st.al||dates[0]);if(!erroriLav(g)){$('secLav').open=true;return;}giorniLav=g;}
     if(!await Stip15.chiediChiuso(st.lid,giorniLav))return;st.da=st.a=st.pausa=st.ore='';}
   let parti=[];
   if(progOn){
@@ -349,6 +352,7 @@ function bind16(){
     const b=e.target.closest('[data-lt]');if(!b)return;letturaLav();const v=b.dataset.lt||null;S.lav.tipo=S.lav.tipo===v?undefined:v;renderLav();aggiornaSum();});
   $('evLav').addEventListener('change',e=>{if(e.target.id==='evLavSel'){S.lav={lid:e.target.value,tipo:undefined,da:'',a:'',pausa:'',ore:'',nota:''};renderLav();aggiornaSum();}});
   $('evLav').addEventListener('input',e=>{if(e.target.dataset.lk)S.lav[e.target.dataset.lk]=e.target.value.trim();});
+  $('evLav').addEventListener('change',e=>{const k=e.target.dataset.lk;if((k==='dal'||k==='al')&&S.lav)erroriLav(Stip15.periodoChiuso(S.lav.dal||md.dates[0],S.lav.al||md.dates[0]));});
   $('evSpP').addEventListener('click',e=>{const c=e.target.closest('#spPCats [data-spc],#spPCats [data-scmod],#spPCats [data-sctogli]');if(c){toccaSpesa(c,'spc',{set:k=>{S.cat=k;},imp:'spPImp',ridisegna:()=>{if($('spPCats'))$('spPCats').innerHTML=chipsSpese(S.cat,'spc');}});return;}
     const r=e.target.closest('[data-sprm]');if(r){S.sp.splice(+r.dataset.sprm,1);renderSp();aggiornaSum();return;}
     if(e.target.id==='spPAdd'&&!aggiungiSp())toast('Scrivi l’importo.','err');});

@@ -34,7 +34,7 @@ test.describe('24c.24 · D-202, conti: assenze non pagate dal lavoro', () => {
     const T = [t('2026-10-05', 'M'), t('2026-10-07', 'P'), t('2026-10-08', 'L'), t('2026-10-09', 'R')];
     const conNo = k => cm(lavoro(GIORNO, Object.assign({}, TUTTI_SI, { [k]: false })), T).T.giorniPag;
     expect(cm(lavoro(GIORNO, TUTTI_SI), T).T.giorniPag).toBe(3);
-    expect([conNo('permessi'), conNo('malattia'), conNo('altre'), conNo('ferie')]).toEqual([2, 2, 2, 3]);
+    expect([conNo('permessi'), conNo('malattia'), conNo('altre'), conNo('ferie')]).toEqual([2, 2, 3, 3]); // 24c.26 (D-211): «Altra assenza pagata» sempre pagata
     // a ore: le ore dell'assenza non pagata non sono ore pagate
     expect(cm(lavoro(ORA, Object.assign({}, TUTTI_SI, { malattia: false })), T).lordo).toBeCloseTo(cm(lavoro(ORA, TUTTI_SI), T).lordo - 76.24, 2); // 8 × 9,53
   });
@@ -74,7 +74,8 @@ async function telefono(browser) {
   await d.page.waitForFunction(() => window.Stip15 && Archivio.avviata); await dopoAvvio(d.page); return d;
 }
 const apriLg = page => page.evaluate(() => { tab = 'pro'; render(); document.querySelector('[data-lav="lg"]').click(); });
-const valori = page => page.evaluate(() => ['ferie', 'permessi', 'malattia', 'altre'].map(k => document.getElementById('lvAp-' + k).value));
+const valori = page => page.evaluate(() => ['ferie', 'permessi', 'malattia'].map( // 24c.26 (D-211): niente più «Altre assenze pagate»
+  k => document.getElementById('lvAp-' + k).value));
 
 test.describe('24c.24 · D-202, finestra del lavoro: «Assenze pagate dal datore di lavoro»', () => {
   test('sezione, testi, menu da 44 px; lavoro NUOVO: a giornata «No», a mese o a ore «Sì»; dopo un tocco la scelta resta', async ({ browser }) => {
@@ -83,23 +84,22 @@ test.describe('24c.24 · D-202, finestra del lavoro: «Assenze pagate dal datore
     await page.locator('.dlg button', { hasText: 'A turni' }).click();
     await expect(page.locator('#lvModal')).toBeVisible();
     const box = page.locator('#lvApBox');
-    await expect(box.locator('summary')).toHaveText('Assenze pagate dal datore di lavoro');
+    await expect(box.locator('summary')).toHaveText('🏢 Quando non lavori, ti pagano?'); // 24c.26 (D-211)
     expect(await box.getAttribute('open')).toBeNull(); // chiusa a ogni apertura (D-010)
     await box.locator('summary').click();
-    await expect(box.locator('label')).toHaveText([/^Ferie/, /^Permessi/, /^Malattia/, /^Altre assenze pagate/, /^Lavoro chiuso/]);
+    await expect(box.locator('label')).toHaveText([/^Ferie/, /^Permessi/, /^Malattia/, /^Lavoro chiuso/]);
     expect(await page.locator('#lvAp-chiuso').inputValue()).toBe('no'); // D-203
-    await expect(box.locator('.fbody > p')).toHaveText('Con «No» quei giorni non entrano nella stima dello stipendio, come un’assenza non pagata. Il saldo di ferie e permessi scende lo stesso.');
-    await expect(page.locator('#lvApN-ferie')).toHaveText('Un giorno di ferie è pagato come un giorno di lavoro.');
-    for (const k of ['ferie', 'permessi', 'malattia', 'altre', 'chiuso']) expect((await page.locator('#lvAp-' + k).boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('#lvApNota')).toHaveText('I giorni non pagati valgono 0 € nella stima. Le ferie e i permessi scendono lo stesso.');
+    for (const k of ['ferie', 'permessi', 'malattia', 'chiuso']) expect((await page.locator('#lvAp-' + k).boundingBox()).height).toBeGreaterThanOrEqual(44);
     await page.selectOption('#lvAp-chiuso', 'si'); await page.selectOption('#lvAp-chiuso', 'no'); // toccare «Lavoro chiuso» non ferma le altre
     await page.locator('#lvPagaBox summary').click();
-    await page.selectOption('#lvPagaTipo', 'giornaliera'); expect(await valori(page)).toEqual(['no', 'no', 'no', 'no']);
-    await page.selectOption('#lvPagaTipo', 'mensile'); expect(await valori(page)).toEqual(['si', 'si', 'si', 'si']);
+    await page.selectOption('#lvPagaTipo', 'giornaliera'); expect(await valori(page)).toEqual(['no', 'no', 'no']);
+    await page.selectOption('#lvPagaTipo', 'mensile'); expect(await valori(page)).toEqual(['si', 'si', 'si']);
     await page.selectOption('#lvPagaTipo', 'giornaliera'); await page.selectOption('#lvAp-malattia', 'si');
-    await page.selectOption('#lvPagaTipo', 'oraria'); expect(await valori(page)).toEqual(['no', 'no', 'si', 'no']); // toccata: non segue più la paga
+    await page.selectOption('#lvPagaTipo', 'oraria'); expect(await valori(page)).toEqual(['no', 'no', 'si']); // toccata: non segue più la paga
     await page.fill('#lvNome', 'Troupe Esempio'); await page.fill('#lvPaga', '9.53'); await page.click('#lvSave');
     await expect(page.locator('#lvModal')).toBeHidden();
-    expect(await page.evaluate(() => Object.values(D().lavori).find(l => l.nome === 'Troupe Esempio').assPagate)).toEqual({ ferie: false, permessi: false, malattia: true, altre: false, chiuso: false });
+    expect(await page.evaluate(() => Object.values(D().lavori).find(l => l.nome === 'Troupe Esempio').assPagate)).toEqual({ ferie: false, permessi: false, malattia: true, chiuso: false });
     expect(errori).toEqual([]);
   });
   test('lavoro GIÀ SALVATO a giornata senza il campo: tutto «Sì» e nessun cambiamento finché non lo tocchi (D-117); la scheda del mese con «No»', async ({ browser }) => {
@@ -111,8 +111,8 @@ test.describe('24c.24 · D-202, finestra del lavoro: «Assenze pagate dal datore
     const lordo = () => page.evaluate(() => StipCalc.calcolaMese(D().lavori.lg, Object.values(D().turni), '2026-10').lordo);
     const prima = await lordo();
     await apriLg(page); await expect(page.locator('#lvModal')).toBeVisible();
-    expect(await valori(page)).toEqual(['si', 'si', 'si', 'si']); expect(await page.locator('#lvAp-chiuso').inputValue()).toBe('no'); // D-203: «No» anche nei lavori già salvati
-    await page.locator('#lvPagaBox summary').click(); await page.selectOption('#lvPagaTipo', 'giornaliera'); expect(await valori(page)).toEqual(['si', 'si', 'si', 'si']); // non è nuovo: non cambia da solo
+    expect(await valori(page)).toEqual(['si', 'si', 'si']); expect(await page.locator('#lvAp-chiuso').inputValue()).toBe('no'); // D-203: «No» anche nei lavori già salvati
+    await page.locator('#lvPagaBox summary').click(); await page.selectOption('#lvPagaTipo', 'giornaliera'); expect(await valori(page)).toEqual(['si', 'si', 'si']); // non è nuovo: non cambia da solo
     await page.click('#lvSave'); await expect(page.locator('#lvModal')).toBeHidden();
     expect(await lordo()).toBe(prima); // salvato com'era: nessun cambiamento nei conti
     await apriLg(page); await page.locator('#lvApBox summary').click(); await page.selectOption('#lvAp-ferie', 'no'); await page.click('#lvSave');
@@ -127,7 +127,8 @@ test.describe('24c.24 · D-202, finestra del lavoro: «Assenze pagate dal datore
 const SETT = ['12', '13', '14', '15', '16'].map(d => '2026-10-' + d); // da lunedì 12 a venerdì 16 ottobre 2026
 test.describe('24c.24 · D-203, conti: «Lavoro chiuso»', () => {
   test('periodo di 5 giorni a giornata: con «No» vale 0 e il saldo ferie non cambia; con «Sì» 5 giornate pagate', () => {
-    const T = [t('2026-10-05', 'M'), ...SETT.map(d => t(d, 'chiuso'))];
+    // 24c.26 (D-209): il lavoro chiuso va sopra i turni segnati e conta solo nei giorni con un turno
+    const T = [t('2026-10-05', 'M'), ...SETT.flatMap(d => [t(d, 'M'), t(d, 'chiuso')])];
     for (const ap of [undefined, TUTTI_SI, { chiuso: false }]) { // campo mancante, lavoro con le quattro scelte ma senza la quinta, «No» scritto
       const x = cm(lavoro(GIORNO, ap), T);
       expect(x.T).toMatchObject({ giorniLav: 1, giorniPag: 0, pagate: 0, nonretr: 40, chiuso: 5 }); expect(x.lordo).toBe(101.37);
@@ -146,7 +147,7 @@ test.describe('24c.24 · D-203, conti: «Lavoro chiuso»', () => {
     expect(f.lordo).toBe(1535.65); // 1.612,43 − 8 ore × 1.612,43/168
   });
   test('periodo a cavallo di due mesi: ogni mese conta i suoi giorni', () => {
-    const T = ['2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'].map(d => t(d, 'chiuso'));
+    const T = ['2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'].flatMap(d => [t(d, 'M'), t(d, 'chiuso')]); // 24c.26 (D-209): sopra i turni
     const l = lavoro(GIORNO, { chiuso: true });
     expect([C.calcolaMese(l, T, '2026-10').T.chiuso, C.calcolaMese(l, T, '2026-11').T.chiuso]).toEqual([3, 2]);
     expect([C.calcolaMese(l, T, '2026-10').lordo, C.calcolaMese(l, T, '2026-11').lordo]).toEqual([304.11, 202.74]);
@@ -183,17 +184,11 @@ test.describe('24c.24 · D-203, finestra del giorno, Nuova attività e calendari
     expect(ev.filter(x => x.startsWith('Assenza'))).toEqual(SETT.map(() => 'Assenza · Lavoro Esempio'));
     expect(errori).toEqual([]);
   });
-  test('periodo sopra turni già segnati: chiede se sostituirli; con «Annulla» resta tutto, con «Sostituisci» i turni vanno via', async ({ browser }) => {
+  test('periodo sopra turni già segnati: dalla 24c.26 (D-209) nessuna domanda, i turni restano sotto il lavoro chiuso', async ({ browser }) => {
     const { page } = await conLavoro(browser, ['2026-10-13', '2026-10-14', '2026-10-20']);
-    const prima = await voci(page);
     await periodoDalGiorno(page, '2026-10-12', '2026-10-16');
-    await expect(page.locator('#dlg')).toBeVisible();
-    await expect(page.locator('#dlgMsg')).toHaveText('In 2 giorni del periodo ci sono già turni o assenze. Li sostituisco con «Lavoro chiuso»?');
-    await page.locator('#dlgBtns button', { hasText: 'Annulla' }).click();
-    expect(await voci(page)).toEqual(prima); await expect(page.locator('#tuModal')).toBeVisible();
-    await page.click('#tuSave'); await page.locator('#dlgBtns button', { hasText: 'Sostituisci' }).click();
-    await expect(page.locator('#tuModal')).toBeHidden();
-    expect(await voci(page)).toEqual([...SETT.map(d => d + ':chiuso'), '2026-10-20:turno']);
+    await expect(page.locator('#dlg')).toBeHidden(); await expect(page.locator('#tuModal')).toBeHidden();
+    expect(await voci(page)).toEqual([...SETT.map(d => d + ':chiuso'), '2026-10-13:turno', '2026-10-14:turno', '2026-10-20:turno'].sort());
   });
   test('da Nuova attività con «Dal–Al» a cavallo di due mesi; poi si cancella un giorno solo', async ({ browser }) => {
     const { page, errori } = await conLavoro(browser);

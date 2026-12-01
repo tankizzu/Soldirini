@@ -49,7 +49,9 @@
   // campo mancante (lavori già salvati, altri telefoni) o valore sconosciuto = «Sì», come prima (D-117)
   const AP_CHIAVE={ferie:'ferie',permesso:'permessi',malattia:'malattia',retribuita:'altre',chiuso:'chiuso'};
   // D-203: «Lavoro chiuso» al contrario: pagato solo con true scritto (categoria nuova, di partenza «No» in tutti i lavori)
-  const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';if(cat==='chiuso')return !!(ok&&ap.chiuso===true);return !(ok&&ap[AP_CHIAVE[cat]]===false);};
+  const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';if(cat==='chiuso')return !!(ok&&ap.chiuso===true);
+    if(cat==='retribuita')return true; // 24c.26 (D-211): «Altra assenza pagata» sempre pagata; un altre:false già salvato si ignora
+    return !(ok&&ap[AP_CHIAVE[cat]]===false);};
   const LAVORO=['lavoro','variabile'];
 
   const pct=v=>{const n=num(v);return n==null?null:n/100;};
@@ -103,7 +105,9 @@
     if(pv&&!sostituisce)voci.unshift({id:null,implicito:true,nome:'Orario',sigla:'',colore:lv.colore,cat:'lavoro',da:pv.da,a:pv.a,daS:(lv.settimana[giornoSett(iso)]||{}).da,aS:(lv.settimana[giornoSett(iso)]||{}).a,pausa:pv.pausa,ore:null});
     // D-110 punto 2 (lavoro a turni): un'assenza senza ore scritte vale la giornata intera e i turni di lavoro di quel giorno non contano
     const senza=lv.modo==='turni'?voci.filter(v=>v.ass&&v.ass.punto>=6):[];
-    const annulla=senza.length>0;
+    // 24c.26 (D-209): «Lavoro chiuso» va sopra i turni del giorno (non li cancella più): i turni di lavoro sotto non contano, a turni e a orario fisso
+    const chiusi=voci.filter(v=>v.cat==='chiuso');
+    const annulla=senza.length>0||chiusi.length>0;
     // D-114 (04, tornata 30, decisione 1 A): una giornata sola per lavoro e per giorno. Le ore scritte delle altre assenze restano;
     // le assenze senza ore si prendono il resto (mai meno di 0) nell'ordine di 04 (tornata 31 §1a): malattia → ferie → permesso →
     // altra assenza pagata → assenza non pagata (le pagate prima: un'unione di telefoni non toglie soldi dalla stima); le seguenti valgono 0
@@ -117,6 +121,13 @@
     if(lv.modo!=='turni'){const gior=voci.filter(v=>v.ass&&v.ass.punto===5);
       if(gior.length>1){const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
         gior.sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat]).slice(1).forEach(v=>{v.ass=Object.assign({},v.ass,{ore:0,zero:true});});}}
+    // 24c.26 (D-209): il giorno chiuso conta (pagato, o tolto con la paga mensile) solo se quel giorno avresti lavorato: a orario fisso
+    // se il giorno ha un orario nella settimana del lavoro, a turni se c'è un turno di lavoro segnato. Altrimenti vale 0 (ore e giornata).
+    // I turni di lavoro sotto restano nei dati (togliendo il lavoro chiuso tornano) e si segnano con sottoChiuso: calendario e Google
+    // Calendar non li mostrano. Le feste seguono le regole di prima (previsto() non guarda le feste, come per le ferie).
+    if(chiusi.length){const lav=voci.filter(v=>LAVORO.includes(v.cat));lav.forEach(v=>{v.sottoChiuso=true;});
+      const avresti=lv.modo==='turni'?lav.length>0:!!previsto(lv,iso);
+      if(!avresti)chiusi.forEach(v=>{v.ass=Object.assign({},v.ass,{ore:0,zero:true,senzaLavoro:true});});}
     return {voci,fest,previsto:pv,annulla};
   }
 
@@ -208,9 +219,11 @@
     return {ym,T,E,lordo,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
   }
 
+  // 24c.26 (D-208): percentuale delle trattenute scritta a mano nel lavoro; un valore non numerico o fuori 0-100 (da Drive) vale vuoto (come D-077)
+  const trattScritte=lv=>{const v=num(lv&&lv.tratt);return v!=null&&isFinite(v)&&v>=0&&v<=100?v:null;};
   // trattenute: quelle scritte nel lavoro, altrimenti dalla busta più recente con lordo e netto
   function trattenute(lv,buste){
-    const m=num(lv.tratt);if(m!=null)return {p:m/100,fonte:'impostazione'};
+    const m=trattScritte(lv);if(m!=null)return {p:m/100,fonte:'impostazione'};
     const b=Object.values(buste||{}).filter(x=>!x.deleted&&numB(x.lordo)>0&&numB(x.netto)>0&&numB(x.netto)<numB(x.lordo)).sort((a,c)=>c.mese.localeCompare(a.mese))[0];
     return b?{p:1-numB(b.netto)/numB(b.lordo),fonte:'busta',mese:b.mese}:null;
   }
@@ -346,6 +359,9 @@
     const ymOggi=String(oggi||'').slice(0,7);const tipoPaga=(lv.paga||{}).tipo;
     const T=(turni||[]).filter(t=>t&&!t.deleted);
     const conTurni=M=>(M.T.lav||0)>0||(M.T.pagate||0)>0||(M.T.nonretr||0)>0;
+    // 24c.26 (D-210, 04 t71 §2.3 A): nella media dei mesi futuri entrano solo i mesi con almeno un giorno di lavoro vero (un turno che non
+    // è un'assenza); un mese fatto solo di assenze (lavoro chiuso, ferie, malattia, non pagate) non conta né per la media né per il minimo di 2
+    const conLavoro=M=>(M.T.giorniLav||0)>0;
     const calc=ym=>memo('cm|'+ym,()=>calcolaMese(lv,T,ym));
     // R-SP-1 · lordo del mese senza mensilità, e da dove viene
     const baseMese=ym=>memo('bm|'+ym,()=>{
@@ -354,7 +370,7 @@
       if(conTurni(M))return {lordo:M.lordo,base:'turni',M};
       // D-189 (anche con la paga mensile, D-195): fino a 3 mesi con turni, i più vicini prima del mese, tra quelli degli ultimi 6 mesi da oggi (anche futuri già segnati)
       const da=addYm(ymOggi,-6),scelti=[];
-      for(let x=addYm(ym,-1);x>=da&&scelti.length<3;x=addYm(x,-1)){if(!inContratto(lv,x))continue;const Mx=calc(x);if(conTurni(Mx)&&Mx.lordo!=null)scelti.push(Mx.lordo);}
+      for(let x=addYm(ym,-1);x>=da&&scelti.length<3;x=addYm(x,-1)){if(!inContratto(lv,x))continue;const Mx=calc(x);if(conLavoro(Mx)&&Mx.lordo!=null)scelti.push(Mx.lordo);}
       if(scelti.length>=2)return {lordo:rs(scelti.reduce((a,v)=>a+v,0)/scelti.length),base:'media',M,mesi:scelti.length};
       // senza media: il contratto (paga mensile = la paga del mese di calcolaMese, senza maggiorazioni)
       if(tipoPaga==='mensile')return {lordo:M.lordo,base:'contratto',M};
@@ -469,6 +485,18 @@
     return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio};
   }
 
+  // 24c.26 (D-206, 04 t71 R-TFR-M1…M5): «Come ti pagano il TFR?». Valori ammessi 'fine' (di partenza) e 'mese'; altro = 'fine' (03 t71 R1)
+  const tfrComeDi=lv=>lv&&lv.tfrPaga==='mese'?'mese':'fine';
+  // quota del mese pagata in busta: base = lordo del mese (senza mensilità né rimborsi); quota = r(base ÷ 13,5) − r(base × 0,50%);
+  // tassazione separata con aliquota media: imposta = r(IRPEF a scaglioni(quota × 144) ÷ 144), niente detrazioni, niente contributi.
+  // Non entra in P1/P4, nel conguaglio né nelle addizionali (R-TFR-M3). Mese senza paga → null (nessuna riga)
+  function tfrMese(L,y){const b=+L;if(!(b>0))return null;const quota=rs(rs(b/13.5)-rs(b*0.005));if(!(quota>0))return null;
+    const imposta=rs(irpefGrezza(rs(quota*144),y)/144);return {base:rs(b),quota,imposta,netto:rs(quota-imposta)};}
+  // 24c.26 (D-208): trattenute medie delle buste che la stima usa per il mese (1 − netto/lordo, una cifra decimale); null senza buste
+  function trattenuteBuste(lv,ym,opz={}){if(!lv||!ymOk(ym))return null;const X=contesto(lv,opz);const S=X.scelta(ym);
+    const v=(S.mesi||[]).map(m=>X.bustaDi(m)).filter(Boolean).map(b=>{const L=numB(b.lordo),N=numB(b.netto);return L>0&&N>=0&&N<=L?1-N/L:null;}).filter(x=>x!=null);
+    return v.length?{perc:Math.round(v.reduce((a,x)=>a+x,0)/v.length*1000)/10,n:v.length,mesi:S.mesi}:null;}
+
   // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
   function stimaStipendio(lv,ym,opz={}){
     if(!lv||!ymOk(ym))return null;const X=contesto(lv,opz);
@@ -476,10 +504,11 @@
     if(ym>X.ymOggi&&!alDi(lv)&&ym>addYm(X.ymOggi,12))return null;
     const bm=X.baseMese(ym);if(!bm)return null;const y=+ym.slice(0,4);
     const mens=X.mensAnno(y).filter(x=>x.ym===ym);
-    const p=num(lv.tratt);
+    const p=trattScritte(lv);
     if(p!=null){ // percentuale scritta nel lavoro: resta la regola di prima (l'ha scelta l'utente)
       const q=1-p/100;const M=mens.map(x=>Object.assign({},x,{netto:rs(x.lordo*q)}));const netto=rs(bm.lordo*q);
-      return {ym,base:bm.base,lordo:bm.lordo,netto,mensilita:M,totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)),M:bm.M,
+      const tfrP=tfrComeDi(lv)==='mese'?tfrMese(bm.lordo,y):null;
+      return {ym,base:bm.base,lordo:bm.lordo,netto,mensilita:M,tfr:tfrP,totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)+(tfrP?tfrP.netto:0)),M:bm.M,
         aff:{fonte:'percentuale',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:M.length>0,regole:y,mesiMedia:bm.mesi||0}};}
     const S=X.scelta(ym);const A=X.anno(y,S.aliq);
     const K=X.contiMese(bm.lordo,y,A,{resto:S.resto});
@@ -497,10 +526,12 @@
         // conguaglio in meno più grande dello stipendio: 0,00, mai sotto zero; il resto solo nella frase (riquadro se strettamente più grande)
         if(totale<0){cong.resto=rs(-totale);totale=0;}}
       cong.fine=ym!==`${y}-12`;}
-    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,totale,conguaglio:cong,reddito:A.R,detrazioni:A.Dm,M:bm.M,
+    // 24c.26 (D-206): quota netta del TFR «Ogni mese in busta», sommata al totale dopo il conguaglio (non ne fa parte, R-TFR-M3)
+    const tfr=tfrComeDi(lv)==='mese'?tfrMese(bm.lordo,y):null;if(tfr)totale=rs(totale+tfr.netto);
+    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,tfr,totale,conguaglio:cong,reddito:A.R,detrazioni:A.Dm,M:bm.M,
       aff:{fonte:'regole',buste:S.usate,scartate:S.scartate,base:bm.base,senzaBuste:S.usate===0&&S.scartate===0,mensilita:M.length>0,regole:A.regole,mesiMedia:bm.mesi||0,addizionali:S.addizionali}});
   }
   const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO};
+  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste};
 })(typeof window!=='undefined'?window:globalThis);
