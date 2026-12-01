@@ -565,6 +565,21 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
 .ib,.x,.eye{min-width:44px;min-height:44px}
 .sw{width:44px;height:44px}
 .gcl{margin:4px 0 8px;padding-left:20px}.gcl li{margin:3px 0}#gcModal .foot .btn{min-height:44px}
+/* 24c.28 (D-214): barra Calendario / Riepilogo / Impostazioni fissa in basso. Il contenuto, il «+», la barra della selezione e i messaggi
+   stanno sopra; le finestre (z-index 50) la coprono come coprono la pagina. Con un campo della pagina in uso la barra si nasconde (body.kbd) */
+:root{--barh:60px}
+nav.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:var(--card);border-bottom:0;border-top:1px solid var(--line);box-shadow:inset 0 2px 0 color-mix(in srgb,var(--sez) 45%,transparent),0 -4px 14px rgba(0,0,0,.06);overflow:visible}
+nav.tabs button{flex-direction:column;gap:2px;min-height:52px;padding:5px 2px 4px;font-size:12px;line-height:1.15;border-radius:12px}
+nav.tabs button svg{width:22px;height:22px;flex:none}
+main{padding-bottom:calc(var(--barh) + 28px + env(safe-area-inset-bottom))}
+body[data-tab="cal"] main{padding-bottom:calc(var(--barh) + 12px + env(safe-area-inset-bottom))}
+.fab{bottom:calc(var(--barh) + 12px + env(safe-area-inset-bottom))}
+.multibar{bottom:calc(var(--barh) + 12px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(var(--barh) + 84px + env(safe-area-inset-bottom))}
+@media(min-width:900px){.side{top:calc(env(safe-area-inset-top) + 66px)}}
+body.kbd nav.tabs,body.kbd .fab{display:none}
+body.kbd main{padding-bottom:28px}
+body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -576,10 +591,11 @@ nav.tabs button,.btn,.btn.sm,.chip,.pchip,.fchip,.prow{min-height:44px}
   <button id="sync" class="chip sync" aria-label="Google Drive: controllo lo stato">…</button>
 </header>
 <div class="fascia" id="lsFascia" role="alert" hidden></div>
-<nav class="tabs">
-  <button data-tab="cal" class="on">Calendario</button>
-  <button data-tab="rie">Riepilogo</button>
-  <button data-tab="pro" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Impostazioni</span></button>
+<!-- 24c.28 (D-214): barra delle sezioni in basso, vicino al pollice: icona sopra, etichetta sotto -->
+<nav class="tabs" aria-label="Sezioni">
+  <button data-tab="cal" class="on" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg><span>Calendario</span></button>
+  <button data-tab="rie"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6" width="3" height="11.5" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></svg><span>Riepilogo</span></button>
+  <button data-tab="pro"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Impostazioni</span></button>
 </nav>
 <main>
   <div id="welcome" class="card welcome" hidden>

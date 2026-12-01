@@ -612,7 +612,7 @@ function renderSync(){
 }
 function render(){
   renderSync();
-  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}); // 24c.28: aria-current
   document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!=='v-'+tab);salvaPosto();
   $('acc').innerHTML=DB.meta.account?`<span title="${esc(DB.meta.account.email)}">${esc((DB.meta.account.name||DB.meta.account.email).split(' ')[0])}</span>`:'';
   $('welcome').hidden=!!DB.meta.account||!!progetti().length||!!DB.meta.skipWelcome;

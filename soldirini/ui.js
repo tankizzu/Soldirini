@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='24c.27';
+const APP_VERSIONE='24c.28';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -74,17 +74,25 @@ render=function(){
   }
   // 02 (Decisione 2, consiglio): il pulsante Pensione resta solo per chi non ha né lavoro dipendente né profilo pensione
   const bp=document.querySelector('#v-rie .subnav [data-goto="pen"]');if(bp)bp.hidden=!!((typeof lavori==='function'&&lavori().length)||(window.Pensione&&Pensione.profilo()));
-  if(SUB[tab])document.querySelector(`.tabs button[data-tab="${SUB[tab]}"]`)?.classList.add('on');
+  if(SUB[tab]){const b=document.querySelector(`.tabs button[data-tab="${SUB[tab]}"]`);if(b){b.classList.add('on');b.setAttribute('aria-current','page');}}
   if(tab==='cal')requestAnimationFrame(adattaCalendario);
 };
 
 // ---------- calendario a schermo pieno ----------
+// 24c.28 (D-214): mentre si scrive in un campo della PAGINA (non in una finestra) la barra in basso e il «+» si nascondono, così non salgono
+// sopra la tastiera a coprire il campo (Android ridimensiona la pagina; su iPhone la barra fissa resterebbe sopra la tastiera). Solo campi
+// che aprono la tastiera: non menu, caselle, date o file. Più semplice di visualViewport e uguale su tutti i browser
+const CAMPO_TASTIERA='textarea,[contenteditable="true"],input:not([type]),input[type="text"],input[type="number"],input[type="email"],input[type="search"],input[type="tel"],input[type="url"],input[type="password"]';
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches(CAMPO_TASTIERA)&&!t.closest('.modal'))document.body.classList.add('kbd');});
+document.addEventListener('focusout',()=>{setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches(CAMPO_TASTIERA)&&!a.closest('.modal')))document.body.classList.remove('kbd');},0);});
 function adattaCalendario(){
   const g=$('grid');if(!g||$('v-cal').hidden)return;
   const righe=Math.ceil(g.querySelectorAll('.day').length/7)||5;
   const dow=g.querySelector('.dow')?.offsetHeight||20;
   const gap=4*(righe+1);
-  const spazio=innerHeight-Math.max(0,g.getBoundingClientRect().top)-16-(parseFloat(getComputedStyle(document.documentElement).paddingBottom)||0);
+  // 24c.28 (D-214): in fondo c'è la barra delle sezioni (alta con la safe area): il calendario si ferma sopra
+  const barra=document.body.classList.contains('kbd')?0:(document.querySelector('nav.tabs')?.offsetHeight||0);
+  const spazio=innerHeight-Math.max(0,g.getBoundingClientRect().top)-16-barra-(parseFloat(getComputedStyle(document.documentElement).paddingBottom)||0);
   const h=Math.max(innerWidth<520?52:64,Math.floor((spazio-dow-gap)/righe));
   g.style.setProperty('--cellh',h+'px');
 }
