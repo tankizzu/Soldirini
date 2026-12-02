@@ -120,15 +120,26 @@ function apriTfr(x){$('lvTfr').value=C.tfrComeDi(x);notaTfr();}
 // 24c.26 (D-208): trattenute lette dalle buste, con la correzione a mano. Un lavoro con «tratt» già scritto la tiene (D-117);
 // un valore non numerico o fuori 0-100 vale vuoto (C.trattScritte)
 function erroreTratt(t){$('lvTrattErr').textContent=t||'';$('lvTrattErr').hidden=!t;if(t){$('lvTrattCampo').hidden=false;$('lvTratt').focus();}}
-// stato: lv.trattMia = la correzione a mano è in uso (salvata, o aperta con «Correggi»)
+// 24c.29 (02 t72 §1, D-208): quattro stati. lv.trattVal = cifra salvata e valida ('' = nessuna); lv.trattAperto = campo aperto (stato C).
+// Il campo si apre sempre vuoto, con la cifra delle buste come esempio grigio (placeholder): salvare vuoto = nessuna correzione.
 function rigaTratt(){const x=lv.l;
-  if(lv.trattMia){const v=C.num($('lvTratt').value);$('lvTrattRiga').textContent=v!=null&&v>=0&&v<=100?`Trattenute scritte da te: ${nf(v,1)}%`:'Trattenute scritte da te: scrivi la percentuale.';$('lvTrattBuste').hidden=false;return;}
-  $('lvTrattBuste').hidden=true;
   const tb=lv.isNew?null:C.trattenuteBuste(x,today().slice(0,7),{turni:turniDi(x.id),buste:Object.values(busteDi(x.id)),oggi:today()});lv.trattBuste=tb;
-  $('lvTrattRiga').textContent=tb?`Trattenute dalle tue buste: circa ${nf(tb.perc,1)}% (${tb.n===1?'ultima busta':`ultime ${tb.n} buste`}).`:'Nessuna busta caricata: la stima usa le regole generali.';}
-function apriTratt(x,isNew){const v=C.trattScritte(x);lv.trattMia=v!=null;$('lvTratt').value=v!=null?String(v):'';$('lvTrattCampo').hidden=true;erroreTratt('');rigaTratt();}
-function correggiTratt(){if(!lv.trattMia&&lv.trattBuste)$('lvTratt').value=String(lv.trattBuste.perc);lv.trattMia=true;$('lvTrattCampo').hidden=false;erroreTratt('');rigaTratt();$('lvTratt').focus();}
-function usaBuste(){lv.trattMia=false;$('lvTratt').value='';$('lvTrattCampo').hidden=true;erroreTratt('');rigaTratt();}
+  const riga=$('lvTrattRiga'),nota=$('lvTrattNota'),b1=$('lvTrattCorreggi'),b2=$('lvTrattBuste');
+  if(!lv.trattAperto&&lv.trattVal!==''){ // D / D1
+    riga.textContent=`Trattenute scritte da te: ${nf(C.num(lv.trattVal),1)}%`;
+    nota.textContent=tb?`Dalle buste risulterebbe circa ${nf(tb.perc,1)}%.`:'';nota.hidden=!tb;
+    b1.hidden=true;b2.hidden=false;b2.textContent=tb?'Usa le buste':'Togli la cifra';return;}
+  riga.textContent=tb?`Trattenute dalle tue buste: circa ${nf(tb.perc,1)}% (${tb.n===1?'ultima busta':`ultime ${tb.n} buste`}).`:'Nessuna busta caricata: la stima usa le regole generali.';
+  nota.textContent=tb?'È la parte del lordo che non arriva sul conto: tasse e contributi.':'';nota.hidden=!tb;
+  b2.hidden=true;b1.hidden=false;b1.textContent=lv.trattAperto?'Annulla':tb?'Correggi':'Scrivi tu la cifra';
+  $('lvTratt').placeholder=tb?nf(tb.perc,1):'';}
+function apriTratt(x,isNew){const v=C.trattScritte(x);lv.trattVal=v!=null?String(v):'';lv.trattAperto=false;$('lvTratt').value='';$('lvTrattCampo').hidden=true;erroreTratt('');rigaTratt();}
+function correggiTratt(){erroreTratt('');$('lvTratt').value='';
+  if(lv.trattAperto){lv.trattAperto=false;$('lvTrattCampo').hidden=true;rigaTratt();return;} // «Annulla»: chiude e svuota
+  lv.trattAperto=true;$('lvTrattCampo').hidden=false;rigaTratt();$('lvTratt').focus();}
+function usaBuste(){lv.trattVal='';lv.trattAperto=false;$('lvTratt').value='';$('lvTrattCampo').hidden=true;erroreTratt('');rigaTratt();}
+// cifra da salvare: quella scritta nel campo aperto (vuoto = nessuna correzione), altrimenti quella già salvata
+const trattDaSalvare=()=>lv.trattAperto?$('lvTratt').value.trim():lv.trattVal;
 function aggiornaModo(){const m=document.querySelector('[name=lvModo]:checked')?.value||lv.l.modo;lv.l.modo=m;
   $('lvFissoBox').hidden=m!=='fisso';$('lvTurniBox').hidden=m!=='turni';$('lvOreGiornoBox').hidden=m!=='turni';const pt=$('lvPagaTipo').value;if(lv.isNew&&!lv.apToccate)apMetti(pt==='giornaliera'?'no':'si'); /* D-202: nel lavoro nuovo seguono la paga finché non le tocchi */$('lvDivBox').hidden=pt==='oraria';$('lvFestePagBox').hidden=pt==='mensile'; /* D-121: con la paga mensile la festa è già nello stipendio */$('lvDivBox').firstChild.nodeValue=pt==='giornaliera'?'Ore di una giornata (per calcolare straordinari e maggiorazioni)':'Ore al mese per la paga oraria (divisore del contratto)';$('lvDiv').placeholder=pt==='giornaliera'?'8':'168';
   $('lvTipiTit').textContent=m==='fisso'?'Eccezioni (straordinari, ferie, permessi…)':'Tipi di turno';}
@@ -153,7 +164,7 @@ function leggiLavoro(){
   x.magg=Object.assign({},x.magg);for(const k of MAGG_K)x.magg[k]=$('lvM-'+k).value.trim();x.festePagate=$('lvFestePag').checked;
   x.nott={da:$('lvNottDa').value,a:$('lvNottA').value};x.locali=$('lvLocali').value.trim();
   x.ferie={unita:$('lvFerieU').value,anno:$('lvFerieA').value.trim(),residuo:$('lvFerieR').value.trim()};
-  x.perm={unita:$('lvPermU').value,anno:$('lvPermA').value.trim()};if(x.modo==='fisso')x.calMostra=document.querySelector('[name=lvCalMostra]:checked')?.value||'diversi';x.tratt=lv.trattMia?$('lvTratt').value.trim():'';x.contratto=$('lvContratto').value.trim();leggiMens(x);
+  x.perm={unita:$('lvPermU').value,anno:$('lvPermA').value.trim()};if(x.modo==='fisso')x.calMostra=document.querySelector('[name=lvCalMostra]:checked')?.value||'diversi';x.tratt=trattDaSalvare();x.contratto=$('lvContratto').value.trim();leggiMens(x);
   const apPrima=x.assPagate&&typeof x.assPagate==='object'?x.assPagate:{};x.assPagate={};if(typeof apPrima.altre==='boolean')x.assPagate.altre=apPrima.altre; // D-211: chiave vecchia conservata, ignorata
   for(const k of AP_K)x.assPagate[k]=$('lvAp-'+k).value!=='no';x.assPagate.chiuso=$('lvAp-chiuso').value==='si'; // D-202, D-203
   x.tfrPaga=$('lvTfr').value==='mese'?'mese':'fine'; // D-206
@@ -162,7 +173,7 @@ function leggiLavoro(){
 }
 function salvaLavoro(){
   // 24c.26 (D-208): la correzione delle trattenute vale solo da 0 a 100 (vuoto = dalle buste)
-  if(lv.trattMia){const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100)){erroreTratt('Scrivi un numero da 0 a 100.');return;}}
+  if(lv.trattAperto){const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100)){erroreTratt('Scrivi un numero da 0 a 100.');return;}}
   const x=leggiLavoro();if(!x.nome){toast('Scrivi il nome del lavoro (es. il datore di lavoro).','err');$('lvNome').focus();return;}
   if(x.modo==='turni'&&!controllaOreGiorno()){const d=$('lvOreGiornoBox').closest('details');if(d)d.open=true;$('lvOreGiorno').focus();return;}
   if(x.modo==='fisso'&&!Object.keys(x.settimana).length){toast('Scrivi l’orario di almeno un giorno della settimana.','err');return;}
@@ -184,7 +195,7 @@ const MESI_N=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','
 const dataLunga=iso=>{const [y,m,d]=iso.split('-').map(Number);const g=(new Date(y,m-1,d).getDay()+6)%7+1;return `${SETT[g]} ${d} ${MESI_N[m-1]}`;};
 const oraBreve=h=>!h?'':h.replace(/^0(?=\d)/,'').replace(/:00$/,'');
 const calMostra=l=>l.calMostra==='tutti'?'tutti':'diversi';
-window.etichettaTurno=function(l,v){
+window.etichettaTurno=function(l,v,sotto=[]){
   let ico='',sig,nome,full;
   if(v.implicito){const o=(v.a<=v.da?v.a+1440:v.a)-v.da-(v.pausa||0);sig=nome=nOre(Math.round(o/60*100)/100)+'h';ico='💼';
     full=`${l.nome}, orario abituale ${oraBreve(v.daS)}–${oraBreve(v.aS)}`;}
@@ -192,7 +203,10 @@ window.etichettaTurno=function(l,v){
     full=`${l.nome}, ${v.tipo.nome}${v.daS&&v.aS?' '+oraBreve(v.daS)+'–'+oraBreve(v.aS):''}`;}
   else{sig=`${oraBreve(v.daS)}–${oraBreve(v.aS)}`;nome=`${v.daS||''}–${v.aS||''}`;full=`${l.nome}, turno ${sig}`;}
   const bar=v.implicito&&l.modo==='fisso'&&calMostra(l)==='diversi';
-  return {bar,full,html:`<span class="ev tu${v.implicito?' imp':''}${bar?' bar':''}" data-lid="${esc(l.id)}" style="--c:${colOk(v.colore||l.colore)}" title="${esc(full)}">${ico?`<span class="tui" aria-hidden="true">${esc(ico)}</span>`:''}<span class="tus" aria-hidden="true">${esc(sig)}</span><span class="tun" aria-hidden="true">${esc(nome)}</span><span class="vh">${esc(full)}</span></span>`};
+  // 24c.29 (02 t72 §3.2): sul lavoro chiuso con un turno sotto, un puntino col colore del turno; il lettore dice «…, turno 06–14»
+  let dot='';if(v.cat==='chiuso'&&sotto.length){const s0=sotto[0];dot=`<span class="tudot" aria-hidden="true" style="--d:${colOk(s0.colore||l.colore)}"></span>`;
+    full+=', '+sotto.map(x=>'turno '+(x.daS&&x.aS?oraBreve(x.daS)+'–'+oraBreve(x.aS):x.nome)).join(', ');}
+  return {bar,full,html:`<span class="ev tu${v.implicito?' imp':''}${bar?' bar':''}" data-lid="${esc(l.id)}" style="--c:${colOk(v.colore||l.colore)}" title="${esc(full)}">${ico?`<span class="tui" aria-hidden="true">${esc(ico)}</span>`:''}<span class="tus" aria-hidden="true">${esc(sig)}</span><span class="tun" aria-hidden="true">${esc(nome)}</span>${dot}<span class="vh">${esc(full)}</span></span>`};
 };
 // ---------- 24c.8 (D-144): feste nel calendario, solo vista ----------
 // Nazionali da StipCalc.festivo (stesso elenco della paga, Pasqua compresa); locali ("Festa locale") se almeno un lavoro attivo
@@ -223,8 +237,9 @@ renderCal=function(){
   const per={};
   for(const l of L){if(window.lavoroNascosto?.(l.id))continue;const ts=turniDi(l.id).filter(t=>t.data.startsWith(cur));const byD={};for(const t of ts)(byD[t.data]=byD[t.data]||[]).push(t);
     for(let d=1;d<=new Date(+cur.slice(0,4),+cur.slice(5),0).getDate();d++){const iso=`${cur}-${pad(d)}`;const G=C.vociGiorno(l,byD[iso]||[],iso);
-      for(const v of G.voci){if(v.sottoChiuso)continue; // 24c.26 (D-209): il turno sotto il lavoro chiuso non si vede, il giorno mostra 🚧 «Ch»
-        (per[iso]=per[iso]||[]).push(etichettaTurno(l,v));}}}
+      const sotto=G.voci.filter(v=>v.sottoChiuso);
+      for(const v of G.voci){if(v.sottoChiuso)continue; // 24c.26 (D-209): il turno sotto il lavoro chiuso non ha un riquadro suo, il giorno mostra 🚧 «Ch»
+        (per[iso]=per[iso]||[]).push(etichettaTurno(l,v,sotto));}}}
   document.querySelectorAll('#grid [data-day]').forEach(b=>{const x=per[b.dataset.day];if(!x)return;
     // al massimo due riquadri; le barrette (giorni normali) non contano
     const box=x.filter(e=>!e.bar),bar=x.filter(e=>e.bar);const vis=box.slice(0,2),altri=box.slice(2);
@@ -243,7 +258,9 @@ function renderTurniGiorno(d){
   let box=$('dayTurni');if(!box){box=document.createElement('div');box.id='dayTurni';$('dayBox').insertBefore(box,$('dayList'));}
   const L=lavori();if(!L.length){box.innerHTML='';return;}
   box.innerHTML=L.map(l=>{const G=C.vociGiorno(l,turniDi(l.id).filter(t=>t.data===d),d);
-    const voci=G.voci.map(v=>`<div class="tuv" style="--c:${colOk(v.colore||l.colore)}"><span class="bar"></span><span class="tx"><b>${esc((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome)}</b><small>${v.daS&&v.aS?esc(v.daS+'–'+v.aS):''}${v.ore!=null?` · ${nOre(v.ore)} ore`:''}${v.implicito?' · orario abituale':''}${v.sottoChiuso?' · non conta: lavoro chiuso':''}${v.nota?' · '+esc(v.nota):''}</small></span>${v.id?`<button class="btn ghost sm" data-tued="${esc(l.id)}|${esc(v.id)}">Modifica</button>`:''}</div>`).join('');
+    // 24c.29 (02 t72 §3.2): prima il lavoro chiuso («· pagato» o «· non pagato» come nel lavoro), poi il turno con la frase grigia
+    const ord=[...G.voci].sort((a,b)=>(b.cat==='chiuso')-(a.cat==='chiuso'));
+    const voci=ord.map(v=>`<div class="tuv" style="--c:${colOk(v.colore||l.colore)}"><span class="bar"></span><span class="tx"><b>${esc((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+(v.cat==='chiuso'?(C.assenzaPagata(l,'chiuso')?' · pagato':' · non pagato'):''))}</b><small>${v.daS&&v.aS?esc(v.daS+'–'+v.aS):''}${v.ore!=null?` · ${nOre(v.ore)} ore`:''}${v.implicito?' · orario abituale':''}${v.nota?' · '+esc(v.nota):''}</small>${v.sottoChiuso?'<small class="muted">Il turno resta segnato, ma quel giorno conta come «Lavoro chiuso».</small>':''}</span>${v.id?`<button class="btn ghost sm" data-tued="${esc(l.id)}|${esc(v.id)}">Modifica</button>`:''}</div>`).join('');
     return `<div class="tubox"><div class="tuh" style="--c:${colOk(l.colore)}"><i></i><b>${esc(l.nome)}</b>${G.fest?`<small class="muted">${esc(G.fest)}</small>`:''}</div>${voci||'<p class="muted sm">Niente in questo giorno.</p>'}
       <div class="tuchips">${tipiCon(l).map(t=>`<button class="chip" style="--c:${colOk(t.colore||l.colore)}" data-tuq="${esc(l.id)}|${esc(t.id)}">${esc((t.icona?t.icona+' ':'')+t.nome)}</button>`).join('')}<button class="chip" data-tuq="${esc(l.id)}|">Altro…</button>${l.modo==='turni'?`<button class="chip" data-ftopen="${esc(l.id)}">📷 Da foto</button>`:''}</div></div>`;}).join('');
 }
@@ -268,15 +285,18 @@ const assenzaDi=(l,x)=>{const c=C.tipoDi(l,x.tipo)?.cat;return C.PAGATE.includes
 async function chiediChiuso(lid,dates){const l=lav(lid);const D0=new Set(dates);
   const gia=new Set(turniDi(lid).filter(x=>D0.has(x.data)&&assenzaDi(l,x)&&x.tipo!=='chiuso').map(x=>x.data));if(!gia.size)return true;
   const testo=gia.size===1?'In 1 giorno del periodo c’è già un’assenza. La sostituisco con «Lavoro chiuso»?':`In ${gia.size} giorni del periodo ci sono già assenze. Le sostituisco con «Lavoro chiuso»?`;
-  return ask(`<b>Sostituire con «Lavoro chiuso»?</b><br>${testo}`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Sostituisci',v:true,cls:'danger'}],true);}
+  return ask(`<b>Sostituire con «Lavoro chiuso»?</b><br>${testo}<br><span class="muted sm">I turni di lavoro di quei giorni restano segnati.</span>`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Sostituisci',v:true,cls:'danger'}],true);}
 function metti(lid,date,tipoId,extra={}){
   const l=lav(lid);const t=C.tipoDi(l,tipoId);const now=Date.now();const chiuso=t?.cat==='chiuso';
   for(const d of date){
     // 24c.26 (D-209): il lavoro chiuso toglie solo le assenze del giorno; i turni restano sotto (non contano) e tornano se lo togli
-    if(chiuso){for(const x of turniDi(lid).filter(x=>x.data===d&&assenzaDi(l,x))){x.deleted=true;x.updatedAt=now;}}
+    // 24c.29 (D-216): a turni, se il chiuso prende il posto di ferie, permessi, malattia o un'altra assenza pagata
+    // (o di un chiuso che lo era già), il nuovo chiuso ricorda «avrei lavorato» col segno avrei; «Assenza non pagata» no
+    let avrei=false;
+    if(chiuso){for(const x of turniDi(lid).filter(x=>x.data===d&&assenzaDi(l,x))){const c=C.tipoDi(l,x.tipo)?.cat;if(c==='chiuso'?!!x.avrei:c!=='nonretr')avrei=true;x.deleted=true;x.updatedAt=now;}}
     // un turno normale sostituisce quelli già presenti; uno "in aggiunta" si somma
     else if(!t?.aggiunta)for(const x of turniDi(lid).filter(x=>x.data===d)){const tx=C.tipoDi(l,x.tipo);if(!tx?.aggiunta||!t){x.deleted=true;x.updatedAt=now;}}
-    const id=uid();TUR()[id]=Object.assign({id,lid,data:d,tipo:tipoId||null,da:'',a:'',pausa:'',ore:'',nota:'',updatedAt:now},extra);
+    const id=uid();TUR()[id]=Object.assign({id,lid,data:d,tipo:tipoId||null,da:'',a:'',pausa:'',ore:'',nota:'',updatedAt:now},extra,avrei&&l?.modo==='turni'?{avrei:true}:{});
   }
   changed();
 }
@@ -312,10 +332,13 @@ function renderTuTipi(){const l=lav(tu.lid);
   const t=C.tipoDi(l,tu.tipo);
   // D-203: «Lavoro chiuso» vale il giorno intero; da un giorno solo (non in modifica) si scelgono «Dal» e «Al»
   const per=t?.cat==='chiuso'&&!tu.id&&tu.dates.length===1;$('tuPeriodo').hidden=!per;
+  $('tuChiusoNota').hidden=true;
   if(t?.cat==='chiuso'){$('tuOrari').hidden=true;$('tuHint').textContent=(per?'Ogni giorno da «Dal» ad «Al» diventa una voce a sé, che puoi cambiare o togliere da sola. ':'')+TESTO_CHIUSO;return;}
   const ass=!serveOre(t,l)?testoAssenza(l,t,tu.dates[0].slice(0,7)):null;
   $('tuOrari').hidden=!ass&&!!t&&!!(t.da&&t.a)&&t.cat!=='lavoro'&&!t.aggiunta; // a turni l'assenza con "dalle–alle" nel tipo mostra i campi: "Lascia vuoto" deve avere un campo
   if(ass){$('tuHint').innerHTML=ass;return;}
+  // 24c.29 (02 t72 §3.2): un turno nuovo in un giorno già chiuso si può mettere, con una frase grigia (nessun blocco)
+  $('tuChiusoNota').hidden=!(!tu.id&&(!t||C.LAVORO.includes(t.cat))&&tu.dates.some(d=>turniDi(tu.lid).some(x=>x.data===d&&x.tipo==='chiuso')));
   $('tuHint').textContent=!t?'Scrivi l’orario di questo giorno: sostituisce quello abituale.':t.da&&t.a?`Orario del tipo: ${t.da}–${t.a}. Cambialo qui solo se quel giorno è diverso.`:serveOre(t,l)?'Scrivi le ore (oppure dalle–alle).':C.PAGATE.includes(t.cat)||t.cat==='nonretr'?'Lascia vuoto per contare l’orario abituale del giorno.':'';
 }
 async function salvaTurno(){
@@ -328,7 +351,7 @@ async function salvaTurno(){
       toast(dates.length>1?`Lavoro chiuso segnato in ${dates.length} giorni.`:'Lavoro chiuso segnato.');return;}}
   if(!t&&!(extra.da&&extra.a)&&!extra.ore){toast('Scrivi l’orario (dalle–alle) o le ore.','err');return;}
   if(t&&serveOre(t,l)&&!(extra.da&&extra.a)&&!extra.ore){toast('Scrivi quante ore (oppure dalle–alle).','err');return;}
-  if(tu.id){const x=TUR()[tu.id];Object.assign(x,extra,{tipo:tu.tipo||null,lid:tu.lid,updatedAt:Date.now()});changed();}
+  if(tu.id){const x=TUR()[tu.id];Object.assign(x,extra,{tipo:tu.tipo||null,lid:tu.lid,updatedAt:Date.now()});if(t?.cat!=='chiuso')delete x.avrei;changed();} // D-216: il segno vale solo sul chiuso
   else metti(tu.lid,tu.dates,tu.tipo,extra);
   chiudi('tuModal');if(multi)esciMulti();render();if(!$('dayModal').hidden)renderTurniGiorno(selDay);toast(tu.dates.length>1?`Turno messo in ${tu.dates.length} giorni.`:'Turno salvato.');
 }

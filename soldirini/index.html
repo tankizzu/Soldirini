@@ -498,6 +498,7 @@ fieldset.lvcal{border:0;padding:0;margin:12px 0 4px}fieldset.lvcal legend{font-w
  #grid .ev.tu .tui{font-size:17px;line-height:1;margin:0}
  #grid .ev.tu .tus{display:block;font-size:13px;font-weight:800;line-height:1.1}
  #grid .ev.tu .tun{display:none}
+/* 24c.29 (02 t72 §3.2) */.ev.tu .tudot{display:block;width:6px;height:6px;border-radius:50%;background:var(--d);margin-top:1px}
  #grid .evs:has(.ev.tu:not(.bar) ~ .ev.tu:not(.bar)) .ev.tu:not(.bar){flex-direction:row;gap:3px;padding:1px 2px;max-height:none}
  #grid .evs:has(.ev.tu:not(.bar) ~ .ev.tu:not(.bar)) .ev.tu .tui{font-size:12px}
  #grid .evs:has(.ev.tu:not(.bar) ~ .ev.tu:not(.bar)) .ev.tu .tus{font-size:11.5px}
@@ -580,6 +581,18 @@ body[data-tab="cal"] main{padding-bottom:calc(var(--barh) + 12px + env(safe-area
 body.kbd nav.tabs,body.kbd .fab{display:none}
 body.kbd main{padding-bottom:28px}
 body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+/* 24c.29 (02 t74, regola §24): voce attiva con grassetto 750 e fondo tenue nei due temi; colore --sez nel chiaro, --ink nello scuro
+   (i colori di sezione su --card scuro arrivano a 2,9-3,2:1); ombra solo nel chiaro; da 700 px voci in una colonna centrata di 560 px */
+nav.tabs button.on{font-weight:750;border-radius:11px;background:color-mix(in srgb,var(--sez) 14%,var(--card));color:var(--sez)}
+:root[data-theme="dark"] nav.tabs button.on{color:var(--ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button.on{color:var(--ink)}}
+:root[data-theme="dark"] nav.tabs{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--sez) 45%,transparent)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--sez) 45%,transparent)}}
+@media (min-width:700px){nav.tabs{grid-template-columns:repeat(3,minmax(0,184px));justify-content:center}}
+@media (hover:hover){nav.tabs button:not(.on):hover{background:color-mix(in srgb,var(--sez) 8%,transparent)}}
+nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+:root[data-theme="dark"] nav.tabs button:focus-visible{outline-color:var(--gold-chiaro)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button:focus-visible{outline-color:var(--gold-chiaro)}}
 </style>
 </head>
 <body>
@@ -593,9 +606,9 @@ body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 <div class="fascia" id="lsFascia" role="alert" hidden></div>
 <!-- 24c.28 (D-214): barra delle sezioni in basso, vicino al pollice: icona sopra, etichetta sotto -->
 <nav class="tabs" aria-label="Sezioni">
-  <button data-tab="cal" class="on" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg><span>Calendario</span></button>
-  <button data-tab="rie"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6" width="3" height="11.5" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></svg><span>Riepilogo</span></button>
-  <button data-tab="pro"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Impostazioni</span></button>
+  <button data-tab="cal" class="on" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg><span>Calendario</span></button>
+  <button data-tab="rie"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><rect x="5" y="12" width="3" height="6.5" rx="1"/><rect x="10.5" y="3.5" width="3" height="15" rx="1"/><rect x="16" y="8" width="3" height="10.5" rx="1"/></svg><span>Riepilogo</span></button>
+  <button data-tab="pro"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 12) scale(.818) translate(-12 -12)" stroke-width="2.32"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></svg><span>Impostazioni</span></button>
 </nav>
 <main>
   <div id="welcome" class="card welcome" hidden>
@@ -942,8 +955,8 @@ body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
       <label>Permessi<select id="lvAp-permessi"><option value="si">Pagati</option><option value="no">Non pagati</option></select></label>
       <label>Malattia<select id="lvAp-malattia"><option value="si">Pagata</option><option value="no">Non pagata</option></select></label>
       <label>Lavoro chiuso<select id="lvAp-chiuso" aria-describedby="lvApN-chiuso"><option value="si">Pagato</option><option value="no">Non pagato</option></select></label><p class="muted sm" id="lvApN-chiuso">Solo i giorni in cui avresti lavorato (orario o turni segnati).</p></div>
-      <p class="muted sm" id="lvApNota">I giorni non pagati valgono 0 € nella stima. Le ferie e i permessi scendono lo stesso.</p></div></details>
-    <details class="card fold"><summary><span class="st">📋 Netto e contratto</span></summary><div class="fbody"><div id="lvTrattBox"><p id="lvTrattRiga" style="margin:0 0 8px"></p><label id="lvTrattCampo" hidden>Trattenute %<input id="lvTratt" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="es. 18,7" aria-describedby="lvTrattErr"></label><p class="sm err" id="lvTrattErr" role="alert" hidden></p><div class="lvtratt"><button type="button" class="btn ghost" id="lvTrattCorreggi">Correggi</button><button type="button" class="btn ghost" id="lvTrattBuste" hidden>Usa le buste</button></div></div>
+      <p class="muted sm" id="lvApNota">I giorni non pagati valgono 0 € nella stima. Il saldo di ferie e permessi scende lo stesso.</p></div></details>
+    <details class="card fold"><summary><span class="st">📋 Netto e contratto</span></summary><div class="fbody"><div id="lvTrattBox"><p id="lvTrattRiga" style="margin:0"></p><p class="sm" id="lvTrattNota" style="margin:4px 0 0" hidden></p><div id="lvTrattCampo" style="margin-top:8px" hidden><label for="lvTratt">Trattenute scritte da te (%)</label><span class="conunita"><input id="lvTratt" type="text" inputmode="decimal" autocomplete="off" aria-describedby="lvTrattAiuto lvTrattErr"><span class="unita" aria-hidden="true">%</span></span><p class="sm" id="lvTrattAiuto" style="margin:4px 0 0">Scrivi un numero da 0 a 100, per esempio 22,5. Al posto del calcolo dalle buste.</p><p class="sm err" id="lvTrattErr" role="alert" hidden></p></div><div class="lvtratt" style="margin-top:8px"><button type="button" class="btn ghost" id="lvTrattCorreggi">Correggi</button><button type="button" class="btn ghost" id="lvTrattBuste" hidden>Usa le buste</button></div></div>
       <label>Contratto (facoltativo)<input id="lvContratto" placeholder="es. Commercio, livello 4"></label><p class="muted sm" id="lvContrFile"></p>
       <label>Tredicesima e quattordicesima<select id="lvMens" aria-describedby="lvMensNota lvMensAuto"><option value="">Scegli il contratto</option></select></label>
       <p class="muted sm" id="lvMensNota"></p><p class="muted sm" id="lvMensAuto" hidden>Scelto dal contratto che hai caricato. Puoi cambiarlo.</p>
@@ -962,6 +975,7 @@ body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
   <p class="muted sm" id="tuHint"></p>
   <div id="tuPeriodo" class="g2" hidden><label>Dal<input type="date" id="tuDal" aria-describedby="tuDalErr"><span class="sm err" id="tuDalErr" role="alert" hidden></span></label><label>Al<input type="date" id="tuAl" aria-describedby="tuAlErr"><span class="sm err" id="tuAlErr" role="alert" hidden></span></label></div>
   <div id="tuOrari" class="g2"><label>Dalle<input type="time" id="tuDa"></label><label>Alle<input type="time" id="tuA"></label><label>Pausa (minuti)<input type="number" inputmode="numeric" id="tuPausa"></label><label>Ore<input type="number" inputmode="decimal" step="0.25" id="tuOre"></label></div>
+  <p class="muted sm" id="tuChiusoNota" hidden>Questo giorno è in «Lavoro chiuso»: il turno resta segnato ma non conta come lavoro.</p>
   <label>Nota<input id="tuNota"></label>
   <div class="foot"><button class="btn ghost" id="tuDel">Togli</button><button class="btn ghost" id="tuClear">Togli turni</button><button class="btn" id="tuSave">Salva</button></div></div></div>
 <div class="modal" id="bpModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bpTit">

@@ -100,13 +100,13 @@ function vociGia(d){
   const out=[],L=lavori();
   // turni e assenze, per lavoro (senza l'orario abituale, che non è una voce scritta)
   for(const l of L){const G=C.vociGiorno(l,turniDi(l.id).filter(t=>t.data===d),d);
-    for(const v of G.voci){if(!v.id||v.implicito)continue;
+    for(const v of [...G.voci].sort((a,b)=>(b.cat==='chiuso')-(a.cat==='chiuso'))){if(!v.id||v.implicito)continue; // 24c.29: prima il lavoro chiuso
       const lavoro=v.cat==='lavoro'||v.cat==='variabile'||v.aggiunta,orari=v.daS&&v.aS?v.daS+'–'+v.aS:'';
       // ore: quelle scritte (o del tipo), altrimenti dalle–alle meno la pausa (come nella finestra del turno)
       const ore=v.ore!=null?v.ore:v.da!=null&&v.a!=null?Math.max(0,(((v.a-v.da+1440)%1440)||1440)-(v.pausa||0))/60:null;
       const scritte=TUR()[v.id]&&(String(TUR()[v.id].ore||'')!==''||!!TUR()[v.id].da);
       const r2a=lavoro?[orari,ore!=null?oreTesto(Math.round(ore*100)/100)+' ore':''].filter(Boolean):[scritte&&ore!=null?oreTesto(Math.round(ore*100)/100)+' ore':'Tutta la giornata'];
-      if(v.sottoChiuso)r2a.push('non conta: lavoro chiuso'); // 24c.26 (D-209): il turno resta, sotto il lavoro chiuso
+      if(v.sottoChiuso)r2a.push('Il turno resta segnato, ma quel giorno conta come «Lavoro chiuso».'); // 24c.26 (D-209): il turno resta, sotto il lavoro chiuso (testo di 02 t72 §3.2)
       if(L.length>1)r2a.push(l.nome||'Lavoro');
       out.push({k:'tu',c:v.colore||l.colore,em:v.tipo?.icona||'💼',t1:esc(v.nome),t2:esc(r2a.join(' · ')),att:`data-giatu="${esc(l.id)}|${esc(v.id)}"`,
         lab:`Modifica ${lavoro?'il turno':'l’assenza'} ${v.nome} del ${gm(d)}`});}}

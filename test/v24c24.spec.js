@@ -89,7 +89,7 @@ test.describe('24c.24 · D-202, finestra del lavoro: «Assenze pagate dal datore
     await box.locator('summary').click();
     await expect(box.locator('label')).toHaveText([/^Ferie/, /^Permessi/, /^Malattia/, /^Lavoro chiuso/]);
     expect(await page.locator('#lvAp-chiuso').inputValue()).toBe('no'); // D-203
-    await expect(page.locator('#lvApNota')).toHaveText('I giorni non pagati valgono 0 € nella stima. Le ferie e i permessi scendono lo stesso.');
+    await expect(page.locator('#lvApNota')).toHaveText('I giorni non pagati valgono 0 € nella stima. Il saldo di ferie e permessi scende lo stesso.');
     for (const k of ['ferie', 'permessi', 'malattia', 'chiuso']) expect((await page.locator('#lvAp-' + k).boundingBox()).height).toBeGreaterThanOrEqual(44);
     await page.selectOption('#lvAp-chiuso', 'si'); await page.selectOption('#lvAp-chiuso', 'no'); // toccare «Lavoro chiuso» non ferma le altre
     await page.locator('#lvPagaBox summary').click();

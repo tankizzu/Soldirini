@@ -47,7 +47,7 @@ test.describe('24c.26 · conti', () => {
     expect(stima(lavoro({ tratt: '150' }), '2026-10', T)).toEqual(stima(lavoro(), '2026-10', T));
     expect(stima(lavoro({ tratt: '18.7' }), '2026-10', T)).toMatchObject({ aff: { fonte: 'percentuale' }, netto: 1581.31 }); // 1.945,03 × 81,3%
   });
-  test('D-208 · percentuale media delle buste che la stima usa (1 − netto/lordo, una cifra); senza buste null', () => {
+  test('D-208 · percentuale delle buste che la stima usa (24c.29: somma ÷ somma, qui lordi uguali), una cifra; senza buste null', () => {
     const l = lavoro({ paga: { tipo: 'mensile', importo: '1612.43', divisore: 168 }, modo: 'fisso', settimana: { 1: { da: '09:00', a: '17:00', pausa: '' } } });
     const B = [['2026-08', '1301.37'], ['2026-09', '1298.84'], ['2026-10', '1305.12']].map(([mese, netto]) => ({ lid: 'L1', mese, lordo: '1612.43', netto, contribLav: '148.18', imponibilePrev: '1612.43' }));
     const r = C.trattenuteBuste(l, '2026-11', { turni: [], buste: B, oggi: '2026-11-30' });
@@ -121,7 +121,7 @@ test.describe('24c.26 · finestra del lavoro', () => {
     await expect(page.locator('#lvAp-altre')).toHaveCount(0);
     expect(await page.locator('#lvAp-ferie option').allTextContents()).toEqual(['Pagate', 'Non pagate']);
     expect(await page.locator('#lvAp-chiuso option').allTextContents()).toEqual(['Pagato', 'Non pagato']);
-    await expect(page.locator('#lvApNota')).toHaveText('I giorni non pagati valgono 0 € nella stima. Le ferie e i permessi scendono lo stesso.');
+    await expect(page.locator('#lvApNota')).toHaveText('I giorni non pagati valgono 0 € nella stima. Il saldo di ferie e permessi scende lo stesso.');
     await expect(page.locator('#lvApN-chiuso')).toHaveText('Solo i giorni in cui avresti lavorato (orario o turni segnati).');
     expect(await page.evaluate(() => ['ferie', 'permessi', 'malattia', 'chiuso'].map(k => document.getElementById('lvAp-' + k).value))).toEqual(['no', 'si', 'si', 'no']);
     for (const k of ['ferie', 'permessi', 'malattia', 'chiuso']) expect((await page.locator('#lvAp-' + k).boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -161,12 +161,13 @@ test.describe('24c.26 · finestra del lavoro', () => {
     await apriNetto();
     await expect(riga).toHaveText('Trattenute dalle tue buste: circa 19,3% (ultime 3 buste).');
     expect((await page.locator('#lvTrattCorreggi').boundingBox()).height).toBeGreaterThanOrEqual(44);
-    await page.click('#lvTrattCorreggi'); await expect(page.locator('#lvTratt')).toHaveValue('19.3');
+    await page.click('#lvTrattCorreggi'); await expect(page.locator('#lvTratt')).toHaveValue(''); // 24c.29: si apre vuoto, la cifra delle buste è l'esempio grigio
+    await expect(page.locator('#lvTratt')).toHaveAttribute('placeholder', '19,3');
     await page.fill('#lvTratt', '150'); await page.locator('#lvTratt').blur();
     await expect(page.locator('#lvTrattErr')).toHaveText('Scrivi un numero da 0 a 100.');
     await page.click('#lvSave'); await expect(page.locator('#lvModal')).toBeVisible(); // niente salvato
     await page.fill('#lvTratt', '21.4'); await expect(page.locator('#lvTrattErr')).toBeHidden();
-    await expect(riga).toHaveText('Trattenute scritte da te: 21,4%');
+    await expect(riga).toHaveText('Trattenute dalle tue buste: circa 19,3% (ultime 3 buste).'); // 24c.29 (02 t72): a campo aperto resta la riga delle buste
     await page.click('#lvSave'); await expect(page.locator('#lvModal')).toBeHidden();
     expect(await page.evaluate(() => D().lavori.lc.tratt)).toBe('21.4');
     expect(await page.evaluate(() => StipCalc.stimaStipendio(D().lavori.lc, '2026-11', { turni: [], buste: Object.values(D().buste), oggi: '2026-11-30' }).aff.fonte)).toBe('percentuale');
@@ -193,11 +194,11 @@ test.describe('24c.26 · lavoro chiuso sopra i turni (D-209)', () => {
     await expect(page.locator('#grid [data-day="2026-10-12"] .ev.tu')).toHaveCount(1); await expect(page.locator('#grid [data-day="2026-10-12"] .ev.tu')).toContainText('Lavoro chiuso'); // nome per il lettore di schermo
     await page.evaluate(() => apriGiorno('2026-10-14'));
     await expect(page.locator('#dayTurni .tuv')).toHaveCount(2);
-    await expect(page.locator('#dayTurni .tuv', { hasText: 'Mattina' })).toContainText('non conta: lavoro chiuso');
+    await expect(page.locator('#dayTurni .tuv', { hasText: 'Mattina' })).toContainText('Il turno resta segnato, ma quel giorno conta come «Lavoro chiuso».');
     const ev = await page.evaluate(() => { D().gcal = { cfg: { attivo: true, dal: '2026-10-01' } }; return Object.values(GCal.desiderati()).filter(e => e.start?.date?.startsWith('2026-10-1') || e.start?.dateTime?.startsWith('2026-10-1')).map(e => e.summary); });
     expect(ev.filter(s => s.startsWith('Assenza')).length).toBe(7); expect(ev.some(s => /Mattina/.test(s))).toBe(false);
     // tolto il lavoro chiuso del 14, il turno torna
-    await page.locator('#dayTurni .tuv').filter({ has: page.locator('b', { hasText: /^🚧 Lavoro chiuso$/ }) }).locator('[data-tued]').click();
+    await page.locator('#dayTurni .tuv').filter({ has: page.locator('b', { hasText: /^🚧 Lavoro chiuso · (non )?pagato$/ }) }).locator('[data-tued]').click();
     await page.click('#tuDel'); if (await page.locator('#dlg').isVisible()) await page.locator('#dlgBtns button').last().click();
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); document.body.classList.remove('noscroll'); tab = 'cal'; render(); });
     await expect(page.locator('#grid [data-day="2026-10-14"] .ev.tu .tus')).toHaveText(['M']);
@@ -209,7 +210,7 @@ test.describe('24c.26 · lavoro chiuso sopra i turni (D-209)', () => {
     const ferie = async d => page.evaluate(d => { const f = D().lavori.lc.tipi.find(y => y.cat === 'ferie'); const id = uid(); D().turni[id] = { id, lid: 'lc', data: d, tipo: f.id, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; changed(); }, d);
     await ferie('2026-10-15');
     await chiusoDalGiorno(page, '2026-10-12', '2026-10-16');
-    await expect(page.locator('#dlgMsg')).toHaveText('Sostituire con «Lavoro chiuso»?In 1 giorno del periodo c’è già un’assenza. La sostituisco con «Lavoro chiuso»?');
+    await expect(page.locator('#dlgMsg')).toHaveText('Sostituire con «Lavoro chiuso»?In 1 giorno del periodo c’è già un’assenza. La sostituisco con «Lavoro chiuso»?I turni di lavoro di quei giorni restano segnati.'); // riga grigia di 02 t72 §3.1 (24c.29)
     await expect(page.locator('#dlgBtns button', { hasText: 'Sostituisci' })).toHaveClass(/danger/);
     const prima = await voci(page);
     await page.locator('#dlgBtns button', { hasText: 'Annulla' }).click();

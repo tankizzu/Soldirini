@@ -97,7 +97,7 @@
       const da=t.da!=null&&t.da!==''?t.da:tp?.da,a=t.a!=null&&t.a!==''?t.a:tp?.a;
       const pausa=num(t.pausa)??num(tp?.pausa)??0;const ore=num(t.ore)??num(tp?.ore);
       const ass=PAGATE.includes(cat)||cat==='nonretr'?oreAssenza(lv,t,tp,iso):null;
-      voci.push({id:t.id,tipo:tp,nome:tp?tp.nome:'Turno',sigla:tp?.sigla||'',colore:tp?.colore||lv.colore,cat,da:toMin(da),a:toMin(a),daS:da||'',aS:a||'',pausa,ore,ass,aggiunta:!!tp?.aggiunta,nota:t.nota||''});
+      voci.push({id:t.id,avrei:!!t.avrei,tipo:tp,nome:tp?tp.nome:'Turno',sigla:tp?.sigla||'',colore:tp?.colore||lv.colore,cat,da:toMin(da),a:toMin(a),daS:da||'',aS:a||'',pausa,ore,ass,aggiunta:!!tp?.aggiunta,nota:t.nota||''});
     }
     // un'assenza di poche ore scritte (es. permesso di 2 ore, o "dalle 08 alle 10") non toglie tutto l'orario del giorno: lo riduce
     const parziale=v=>pv&&v.ass&&v.ass.punto<=4&&v.ass.ore*60<pv.min;
@@ -126,7 +126,9 @@
     // I turni di lavoro sotto restano nei dati (togliendo il lavoro chiuso tornano) e si segnano con sottoChiuso: calendario e Google
     // Calendar non li mostrano. Le feste seguono le regole di prima (previsto() non guarda le feste, come per le ferie).
     if(chiusi.length){const lav=voci.filter(v=>LAVORO.includes(v.cat));lav.forEach(v=>{v.sottoChiuso=true;});
-      const avresti=lv.modo==='turni'?lav.length>0:!!previsto(lv,iso);
+      // 24c.29 (04 t72 R-LC-1): un turno «in aggiunta» (straordinario) non dice che quel giorno avresti lavorato;
+      // D-216: a turni conta anche un'assenza pagata sostituita dal lavoro chiuso (segno avrei sulla voce del chiuso)
+      const avresti=lv.modo==='turni'?lav.some(v=>!v.aggiunta)||chiusi.some(v=>v.avrei):!!previsto(lv,iso);
       if(!avresti)chiusi.forEach(v=>{v.ass=Object.assign({},v.ass,{ore:0,zero:true,senzaLavoro:true});});}
     return {voci,fest,previsto:pv,annulla};
   }
@@ -177,7 +179,8 @@
       else if(soglia!=null){const resto=Math.max(0,soglia*60-cum);S=Math.max(0,W-resto);}
       cum+=W;
       // R-FESTE-1: festa in settimana non lavorata, pagata se il lavoro lo dice (solo paga oraria e a giornata)
-      if(festePag&&G.fest&&W===0){
+      // 24c.29 (04 t72 LC-2b): una festa con un lavoro chiuso pagato che conta vale una giornata sola, non due; se il chiuso non è pagato la festa resta
+      if(festePag&&G.fest&&W===0&&!(assenzaPagata(lv,'chiuso')&&G.voci.some(v=>v.cat==='chiuso'&&v.ass&&!v.ass.zero))){
         let oreF=null;
         if(lv.modo==='fisso'){const pf=previsto(lv,iso);if(pf)oreF=pf.min/60;}               // le ore dell'orario di quel giorno della settimana
         else if(giornoSett(iso)<=5){const o=oreAssenza(lv,{},null,iso);oreF=o.ore;if(o.punto===8)senzaOre=true;} // turni: punti 6-8 di R-TURNI-1
@@ -494,8 +497,11 @@
     const imposta=rs(irpefGrezza(rs(quota*144),y)/144);return {base:rs(b),quota,imposta,netto:rs(quota-imposta)};}
   // 24c.26 (D-208): trattenute medie delle buste che la stima usa per il mese (1 − netto/lordo, una cifra decimale); null senza buste
   function trattenuteBuste(lv,ym,opz={}){if(!lv||!ymOk(ym))return null;const X=contesto(lv,opz);const S=X.scelta(ym);
-    const v=(S.mesi||[]).map(m=>X.bustaDi(m)).filter(Boolean).map(b=>{const L=numB(b.lordo),N=numB(b.netto);return L>0&&N>=0&&N<=L?1-N/L:null;}).filter(x=>x!=null);
-    return v.length?{perc:Math.round(v.reduce((a,x)=>a+x,0)/v.length*1000)/10,n:v.length,mesi:S.mesi}:null;}
+    // 24c.29 (04 t72 R-TR-1): somma delle trattenute ÷ somma dei lordi delle buste usate, in centesimi interi, una cifra «metà in su»;
+    // si salta una busta con netto ≥ lordo (controllo KB15). Minimo 1 busta
+    const B=(S.mesi||[]).map(m=>X.bustaDi(m)).filter(Boolean).map(b=>[numB(b.lordo),numB(b.netto)]).filter(([L,N])=>L>0&&N>=0&&N<L);
+    if(!B.length)return null;const Lc=B.reduce((a,[L])=>a+Math.round(L*100),0),Nc=B.reduce((a,[,N])=>a+Math.round(N*100),0);
+    return {perc:Math.round((Lc-Nc)*1000/Lc)/10,n:B.length,mesi:S.mesi};}
 
   // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
   function stimaStipendio(lv,ym,opz={}){
