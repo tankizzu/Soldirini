@@ -581,6 +581,18 @@ body[data-tab="cal"] main{padding-bottom:calc(var(--barh) + 12px + env(safe-area
 body.kbd nav.tabs,body.kbd .fab{display:none}
 body.kbd main{padding-bottom:28px}
 body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+/* 24c.30 (D-219): programma settimanale nella finestra del progetto (disegno provvisorio, da rivedere con 02) */
+#pjModal details.prog{margin-top:12px}
+.prper{border:1px solid var(--line);border-radius:11px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.prper.fin{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.prper .prtit{margin:0}.prlist{margin:0;padding-left:18px;color:var(--mut);font-size:14px}
+.prriga{position:relative;border-top:1px dashed var(--line);padding:8px 40px 0 0}
+.prriga:first-child{border-top:0;padding-top:0}
+.prriga>.x{position:absolute;right:0;top:4px}.prriga:first-child>.x{top:-4px}
+.prkm{display:flex;gap:6px;align-items:center}.prkm input{flex:1;min-width:0}
+.prnuovo{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.prnuovo label{flex:1;min-width:150px}
+.prerr{margin:0;color:var(--err);font-size:14px;font-weight:600}
+.prper .g2>*{min-width:0}.prper input,.prper select{min-width:0;max-width:100%;box-sizing:border-box}
 /* 24c.29 (02 t74, regola §24): voce attiva con grassetto 750 e fondo tenue nei due temi; colore --sez nel chiaro, --ink nello scuro
    (i colori di sezione su --card scuro arrivano a 2,9-3,2:1); ombra solo nel chiaro; da 700 px voci in una colonna centrata di 560 px */
 nav.tabs button.on{font-weight:750;border-radius:11px;background:color-mix(in srgb,var(--sez) 14%,var(--card));color:var(--sez)}
@@ -904,6 +916,9 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
         <div><button type="button" class="btn ghost sm" id="pjFasciaAdd">+ Orario tipico</button></div>
       </div>
     </div>
+    <details class="card fold prog" id="pjProgBox"><summary><span class="st">🔁 Programma settimanale</span><span class="sum" id="pjProgSum"></span></summary><div class="fbody">
+      <p class="muted sm" style="margin-top:0">Gli impegni fissi di ogni settimana, con il luogo e l’orario di ogni giorno. Salvando creo le attività come «previste»: contano solo quando le confermi. Nelle feste nazionali non creo niente.</p>
+      <div id="pjProg" class="stack"></div></div></details>
     <div class="blk"><label>Documenti da compilare</label>
       <label class="check" style="font-weight:600"><input type="radio" name="pjMod" value="standard"> Modello standard (ricevuta a piè di lista + nota km)</label>
       <label class="check" style="font-weight:600"><input type="radio" name="pjMod" value="custom"> Il file Excel della società</label>
