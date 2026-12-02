@@ -690,7 +690,7 @@ function apriFoto(lid,ym){
 }
 const lav0=id=>(D().lavori||{})[id];
 function chiudiFoto(){$('ftModal').hidden=true;$('ftFile').value='';if(['evModal','pjModal','cuModal','dayModal','listModal','confModal','lvModal','tuModal','bpModal','bpArch'].every(x=>!$(x)||$(x).hidden))document.body.classList.remove('noscroll');}
-function msgErr(e){return errMsg(e);}
+function msgErr(e){return errMsg(e,'file');} // 24c.31 (U1): messaggio in italiano, il testo tecnico solo nella console
 // lettura di tutta l'immagine: parole con la loro posizione
 async function leggiParole(w,tela){
   await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});const {data}=await w.recognize(tela);
@@ -731,7 +731,7 @@ async function leggiImmagine(file){
       }
       ultimaImmagine={tela,parole};}
     if(!ultimaImmagine)throw new Error('nessuna immagine');await analizza();
-  }catch(e){mostraErrore('Si è verificato un problema: '+msgErr(e)+'.');}
+  }catch(e){mostraErrore(msgErr(e));}
 }
 async function analizza(){
   const {tela,parole}=ultimaImmagine,nome=$('ftNome').value.trim();const l=lav0(ft.lid);

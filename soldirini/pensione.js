@@ -252,7 +252,7 @@ const valoriLetti=r=>{const o={};for(const k of CAMPI)o[k]=r[k]==null?'':String(
 async function leggiCedolino(file){cd.file=file;$('cdStep1').hidden=true;$('cdProg').hidden=false;$('cdErr').hidden=true;
   const prog=(p,t)=>{$('cdBar').style.width=Math.round(p*100)+'%';if(t)$('cdFase').textContent=t;};
   let r={crediti:[]};try{const pezzi=await Buste.testoBusta(file,prog);prog(.95,'Cerco le voci…');r=Buste.analizzaCedolino(pezzi);}
-  catch(e){$('cdErr').textContent='Non sono riuscito a leggerlo ('+errMsg(e)+'): scrivi tu i valori, lo archivio lo stesso.';$('cdErr').hidden=false;}
+  catch(e){console.warn('Soldirini:',e);$('cdErr').textContent='Non sono riuscito a leggerlo: scrivi tu i valori, lo archivio lo stesso.';$('cdErr').hidden=false;}
   $('cdProg').hidden=true;$('cdStep2').hidden=false;if(r.mese)$('cdMese').value=r.mese;if(r.dataAccredito)$('cd-dataAccredito').value=r.dataAccredito;
   const v=valoriLetti(r);for(const k of CAMPI){$('cd-'+k).value=v[k];$('cd-'+k).classList.toggle('manca',v[k]===''&&['pensioneLorda','netto'].includes(k));}
   cd.crediti=v.crediti;cd.dc=v.daControllare;cd.letti=true;renderCrediti();
@@ -280,12 +280,12 @@ async function togliCedolino(){const c=CED()[cd.key];if(!c)return;if(!await conf
 let senzaMese=[];
 async function leggiMolti(files){$('cdStep1').hidden=true;$('cdStep2').hidden=true;$('cdProg').hidden=false;$('cdErr').hidden=true;$('cdRis').hidden=true;senzaMese=[];const righe=[];
   for(let i=0;i<files.length;i++){const f=files[i];const prog=(p,t)=>{$('cdBar').style.width=Math.round((i+p)/files.length*100)+'%';$('cdFase').textContent=`Cedolino ${i+1} di ${files.length} · ${t||''}`;};
-    let r=null,err=null;try{r=Buste.analizzaCedolino(await Buste.testoBusta(f,prog));}catch(e){err=errMsg(e);}
+    let r=null,err=null;try{r=Buste.analizzaCedolino(await Buste.testoBusta(f,prog));}catch(e){err=errMsg(e,'file');}
     if(r&&r.mese){const vecchio=cedDi(r.mese);CED()[r.mese]=Object.assign({mese:r.mese},valoriLetti(r),{nomeFile:f.name,daCaricare:true,deleted:false,lettura:{auto:true},updatedAt:Date.now()});
       await soldiriniFile.fset('ced|'+r.mese,{nome:f.name,tipo:f.type||'application/pdf',blob:f});
       righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${esc(monthName(r.mese))}${r.netto!=null?' · netto '+eu(r.netto):''}${vecchio?' · sostituisce quello già presente':''}</small></span><small class="dc">da controllare</small></div>`);}
     else{senzaMese.push({f,v:valoriLetti(r||{})});const j=senzaMese.length-1;
-      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?'Non sono riuscito a leggerlo ('+esc(err)+')':'Non trovo il mese'}</small><span class="row"><input type="month" id="cdFixM${j}" aria-label="Mese del cedolino"><button class="btn sm" data-cdfix="${j}">Salva</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}}
+      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?esc(err):'Non trovo il mese'}</small><span class="row"><input type="month" id="cdFixM${j}" aria-label="Mese del cedolino"><button class="btn sm" data-cdfix="${j}">Salva</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}}
   changed();render();$('cdProg').hidden=true;$('cdRis').hidden=false;const ok=righe.length-senzaMese.length;
   $('cdRis').innerHTML=`<p><b>${ok} ${ok===1?'cedolino salvato':'cedolini salvati'} su ${files.length}.</b> ${senzaMese.length?'Per quelli senza mese scegli il mese e tocca Salva.':''} Controlla i valori dall’elenco dei mesi (pagina Pensione).</p>${righe.join('')}<div class="foot"><button class="btn" id="cdFine">Fatto</button></div>`;
   if(DB.meta.account&&navigator.onLine)caricaPendenti(true).catch(()=>{});}
@@ -302,7 +302,7 @@ function renderArchivio(){const C=cedolini().slice().reverse();const anni=[...ne
       ${c.file?.link?`<a class="btn ghost sm" href="${esc(c.file.link)}" target="_blank" rel="noopener">Apri</a>`:''}<button class="btn ghost sm" data-cdm="${c.mese}">Modifica</button></div>`).join('')).join('')||'<p class="muted" style="margin-top:12px">Ancora nessun cedolino.</p>');}
 function apriArchivio(){renderArchivio();apri('cdArch');}
 async function cartellaPensione(anno){const x=PEN();const dr=Object.assign({},x.drive&&!x.drive.deleted?x.drive:{});
-  if(!(dr.cartella?.id&&await exists(dr.cartella.id))){const root=D().root?.id;if(!root)throw new Error('Manca la cartella Soldirini su Drive.');const f=await createFolder('Pensione',root,{soldirini:'pensione'});dr.cartella={id:f.id,link:f.webViewLink};dr.anni={};}
+  if(!(dr.cartella?.id&&await exists(dr.cartella.id))){const root=D().root?.id;if(!root)throw new ErrApp('Manca la cartella Soldirini su Drive.');const f=await createFolder('Pensione',root,{soldirini:'pensione'});dr.cartella={id:f.id,link:f.webViewLink};dr.anni={};}
   dr.anni=dr.anni||{};if(!(dr.anni[anno]&&await exists(dr.anni[anno]))){const f=await createFolder(String(anno),dr.cartella.id,{soldirini:'pensione-anno'});dr.anni[anno]=f.id;}
   dr.updatedAt=Date.now();x.drive=dr;return dr.anni[anno];}
 async function caricaSuDrive(ym){const c=CED()[ym];const f=await soldiriniFile.fget('ced|'+ym);if(!c||c.deleted||!f)return false;const anno=ym.slice(0,4);const parent=await cartellaPensione(anno);

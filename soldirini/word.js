@@ -91,7 +91,7 @@ let wPar=[];
 async function renderWordTpl(){
   const box=$('pjWord');if(!box)return;const T=pe.p.docTpl;
   if(!T?.file){box.innerHTML='<p class="muted sm">Nessun documento. Carica il file della società (Word, Google Documenti, PDF, Excel o Fogli Google) (es. la ricevuta per prestazione occasionale): Soldirini lo compilerà con i tuoi dati, anche per più mesi insieme.</p>';return;}
-  try{wPar=await docxLeggi(T.file);}catch(e){box.innerHTML=`<p class="note">Non riesco a leggere il documento: ${esc(errMsg(e))}</p>`;return;}
+  try{wPar=await docxLeggi(T.file);}catch(e){box.innerHTML=`<p class="note">${esc(errMsg(e,'file'))}</p>`;return;}
   const usati=new Set(T.map.map(m=>m.p));
   box.innerHTML=`<p class="sm"><b>${esc(T.nome)}</b> · ${T.map.length} testi collegati</p>
     <label>Nome del documento<input id="wTit" value="${esc(T.titolo||'Ricevuta')}"></label>
@@ -133,7 +133,7 @@ function cardWord(p){
     <div class="kv"><span>Competenze (lordo)</span><b>${eur(v._n.lordo)}</b></div><div class="kv"><span>Ritenuta d'acconto</span><b>− ${eur(v._n.rit)}</b></div>${v._n.inps?`<div class="kv"><span>Ritenuta INPS</span><b>− ${eur(v._n.inps)}</b></div>`:''}
     <div class="kv big"><span>Netto a pagare</span><b>${eur(v._n.netto)}</b></div>
     <label style="margin-top:8px">Data del documento<input type="date" data-wdata="${esc(p.id)}" value="${today()}"></label>
-    <div class="acts"><button class="btn" data-wdoc="${esc(p.id)}">Scarica Word</button><button class="btn ghost" data-winv="${esc(p.id)}">Invia</button>${DB.meta.account?`<button class="btn ghost sm" data-wdrive="${esc(p.id)}">Salva su Drive (+ PDF)</button>`:''}${fileLink(D().files[`doc|${p.id}|${S.sort().join(',')}`],'docx','Word su Drive')}${fileLink(D().files[`doc|${p.id}|${S.sort().join(',')}`],'pdf','PDF su Drive')}</div>`:''}
+    <div class="acts"><button class="btn" data-wdoc="${esc(p.id)}">Scarica Word</button><button class="btn ghost" data-winv="${esc(p.id)}">Manda la ricevuta</button>${DB.meta.account?`<button class="btn ghost sm" data-wdrive="${esc(p.id)}">Salva su Drive (+ PDF)</button>`:''}${fileLink(D().files[`doc|${p.id}|${S.sort().join(',')}`],'docx','Word su Drive')}${fileLink(D().files[`doc|${p.id}|${S.sort().join(',')}`],'pdf','PDF su Drive')}</div>`:''}
   </div>`;
 }
 async function azioneWord(pid,tipo){
@@ -144,7 +144,7 @@ async function azioneWord(pid,tipo){
   try{
     const f=await docxCompila(pid,S,data);
     if(f.mancano.length===p.docTpl.map.length){busy(false);toast('Nessun dato è stato inserito: i testi collegati non si trovano più nel documento. Ricarica il file Word nel progetto.','err');return;}
-    if(f.mancano.length){busy(false);if(!await conferma(`Non ho trovato nel documento: ${f.mancano.map(x=>'“'+x+'”').join(', ')}. Questi punti resteranno come nel file originale. Continuo?`,'Continua'))return;busy(true,'Compilo il documento…');}
+    if(f.mancano.length){busy(false);if(!await conferma(`Non ho trovato nel documento: ${f.mancano.map(x=>'“'+x+'”').join(', ')}. Questi punti resteranno come nel file originale.`,'Compila lo stesso'))return;busy(true,'Compilo il documento…');}
     logStorico('Documento',`${p.docTpl.titolo||'Ricevuta'} ${p.nome} · ${f.v.periodo}`);persist();
     if(tipo==='scarica'){busy(false);download(f.bytes,f.nome,DOCX_MIME);if(!f.mancano.length)toast('Documento scaricato');}
     else if(tipo==='invia'){busy(false);const file=new File([f.bytes],f.nome,{type:DOCX_MIME});const ogg=`${p.docTpl.titolo||'Ricevuta'} ${f.v.periodo} – ${f.v.nome}`;
@@ -161,7 +161,7 @@ async function azioneWord(pid,tipo){
       try{busy(true,'Creo il PDF…');const tmp=await uploadNew({name:'tmp '+f.nome,parents:[folder],mimeType:'application/vnd.google-apps.document'},blob,DOCX_MIME);
         const r=await gfetch('GET',`${DRIVE}/files/${tmp.id}/export?mimeType=application/pdf`,{raw:true});const pdf=await r.blob();await trash(tmp.id);
         const nomePdf=f.nome.replace(/\.docx$/,'.pdf');const fp=rec.pdf?.id&&await exists(rec.pdf.id)?await uploadUpdate(rec.pdf.id,{name:nomePdf},pdf,'application/pdf'):await uploadNew({name:nomePdf,parents:[folder],mimeType:'application/pdf'},pdf,'application/pdf');
-        rec.pdf={id:fp.id,link:fp.webViewLink};}catch(e){toast('Word salvato su Drive. Il PDF non è riuscito: '+errMsg(e),'err');}
+        rec.pdf={id:fp.id,link:fp.webViewLink};}catch(e){console.warn('Soldirini:',e);toast('Word salvato su Drive; il PDF non è riuscito: riprova più tardi.','err');}
       rec.updatedAt=Date.now();D().files[key]=rec;changed();busy(false);renderDoc();if(rec.pdf)toast('Word e PDF salvati nella cartella del progetto');}
   }catch(e){toast(errMsg(e),'err');}finally{busy(false);}
 }
@@ -178,10 +178,10 @@ async function tipoFile(buf){
 }
 async function caricaWord(nome,buf){
   const t=await tipoFile(buf);
-  if(t==='vecchio')throw new Error('È un file Word vecchio (.doc). Aprilo con Word o Google Documenti e salvalo come .docx.');
-  if(t==='pdf')throw new Error('È un PDF: serve il file Word (.docx) da cui è stato creato.');
-  if(t!=='docx')throw new Error('Questo file non è un documento Word (.docx).');
-  if(buf.byteLength>3e6)throw new Error('Il file è troppo grande (massimo 3 MB).');
+  if(t==='vecchio')throw new ErrApp('È un file Word vecchio (.doc). Aprilo con Word o Google Documenti e salvalo come .docx.');
+  if(t==='pdf')throw new ErrApp('È un PDF: serve il file Word (.docx) da cui è stato creato.');
+  if(t!=='docx')throw new ErrApp('Questo file non è un documento Word (.docx).');
+  if(buf.byteLength>3e6)throw new ErrApp('Il file è troppo grande (massimo 3 MB).');
   if(!/\.docx$/i.test(nome))nome=nome.replace(/\.[a-z0-9]{1,5}$/i,'')+'.docx';
   const b64=bufToB64(buf);const par=await docxLeggi(b64);const map=autoMappa(par);
   const tt=/ricevuta[^\n]{0,60}/i.exec(par.find(x=>/ricevuta/i.test(x))||'');
@@ -190,8 +190,8 @@ async function caricaWord(nome,buf){
 }
 async function caricaExcel(nome,buf){
   const t=await tipoFile(buf);
-  if(t==='vecchio')throw new Error('È un file Excel vecchio (.xls). Aprilo con Excel o Fogli Google e salvalo come .xlsx.');
-  if(t!=='xlsx')throw new Error('Questo file non è un foglio Excel (.xlsx).');
+  if(t==='vecchio')throw new ErrApp('È un file Excel vecchio (.xls). Aprilo con Excel o Fogli Google e salvalo come .xlsx.');
+  if(t!=='xlsx')throw new ErrApp('Questo file non è un foglio Excel (.xlsx).');
   if(!/\.xlsx$/i.test(nome))nome=nome.replace(/\.[a-z0-9]{1,5}$/i,'')+'.xlsx';
   pe.p.modello={tipo:'custom',nome,file:bufToB64(buf),map:{campi:{},tab:{row:0,cols:{}}}};$('pjModNome').textContent='File: '+nome;mapSel='nome_completo';await renderMappa();toast('Ora tocca le celle dove scrivere i dati');
 }
@@ -203,8 +203,8 @@ async function scegliDaDrive(tipo){
     if(!v)return null;
     if(v==='tel'){$(tipo==='word'?'pjWordFile':'pjModFile').click();return null;}
   }
-  if(!DB.meta.account)throw new Error('Per scegliere da Drive accedi prima con Google (Impostazioni → Account).');
-  if(!navigator.onLine)throw new Error('Serve la connessione per aprire Google Drive.');
+  if(!DB.meta.account)throw new ErrApp('Per scegliere da Drive accedi prima con Google (Impostazioni → Account).');
+  if(!navigator.onLine)throw new ErrApp('Serve la connessione per aprire Google Drive.');
   const tok=await getToken(true);
   await loadScript('https://apis.google.com/js/api.js');
   await new Promise((res,rej)=>gapi.load('picker',{callback:res,onerror:rej}));
@@ -225,7 +225,7 @@ async function scegliDaDrive(tipo){
     let r;
     if(f.mime===GDOC)r=await gfetch('GET',`${DRIVE}/files/${f.id}/export?mimeType=${encodeURIComponent(DOCX_MIME)}`,{raw:true});
     else if(f.mime===GSHEET)r=await gfetch('GET',`${DRIVE}/files/${f.id}/export?mimeType=${encodeURIComponent(XLSX_MIME)}`,{raw:true});
-    else if(/msword|ms-excel/.test(f.mime||''))throw new Error(tipo==='word'?'È un file Word vecchio (.doc). Aprilo con Word o Google Documenti e salvalo come .docx.':'È un file Excel vecchio (.xls): salvalo come .xlsx.');
+    else if(/msword|ms-excel/.test(f.mime||''))throw new ErrApp(tipo==='word'?'È un file Word vecchio (.doc). Aprilo con Word o Google Documenti e salvalo come .docx.':'È un file Excel vecchio (.xls): salvalo come .xlsx.');
     else r=await gfetch('GET',`${DRIVE}/files/${f.id}?alt=media`,{raw:true});
     return {nome:f.nome,buf:await r.arrayBuffer()};
   }finally{busy(false);}
@@ -249,10 +249,10 @@ readProj=function(){const p=_readProj9();const T=p.docTpl;if(T?.file){if($('wTit
 function bind9(){
   $('pjWordFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
     if(f.size>3e6){toast('Il file è troppo grande (massimo 3 MB).','err');return;}
-    try{await caricaWord(f.name,await f.arrayBuffer());}catch(err){toast(errMsg(err),'err');}};
-  $('pjWordDrive').onclick=async()=>{try{const f=await scegliDaDrive('word');if(f)await caricaWord(f.nome,f.buf);}catch(err){toast(errMsg(err),'err');}};
-  $('pjModFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await caricaExcel(f.name,await f.arrayBuffer());}catch(err){toast(errMsg(err),'err');}};
-  $('pjModDrive').onclick=async()=>{try{const f=await scegliDaDrive('excel');if(f)await caricaExcel(f.nome,f.buf);}catch(err){toast(errMsg(err),'err');}};
+    try{await caricaWord(f.name,await f.arrayBuffer());}catch(err){toast(errMsg(err,'file'),'err');}};
+  $('pjWordDrive').onclick=async()=>{try{const f=await scegliDaDrive('word');if(f)await caricaWord(f.nome,f.buf);}catch(err){toast(errMsg(err,'file'),'err');}};
+  $('pjModFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await caricaExcel(f.name,await f.arrayBuffer());}catch(err){toast(errMsg(err,'file'),'err');}};
+  $('pjModDrive').onclick=async()=>{try{const f=await scegliDaDrive('excel');if(f)await caricaExcel(f.nome,f.buf);}catch(err){toast(errMsg(err,'file'),'err');}};
   $('pjWord').addEventListener('click',e=>{if(e.target.id==='wAdd')collegaSelezione();const r=e.target.closest('[data-wrm]');if(r){pe.p.docTpl.map.splice(+r.dataset.wrm,1);renderWordTpl();salvaDocTpl('Collegamento tolto.');}});
   $('pjWordRm').onclick=async()=>{if(pe.p.docTpl&&await conferma('Tolgo il documento di riferimento da questo progetto?','Togli','danger')){delete pe.p.docTpl;renderWordTpl();salvaDocTpl('Documento tolto.');}};
   $('docList').addEventListener('click',e=>{const m=e.target.closest('[data-wmese]');if(m){const [pid,ym]=m.dataset.wmese.split('|');const s=wSel[pid];s.has(ym)?s.delete(ym):s.add(ym);renderDocSoft();return;}

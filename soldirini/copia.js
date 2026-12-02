@@ -41,7 +41,7 @@
   };
   const cifraOk = () => !!(g.crypto && crypto.subtle && crypto.getRandomValues);
   const inAttesaDrive = ' su questo telefono. Google Drive verrà aggiornato appena c’è connessione.'; // V2 di 02
-  class CopiaErr extends Error { constructor(t) { super(MSG[t] || t); this.tipo = t; } }
+  class CopiaErr extends ErrApp { constructor(t) { super(MSG[t] || t); this.tipo = t; } }
   const C = () => DB.meta.copia || (DB.meta.copia = {});
   const piano = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const parseSicuro = t => JSON.parse(t, (k, v) => VIETATI.has(k) ? undefined : v);
@@ -304,7 +304,7 @@
       <div role="radiogroup" aria-label="Password della copia">
       <button type="button" class="cpopt on" role="radio" aria-checked="true" data-pw="1"><b>🔒 Sì, con password <span class="tag">Consigliato</span></b><span class="pro">Il file è protetto anche se finisce in mani sbagliate.</span><span class="con">Se dimentichi la password, la copia non si apre più. Nessuno può recuperarla, nemmeno l’autore dell’app.</span></button>
       <button type="button" class="cpopt" role="radio" aria-checked="false" data-pw="0"><b>🔓 No, senza password</b><span class="con">Chi apre il file vede tutti i tuoi dati.</span></button></div>
-      <div class="foot"><button class="btn" data-cp="continua">Continua</button></div>
+      <div class="foot"><button class="btn" data-cp="continua">Conferma la scelta</button></div>
       <p class="muted sm">Con "Sì" la password ti viene chiesta ogni volta che salvi una copia: Soldirini non la conserva. Puoi cambiare la scelta in Impostazioni → Dati e copie di sicurezza → Copia di sicurezza.</p>`, true);
   }
   // 13 · password (prima volta) o "Password per questa copia"
@@ -420,7 +420,7 @@
       const id = DB.meta.dataId, m = await metaDati(id);
       const remote = leggiDati(await gfetch('GET', `${DRIVE}/files/${id}?alt=media`, { raw: true }).then(r => r.text()));
       try { await Archivio.salvato(); } catch (e) { }
-      if (!await Archivio.mettiDaParte({ il: today(), testo: JSON.stringify(D()) })) throw new Error(MSG.parte);
+      if (!await Archivio.mettiDaParte({ il: today(), testo: JSON.stringify(D()) })) throw new ErrApp(MSG.parte);
       // 2.A di 03: una sostituzione fatta qui e non ancora inviata non vale più (i dati sono quelli di Drive)
       Archivio.blocca(); DB.data = remote; DB.meta.gen = genDi(m); DB.meta.drivePausa = null; DB.meta.sostituzione = null; DB.meta.synced = DB.meta.seq;
       if (Archivio.modo === 'idb') await Archivio.nuovaEpoca(); else persist();

@@ -479,7 +479,7 @@ window.soldiriniFile={fset,fget};
 // cartelle: Soldirini / <lavoro> / Buste paga / <anno>
 async function cartellaBuste(l,anno){
   const x=LAV()[l.id];const dr=x.drive=x.drive||{};
-  if(!(dr.cartella?.id&&await exists(dr.cartella.id))){const root=D().root?.id;if(!root)throw new Error('Manca la cartella Soldirini su Drive.');const f=await createFolder(x.nome,root,{soldirini:'lavoro',lid:x.id});dr.cartella={id:f.id,link:f.webViewLink};dr.buste=null;dr.anni={};}
+  if(!(dr.cartella?.id&&await exists(dr.cartella.id))){const root=D().root?.id;if(!root)throw new ErrApp('Manca la cartella Soldirini su Drive.');const f=await createFolder(x.nome,root,{soldirini:'lavoro',lid:x.id});dr.cartella={id:f.id,link:f.webViewLink};dr.buste=null;dr.anni={};}
   if(!(dr.buste?.id&&await exists(dr.buste.id))){const f=await createFolder('Buste paga',dr.cartella.id,{soldirini:'buste'});dr.buste={id:f.id,link:f.webViewLink};dr.anni={};}
   dr.anni=dr.anni||{};if(!(dr.anni[anno]&&await exists(dr.anni[anno]))){const f=await createFolder(String(anno),dr.buste.id,{soldirini:'buste-anno'});dr.anni[anno]=f.id;}
   x.updatedAt=Date.now();return dr.anni[anno];
@@ -531,7 +531,7 @@ async function leggiBusta(file){
   bp.file=file;$('bpStep1').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;
   const prog=(p,t)=>{$('bpBar').style.width=Math.round(p*100)+'%';if(t)$('bpFase').textContent=t;};
   let r={};try{const pezzi=await Buste.testoBusta(file,prog);prog(.95,'Cerco le voci…');r=Buste.analizzaBusta(pezzi,opzLettura(bp.lid));}
-  catch(e){$('bpErr').textContent='Non sono riuscito a leggerla ('+errMsg(e)+'): scrivi tu i valori, la archivio lo stesso.';$('bpErr').hidden=false;}
+  catch(e){console.warn('Soldirini:',e);$('bpErr').textContent='Non sono riuscito a leggerla: scrivi tu i valori, la archivio lo stesso.';$('bpErr').hidden=false;}
   $('bpProg').hidden=true;$('bpStep2').hidden=false;
   // 24.2 (D-081): mese non sicuro → campo vuoto con il bordo rosso (meglio vuoto che sbagliato); si salva solo dopo averlo scelto
   $('bpMese').value=r.mese||'';$('bpMese').classList.toggle('manca',!r.mese);
@@ -669,7 +669,7 @@ async function leggiMolte(files){
   const righe=[];const valori=r=>valoriBusta(r,bp.lid);
   for(let i=0;i<files.length;i++){const f=files[i];
     const prog=(p,t)=>{$('bpBar').style.width=Math.round((i+p)/files.length*100)+'%';$('bpFase').textContent=`Busta ${i+1} di ${files.length} · ${t||''}`;};
-    let r=null,err=null;try{r=Buste.analizzaBusta(await Buste.testoBusta(f,prog),opzLettura(bp.lid));}catch(e){err=errMsg(e);}
+    let r=null,err=null;try{r=Buste.analizzaBusta(await Buste.testoBusta(f,prog),opzLettura(bp.lid));}catch(e){err=errMsg(e,'file');}
     const lt=r?letteVoci(r):null;
     if(r&&r.mese){const key=`${bp.lid}|${r.mese}`;const vecchia=BUS()[key];
       BUS()[key]=Object.assign({},vecchia&&!vecchia.deleted?vecchia:{},valori(r),{lid:bp.lid,mese:r.mese,unitaFerie:r.unita||lav(bp.lid).ferie.unita,unitaPerm:r.unitaPermessi||lav(bp.lid).perm.unita,
@@ -677,7 +677,7 @@ async function leggiMolte(files){
       await fset(key,{nome:f.name,tipo:f.type||'application/pdf',blob:f});
       righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${esc(monthName(r.mese))} · ${lt.html}${vecchia&&!vecchia.deleted?' · sostituisce quella già presente':''}</small></span>${lt.manca.length?'<small class="bdg warn">⚠ da completare</small>':'<small class="bdg ok">✓ salvata</small>'}</div>`);}
     else{molte.push({f,r:r||{},valori:valori(r||{})});const j=molte.length-1;
-      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?'Non sono riuscito a leggerla ('+esc(err)+')':'Non trovo il mese'}${lt?' · '+lt.html:''}</small><span class="row"><input type="month" id="bpFixM${j}" aria-label="Mese della busta"><button class="btn sm" data-bpfix="${j}">Salva</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}
+      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?esc(err):'Non trovo il mese'}${lt?' · '+lt.html:''}</small><span class="row"><input type="month" id="bpFixM${j}" aria-label="Mese della busta"><button class="btn sm" data-bpfix="${j}">Salva</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}
   }
   changed();render();$('bpProg').hidden=true;$('bpRis').hidden=false;
   const salvate=righe.length-molte.length;
@@ -758,19 +758,19 @@ async function leggiDoc(file,tipo){
     if(tipo==='busta'){const pezzi=await Buste.testoBusta(file,prog);bres=Buste.analizzaBusta(pezzi);righe=(bres.testo||'').split('\n');}
     else righe=await Buste.testoDocumento(file,prog);
     prog(.97,'Cerco i valori…');docRis={tipo,file,S:Buste.suggerisci(righe),bres};
-  }catch(e){docRis={tipo,file,S:{},bres:null,err:errMsg(e)};}
+  }catch(e){docRis={tipo,file,S:{},bres:null,err:errMsg(e,'file')};}
   $('lvDocProg').hidden=true;renderDocRis();
 }
 function renderDocRis(){
   const R=docRis;if(!R){$('lvDocRis').innerHTML='';return;}const S=R.S;const keys=Object.keys(DOC_VOCI).filter(k=>S[k]);
   const fmt=(k)=>{const [,u]=DOC_VOCI[k];const v=S[k].v;return u==='data'?parseYmd(v).toLocaleDateString('it-IT'):u==='€'?eur(v):u==='%'?nf(v,v%1?1:0)+'%':u?`${nf(v,v%1?1:0)} ${u}`:esc(String(v));};
   const off=k=>k==='pagaOraria'&&(S.pagaMensile||S.pagaGiornaliera); // se c'è la paga mensile, quella oraria resta solo informativa
-  $('lvDocRis').innerHTML=(R.err?`<p class="warn sm">Non sono riuscito a leggerlo (${esc(R.err)}).</p>`:'')+
+  $('lvDocRis').innerHTML=(R.err?`<p class="warn sm">${esc(R.err)}</p>`:'')+
     (keys.length?`<p class="sm"><b>Ho trovato:</b></p>`+keys.map(k=>`<label class="check docv"><input type="checkbox" data-dv="${k}" ${off(k)?'':'checked'}><span><b>${DOC_VOCI[k][0]}: ${fmt(k)}</b><small class="muted">“${esc(S[k].testo)}”</small></span></label>`).join('')
       :`<p class="muted sm">Non ho trovato valori da proporre${R.tipo==='busta'?' (la busta può comunque essere archiviata)':''}: compila a mano le sezioni qui sotto.</p>`)+
     (R.tipo==='busta'&&R.bres?.mese?`<label class="check sm"><input type="checkbox" id="lvDocArch" checked> Archivia anche come busta paga di ${esc(monthName(R.bres.mese))}</label>`:'')+
     (R.tipo==='contratto'?`<label class="check sm"><input type="checkbox" id="lvDocArch" checked> Salva il contratto nella cartella del lavoro su Drive</label>`:'')+
-    `<div class="acts"><button type="button" class="btn sm" id="lvDocApplica">${keys.length?'Applica i valori scelti':'Ok'}</button></div>`;
+    `<div class="acts"><button type="button" class="btn sm" id="lvDocApplica">${keys.length?'Applica i valori scelti':'Chiudi'}</button></div>`;
 }
 function applicaDoc(){
   const R=docRis;if(!R)return;const S=R.S;const scelti=[...document.querySelectorAll('#lvDocRis [data-dv]:checked')].map(c=>c.dataset.dv);

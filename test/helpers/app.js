@@ -89,4 +89,12 @@ async function dopoAvvio(page) {
   await page.waitForFunction(t => performance.now() >= t + 850, t, { polling: 50 });
   await page.evaluate(() => new Promise(r => setTimeout(r, 0)));
 }
-module.exports = { BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };
+// 24c.31 (U2, D-221): le domande di «Esci» sono finestre dell'app (prima confirm() del browser): tocca «Esci» e, se c'è, «Esci e perdi le modifiche»
+async function confermaEsci(page) {
+  for (let i = 0; i < 2; i++) {
+    const b = page.locator('#dlgBtns button', { hasText: /^Esci( e perdi le modifiche)?$/ }).first();
+    try { await b.waitFor({ state: 'visible', timeout: i ? 1000 : 5000 }); } catch (e) { return; }
+    await b.click(); await page.waitForTimeout(50);
+  }
+}
+module.exports = { confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };

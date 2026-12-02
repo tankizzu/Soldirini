@@ -142,10 +142,10 @@ async function promemoria(){
 
 // ---------- km in automatico (OpenStreetMap) ----------
 async function calcKm(origine,dest){
-  const g=async q=>{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&accept-language=it&q='+encodeURIComponent(q));if(!r.ok)throw new Error('Servizio mappe non raggiungibile');const j=await r.json();if(!j[0])throw new Error(`Non trovo “${q}” sulla mappa: aggiungi la città.`);return j[0];};
+  const g=async q=>{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&accept-language=it&q='+encodeURIComponent(q));if(!r.ok)throw new ErrApp('Servizio mappe non raggiungibile');const j=await r.json();if(!j[0])throw new ErrApp(`Non trovo “${q}” sulla mappa: aggiungi la città.`);return j[0];};
   const a=await g(origine),b=await g(dest);
-  const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);if(!r.ok)throw new Error('Percorso non calcolabile ora');
-  const j=await r.json();if(!j.routes?.[0])throw new Error('Percorso non trovato');
+  const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`);if(!r.ok)throw new ErrApp('Percorso non calcolabile ora');
+  const j=await r.json();if(!j.routes?.[0])throw new ErrApp('Percorso non trovato');
   return {km:r1(j.routes[0].distance/1000*2),dove:b.display_name};
 }
 async function calcKmUI(origine,dest,btn,set){
@@ -240,7 +240,7 @@ function graficoAnno(y,mesi){
 
 // 24b.1 (D-098, 02 §3): "Soglie dell'anno" e "Per il commercialista" stanno in Tasse (prima nel Riepilogo, vista Anno)
 function commHtml(y){const A=aggrega(y);return `<div class="card" data-sum="${eur(A.tot.lordo)} lordi"><h3>Soglie dell’anno</h3>${soglieHtml(y)}</div>`+
-  `<div class="card"><h3>Per il commercialista</h3><p class="muted sm">Un PDF con lordo, ritenute, netto e rimborsi ${y} per ogni committente: utile per la dichiarazione e per controllare le Certificazioni Uniche.</p><div class="acts"><button class="btn" id="pdfAnno">Scarica riepilogo ${y}</button><button class="btn ghost" id="pdfAnnoInv">Invia</button></div></div>`;}
+  `<div class="card"><h3>Per il commercialista</h3><p class="muted sm">Un PDF con lordo, ritenute, netto e rimborsi ${y} per ogni committente: utile per la dichiarazione e per controllare le Certificazioni Uniche.</p><div class="acts"><button class="btn" id="pdfAnno">Scarica riepilogo ${y}</button><button class="btn ghost" id="pdfAnnoInv">Manda il PDF</button></div></div>`;}
 // ---------- riepilogo ----------
 renderRiepilogo=function(){
   const y=cur.slice(0,4);const key=rieMode==='mese'?cur:y;
@@ -487,7 +487,7 @@ renderDoc=function(){
             <label>Tariffa ACI €/km<input inputmode="decimal" data-x="tariffa" value="${numAttr(x.tariffa)}"></label>
             <label>Calcolata il<input data-x="tariffaData" placeholder="es. gennaio 2026" value="${esc(x.tariffaData)}"></label>
           </div></details>
-        <div class="acts"><button class="btn" data-pdf="${esc(p.id)}" ${d.tot?'':'disabled'}>Scarica PDF</button><button class="btn ghost" data-inv="${esc(p.id)}" ${d.tot?'':'disabled'}>Invia</button>
+        <div class="acts"><button class="btn" data-pdf="${esc(p.id)}" ${d.tot?'':'disabled'}>Scarica PDF</button><button class="btn ghost" data-inv="${esc(p.id)}" ${d.tot?'':'disabled'}>Manda il PDF</button>
           ${fileLink(D().files[`rimb|${p.id}|${y}`],'ric','Ricevute')+fileLink(D().files[`rimb|${p.id}|${y}`],'nota','Nota')+fileLink(D().files[`pdf|${p.id}|${cur}`],'pdf','PDF su Drive')+(p.cartella?.link?`<a class="btn ghost sm" href="${esc(p.cartella.link)}" target="_blank" rel="noopener">Cartella ↗</a>`:'')}${payBtn(key,d.tot)}</div>
         <p class="muted sm">Il PDF contiene ricevuta${D().profilo.firma?' firmata':''}, nota km${sp.foto.length?' e le foto degli scontrini':''}.${D().profilo.firma?'':' Aggiungi la tua firma in Impostazioni → Account → La tua firma.'}</p></div>`;
     }
@@ -496,7 +496,7 @@ renderDoc=function(){
       const key=`${p.id}|${cur}|o`;
       h+=`<div class="card pc" style="--c:${colOk(p.colore)}"><h3><i></i>${esc(p.nome)} · ore e ritenuta</h3>
         <div class="kv"><span>Attività</span><b>${ev.length} · ${nf(S.ore)} h</b></div><div class="kv"><span>Lordo</span><b>${eur(S.lordo)}</b></div><div class="kv"><span>Ritenuta</span><b>− ${eur(S.rit)}</b></div><div class="kv big"><span>Netto</span><b>${eur(S.netto)}</b></div>
-        ${p.docTpl?.file?'<p class="muted sm" style="margin:6px 0 0">La ricevuta da firmare (Word) è nella scheda qui sotto. Questo è il prospetto delle ore.</p>':''}<div class="acts"><button class="btn${p.docTpl?.file?' ghost':''}" data-pdfp="${esc(p.id)}" ${ev.length?'':'disabled'}>${p.docTpl?.file?'Prospetto ore (PDF)':'Scarica PDF'}</button><button class="btn ghost" data-invo="${esc(p.id)}" ${ev.length?'':'disabled'}>Invia</button>${payBtn(key,S.netto)}</div></div>`;
+        ${p.docTpl?.file?'<p class="muted sm" style="margin:6px 0 0">La ricevuta da firmare (Word) è nella scheda qui sotto. Questo è il prospetto delle ore.</p>':''}<div class="acts"><button class="btn${p.docTpl?.file?' ghost':''}" data-pdfp="${esc(p.id)}" ${ev.length?'':'disabled'}>${p.docTpl?.file?'Prospetto ore (PDF)':'Scarica PDF'}</button><button class="btn ghost" data-invo="${esc(p.id)}" ${ev.length?'':'disabled'}>Manda il PDF</button>${payBtn(key,S.netto)}</div></div>`;
     }
   }
   if(progetti().some(p=>p.ore.attivo)){

@@ -154,14 +154,14 @@ function initTokenClient(){
     callback:r=>{if(r.error){tokWait?.rej(new Error(r.error_description||r.error));tokWait=null;return;}
       TOK={access:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000,scope:r.scope};try{localStorage.setItem('soldirini-tok',JSON.stringify(TOK));}catch(e){}
       tokWait?.res(TOK.access);tokWait=null;},
-    error_callback:err=>{tokWait?.rej(new Error(err.type==='popup_closed'?'Accesso annullato.':err.type==='popup_failed_to_open'?'Il browser ha bloccato la finestra di accesso.':(err.message||err.type)));tokWait=null;}});
+    error_callback:err=>{tokWait?.rej(err.type==='popup_closed'?new ErrApp('Accesso annullato.'):err.type==='popup_failed_to_open'?new ErrApp('Il browser ha bloccato la finestra di accesso: permettila e riprova.'):new Error(err.message||err.type));tokWait=null;}});
 }
 const tokenOk=()=>TOK&&TOK.access&&TOK.exp>Date.now()+60000;
 // interactive=true solo da un tocco dell'utente (apre la finestra di Google)
 function getToken(interactive){
   if(tokenOk())return Promise.resolve(TOK.access);
   if(!interactive)return Promise.resolve(null);
-  if(!tokenClient){initTokenClient();if(!tokenClient)return Promise.reject(new Error(navigator.onLine?'Google non è ancora pronto, riprova tra un attimo.':'Serve la connessione per accedere.'));}
+  if(!tokenClient){initTokenClient();if(!tokenClient)return Promise.reject(new ErrApp(navigator.onLine?'Google non è ancora pronto, riprova tra un attimo.':'Serve la connessione per accedere.'));}
   return new Promise((res,rej)=>{tokWait={res,rej};
     tokenClient.requestAccessToken({prompt:DB.meta.account?'':'consent',login_hint:DB.meta.account?.email||undefined});});
 }
@@ -171,7 +171,8 @@ async function login(){
     const me=await gfetch('GET',`${DRIVE}/about?fields=user(displayName,emailAddress,photoLink)`);
     const prev=DB.meta.account?.email;
     if(prev&&prev!==me.user.emailAddress){
-      if(!confirm(`Prima eri collegato come ${prev}. Vuoi passare a ${me.user.emailAddress}? I dati sul telefono verranno sostituiti con quelli del nuovo account.`)){TOK=null;return;}
+      // 24c.31 (U2, D-221): finestra dell'app al posto di confirm(), con il verbo sul pulsante
+      if(!await ask(`<b class="dlgt">Cambiare account?</b><span class="dlgp">Prima eri collegato come ${esc(prev)}. Passando a ${esc(me.user.emailAddress)}, i dati su questo telefono vengono sostituiti con quelli del nuovo account.</span>`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Cambia account',v:true}],true)){TOK=null;return;}
       if(!await confermaFileInAttesa()){TOK=null;return;}
       if(ARCH)ARCH.blocca();DB.data=emptyData();DB.meta.dataId=null;DB.meta.queue={};DB.meta.gen=0;DB.meta.drivePausa=null;DB.meta.sostituzione=null;
       await togliDatiVecchi(); // v24b (R3.4, D-087 1b): anche la vecchia copia e buste/cedolini in attesa del vecchio account
@@ -184,8 +185,9 @@ async function login(){
   render();
 }
 async function logout(){
-  if(!confirm('Vuoi uscire da questo account? I dati salvati su Drive restano lì.'))return;
-  if(DB.meta.seq>DB.meta.synced&&!confirm('Ci sono modifiche non ancora salvate su Drive. Uscendo le perdi. Continuo?'))return;
+  // 24c.31 (U2, D-221): finestre dell'app al posto di confirm(), con il verbo sul pulsante
+  if(!await ask('<b class="dlgt">Uscire da questo account?</b><span class="dlgp">I dati salvati su Google Drive restano lì.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Esci',v:true}],true))return;
+  if(DB.meta.seq>DB.meta.synced&&!await ask('<b class="dlgt">Ci sono modifiche non ancora salvate su Google Drive</b><span class="dlgp">Se esci ora, le perdi.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Esci e perdi le modifiche',v:true,cls:'danger'}],true))return;
   try{if(TOK?.access&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(TOK.access,()=>{});}catch(e){}
   if(!await confermaFileInAttesa())return;
   TOK=null;localStorage.removeItem('soldirini-tok');
@@ -210,15 +212,40 @@ async function togliDatiVecchi(){
   if(window.Archivio){Archivio.togliVecchia();await Archivio.svuotaFile();if(Archivio.togliParte)await Archivio.togliParte();} // v24c (V9): anche i dati messi da parte
   else await new Promise(ok=>{try{const r=indexedDB.open('soldirini-file',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>{const d=r.result;const t=d.transaction('f','readwrite');t.objectStore('f').clear();t.oncomplete=t.onabort=()=>{d.close();ok();};};r.onerror=()=>ok();}catch(e){ok();}});
 }
-const errMsg=e=>(e&&e.message)||String(e);
+// 24c.31 (U1, D-221): un solo modo di dire un errore all'utente. In italiano, al massimo 2 frasi, senza colpe, con il rimedio.
+// I messaggi scritti dall'app (ErrApp) restano come sono; il testo tecnico del browser va solo nella console (D-137).
+class ErrApp extends Error{}
+const ERR_MSG={
+  rete:'Non riesco a collegarmi. Controlla la connessione e riprova.',
+  accesso:'Accesso a Google scaduto: tocca «Sincronizza» per riconnetterti.',
+  pieno:'Google Drive è pieno: libera un po’ di spazio e riprova.',
+  permesso:'Google non ha dato il permesso per questa operazione. Accedi di nuovo e riprova.',
+  manca:'Non trovo il file su Google Drive: forse è stato spostato o eliminato.',
+  occupato:'Google è occupato in questo momento. Riprova tra qualche minuto.',
+  password:'Il PDF è protetto da una password: salvalo senza password e riprova.',
+  file:'Il file non si apre. Prova con un altro PDF o con una foto più nitida.',
+  gen:'L’operazione non è riuscita. Riprova tra poco.'};
+// tipo: 'file' quando si stava leggendo un file (busta, cedolino, PDF, Word, foto)
+function errMsg(e,tipo){
+  if(e instanceof ErrApp)return e.message;
+  try{console.warn('Soldirini:',e);}catch(x){}
+  const m=String(e?.message??e??''),s=+e?.status||0;
+  if(s===401)return ERR_MSG.accesso;
+  if(s===403)return /quota|storage/i.test((e.reason||'')+' '+m)?ERR_MSG.pieno:ERR_MSG.permesso;
+  if(s===404)return ERR_MSG.manca;
+  if(s===429||s>=500)return ERR_MSG.occupato;
+  if(!navigator.onLine||e?.rete||/failed to fetch|networkerror|network request failed|load failed|internet_disconnected|non riesco a (caricare|scaricare)/i.test(m)||e instanceof TypeError&&/fetch/i.test(m))return ERR_MSG.rete;
+  if(e?.name==='PasswordException')return ERR_MSG.password;
+  return tipo==='file'&&!s?ERR_MSG.file:ERR_MSG.gen;
+}
 
 // ================= Google Drive =================
 const DRIVE='https://www.googleapis.com/drive/v3',UPLOAD='https://www.googleapis.com/upload/drive/v3',SHEETS_MIME='application/vnd.google-apps.spreadsheet',FOLDER_MIME='application/vnd.google-apps.folder';
 const XLSX_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-class AuthErr extends Error{}
+class AuthErr extends ErrApp{}
 // v20: tempo massimo di attesa delle risposte di Google (millisecondi). Senza limite una richiesta "appesa" bloccava la sincronizzazione.
 const TEMPI={richiesta:30000,caricamento:120000,verifica:1500};
-class TempoErr extends Error{}
+class TempoErr extends ErrApp{}
 // fetch con tempo massimo: se Google non risponde in tempo la richiesta viene interrotta
 async function fetchTempo(url,opt,ms,chi){
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),ms);
@@ -270,7 +297,7 @@ let syncing=false,syncTimer=null,lastErr='',needLogin=false;
 let syncFermo=false;
 // v20: il file dati su Drive non si legge → non lo tocco e fermo la sincronizzazione finché non torna leggibile
 let datiIllegibili=false;
-class IllegErr extends Error{}
+class IllegErr extends ErrApp{}
 const MSG_ILLEGGIBILE='Il file dei dati su Drive (“Soldirini - dati (non cancellare).json”) non si legge. Non l’ho toccato: i tuoi dati restano su questo telefono. Su Drive ripristina una versione precedente del file dalla sua cronologia delle versioni (nella cartella “Copie di sicurezza” trovi anche le copie mensili), poi tocca la scritta in alto per riprovare.';
 function leggiDati(testo){
   let o;try{o=JSON.parse(testo);}catch(e){o=undefined;}
@@ -322,7 +349,7 @@ async function salvaDati(){
     if(!scritto.headRevisionId||await revisione(id)===scritto.headRevisionId){verificaDopo(id,scritto.headRevisionId);return;}   // l'ultima scrittura è la mia
     // un altro dispositivo ha scritto subito dopo di me: rileggo, riunisco e riscrivo
   }
-  throw new Error(MSG_CAMBIA);
+  throw new ErrApp(MSG_CAMBIA);
 }
 // v21: poco dopo aver scritto ricontrollo una volta, senza bloccare l'app: se un altro dispositivo ha scritto
 // mentre la mia scrittura era in viaggio, la sua copre la mia; me ne accorgo qui e risincronizzo (unendo di nuovo).
@@ -339,7 +366,7 @@ async function copiaDatiSuDrive(id,nome){
   if(!(dir&&await exists(dir))){const f=await createFolder('Copie di sicurezza',D().root.id,{soldirini:'backup'});dir=f.id;DB.meta.backupDir=dir;}
   const testo=await gfetch('GET',`${DRIVE}/files/${id}?alt=media`,{raw:true}).then(r=>r.text());
   const f=await uploadNew({name:`${nome} ${today()}.json`,parents:[dir]},new Blob([testo],{type:'application/json'}),'application/json');
-  if(!f||!f.id)throw new Error('Copia su Drive non riuscita.');
+  if(!f||!f.id)throw new ErrApp('Copia su Drive non riuscita.');
 }
 // v24c (V13, V15): "Sostituisci tutto" / "Rimetti" verso Drive, senza unione. Prima una copia del file su Drive (se è cambiato
 // dopo quella fatta al momento della sostituzione); le voci che su Drive ci sono e qui no restano come cancellate
@@ -354,7 +381,7 @@ async function inviaSostituzione(id){
     if(await scriviGenerazione(id,rev,Math.max(genDi(m),DB.meta.gen||0)+1)){DB.meta.sostituzione=null;DB.meta.drivePausa=null;persist();return;}
     DB.meta.sostituzione={copiata:false};persist();
   }
-  throw new Error(MSG_CAMBIA);
+  throw new ErrApp(MSG_CAMBIA);
 }
 // v21: unisce i file dati in più dentro quello principale e li mette da parte (rinominati, non cancellati)
 async function unisciFileDati(altri){
@@ -436,7 +463,7 @@ async function tpl(name){if(!tplCache[name]){const r=await fetch('tpl/'+name);if
 async function logoSrc(p){const l=p&&p.rimborso&&p.rimborso.logo;return imgOk(l)||null;} // v24c (V7): solo immagini vere
 async function ensureFolder(p){
   if(p.cartella?.id&&await exists(p.cartella.id))return p.cartella.id;
-  const parent=p.parent?.id||D().root?.id;if(!parent)throw new Error('Manca la cartella Soldirini.');
+  const parent=p.parent?.id||D().root?.id;if(!parent)throw new ErrApp('Manca la cartella Soldirini.');
   const f=await createFolder(p.nome,parent,{soldirini:'progetto',pid:p.id});
   p.cartella={id:f.id,nome:f.name,link:f.webViewLink};p.updatedAt=Date.now();changed();
   return f.id;
@@ -467,7 +494,7 @@ function oreMesi(year){
 const intestazione=()=>{const pr=D().profilo;return [pr.nome,pr.cognome].filter(Boolean).join(' ');};
 async function exportOre(year){
   const mesi=oreMesi(year);if(!mesi.length)return;
-  if(!D().root?.id)throw new Error('Manca la cartella Soldirini.');
+  if(!D().root?.id)throw new ErrApp('Manca la cartella Soldirini.');
   const bytes=await MODELLI.ore(await tpl('ore.xlsx'),year,mesi,intestazione());
   await saveSheet(`ore|${year}`,'ore',`Ritenuta d'acconto ${year}`,D().root.id,bytes);
 }

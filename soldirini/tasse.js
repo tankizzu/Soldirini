@@ -352,7 +352,7 @@ function bind5(){
     busy(true,'Leggo la Certificazione Unica…');try{const r=await leggiCU(f);busy(false);
       const p=progetti().find(p=>r.comm&&(r.comm.toLowerCase().includes(p.nome.toLowerCase())||p.nome.toLowerCase().includes(r.comm.toLowerCase().split(' ')[0])));
       openCU(null);Object.assign(cuEd,{tipo:r.tipo,anno:r.anno,comm:r.comm||'',causale:r.causale||'',pid:p?.id||'',p4:itNumParse(r.p4)||'',p7:itNumParse(r.p7)||'',p8:itNumParse(r.p8)||'',p9:itNumParse(r.p9)||'',p1:itNumParse(r.p1)||'',p21:itNumParse(r.p21)||'',trovati:r.trovati,_file:f});openCU(cuEd,true);
-    }catch(err){busy(false);toast('Non riesco a leggere il PDF: '+errMsg(err)+'. Inserisci i dati a mano.','err');openCU(null);}});
+    }catch(err){busy(false);console.warn('Soldirini:',err);toast('Non riesco a leggere il PDF: inserisci i dati a mano.','err');openCU(null);}});
   $('cuTipo').onchange=togCU;$('cuSave').onclick=saveCU;$('cuDel').onclick=delCU;$('cuClose').onclick=closeCU;
   $('cuModal').addEventListener('click',e=>{if(e.target.id==='cuModal')closeCU();});
   $('tasComm').addEventListener('click',e=>{if(e.target.id==='csvAnno'){const y=cur.slice(0,4);download(new TextEncoder().encode(csvAnno(y)),`Riepilogo ${y} per il commercialista.csv`,'text/csv');toast('File scaricato: si apre con Excel');}});

@@ -121,7 +121,7 @@ test.describe('24c.30 · programma settimanale', () => {
     await page.click('#pjSave');
     const msg = page.locator('#dlgMsg'); await expect(msg).toHaveText(/^Tolgo \d+ attività previste dall’8 gennaio 2027 e ne creo \d+\.$/);
     const [, nTolte, nCreo] = (await msg.textContent()).match(/Tolgo (\d+) .* creo (\d+)/).map(Number);
-    await page.locator('#dlgBtns button', { hasText: 'Continua' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
+    await page.locator('#dlgBtns button', { hasText: 'Togli e crea' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
     const dopo = await tutte(page, id); const vive = dopo.filter(e => !e.deleted);
     // prima del 7/1 tutto uguale
     expect(dopo.filter(e => e.data < '2027-01-07')).toEqual(prima);
@@ -140,7 +140,7 @@ test.describe('24c.30 · programma settimanale', () => {
     const p5 = await tutte(page, id);
     await apri(page, id); await page.click('#pjProg [data-pi="0"] [data-pdel]'); await page.click('#pjSave');
     await expect(page.locator('#dlgMsg')).toHaveText(/^Tolgo \d+ attività previste dal 18 novembre 2026 e ne creo 0\.$/);
-    await page.locator('#dlgBtns button', { hasText: 'Continua' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
+    await page.locator('#dlgBtns button', { hasText: 'Togli e crea' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
     const d5 = await tutte(page, id); const per1 = per[0].id;
     for (const e of p5) { const n = d5.find(x => x.id === e.id);
       const via = !e.deleted && e.serie === per1 && e.stato === 'previsto' && e.updatedAt === e.progTs && e.data > '2026-11-16';

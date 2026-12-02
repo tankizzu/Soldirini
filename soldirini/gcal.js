@@ -17,10 +17,10 @@ let inCorso=false,ultimo=null,errore=null;
 // ---------- permesso Google per il calendario ----------
 const haPermesso=()=>!!(TOK&&TOK.access&&TOK.exp>Date.now()+60000&&(TOK.scope==null||String(TOK.scope).includes(CAL_SCOPE)));
 function chiediPermesso(){
-  if(!tokenClient){initTokenClient();if(!tokenClient)return Promise.reject(new Error('Google non è ancora pronto, riprova tra un attimo.'));}
+  if(!tokenClient){initTokenClient();if(!tokenClient)return Promise.reject(new ErrApp('Google non è ancora pronto, riprova tra un attimo.'));}
   return new Promise((res,rej)=>{tokWait={res,rej};
     tokenClient.requestAccessToken({scope:CFG.SCOPE+' '+CAL_SCOPE,include_granted_scopes:true,login_hint:DB.meta.account?.email||undefined});}).then(t=>{
-      if(TOK&&TOK.scope!=null&&!String(TOK.scope).includes(CAL_SCOPE))throw new Error('Non hai dato il permesso per il calendario.');
+      if(TOK&&TOK.scope!=null&&!String(TOK.scope).includes(CAL_SCOPE))throw new ErrApp('Non hai dato il permesso per il calendario.');
       DB.meta.gcalOk=true;persist();return t;});
 }
 // dopo che il calendario è attivo, i prossimi accessi chiedono anche il permesso del calendario
@@ -86,7 +86,7 @@ async function calendario(key,nome){
 
 // ---------- sincronizzazione ----------
 async function sincronizza(manuale){
-  if(!attivo()||inCorso)return;if(!haPermesso()){if(manuale)throw new Error('Serve il permesso per il calendario: tocca “Collega questo telefono”.');return;}
+  if(!attivo()||inCorso)return;if(!haPermesso()){if(manuale)throw new ErrApp('Serve il permesso per il calendario: tocca “Collega questo telefono”.');return;}
   inCorso=true;errore=null;let fatti=0,mod=false;
   try{
     const want=desiderati();const have={};for(const [k,r] of Object.entries(GC()))if(k.startsWith('ev:')&&!r.deleted)have[k.slice(3)]=r;
@@ -109,7 +109,7 @@ async function sincronizza(manuale){
   return fatti;
 }
 const _processQueue17=processQueue;
-processQueue=async function(){const r=await _processQueue17();await codaPasso('gcal',async()=>{await sincronizza(false);if(errore&&attivo())throw new Error(errore);});return r;};
+processQueue=async function(){const r=await _processQueue17();await codaPasso('gcal',async()=>{await sincronizza(false);if(errore&&attivo())throw new ErrApp(errore);});return r;};
 
 // ---------- attiva / disattiva ----------
 // v23 (D-024 punto 1): finestra di consenso con i testi di 02 corretti da 03, al posto della conferma di una riga

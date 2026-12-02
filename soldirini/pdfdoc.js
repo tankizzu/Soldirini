@@ -65,11 +65,11 @@ async function caricaRiferimento(nome,buf){
   if(t==='pdf')return caricaPdf(nome,buf);
   if(t==='xlsx'){await caricaExcel(nome,buf);document.querySelectorAll('[name=pjMod]').forEach(r=>r.checked=r.value==='custom');pe.p.modello.tipo='custom';$('pjModBox').hidden=false;
     $('pjModBox').scrollIntoView({behavior:'smooth',block:'start'});toast('È un foglio Excel: tocca qui sotto le celle dove scrivere i dati, poi “Salva progetto”.');return;}
-  if(t==='vecchio')throw new Error('È un file del vecchio Office (.doc o .xls): aprilo e salvalo come .docx o .xlsx, oppure esportalo in PDF.');
-  throw new Error('Questo file non è un Word, un PDF o un Excel.');
+  if(t==='vecchio')throw new ErrApp('È un file del vecchio Office (.doc o .xls): aprilo e salvalo come .docx o .xlsx, oppure esportalo in PDF.');
+  throw new ErrApp('Questo file non è un Word, un PDF o un Excel.');
 }
 async function caricaPdf(nome,buf){
-  if(buf.byteLength>3e6)throw new Error('Il file è troppo grande (massimo 3 MB).');
+  if(buf.byteLength>3e6)throw new ErrApp('Il file è troppo grande (massimo 3 MB).');
   if(!/\.pdf$/i.test(nome))nome=nome.replace(/\.[a-z0-9]{1,5}$/i,'')+'.pdf';
   const b64=bufToB64(buf);busy(true,'Leggo il PDF…');
   try{
@@ -106,7 +106,7 @@ renderWordTpl=async function(){
       T.map.filter(m=>m.pg===P.n).forEach(m=>{const size=m.size||10;wrap.appendChild(el('div',`position:absolute;left:${(m.x-1)*sc}px;top:${(P.h-m.y-size*.95)*sc}px;width:${Math.max(m.w,size*3)*sc}px;height:${size*1.25*sc}px;border:1.5px solid #c0392b;background:rgba(192,57,43,.12);border-radius:3px;pointer-events:none`,`<span style="position:absolute;left:0;top:-14px;font:600 10px system-ui;color:#c0392b;white-space:nowrap">${esc(m.campo==='mesi_anno'?'Mesi e anno':CAMPI_W[m.campo]||m.campo)}</span>`));});
       cont.appendChild(wrap);pdfAnte.push({P,sc});
     }
-  }catch(e){const c=$('pdfAnte');if(c)c.innerHTML=`<p class="note">Non riesco a mostrare il PDF: ${esc(errMsg(e))}</p>`;}
+  }catch(e){const c=$('pdfAnte');if(c)c.innerHTML=`<p class="note">${esc(errMsg(e,'file'))}</p>`;}
 };
 function tocchiPdf(e){
   const wrap=e.target.closest('[data-pg]');if(!wrap||!pe?.p?.docTpl||pe.p.docTpl.kind!=='pdf')return;
@@ -153,8 +153,8 @@ scegliDaDrive=async function(tipo){
     const v=await ask('Sul telefono è più comodo il selettore del telefono: tocca “Apri selettore”, poi nel menu (☰) scegli Drive e il tuo file (Word, PDF o Excel).',[{t:'Annulla',v:null,cls:'ghost'},{t:'Google Drive',v:'drive',cls:'ghost'},{t:'Apri selettore',v:'tel'}]);
     if(!v)return null;if(v==='tel'){$('pjWordFile').click();return null;}
   }
-  if(!DB.meta.account)throw new Error('Per scegliere da Drive accedi prima con Google (Impostazioni → Account).');
-  if(!navigator.onLine)throw new Error('Serve la connessione per aprire Google Drive.');
+  if(!DB.meta.account)throw new ErrApp('Per scegliere da Drive accedi prima con Google (Impostazioni → Account).');
+  if(!navigator.onLine)throw new ErrApp('Serve la connessione per aprire Google Drive.');
   const tok=await getToken(true);await loadScript('https://apis.google.com/js/api.js');await new Promise((res,rej)=>gapi.load('picker',{callback:res,onerror:rej}));
   const mimes=[DOCX_MIME,GDOC,'application/pdf',XLSX_MIME,GSHEET,'application/msword','application/vnd.ms-excel'];
   const f=await new Promise(res=>{
@@ -165,7 +165,7 @@ scegliDaDrive=async function(tipo){
       .setCallback(d=>{if(d.action===google.picker.Action.PICKED){const x=d.docs[0];res({id:x.id,nome:x.name,mime:x.mimeType});}else if(d.action===google.picker.Action.CANCEL)res(null);})
       .build().setVisible(true);});
   if(!f)return null;
-  if(/msword|ms-excel/.test(f.mime||''))throw new Error('È un file del vecchio Office (.doc o .xls): aprilo e salvalo come .docx o .xlsx, oppure esportalo in PDF.');
+  if(/msword|ms-excel/.test(f.mime||''))throw new ErrApp('È un file del vecchio Office (.doc o .xls): aprilo e salvalo come .docx o .xlsx, oppure esportalo in PDF.');
   busy(true,'Scarico il file da Drive…');
   try{let r;
     if(f.mime===GDOC)r=await gfetch('GET',`${DRIVE}/files/${f.id}/export?mimeType=${encodeURIComponent(DOCX_MIME)}`,{raw:true});
@@ -176,8 +176,8 @@ scegliDaDrive=async function(tipo){
 
 function bind14(){
   $('pjWordFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>3e6){toast('Il file è troppo grande (massimo 3 MB).','err');return;}
-    try{await caricaRiferimento(f.name,await f.arrayBuffer());}catch(err){busy(false);toast(errMsg(err),'err');}};
-  $('pjWordDrive').onclick=async()=>{try{const f=await scegliDaDrive('rif');if(f)await caricaRiferimento(f.nome,f.buf);}catch(err){busy(false);toast(errMsg(err),'err');}};
+    try{await caricaRiferimento(f.name,await f.arrayBuffer());}catch(err){busy(false);toast(errMsg(err,'file'),'err');}};
+  $('pjWordDrive').onclick=async()=>{try{const f=await scegliDaDrive('rif');if(f)await caricaRiferimento(f.nome,f.buf);}catch(err){busy(false);toast(errMsg(err,'file'),'err');}};
   $('pjWord').addEventListener('click',tocchiPdf);
 }
 bind14();

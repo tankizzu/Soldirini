@@ -66,7 +66,7 @@ function passo1(){const R=S.R,M=monthName(S.ym),vuoto=!RIGHE.some(r=>conto(R,r[0
     :`<div class="emtesta"><p class="muted sm">Scegli cosa togliere da ${M}:</p><button type="button" class="btn link sm" id="emTutto">${tutti?'Togli tutto':'Scegli tutto'}</button></div>${RIGHE.map(r=>riga(r[0])).join('')}`}
     ${FISSE}`;
   $('emFoot').innerHTML=`${vuoto?'':`<p class="emriep">Scelte: <b>${pl(N,'voce','voci')}</b></p>`}
-    <div class="pls"><button type="button" class="btn ghost" id="emAnn">${vuoto?'Chiudi':'Annulla'}</button><button type="button" class="btn" id="emCont" ${N?'':'disabled'}>Continua</button></div>`;}
+    <div class="pls"><button type="button" class="btn ghost" id="emAnn">${vuoto?'Chiudi':'Annulla'}</button><button type="button" class="btn" id="emCont" ${N?'':'disabled'}>Vedi il riepilogo</button></div>`;}
 function parti(){const R=S.R,s=new Set(scelte());const b=s.has('bu')?R.buste.length:0,c=s.has('bu')?R.ced.length:0,a=(s.has('at')?R.libere.ev.length:0)+(s.has('inc')?R.incassate.ev.length:0);
   return [s.has('sp')&&pl(R.spese.length,'spesa','spese'),s.has('en')&&pl(R.entrate.length,'entrata','entrate'),s.has('tu')&&pl(R.turni.length,'turno','turni'),a&&pl(a,'attività','attività'),b&&pl(b,'busta paga','buste paga'),c&&pl(c,'cedolino','cedolini')].filter(Boolean).join(', ');}
 const pdfDi=R=>[...R.buste,...R.ced].filter(x=>x.b.file&&x.b.file.id);

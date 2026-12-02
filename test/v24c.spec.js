@@ -1,7 +1,7 @@
 // v24c (D-054, D-058, D-059, D-065, D-097): copia di sicurezza con password, ripresa, "Sostituisci tutto" con Drive.
 // Prove C1-C13 del piano di 01 e requisiti V1-V15 di 03 (tornata 22). Solo dati inventati. Orologio fisso al 18/11/2026.
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo, dopoAvvio, conArchivio, accedi, accediEsistente, aspettaSync, sincronizza } = require('./helpers/app');
+const { confermaEsci, DriveFinto, nuovoDispositivo, dopoAvvio, conArchivio, accedi, accediEsistente, aspettaSync, sincronizza } = require('./helpers/app');
 const fs = require('fs');
 
 const OGGI = '2026-11-18T10:00:00+01:00';
@@ -265,7 +265,7 @@ test.describe('v24c · Unisci, Sostituisci, Rimetti sul telefono (C6, C7, V9, V1
     expect(Object.keys(JSON.parse((await recIdb(page, 'da-parte')).testo).eventi).filter(k => k !== 'z1').sort()).toEqual(['e1', 'e2', 'e3']);
     // "Esci" cancella anche i dati messi da parte
     page.on('dialog', d => d.accept());
-    await page.evaluate(() => logout());
+    await page.evaluate(() => { logout(); }); await confermaEsci(page);
     await expect.poll(() => recIdb(page, 'da-parte')).toBeNull();
     expect(errori).toEqual([]);
   });
@@ -293,7 +293,7 @@ test.describe('v24c · Unisci, Sostituisci, Rimetti sul telefono (C6, C7, V9, V1
     expect(Object.keys(d.eventi).filter(k => !d.eventi[k].deleted).sort()).toEqual(['e1', 'e2', 'e3']);
     // "Esci" con l'altra scheda aperta: dopo, IndexedDB non ha più dati, anche se l'altra scheda scrive ancora
     page.on('dialog', x => x.accept());
-    await page.evaluate(() => { logout(); }); await page.click('#dlgBtns button.danger'); // la busta della copia non è ancora su Drive
+    await page.evaluate(() => { logout(); }); await confermaEsci(page); await page.click('#dlgBtns button.danger'); // la busta della copia non è ancora su Drive
     await p2.waitForFunction(() => window.Archivio && Archivio.avviata && !Object.keys(D().eventi).length, null, { timeout: 15000 });
     await p2.evaluate(() => { changed(); return Archivio.salvato(); });
     expect(Object.keys(JSON.parse((await recIdb(page)).testo).data.eventi)).toEqual([]);
@@ -474,7 +474,7 @@ test.describe('v24c · testi di 02 (tornata 24) e copie fatte alla chiusura (V10
     // la seconda scheda non riceve il messaggio "esci" (come se si chiudesse proprio in quel momento)
     await page.evaluate(() => { BroadcastChannel.prototype.postMessage = () => {}; });
     page.on('dialog', d => d.accept());
-    await page.evaluate(() => { logout(); });
+    await page.evaluate(() => { logout(); }); await confermaEsci(page);
     await page.locator('#dlgBtns button.danger').click({ timeout: 2000 }).catch(() => {}); // la busta non ancora su Drive
     await expect.poll(async () => Object.keys(JSON.parse((await recIdb(page)).testo).data.eventi).length).toBe(0);
     // la seconda scheda, con i dati vecchi, fa una modifica e si chiude subito

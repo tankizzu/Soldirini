@@ -1,7 +1,7 @@
 // v24b (D-054, D-064, D-087): dati in IndexedDB. Prove T-S1…T-S11 di 03 (report 03-sicurezza-requisiti-v24b) e del piano di 01.
 // Dati inventati. Orologio fisso al 18/11/2026.
 const { test, expect } = require('./helpers/prova');
-const { BASE, DriveFinto, nuovoDispositivo, conArchivio, accedi, aspettaSync, sincronizza } = require('./helpers/app');
+const { confermaEsci, BASE, DriveFinto, nuovoDispositivo, conArchivio, accedi, aspettaSync, sincronizza } = require('./helpers/app');
 const { collega } = require('./helpers/google-finto');
 const { sitoDaCommit } = require('./helpers/versione');
 const fs = require('fs');
@@ -218,13 +218,13 @@ test.describe('v24b · Esci, versioni vecchie e vecchia copia (R3)', () => {
     await page.evaluate(() => localStorage.setItem('soldirini-in-attesa', '{"data":{}}'));
     const dialoghi = []; page.on('dialog', d => { dialoghi.push(d.message()); d.accept(); });
     // 24b.1 (02, tornata 22 A2): finestra dell'app per le buste in attesa; toccare fuori = "Resta collegato"
-    await page.evaluate(() => { logout(); });
+    await page.evaluate(() => { logout(); }); await confermaEsci(page);
     const dlg = page.locator('#dlg');
     await expect(dlg.locator('#dlgMsg')).toHaveText('1 busta paga o cedolino non è ancora su Google DriveSe esci ora, viene cancellato da questo telefono e non lo ritrovi più.Per non perderlo, resta collegato finché il caricamento non è finito, poi esci.');
     await expect(dlg.locator('#dlgBtns button')).toHaveText(['Resta collegato', 'Esci e cancella']);
     await dlg.click({ position: { x: 5, y: 5 } }); await expect(dlg).toBeHidden();
     expect(await page.evaluate(() => [DB.meta.account && DB.meta.account.email, Object.keys(D().eventi).length > 0])).toEqual([expect.any(String), true]); // ancora dentro
-    await page.evaluate(() => { logout(); });
+    await page.evaluate(() => { logout(); }); await confermaEsci(page);
     await dlg.locator('#dlgBtns button', { hasText: 'Esci e cancella' }).click();
     await page.evaluate(() => Archivio.salvato());
     await expect.poll(() => B.evaluate(() => window.Archivio && Archivio.avviata ? Object.keys(D().eventi).length : -1).catch(() => -1)).toBe(0); // l'altra scheda si è ricaricata

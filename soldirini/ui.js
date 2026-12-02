@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='24c.30';
+const APP_VERSIONE='24c.31';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -193,3 +193,45 @@ const _renderProg11=renderProgetti;
 renderProgetti=function(){_renderProg11();let v=$('appVer');if(!v){v=document.createElement('div');v.id='appVer';v.className='piede';document.querySelector('#v-pro .two > .stack:last-child').appendChild(v);}
   v.innerHTML=`<nav class="lnk" aria-label="Informazioni legali"><a href="privacy.html">Privacy</a><span class="muted" aria-hidden="true">·</span><a href="termini.html">Termini</a><span class="muted" aria-hidden="true">·</span><a href="licenze/">Licenze</a></nav>
     <p class="muted sm">Soldirini · versione ${APP_VERSIONE}</p><p class="muted sm">© 2026 Stefano Tanca · Ideato da Stefano Tanca</p>`;};
+
+// 24c.31 (U4, D-221): focus nelle finestre, un solo meccanismo per tutte le .modal.
+// Aprendo: il focus va al titolo della finestra (alla prima scelta nelle domande #dlg), se il codice non l'ha già messo dentro.
+// Con Tab il focus resta nella finestra in cima. Chiudendo: torna al pulsante che l'aveva aperta, se c'è ancora.
+// Esc resta quello di prima (chiude dove già chiudeva).
+(function(){
+  const pila=[]; // finestre aperte, l'ultima è in cima: {m, da}
+  const SEL='a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
+  const visibile=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('details:not([open]) > :not(summary)')&&!e.closest('[hidden]');
+  const fuochi=m=>[...m.querySelectorAll(SEL)].filter(visibile);
+  const cima=()=>{for(let i=pila.length-1;i>=0;i--)if(!pila[i].m.hidden)return pila[i];return null;};
+  function primo(m){
+    if(m.id==='dlg'){const b=m.querySelector('#dlgBtns button');if(b)return b;}
+    const s=m.querySelector('[role="dialog"],[role="alertdialog"]')||m;
+    const t=(s.getAttribute('aria-labelledby')&&document.getElementById(s.getAttribute('aria-labelledby')))||s.querySelector('h2,h3');
+    if(t&&visibile(t)){if(!t.hasAttribute('tabindex'))t.setAttribute('tabindex','-1');return t;}
+    return fuochi(m)[0]||null;
+  }
+  function apri(m){
+    if(pila.some(x=>x.m===m))return;
+    const a=document.activeElement;pila.push({m,da:a&&a!==document.body&&!m.contains(a)?a:null});
+    // dopo il codice che apre la finestra (che a volte mette il focus su un campo preciso)
+    setTimeout(()=>{if(m.hidden||m.contains(document.activeElement))return;const f=primo(m);if(f)f.focus({preventScroll:true});},0);
+  }
+  function chiudi(m){
+    const i=pila.findIndex(x=>x.m===m);if(i<0)return;const {da}=pila[i];pila.splice(i,1);
+    const sopra=cima();
+    if(document.activeElement&&document.activeElement!==document.body&&!m.contains(document.activeElement))return; // il focus è già altrove
+    if(da&&da.isConnected&&visibile(da)&&(!sopra||sopra.m.contains(da)))da.focus({preventScroll:true});
+    else if(sopra){const f=primo(sopra.m);if(f)f.focus({preventScroll:true});}
+  }
+  const os=new MutationObserver(L=>{for(const r of L){const m=r.target;if(m.hidden)chiudi(m);else apri(m);}});
+  document.querySelectorAll('.modal').forEach(m=>{os.observe(m,{attributes:true,attributeFilter:['hidden']});if(!m.hidden)apri(m);});
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Tab')return;const c=cima();if(!c)return;
+    const F=fuochi(c.m);if(!F.length){e.preventDefault();return;}
+    const i=F.indexOf(document.activeElement);
+    if(!c.m.contains(document.activeElement)||i<0&&!c.m.contains(document.activeElement)){e.preventDefault();F[0].focus();return;}
+    if(e.shiftKey&&(i===0||i<0&&document.activeElement===primo(c.m))){e.preventDefault();F[F.length-1].focus();}
+    else if(!e.shiftKey&&i===F.length-1){e.preventDefault();F[0].focus();}
+  },true);
+})();

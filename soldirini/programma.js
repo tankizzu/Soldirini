@@ -178,7 +178,7 @@
     const pp={id:pe.p.id,rimborso:{attivo:conRimb(),luoghi:luoghiUI()}};
     const P=piano(pp,vecchio,nuovo,Object.values(D().eventi),today());
     if(P.togli.length){const da=P.togli.map(e=>e.data).sort()[0];
-      if(!await ask(`Tolgo ${P.togli.length===1?'1 attività prevista':P.togli.length+' attività previste'} ${con('dal',da)} e ne creo ${P.crea.length}.`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Continua',v:true}]))return;}
+      if(!await ask(`Tolgo ${P.togli.length===1?'1 attività prevista':P.togli.length+' attività previste'} ${con('dal',da)} e ne creo ${P.crea.length}.`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Togli e crea',v:true}]))return;}
     const id=pe.p.id,vecchioP=prog(id);
     if(nuovo.length||Array.isArray(vecchioP?.programma))pe.p.programma=nuovo;else delete pe.p.programma; // senza programma il progetto resta com'era
     const r=_saveProjP();
