@@ -213,6 +213,8 @@
     for(let d=1;d<=giorniDelMese(ym);d++){
       const iso=`${ym}-${pad(d)}`;const G=vociGiorno(lv,(perData[iso]||[]).filter(t=>!t.deleted),iso);
       let W=0,N=0,PG=0,senzaOre=false,malOre=0,malGg=false;const pvMin=G.previsto?G.previsto.min:0;
+      // 24c.35 · D-229 (MAL-8): a giornata con orario fisso, un giorno di malattia senza orario non vale una giornata, né con «Sì» né con «Solo la parte INPS» (R-MAL-3)
+      const malSenzaOrario=tipoPaga==='giornaliera'&&lv.modo==='fisso'&&!G.previsto;
       const assParz=G.voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore*60,0);
       const pezzi=[]; // 24c.3 (R-MAGG-1 punto 3): pezzi di lavoro del giorno, per sapere quali minuti sono straordinario e se sono di notte
       for(const v of G.voci){
@@ -229,7 +231,7 @@
           const o=v.ass.ore;v.min=o*60;if(v.ass.punto===8)senzaOre=true;
           // D-202: un'assenza che il lavoro non paga vale come «Assenza non pagata» (niente giornata né ore pagate); il turno del giorno
           // resta sostituito (D-110) e il saldo di ferie e permessi scende lo stesso (saldi() conta i giorni, non i soldi)
-          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(!v.ass.zero)PG++;if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero)malGg=true;}}
+          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}else if(!v.ass.zero)PG++;}
           if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;if(v.cat==='chiuso'&&!v.ass.zero)T.chiuso+=1;
         }
       }

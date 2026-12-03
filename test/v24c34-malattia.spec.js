@@ -59,9 +59,20 @@ test.describe('24c.34 · malattia «Solo la parte INPS» (R-MAL-1…6, casi MAL 
     const [inps, si, no] = tre(x, malattia(giorniDa('2026-03-09', '2026-03-15')), '2026-03');
     expect(no).toBe(1360);
     expect(inps - no).toBe(80);
-    // ⚠ «Sì» resta com'era prima: oggi conta pagati anche sabato e domenica senza orario (560,00 e non 400,00 come nel libro).
-    // Non lo cambio da solo (D-117): è nel report per 04 e il Coordinatore
-    expect(si - no).toBe(560);
+    // 24c.35 · D-229: anche «Sì» conta solo i giorni con orario (prima contava anche sabato e domenica: 560,00)
+    expect(si - no).toBe(400);
+  });
+  test('24c.35 · D-229: a giornata «Sì» non paga la malattia nei giorni senza orario (festa, fuori dal contratto); con i turni non cambia', () => {
+    const x = { paga: { tipo: 'giornaliera', importo: '80', divisore: 8 } };
+    // giugno 2026: 21 giorni lavorativi (il 2 è festa). Malattia 2-5/6: la festa non vale una giornata, 3-5/6 sì
+    const giu = malattia(giorniDa('2026-06-02', '2026-06-05'));
+    expect(tre(x, giu, '2026-06')).toEqual([1480, 1680, 1440]);
+    expect(C.calcolaMese(lavoro('inps', x), giu, '2026-06').malInps.tolto).toBe(200);
+    // dopo la data «Al» non c'è orario: niente giornata con nessuna delle tre scelte
+    expect(tre(Object.assign({ al: '2026-06-10' }, x), malattia(['2026-06-15']), '2026-06')).toEqual([560, 560, 560]);
+    // con i turni ogni giorno di malattia segnato conta come prima: domenica 7/6 pagata con «Sì»
+    const tu = [turno('2026-06-05', 'L'), turno('2026-06-07', 'M')];
+    expect(tre(Object.assign({ modo: 'turni' }, x), tu, '2026-06')).toEqual([80, 160, 80]);
   });
   test('MAL-9: paga oraria 10 €, orario fisso 8 ore, 2-31/3 (22 giorni lavorativi): 853,30', () => {
     const x = { paga: { tipo: 'oraria', importo: '10' } };
