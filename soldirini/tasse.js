@@ -240,7 +240,9 @@ function cestino(){const now=Date.now();
   const ev=Object.values(D().eventi).filter(e=>e.deleted&&e.deletedAt&&now-e.deletedAt<GG30&&e.tipo);
   const pr=Object.values(D().progetti).filter(p=>p.deleted&&p.deletedAt&&now-p.deletedAt<GG30);
   return {ev:ev.sort((a,b)=>b.deletedAt-a.deletedAt),pr};}
-function svuotaVecchi(){const now=Date.now();for(const [id,e] of Object.entries(D().eventi))if(e.deleted&&e.deletedAt&&now-e.deletedAt>=GG30&&e.tipo)D().eventi[id]={id,pid:e.pid,data:e.data,deleted:true,deletedAt:e.deletedAt,updatedAt:e.updatedAt};}
+function svuotaVecchi(){const now=Date.now();for(const [id,e] of Object.entries(D().eventi))if(e.deleted&&e.deletedAt&&now-e.deletedAt>=GG30&&e.tipo)D().eventi[id]=Object.assign({id,pid:e.pid,data:e.data,deleted:true,deletedAt:e.deletedAt,updatedAt:e.updatedAt},
+    // 24c.33: per il programma settimanale restano solo gli id (serie, riga, tolta dal programma): un giorno tolto a mano non torna
+    e.progRiga&&e.serie?{serie:e.serie,progRiga:e.progRiga}:{},e.progRiga&&e.progVia?{progVia:true}:{});}
 function ripristina(id,kind){const now=Date.now();
   if(kind==='p'){const p=D().progetti[id];const t=p.deletedAt;delete p.deleted;delete p.deletedAt;p.updatedAt=now;
     for(const e of Object.values(D().eventi))if(e.pid===id&&e.deleted&&e.deletedAt===t&&e.tipo){delete e.deleted;delete e.deletedAt;e.updatedAt=now;markExport(exportKeysOf(e));}

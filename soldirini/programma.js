@@ -6,6 +6,10 @@
 // Dati: p.programma = [{id, dal, al, righe:[{id, wd (0 = lunedì … 6 = domenica), luogoId, fasce:[{da, a}]}], updatedAt}].
 // Attività create: campi in più serie (= id del periodo), progRiga (= id della riga), progTs (updatedAt alla creazione:
 // se è cambiato, l'attività è stata modificata a mano e non si tocca più).
+// 24c.33 (D-224): ogni periodo è un PROGRAMMA indipendente (anche sovrapposto agli altri); niente più «Nuovo periodo dal…».
+// Le attività create contano subito (nessuno stato 'previsto'); le previste intatte della 24c.30 diventano fatte al primo
+// «Salva progetto». Un programma già salvato cambia solo i giorni da domani e toglie solo le attività intatte.
+// Le attività tolte dal programma hanno progVia:true: così un giorno tolto a mano resta tolto anche se la riga cambia.
 (function(){
   const GG=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
   const okData=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&ymd(parseYmd(s))===s;
@@ -31,58 +35,69 @@
     return {id:x.id,dal:x.dal,al,righe:(Array.isArray(x.righe)?x.righe:[]).slice(0,40).map(riga).filter(Boolean),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:0};
   }
   function programmaDi(p){
-    const L=(Array.isArray(p?.programma)?p.programma:[]).slice(0,60).map(periodo).filter(Boolean).sort((a,b)=>a.dal.localeCompare(b.dal));
-    const out=[];for(const x of L){if(out.length&&x.dal<=out[out.length-1].al)continue;out.push(x);} // periodi sovrapposti: vale il primo
-    return out;
+    // 24c.33: programmi indipendenti, anche sovrapposti, nell'ordine in cui sono stati aggiunti; un id doppio vale una volta
+    const visti=new Set();
+    return (Array.isArray(p?.programma)?p.programma:[]).slice(0,60).map(periodo).filter(x=>x&&!visti.has(x.id)&&visti.add(x.id));
   }
 
   // ---------- piano: cosa creare e cosa togliere (senza scrivere niente) ----------
   // p: {id, rimborso:{attivo, luoghi}}; vecchio e nuovo: programmi già letti con programmaDi; evs: tutte le attività (anche cancellate)
   function piano(p,vecchio,nuovo,evs,oggi){
-    const vecchi=new Set(vecchio.map(x=>x.id));
+    const vecchi=new Map(vecchio.map(x=>[x.id,x]));
     const luoghi=new Set((p.rimborso?.luoghi||[]).map(l=>l.id));const serveLuogo=!!p.rimborso?.attivo;
     const valida=r=>!serveLuogo||luoghi.has(r.luogoId);
     const mie=evs.filter(e=>e&&e.pid===p.id&&typeof e.data==='string');
-    const intatta=e=>!e.deleted&&e.stato==='previsto'&&okId(e.progRiga)&&Number.isFinite(e.progTs)&&e.updatedAt===e.progTs;
+    const daProg=e=>okId(e.progRiga)&&Number.isFinite(e.progTs);
+    // 24c.33: «intatta» = creata dal programma e mai modificata a mano, prevista o no
+    const intatta=e=>!e.deleted&&daProg(e)&&e.updatedAt===e.progTs;
     const voluta=e=>{const x=nuovo.find(q=>q.id===e.serie);if(!x||e.data<x.dal||e.data>x.al)return false;
       const r=x.righe.find(q=>q.id===e.progRiga);return !!r&&valida(r)&&r.wd===wdDi(e.data);};
-    // si tolgono solo le previste future, create dal programma e mai modificate a mano
+    // si tolgono solo le attività future, create dal programma e mai modificate a mano
     const togli=mie.filter(e=>intatta(e)&&e.data>oggi&&!voluta(e));
     const via=new Set(togli.map(e=>e.id));
+    // 24c.33: le previste intatte dei programmi già salvati (24c.30) diventano fatte; le modificate a mano restano previste
+    const fatte=mie.filter(e=>intatta(e)&&e.stato==='previsto'&&vecchi.has(e.serie)&&!via.has(e.id));
     const crea=[];const feste=new Set();let doppioni=0;
     for(const x of nuovo){
       const esisteva=vecchi.has(x.id);const attuali=new Set(x.righe.map(r=>r.id));
       for(let d=x.dal,n=0;d<=x.al&&n<400;d=piuGiorni(d,1),n++){
-        if(esisteva&&d<=oggi)continue; // un periodo già salvato non tocca i giorni passati
+        if(esisteva&&d<=oggi)continue; // un programma già salvato non tocca i giorni passati
         const rr=x.righe.filter(r=>r.wd===wdDi(d)&&valida(r));if(!rr.length)continue;
         if(StipCalc.festivo(d)){feste.add(d);continue;}
         const delGiorno=mie.filter(e=>e.data===d);
-        // doppione: un'attività del progetto che non viene da una riga di questo periodo (scritta a mano, altro periodo, riga cambiata)
-        const blocca=delGiorno.some(e=>!e.deleted&&!via.has(e.id)&&!(e.serie===x.id&&attuali.has(e.progRiga)));
+        // doppione: un'attività scritta a mano (anche ripetuta) o rimasta da una riga cambiata di questo programma.
+        // Le attività degli altri programmi non bloccano: i programmi sovrapposti sono ammessi (D-224).
+        const blocca=delGiorno.some(e=>!e.deleted&&!via.has(e.id)&&!(daProg(e)&&(e.serie!==x.id||attuali.has(e.progRiga))));
+        // giorno tolto a mano da una riga di questo programma che poi è cambiata: resta tolto
+        const tolto=delGiorno.some(e=>e.deleted&&!e.progVia&&e.serie===x.id&&okId(e.progRiga)&&!attuali.has(e.progRiga));
         for(const r of rr){
           if(delGiorno.some(e=>e.serie===x.id&&e.progRiga===r.id))continue; // già creata (anche se poi tolta a mano: non torna)
           if(blocca){doppioni++;continue;}
+          if(tolto)continue;
           crea.push({data:d,periodo:x.id,riga:r});
         }
       }
     }
-    return {crea,togli,feste:feste.size,doppioni};
+    return {crea,togli,fatte,feste:feste.size,doppioni};
   }
   // attività come una scritta a mano nel progetto (defaultsEv), con luogo e orario della riga
   function evento(p,c,now,i){
     const e=defaultsEv(p);const l=(p.rimborso.luoghi||[]).find(q=>q.id===c.riga.luogoId);
     if(l){e.luogoId=l.id;e.luogo=l.nome;e.km=l.km;}
     e.fasce=c.riga.fasce.map(f=>({da:f.da,a:f.a}));
-    return Object.assign(e,{id:uid(),data:c.data,spese:[],created:now+i,updatedAt:now,stato:'previsto',serie:c.periodo,progRiga:c.riga.id,progTs:now});
+    return Object.assign(e,{id:uid(),data:c.data,spese:[],created:now+i,updatedAt:now,serie:c.periodo,progRiga:c.riga.id,progTs:now}); // 24c.33: conta subito
   }
   function applica(pid,P){
     const p=prog(pid);const now=Date.now();
-    for(const e of P.togli){markExport(exportKeysOf(e));D().eventi[e.id]=Object.assign({},e,{deleted:true,deletedAt:now,updatedAt:now});}
-    P.crea.forEach((c,i)=>{const x=evento(p,c,now,i);D().eventi[x.id]=x;});
+    for(const e of P.togli){markExport(exportKeysOf(e));D().eventi[e.id]=Object.assign({},e,{deleted:true,deletedAt:now,updatedAt:now,progVia:true});}
+    for(const e of P.fatte||[]){const x=Object.assign({},D().eventi[e.id],{updatedAt:now,progTs:now});delete x.stato;D().eventi[e.id]=x;markExport(exportKeysOf(x));}
+    P.crea.forEach((c,i)=>{const x=evento(p,c,now,i);D().eventi[x.id]=x;markExport(exportKeysOf(x));});
   }
-  const testoFatto=P=>{const n=P.crea.length,m=P.feste,t=P.togli.length;
-    const a=n===1?'Creata 1 attività':`Create ${n} attività`;
-    return [t?(t===1?'Tolta 1 prevista':`Tolte ${t} previste`):'',n||!t?a:'',m?(m===1?'saltata 1 festa':`saltate ${m} feste`):''].filter(Boolean).join(' · ');};
+  // testi di 02 (t77 §A.3): «Create N attività. Saltate M feste nazionali.»
+  const testoFatto=P=>{const n=P.crea.length,m=P.feste,t=P.togli.length,f=(P.fatte||[]).length;
+    return [t?(t===1?'Tolta 1 attività.':`Tolte ${t} attività.`):'',n||!(t||f)?(n===1?'Creata 1 attività.':`Create ${n} attività.`):'',
+      f?(f===1?'Ora conta anche 1 attività prevista.':`Ora contano anche ${f} attività previste.`):'',
+      m?(m===1?'Saltata 1 festa nazionale.':`Saltate ${m} feste nazionali.`):''].filter(Boolean).join(' ');};
 
   // ---------- finestra del progetto ----------
   let L=null; // copia di lavoro del programma
@@ -92,61 +107,58 @@
   const fasceUI=()=>pe.p.ore.fasce.filter(f=>min(f.da)!=null&&min(f.a)!=null);
   const conRimb=()=>$('pjRimb').checked;
   const descrRiga=r=>{const l=pe.p.rimborso.luoghi.find(q=>q.id===r.luogoId);return `${GG[r.wd]}${l?' · '+l.nome:''} · ${r.fasce.map(f=>f.da+'–'+f.a).join(', ')}`;};
+  // 24c.33 (02 t77 §A.2): la riga di un giorno su più righe a 390 px: Giorno + «Togli riga», poi Luogo a tutta larghezza, poi Dalle · Alle
   function rigaHtml(r,j){
     const f=r.fasce[0]||{da:'',a:''};const nl=r.luogoId==='__new';
     const opz=luoghiUI().map(l=>`<option value="${esc(l.id)}"${l.id===r.luogoId?' selected':''}>${esc(l.nome)} · ${nf(+String(l.km).replace(',','.')||0,1)} km</option>`).join('');
-    return `<div class="prriga" data-ri="${j}"><div class="g2">
-      <label>Giorno<select data-rk="wd">${GG.map((g,w)=>`<option value="${w}"${w===r.wd?' selected':''}>${g}</option>`).join('')}</select></label>
-      ${conRimb()?`<label>Luogo<select data-rk="luogo"><option value=""${r.luogoId?'':' selected'}>Scegli…</option>${opz}<option value="__new"${nl?' selected':''}>+ Nuovo luogo…</option></select></label>`:'<span></span>'}
-      ${conRimb()&&nl?`<label class="s2">Nome del luogo<input data-rk="nlnome" value="${esc(r._nl?.nome||'')}" placeholder="es. Palestra Esempio"></label><label class="s2">Km andata e ritorno<span class="prkm"><input data-rk="nlkm" inputmode="decimal" value="${esc(r._nl?.km??'')}" placeholder="es. 12,4"><button type="button" class="btn ghost sm" data-rkm>Calcola km</button></span></label>`:''}
-      <label>Dalle<input type="time" data-rk="da" value="${esc(toTime(f.da))}"></label><label>Alle<input type="time" data-rk="a" value="${esc(toTime(f.a))}"></label>
-      ${fasceUI().length?`<label class="s2">Orario tipico<select data-rk="tipico"><option value="">Scegli un orario tipico…</option>${fasceUI().map((t,k)=>`<option value="${k}">${esc(t.nome||'')} ${esc(t.da)}–${esc(t.a)}</option>`).join('')}</select></label>`:''}
-    </div><button type="button" class="x" data-rrm aria-label="Togli ${esc(GG[r.wd])}">×</button></div>`;
+    return `<div class="prriga" data-ri="${j}">
+      <label class="pr-wd">Giorno<select data-rk="wd">${GG.map((g,w)=>`<option value="${w}"${w===r.wd?' selected':''}>${g}</option>`).join('')}</select></label>
+      <button type="button" class="btn ghost sm pr-x" data-rrm aria-label="Togli riga: ${esc(GG[r.wd])}">Togli riga</button>
+      ${conRimb()?`<label class="pr-lu">Luogo<select data-rk="luogo"><option value=""${r.luogoId?'':' selected'}>Scegli…</option>${opz}<option value="__new"${nl?' selected':''}>+ Nuovo luogo…</option></select></label>`:''}
+      ${conRimb()&&nl?`<label class="pr-tutta">Nome del luogo<input data-rk="nlnome" value="${esc(r._nl?.nome||'')}" placeholder="es. Palestra Esempio"></label><label class="pr-tutta">Km andata e ritorno<span class="prkm"><input data-rk="nlkm" inputmode="decimal" value="${esc(r._nl?.km??'')}" placeholder="es. 12,4"><button type="button" class="btn ghost sm" data-rkm>Calcola km</button></span></label>`:''}
+      <label class="pr-da">Dalle<input type="time" data-rk="da" value="${esc(toTime(f.da))}"></label><label class="pr-a">Alle<input type="time" data-rk="a" value="${esc(toTime(f.a))}"></label>
+      ${fasceUI().length?`<label class="pr-tutta">Orario tipico<select data-rk="tipico"><option value="">Scegli un orario tipico…</option>${fasceUI().map((t,k)=>`<option value="${k}">${esc(t.nome||'')} ${esc(t.da)}–${esc(t.a)}</option>`).join('')}</select></label>`:''}
+    </div>`;
   }
+  // titolo della scheda: «Dal 7 settembre 2026 al 30 giugno 2027»
+  const titolo=x=>okData(x.dal)&&okData(x.al)&&x.al>=x.dal?`${con('dal',x.dal).replace(/^d/,'D')} ${con('al',x.al)}`:'Programma nuovo';
   function periodoHtml(x,i){
-    if(finito(x))return `<div class="prper fin" data-pi="${i}"><p class="prtit"><b>${esc(con('dal',x.dal).replace(/^d/,'D'))} ${esc(con('al',x.al))}</b> · finito</p>
+    if(finito(x))return `<div class="prper fin" data-pi="${i}"><p class="prtit"><b>${esc(titolo(x))}</b> · finito</p>
       <ul class="prlist">${x.righe.map(r=>`<li>${esc(descrRiga(r))}</li>`).join('')}</ul></div>`;
-    return `<div class="prper" data-pi="${i}">
+    return `<div class="prper" data-pi="${i}"><p class="prtit"><b data-ptit>${esc(titolo(x))}</b></p>
       <div class="g2"><label>Dal<input type="date" data-pk="dal" value="${esc(x.dal)}"></label><label>Al<input type="date" data-pk="al" value="${esc(x.al)}"></label></div>
       <div class="stack">${x.righe.map(rigaHtml).join('')}</div>
-      <div class="acts"><button type="button" class="btn ghost sm" data-radd>+ Giorno</button><button type="button" class="btn ghost sm" data-pdel>Elimina periodo</button></div>
+      <div class="acts"><button type="button" class="btn ghost sm" data-radd>+ Giorno</button><button type="button" class="btn ghost sm" data-pdel>Elimina il programma</button></div>
       <p class="prerr" role="alert" data-perr hidden></p></div>`;
   }
   function renderProg(){
     const box=$('pjProg');if(!box||!pe||!L)return;
-    $('pjProgSum').textContent=L.length?(L.length===1?'1 periodo':`${L.length} periodi`):'';
-    const ultimo=L[L.length-1];
-    box.innerHTML=L.map(periodoHtml).join('')+(!L.length||finito(ultimo)
-      ?`<button type="button" class="btn ghost sm" id="pjProgAdd">+ ${L.length?'Nuovo programma':'Aggiungi un programma'}</button>`
-      :`<div class="prnuovo"><label>Nuovo periodo dal<input type="date" id="pjProgDal"></label><button type="button" class="btn ghost sm" id="pjProgNuovo">+ Nuovo periodo</button></div>
-        <p class="muted sm" style="margin:4px 0 0">Per quando cambiano gli impegni: il periodo di prima finisce il giorno prima e le sue attività previste da quel giorno lasciano posto alle nuove.</p>
-        <p class="prerr" role="alert" id="pjProgDalErr" hidden></p>`);
+    $('pjProgSum').textContent=L.length?(L.length===1?'1 programma':`${L.length} programmi`):'';
+    box.innerHTML=L.map(periodoHtml).join('')+`<button type="button" class="btn ghost sm" id="pjProgAdd">+ Aggiungi un programma</button>`;
   }
   const nuovaRiga=(wd=0)=>({id:uid(),wd,luogoId:'',fasce:[{da:'',a:''}]});
-  function aggiungiProgramma(){const t=today();L.push({id:uid(),dal:t,al:finStagione(parseYmd(t)),righe:[nuovaRiga((parseYmd(t).getDay()+6)%7)],updatedAt:0});renderProg();}
-  function nuovoPeriodo(){
-    const d=$('pjProgDal').value,err=$('pjProgDalErr');const u=L[L.length-1];
-    const msg=!okData(d)?'Scegli il giorno da cui cambiano gli impegni.':d<=u.dal?`Scegli un giorno dopo l’inizio del periodo (${dataLunga(u.dal)}).`:'';
-    err.textContent=msg;err.hidden=!msg;if(msg){$('pjProgDal').focus();return;}
-    let fine=d<=u.al?u.al:finStagione(parseYmd(d));if(fine<d)fine=finStagione(parseYmd(piuGiorni(d,366)));if(fine>maxAl(d))fine=maxAl(d);
-    if(d<=u.al)u.al=piuGiorni(d,-1);
-    L.push({id:uid(),dal:d,al:fine,righe:u.righe.filter(r=>r.luogoId!=='__new').map(r=>Object.assign(clone(r),{id:uid()})),updatedAt:0});
-    renderProg();
+  // 24c.33: un programma nuovo, da oggi a fine stagione; quelli di prima non cambiano
+  function aggiungiProgramma(){const t=today();L.push({id:uid(),dal:t,al:finStagione(parseYmd(t)),righe:[nuovaRiga((parseYmd(t).getDay()+6)%7)],updatedAt:0});renderProg();
+    document.querySelector(`#pjProg [data-pi="${L.length-1}"]`)?.scrollIntoView({block:'nearest'});}
+  async function eliminaProgramma(x){
+    const gia=salvato().some(q=>q.id===x.id),t=titolo(x);const nome=t==='Programma nuovo'?'questo programma':'il programma '+t.replace(/^D/,'d');
+    if(!await conferma(`Elimino ${nome}?${gia?' Quando salvi il progetto tolgo le sue attività da domani; quelle passate e quelle che hai cambiato restano.':''}`,'Elimina il programma','danger'))return;
+    const i=L.indexOf(x);if(i>=0)L.splice(i,1);renderProg();
   }
-  // controllo prima di salvare: messaggio sotto il periodo sbagliato
+  // controllo prima di salvare: messaggio sotto il programma sbagliato (24c.33: i programmi sovrapposti sono ammessi)
   function controlla(){
-    let primo=null;const prima=[...L].sort((a,b)=>a.dal.localeCompare(b.dal));
+    let primo=null;
     for(const x of L){
       const box=document.querySelector(`#pjProg [data-pi="${L.indexOf(x)}"] [data-perr]`);if(!box)continue;
-      let m='';const k=prima.indexOf(x),prec=prima[k-1];
+      let m='';
       if(!okData(x.dal))m='Scegli il giorno di inizio.';
       else if(!okData(x.al))m='Scegli il giorno di fine.';
       else if(x.al<x.dal)m='La fine è prima dell’inizio.';
       else if(x.al>maxAl(x.dal))m=`Al massimo 12 mesi: la fine può essere fino ${con('al',maxAl(x.dal))}.`;
-      else if(prec&&okData(prec.al)&&x.dal<=prec.al)m=`Si sovrappone al periodo di prima: deve iniziare dopo ${con('il',prec.al)}.`;
       else if(!x.righe.length)m='Aggiungi almeno un giorno.';
       else if(x.righe.some(r=>!okOra(r.fasce[0]?.da)||!okOra(r.fasce[0]?.a)||min(r.fasce[0].a)<=min(r.fasce[0].da)))m='Scrivi l’orario di ogni giorno: dalle… alle…, con la fine dopo l’inizio.';
-      else if(conRimb()&&x.righe.some(r=>r.luogoId==='__new'&&(!String(r._nl?.nome||'').trim()||!(+String(r._nl?.km??'').replace(',','.')>0))))m='Scrivi il nome e i km andata e ritorno del luogo nuovo.';
+      else if(conRimb()&&x.righe.some(r=>r.luogoId==='__new'&&!String(r._nl?.nome||'').trim()))m='Scrivi il nome del luogo nuovo.';
+      else if(conRimb()&&x.righe.some(r=>r.luogoId==='__new'&&!(+String(r._nl?.km??'').replace(',','.')>0)))m='Scrivi i chilometri del luogo nuovo, oppure tocca «Calcola km».';
       else if(conRimb()&&x.righe.some(r=>r.luogoId!=='__new'&&!luoghiUI().some(l=>l.id===r.luogoId)))m='Scegli il luogo di ogni giorno.';
       box.textContent=m;box.hidden=!m;if(m&&!primo)primo=box;
     }
@@ -178,13 +190,13 @@
     const pp={id:pe.p.id,rimborso:{attivo:conRimb(),luoghi:luoghiUI()}};
     const P=piano(pp,vecchio,nuovo,Object.values(D().eventi),today());
     if(P.togli.length){const da=P.togli.map(e=>e.data).sort()[0];
-      if(!await ask(`Tolgo ${P.togli.length===1?'1 attività prevista':P.togli.length+' attività previste'} ${con('dal',da)} e ne creo ${P.crea.length}.`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Togli e crea',v:true}]))return;}
+      if(!await ask(`Tolgo ${P.togli.length} attività ${con('dal',da)} e ne creo ${P.crea.length}.`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Aggiorna le attività',v:true}]))return;}
     const id=pe.p.id,vecchioP=prog(id);
     if(nuovo.length||Array.isArray(vecchioP?.programma))pe.p.programma=nuovo;else delete pe.p.programma; // senza programma il progetto resta com'era
     const r=_saveProjP();
     if(!$('pjModal').hidden||!prog(id))return r; // non salvato
-    if(P.crea.length||P.togli.length){applica(id,P);changed();render();}
-    if(P.crea.length||P.togli.length||P.feste)toast(testoFatto(P));
+    if(P.crea.length||P.togli.length||P.fatte.length){applica(id,P);changed();render();}
+    if(P.crea.length||P.togli.length||P.fatte.length||P.feste)toast(testoFatto(P));
     return r;
   };
   function legaProg(){
@@ -192,7 +204,7 @@
     const rigaDi=t=>{const R=t.closest('[data-ri]'),Pp=t.closest('[data-pi]');return Pp?{x:L[+Pp.dataset.pi],r:R?L[+Pp.dataset.pi].righe[+R.dataset.ri]:null}:{};};
     const cambia=r=>{r.id=uid();}; // riga cambiata = riga nuova: le sue previste future si rifanno
     box.addEventListener('input',ev=>{const t=ev.target,{x,r}=rigaDi(t);if(!x)return;
-      if(t.dataset.pk){x[t.dataset.pk]=t.value;return;}
+      if(t.dataset.pk){x[t.dataset.pk]=t.value;const b=t.closest('[data-pi]').querySelector('[data-ptit]');if(b)b.textContent=titolo(x);return;}
       if(!r)return;const k=t.dataset.rk;
       if(k==='nlnome'||k==='nlkm'){r._nl=Object.assign(r._nl||{},{[k==='nlnome'?'nome':'km']:t.value});return;}
       if(k==='da'||k==='a'){if(!r.fasce[0])r.fasce[0]={da:'',a:''};if(r.fasce[0][k]!==t.value){r.fasce[0][k]=t.value;cambia(r);}}});
@@ -202,11 +214,10 @@
       else if(k==='tipico'&&t.value!==''){const f=fasceUI()[+t.value];if(f){r.fasce=[{da:toTime(f.da),a:toTime(f.a)}];cambia(r);renderProg();}}});
     box.addEventListener('click',ev=>{const t=ev.target;
       if(t.closest('#pjProgAdd')){aggiungiProgramma();return;}
-      if(t.closest('#pjProgNuovo')){nuovoPeriodo();return;}
       const {x,r}=rigaDi(t);if(!x)return;
       if(t.closest('[data-radd]')){const u=x.righe[x.righe.length-1];x.righe.push(nuovaRiga(u?Math.min(6,u.wd+2):0));renderProg();}
       else if(t.closest('[data-rrm]')&&r){x.righe.splice(x.righe.indexOf(r),1);renderProg();}
-      else if(t.closest('[data-pdel]')){L.splice(L.indexOf(x),1);renderProg();}
+      else if(t.closest('[data-pdel]'))eliminaProgramma(x);
       else if(t.closest('[data-rkm]')&&r){const b=t.closest('[data-rkm]');
         calcKmUI($('pjR-origine').value.trim(),String(r._nl?.nome||'').trim(),b,v=>{r._nl=Object.assign(r._nl||{},{km:String(v).replace('.',',')});const i=b.parentNode.querySelector('[data-rk="nlkm"]');if(i)i.value=r._nl.km;});}});
     // luoghi, orari tipici e rimborsi cambiati più su: ridisegno le scelte del programma

@@ -1,4 +1,5 @@
 // 24c.30 · D-219: programma settimanale nei progetti. Solo dati inventati (D-089).
+// 24c.33 (D-224): le attività create contano subito; P2 e P4 (previste da confermare, «Nuovo periodo dal…») sono in v24c33.spec.js (S2, S4).
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio } = require('./helpers/app');
 
@@ -41,18 +42,18 @@ const ATTESO = { 0: ['lA', 'Palestra Esempio A', 12.4, '18:00', '20:00'], 2: ['l
 const tutte = (page, id) => page.evaluate(id => Object.values(D().eventi).filter(e => e.pid === id).map(e => JSON.parse(JSON.stringify(e))), id);
 
 test.describe('24c.30 · programma settimanale', () => {
-  test('P1 + P3 · lun/mer/ven con 3 luoghi e orari: giorni giusti, tutte previste, niente feste nazionali, niente doppioni', async ({ browser }) => {
+  test('P1 + P3 · lun/mer/ven con 3 luoghi e orari: giorni giusti, contano subito, niente feste nazionali, niente doppioni', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const id = await progetto(page);
     // P3: mercoledì 9/9 c'è già un'attività scritta a mano dello stesso progetto
     await page.evaluate(id => { const e = Object.assign(defaultsEv(prog(id)), { id: 'mano1', data: '2026-09-09', created: 1, updatedAt: 1, spese: [] }); D().eventi[e.id] = e; changed(); }, id);
     await programmaLMV(page, id);
-    await expect(page.locator('#toast')).toHaveText(/^Create \d+ attività · saltate \d+ feste$/);
+    await expect(page.locator('#toast')).toHaveText(/^Create \d+ attività\. Saltate \d+ feste nazionali\.$/);
     const E = await tutte(page, id); const gen = E.filter(e => e.serie);
     const att = await page.evaluate(() => { const out = [], fe = []; for (let d = new Date(2026, 8, 7); d <= new Date(2027, 5, 30); d.setDate(d.getDate() + 1)) {
       const s = ymd(d), w = (d.getDay() + 6) % 7; if (![0, 2, 4].includes(w)) continue; if (StipCalc.festivo(s)) fe.push(s); else if (s !== '2026-09-09') out.push(s); } return { out, fe }; });
     expect(gen.map(e => e.data).sort()).toEqual(att.out);
-    expect(await page.locator('#toast').textContent()).toBe(`Create ${att.out.length} attività · saltate ${att.fe.length} feste`);
+    expect(await page.locator('#toast').textContent()).toBe(`Create ${att.out.length} attività. Saltate ${att.fe.length} feste nazionali.`);
     for (const f of ['2026-12-08', '2026-12-25', '2026-12-26', '2027-01-01', '2027-01-06', '2027-03-29', '2027-04-25', '2027-05-01', '2027-06-02'])
       expect(gen.some(e => e.data === f)).toBe(false);
     expect(att.fe).toEqual(expect.arrayContaining(['2026-12-25', '2027-01-01', '2027-01-06', '2027-03-29'])); // venerdì, venerdì, mercoledì, Pasquetta
@@ -60,13 +61,13 @@ test.describe('24c.30 · programma settimanale', () => {
     expect(per).toHaveLength(1); expect(per[0]).toMatchObject({ dal: '2026-09-07', al: '2027-06-30' });
     for (const e of gen) {
       const w = (new Date(e.data + 'T12:00').getDay() + 6) % 7, [l, nome, km, da, a] = ATTESO[w];
-      expect(e).toMatchObject({ stato: 'previsto', serie: per[0].id, luogoId: l, luogo: nome, km, rimborso: true, ore: true, tipo: 'allenamento' });
+      expect(e.stato).toBeUndefined(); expect(e).toMatchObject({ serie: per[0].id, luogoId: l, luogo: nome, km, rimborso: true, ore: true, tipo: 'allenamento' });
       expect(e.fasce).toEqual([{ da, a }]); expect(e.updatedAt).toBe(e.progTs);
     }
     // P3: il 9/9 solo l'attività scritta a mano
     expect(E.filter(e => e.data === '2026-09-09').map(e => e.id)).toEqual(['mano1']);
-    // le passate stanno in «Da confermare» come le ripetizioni di oggi
-    expect(await page.evaluate(() => daConfermare().length)).toBe(att.out.filter(d => d <= '2026-11-16').length);
+    // 24c.33: niente in «Da confermare»
+    expect(await page.evaluate(() => daConfermare().length)).toBe(0);
     // risalvare il progetto non crea niente di nuovo
     await apri(page, id); await page.click('#pjSave'); await expect(page.locator('#pjModal')).toBeHidden();
     expect((await tutte(page, id)).length).toBe(E.length);
@@ -76,77 +77,6 @@ test.describe('24c.30 · programma settimanale', () => {
     const mar = (await tutte(page, id)).filter(e => (new Date(e.data + 'T12:00').getDay() + 6) % 7 === 1).map(e => e.data).sort();
     const marAtt = await page.evaluate(() => { const o = []; for (let d = new Date(2026, 10, 17); d <= new Date(2027, 5, 30); d.setDate(d.getDate() + 1)) if (d.getDay() === 2 && !StipCalc.festivo(ymd(d))) o.push(ymd(d)); return o; });
     expect(mar).toEqual(marAtt);
-    expect(errori).toEqual([]);
-  });
-
-  test('P2 · conti invariati prima della conferma; confermata = uguale a un\'attività scritta a mano', async ({ browser }) => {
-    const { page, errori } = await telefono(browser);
-    const id = await progetto(page);
-    const conti = () => page.evaluate(() => JSON.stringify(['2026-10', '2026-11', '2026', '2027'].map(k => { const r = riepilogo(k); return [r.tot, Object.values(r.per).map(x => Object.assign({}, x, { p: x.p.id }))]; })));
-    const prima = await conti();
-    await programmaLMV(page, id);
-    expect(await conti()).toBe(prima);
-    // attività scritta a mano martedì 6/10 dalla finestra: luogo B, 17:00-19:00
-    await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); openEv(['2026-10-06']); if ($('secProg')) $('secProg').open = true; });
-    await page.selectOption('#evLuogo', 'lB');
-    await page.locator('#evFasce [data-k="da"]').fill('17:00'); await page.locator('#evFasce [data-k="a"]').fill('19:00');
-    await page.click('#evSave'); await expect(page.locator('#evModal')).toBeHidden();
-    const r = await page.evaluate(id => {
-      const ev = Object.values(D().eventi).filter(e => e.pid === id && !e.deleted);
-      const man = ev.find(e => e.data === '2026-10-06'), gen = ev.find(e => e.data === '2026-10-07');
-      const prima = riepilogo('2026-10').tot; confermaEv([gen.id], true); const dopo = riepilogo('2026-10').tot;
-      return { m: [soldiOre(man), kmOf(man)], g: [soldiOre(gen), kmOf(gen)], stato: D().eventi[gen.id].stato, prima, dopo, man: riepilogo('2026-10').tot };
-    }, id);
-    expect(r.stato).toBeUndefined(); expect(r.g).toEqual(r.m); expect(r.m[1]).toBe(23.7); expect(r.m[0].ore).toBe(2);
-    // la confermata aggiunge ai conti del mese quanto aggiunge la scritta a mano
-    expect(r.dopo.netto - r.prima.netto).toBeCloseTo(r.m[0].netto, 2); expect(r.dopo.km - r.prima.km).toBeCloseTo(23.7, 2);
-    expect(errori).toEqual([]);
-  });
-
-  test('P4 · nuovo periodo dal 7/1/2027 (mercoledì → giovedì): prima uguale, dopo i giovedì; modificata a mano e confermata restano', async ({ browser }) => {
-    const { page, errori } = await telefono(browser);
-    const id = await progetto(page);
-    await programmaLMV(page, id);
-    const prima = (await tutte(page, id)).filter(e => e.data < '2027-01-07');
-    // a mano: una prevista modificata (mercoledì 13/1) e una confermata (mercoledì 20/1)
-    const [mod, conf] = await page.evaluate(id => { const L = Object.values(D().eventi).filter(e => e.pid === id);
-      const a = L.find(e => e.data === '2027-01-13'), b = L.find(e => e.data === '2027-01-20');
-      D().eventi[a.id] = Object.assign({}, a, { note: 'cambiata', updatedAt: a.updatedAt + 5 }); confermaEv([b.id], true); return [a.id, b.id]; }, id);
-    await apri(page, id);
-    await page.fill('#pjProgDal', '2027-01-07'); await page.click('#pjProgNuovo');
-    await expect(page.locator('#pjProg [data-pi="0"] [data-pk="al"]')).toHaveValue('2027-01-06');
-    await expect(page.locator('#pjProg [data-pi="1"] [data-pk="dal"]')).toHaveValue('2027-01-07');
-    await expect(page.locator('#pjProg [data-pi="1"] [data-pk="al"]')).toHaveValue('2027-06-30');
-    await page.locator('#pjProg [data-pi="1"] [data-ri="1"] [data-rk="wd"]').selectOption('3'); // mercoledì → giovedì
-    await page.click('#pjSave');
-    const msg = page.locator('#dlgMsg'); await expect(msg).toHaveText(/^Tolgo \d+ attività previste dall’8 gennaio 2027 e ne creo \d+\.$/);
-    const [, nTolte, nCreo] = (await msg.textContent()).match(/Tolgo (\d+) .* creo (\d+)/).map(Number);
-    await page.locator('#dlgBtns button', { hasText: 'Togli e crea' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
-    const dopo = await tutte(page, id); const vive = dopo.filter(e => !e.deleted);
-    // prima del 7/1 tutto uguale
-    expect(dopo.filter(e => e.data < '2027-01-07')).toEqual(prima);
-    // dopo: niente mercoledì previsti intatti, giovedì nuovi; la modificata e la confermata restano
-    const wd = s => (new Date(s + 'T12:00').getDay() + 6) % 7;
-    const per1New = (await page.evaluate(id => prog(id).programma, id))[1].id;
-    expect(vive.filter(e => e.data >= '2027-01-07' && wd(e.data) === 2).map(e => e.id).sort()).toEqual([mod, conf].sort());
-    const gio = vive.filter(e => e.data >= '2027-01-07' && wd(e.data) === 3);
-    expect(vive.filter(e => e.serie === per1New).length).toBe(nCreo); expect(gio.length).toBeGreaterThan(20); expect(gio.every(e => e.luogoId === 'lB' && e.fasce[0].da === '17:00' && e.stato === 'previsto')).toBe(true);
-    expect(dopo.filter(e => e.deleted).length).toBe(nTolte);
-    expect(vive.filter(e => e.data >= '2027-01-07' && [0, 4].includes(wd(e.data))).every(e => e.serie !== prima[0].serie)).toBe(true); // lunedì e venerdì del nuovo periodo
-    const per = await page.evaluate(id => prog(id).programma, id);
-    expect(per.map(x => [x.dal, x.al])).toEqual([['2026-09-07', '2027-01-06'], ['2027-01-07', '2027-06-30']]);
-    // P5 · periodo eliminato (il primo, già iniziato): tolte solo le sue previste future e intatte
-    await page.evaluate(id => { const L = Object.values(D().eventi).filter(e => e.pid === id && !e.deleted && e.data === '2026-11-25'); confermaEv([L[0].id], true); }, id);
-    const p5 = await tutte(page, id);
-    await apri(page, id); await page.click('#pjProg [data-pi="0"] [data-pdel]'); await page.click('#pjSave');
-    await expect(page.locator('#dlgMsg')).toHaveText(/^Tolgo \d+ attività previste dal 18 novembre 2026 e ne creo 0\.$/);
-    await page.locator('#dlgBtns button', { hasText: 'Togli e crea' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
-    const d5 = await tutte(page, id); const per1 = per[0].id;
-    for (const e of p5) { const n = d5.find(x => x.id === e.id);
-      const via = !e.deleted && e.serie === per1 && e.stato === 'previsto' && e.updatedAt === e.progTs && e.data > '2026-11-16';
-      if (via) expect(n.deleted).toBe(true); else expect(n).toEqual(e); }
-    expect(d5.find(e => e.data === '2026-11-25' && !e.deleted).stato).toBeUndefined(); // confermata intatta
-    expect(d5.some(e => e.serie === per1 && e.data <= '2026-11-16' && e.stato === 'previsto' && !e.deleted)).toBe(true); // passate intatte
     expect(errori).toEqual([]);
   });
 
@@ -182,7 +112,7 @@ test.describe('24c.30 · programma settimanale', () => {
     expect(errori).toEqual([]);
   });
 
-  test('periodo finito: si legge e non si cambia; «+ Nuovo programma»; salvando non tocca le sue attività', async ({ browser }) => {
+  test('periodo finito: si legge e non si cambia; «+ Aggiungi un programma»; salvando la prevista intatta diventa fatta (24c.33)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const id = await progetto(page);
     await page.evaluate(id => { prog(id).programma = [{ id: 'v1', dal: '2025-09-08', al: '2026-06-30', righe: [{ id: 'q1', wd: 0, luogoId: 'lA', fasce: [{ da: '18:00', a: '20:00' }] }], updatedAt: 1 }];
@@ -192,9 +122,11 @@ test.describe('24c.30 · programma settimanale', () => {
     await expect(page.locator('#pjProg .prper.fin .prtit')).toHaveText('Dall’8 settembre 2025 al 30 giugno 2026 · finito');
     await expect(page.locator('#pjProg .prper.fin input, #pjProg .prper.fin select, #pjProg .prper.fin [data-pdel]')).toHaveCount(0);
     await expect(page.locator('#pjProg .prper.fin li')).toHaveText(['Lunedì · Palestra Esempio A · 18:00–20:00']);
-    await expect(page.locator('#pjProgAdd')).toHaveText('+ Nuovo programma');
+    await expect(page.locator('#pjProgAdd')).toHaveText('+ Aggiungi un programma');
     await page.click('#pjSave'); await expect(page.locator('#pjModal')).toBeHidden();
-    expect(await tutte(page, id)).toEqual(prima);
+    const dopo = await tutte(page, id); expect(dopo).toHaveLength(1);
+    const { stato, updatedAt, progTs, ...resto } = dopo[0]; const { stato: s0, updatedAt: u0, progTs: t0, ...resto0 } = prima[0];
+    expect(stato).toBeUndefined(); expect(updatedAt).toBe(progTs); expect(updatedAt).toBeGreaterThan(u0); expect(resto).toEqual(resto0);
     expect(errori).toEqual([]);
   });
 
@@ -211,14 +143,16 @@ test.describe('24c.30 · programma settimanale', () => {
     await page.locator('#pjProg [data-rk="tipico"]').selectOption('0');
     await expect(page.locator('#pjProg [data-rk="da"]')).toHaveValue('19:00');
     await page.locator('#pjProg [data-rk="luogo"]').selectOption('__new');
-    await page.click('#pjSave'); await expect(page.locator('#pjProg [data-perr]')).toHaveText('Scrivi il nome e i km andata e ritorno del luogo nuovo.');
-    await page.fill('#pjProg [data-rk="nlnome"]', 'Palestra Esempio D'); await page.fill('#pjProg [data-rk="nlkm"]', '15,6');
+    await page.click('#pjSave'); await expect(page.locator('#pjProg [data-perr]')).toHaveText('Scrivi il nome del luogo nuovo.');
+    await page.fill('#pjProg [data-rk="nlnome"]', 'Palestra Esempio D');
+    await page.click('#pjSave'); await expect(page.locator('#pjProg [data-perr]')).toHaveText('Scrivi i chilometri del luogo nuovo, oppure tocca «Calcola km».');
+    await page.fill('#pjProg [data-rk="nlkm"]', '15,6');
     await page.click('#pjSave'); await expect(page.locator('#pjModal')).toBeHidden();
     const r = await page.evaluate(id => { const p = prog(id); const l = p.rimborso.luoghi.find(x => x.nome === 'Palestra Esempio D');
       const ev = Object.values(D().eventi).filter(e => e.pid === id); return { l, n: ev.length, ok: ev.every(e => e.luogoId === l.id && e.km === 15.6 && e.data >= '2026-11-16') }; }, id);
     expect(r.l.km).toBe(15.6); expect(r.n).toBe(7); expect(r.ok).toBe(true); // lunedì dal 16/11 al 28/12
     await page.evaluate(id => openProj(id), id); await expect(page.locator('#pjProgBox')).not.toHaveAttribute('open', '');
-    await expect(page.locator('#pjProgSum')).toHaveText('1 periodo');
+    await expect(page.locator('#pjProgSum')).toHaveText('1 programma');
     expect(errori).toEqual([]);
   });
 });
