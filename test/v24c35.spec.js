@@ -60,6 +60,8 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     await expect(caso.locator('summary')).toHaveText('Vedi cosa scegliere se non trovi il tuo caso');
     await caso.locator('summary').click(); await expect(caso.locator('tbody tr')).toHaveCount(7);
     await expect(caso).toContainText('Se non sei sicuro, scegli «Dipendente» e controlla la cifra con la tua busta.');
+    await expect(caso.locator('tbody tr', { hasText: 'Collaboratore sportivo dilettante' }).locator('td').nth(1)).toHaveText('Sportivo dilettante. Se gli stessi compensi sono già in un progetto sportivo, tieni solo uno dei due.');
+    await expect(caso.locator('tbody tr', { hasText: 'Prestazione occasionale' }).locator('td').nth(1)).toHaveText('Usa un progetto con la ritenuta, come finora.');
     await sett.locator('summary').click(); await expect(sett.locator('tbody tr')).toHaveCount(3);
     await expect(sett).toContainText('Se non sei sicuro, lascia «Generico»: la stima viene un po’ più bassa, mai più alta.');
     await page.click('#lvClose'); await apriLav(page);
@@ -86,6 +88,7 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     expect(x).toMatchObject({ tipoRapporto: 'cococo', altraCassa: true, tfrPaga: 'mese', mens: { c: 'altro', t13: 'si' }, assPagate: { ferie: true, permessi: true, malattia: true, chiuso: true } });
     const c = await scheda(page, '2026-12');
     await expect(c.locator('summary .st small')).toHaveText('· collaborazione');
+    await expect(c).toContainText('È una stima: il compenso vero è quello del cedolino o della ricevuta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica cedolino o ricevuta');
     await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible();
     await expect(c).not.toContainText('tredicesima'); await expect(c).not.toContainText('TFR del mese');
     // tornando a Dipendente
@@ -112,6 +115,10 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     const c = await scheda(page, '2026-12');
     await expect(c.locator('.kv', { hasText: 'Stipendio previsto (senza tasse)' })).toBeVisible();
     await expect(c).toContainText('Le tasse di questo lavoro si pagano con la dichiarazione dei redditi: la famiglia non le trattiene.');
+    // 02 revisione 24c.35 §6, §7, §8: titolo, riga senza buste; frase della stima e pulsante come per Dipendente
+    await expect(c.locator('summary .st small')).toHaveText('· lavoro domestico');
+    await expect(c).toContainText('Nessuna busta caricata: la stima usa la tabella INPS dei contributi del lavoro domestico. Carica una busta per una cifra più precisa.');
+    await expect(c).toContainText('È una stima: lo stipendio vero è quello della busta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica busta paga');
     await apriLav(page); await page.selectOption('#lvTipo', 'dip');
     expect(await page.locator('#lvAp-malattia').inputValue()).toBe('inps'); await expect(page.locator('#lvApMalTipo')).toBeHidden();
     expect(errori).toEqual([]);
@@ -156,6 +163,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     const c = await scheda(page, '2026-12');
     await expect(c.locator('.kv', { hasText: 'Indennità prevista' })).toContainText('778,92 €');
     await expect(c.locator('summary .st small')).toHaveText('· stage'); await expect(c).not.toContainText('tredicesima');
+    await expect(c).toContainText('È una stima: l’indennità vera è quella del cedolino.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica il cedolino');
     await apriLav(page);
     await expect(page.locator('#lvMensNo')).toHaveText('Gli stage non hanno 13ª e 14ª.'); await expect(page.locator('#lvTfrNo')).toHaveText('Gli stage non hanno il TFR.');
     await expect(page.locator('#lvApNo')).toHaveText('Negli stage le assenze di solito non sono pagate.');
@@ -177,6 +185,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     // stima del lavoro: settembre 9.000 → mancano 6.000; ottobre 10.000 → poi il progetto; novembre: oltre la soglia, ritenuta 200
     let c = await scheda(page, '2026-09');
     await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible(); await expect(c.locator('summary .st small')).toHaveText('· sport dilettantistico');
+    await expect(c).toContainText('È una stima: il compenso vero è quello della ricevuta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica la ricevuta');
     await expect(c.locator('p', { hasText: 'dell’anno' })).toHaveText('Mancano 6.000,00 € alla soglia di 15.000 € dell’anno.');
     c = await scheda(page, '2026-11');
     await expect(c.locator('p', { hasText: 'dell’anno' })).toHaveText('Hai superato i 15.000 € dell’anno: da qui la stima toglie anche le tasse.');
@@ -184,7 +193,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     expect(await page.evaluate(() => stimaLavoro(D().lavori.lt, '2026-11').contributi)).toBe(48.43);
     await apriLav(page);
     await expect(page.locator('#lvTipoSport')).toHaveText('Hai già un progetto per lo sport. Usa un posto solo per gli stessi compensi, così non contano due volte.');
-    await expect(page.locator('#lvCassaNota')).toHaveText('Contributi oltre i 5.000 € dell’anno: circa il 4,84% della parte in più.');
+    await expect(page.locator('#lvCassaNota')).toHaveText('Fino a 5.000 € all’anno niente contributi; sulla parte in più circa il 4,84%.');
     await expect(page.locator('#lvDocTipo')).toHaveText('Per lo sport dilettantistico, carica la ricevuta del compenso.');
     expect(errori).toEqual([]);
   });

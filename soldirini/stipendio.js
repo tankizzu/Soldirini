@@ -139,7 +139,7 @@ const SETT_NOTA={gen:'L’INPS paga il 50% dal 4° al 20° giorno e il 66,66% da
   spet:'Per chi lavora nello spettacolo l’INPS paga il 60% dal 4° al 20° giorno e l’80% dal 21°.'};
 // domanda del collaboratore (02 t81 §1.4); per lo Sportivo dilettante la stessa domanda (04 t81 §2.3, caso SD3), con frasi mie provvisorie
 const CASSA_NOTA={cococo:{no:'Contributi della collaborazione: circa l’11,68% del compenso.',si:'Paghi meno contributi: circa l’8% del compenso. Vale se sei già in pensione o se versi già i contributi per un altro lavoro o a un’altra cassa.'},
-  sport:{no:'Contributi oltre i 5.000 € dell’anno: circa il 4,84% della parte in più.',si:'Paghi meno contributi: circa il 4% della parte oltre i 5.000 €. Vale se sei già in pensione o se versi già i contributi per un altro lavoro o a un’altra cassa.'}};
+  sport:{no:'Fino a 5.000 € all’anno niente contributi; sulla parte in più circa il 4,84%.',si:'Paghi meno contributi: circa il 4% della parte oltre i 5.000 € dell’anno. Vale se sei già in pensione o se versi già i contributi per un altro lavoro o a un’altra cassa.'}};
 const conInpsT=t=>t==='dip'||t==='appr',senzaFerieT=t=>t==='cococo'||t==='stag'||t==='sport';
 function notaSett(){const v=$('lvSettore').value;
   $('lvSettNota').textContent='Serve solo per la malattia pagata dall’INPS. '+(SETT_NOTA[v]||SETT_NOTA.gen)+($('lvAp-malattia').value==='inps'?'':' Con la scelta di malattia di questo lavoro il settore non cambia la stima.');}
@@ -463,7 +463,10 @@ function rigaMalInps(l,M){const x=M&&M.malInps;if(!x||!x.giorni)return '';const 
   return `<p class="muted sm">${x.episodi>1?`Malattie per ${g} in tutto`:`Malattia di ${g}`}: la stima toglie <span class="tnum">${eur(x.tolto)}</span>, perché paga solo l’INPS${MAL_SETT[x.settore]||''}.</p>`;}
 // 24c.35 (02 t78 §2, t81 §1.3): nome della stima per tipo
 const NOME_STIMA={dom:'Stipendio previsto (senza tasse)',cococo:'Compenso previsto',stag:'Indennità prevista',sport:'Compenso previsto'};
-const NOME_CARD={cococo:'collaborazione',stag:'stage',sport:'sport dilettantistico'};
+const NOME_CARD={cococo:'collaborazione',stag:'stage',sport:'sport dilettantistico',dom:'lavoro domestico'};
+// 24c.35 (02, revisione dei testi §8): frase della stima e pulsante della busta per tipo; gli altri tipi restano come prima
+const NOTA_STIMA={stag:'È una stima: l’indennità vera è quella del cedolino.',cococo:'È una stima: il compenso vero è quello del cedolino o della ricevuta.',sport:'È una stima: il compenso vero è quello della ricevuta.'};
+const BTN_BUSTA={stag:'Carica il cedolino',cococo:'Carica cedolino o ricevuta',sport:'Carica la ricevuta'};
 function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="muted sm">${t}</p>`;const mese=esc(monthName(ym));const out=[];
   const tp=C.tipoRapportoDi(l);out.push(`<div class="kv"><span>${NOME_STIMA[tp]||'Stipendio previsto'}</span><b>${eur(S.totale)}</b></div>`);
   if(tp==='dom')out.push(p('Le tasse di questo lavoro si pagano con la dichiarazione dei redditi: la famiglia non le trattiene.'));
@@ -483,7 +486,7 @@ function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="
   else if(S.base==='contratto'&&l.modo==='turni')out.push(p(`Nessun turno segnato in ${mese}: la stima usa il contratto.`));
   if(A.fonte==='percentuale')out.push(p(`Trattenute ${nf(C.trattScritte(l),1)}% scritte da te nel lavoro.`)); // 24c.26 (D-208)
   else if(A.fonte==='sport'){} // 24c.35: le frasi della riga della soglia bastano
-  else{if(A.senzaBuste)out.push(p(tp==='dom'?'Stima senza buste: contributi calcolati con la tabella INPS del lavoro domestico. Carica una busta paga per un numero più preciso.':'Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.'));
+  else{if(A.senzaBuste)out.push(p(tp==='dom'?'Nessuna busta caricata: la stima usa la tabella INPS dei contributi del lavoro domestico. Carica una busta per una cifra più precisa.':'Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.'));
     else if(A.buste>=2)out.push(p(`Stima basata su ${A.buste} buste: contributi e tasse come nelle ultime buste.`));
     else if(A.buste===1)out.push(p('Stima basata su 1 busta.'));
     if(A.scartate)out.push(p(A.scartate===1?'1 busta non usata per calcolare le trattenute: è molto diversa dalle altre.':`${A.scartate} buste non usate per calcolare le trattenute: sono molto diverse dalle altre.`));
@@ -515,9 +518,9 @@ function cardMese(l,ym){
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
     ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}
-    <p class="muted sm">È una stima: lo stipendio vero è quello della busta.</p>
+    <p class="muted sm">${NOTA_STIMA[C.tipoRapportoDi(l)]||'È una stima: lo stipendio vero è quello della busta.'}</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
-    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
+    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':BTN_BUSTA[C.tipoRapportoDi(l)]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
 }
 // 24c.27 (D-213): il pulsante c'è solo se almeno una busta del lavoro ha il file su Drive
 const btnRileggi=l=>conFileDrive(l.id).length?`<button class="btn ghost sm rilbtn" data-bpril="${esc(l.id)}">🔄 Rileggi le buste</button>`:'';
