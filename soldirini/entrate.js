@@ -41,6 +41,9 @@ function propostaLav(l,ym){const {M,S,busta}=datiMeseLavoro(l,ym);const T=M.T||{
   const c=!!busta||(T.lav||0)>0||(T.pagate||0)>0||(M.lordo||0)>0||!!S;if(!c)return null;
   if(busta&&busta.netto!==''&&num(busta.netto)!=null)return {imp:num(busta.netto),fonte:'busta'};
   if(S)return {imp:S.totale,fonte:'stima',st:S};
+  // 24c.35b: busta del mese salvata senza un netto leggibile e senza stima: il mese resta in «In arrivo» con il netto da scrivere
+  // (prima spariva senza avviso, per esempio a novembre con la paga a giornata e senza turni)
+  if(busta)return {imp:null,fonte:'busta',lordo:M.lordo||null};
   if(!StipCalc.SP.inContratto(l,ym))return null;
   return {imp:null,fonte:M.lordo?'lordo':null,lordo:M.lordo||null};}
 function propostaPen(ym){const x=pensioneMese(ym);if(!x||!(x.v>0))return null;return {imp:x.v,fonte:x.ced?'cedolino':'stima'};}
@@ -82,7 +85,7 @@ const parole=v=>v.tipo==='pen'?{q:'Quanto è entrata',w:'Quando è entrata',si:'
   :v.tipo==='prog'?{q:'Quanto è entrato',w:'Quando sono entrati',si:'Entrati',no:'Non entrati',del:v.t==='r'?'dei rimborsi':'dei compensi'}
   :{q:'Quanto è entrato',w:'Quando è entrato',si:'Entrato',no:'Non entrato',del:'dello stipendio'};
 function notaImporto(v){const f=v.pr.fonte;
-  if(v.tipo==='lav'){if(f==='busta')return 'Proposto dal netto della busta. Correggilo se in banca è diverso.';if(f==='stima')return 'Stima: correggila con quello che vedi in banca.';
+  if(v.tipo==='lav'){if(f==='busta')return v.pr.imp!=null?'Proposto dal netto della busta. Correggilo se in banca è diverso.':'Nella busta salvata manca il netto: scrivi quanto è entrato in banca, oppure completa la busta.';if(f==='stima')return 'Stima: correggila con quello che vedi in banca.';
     if(f==='lordo')return 'C’è solo il lordo: il netto lo trovi sull’estratto conto.';return 'Scrivi quanto è entrato in banca.';}
   if(v.tipo==='pen')return f==='cedolino'?'Proposto dal netto del cedolino. Correggilo se in banca è diverso.':'Stima: correggila con quello che vedi in banca.';
   return (v.t==='r'?'Totale dei rimborsi':'Netto dei compensi')+' calcolato da Soldirini. Correggilo se in banca è diverso. La data decide anche l’anno per le tasse.';}
@@ -91,7 +94,7 @@ function apri(key){const v=voce(key);if(!v){toast('Questa voce non c’è più.'
   $('enSub').textContent=v.fonteNome+(v.ent?` · ✓ ${P.si.toLowerCase()} il ${gm(v.ent.data)}`:v.tipo==='lav'?(v.pr.fonte==='busta'?' · busta di '+MESE(v.ym):v.pr.fonte==='stima'?' · stima':''):v.tipo==='pen'?(v.pr.fonte==='cedolino'?' · cedolino':' · stima'):'');
   $('enImpL').firstChild.textContent=P.q;$('enDataL').firstChild.textContent=P.w;
   const imp=v.ent?importoDi(v):v.pr.imp;$('enImp').value=imp!=null?String(r2(imp)).replace('.',','):'';
-  $('enImp').placeholder=v.pr.fonte==='lordo'&&!v.ent?'scrivi quanto è entrato':'0,00';
+  $('enImp').placeholder=(v.pr.fonte==='lordo'||(v.pr.fonte==='busta'&&v.pr.imp==null))&&!v.ent?'scrivi quanto è entrato':'0,00';
   $('enImpNota').textContent=notaImporto(v);
   $('enData').value=v.ent?v.ent.data:today();$('enData').max=today();
   $('enNo').hidden=!v.ent;$('enNo').textContent=P.no;
@@ -125,7 +128,7 @@ function rigaStato(key){const v=voce(key);if(!v)return '';const P=parole(v);
   if(v.pr.imp==null&&v.pr.fonte==null)return '';
   return `<div class="enst"><span class="tx">In attesa<small>${esc(provenienza(v))}</small></span><button type="button" class="btn sm" data-en="${esc(v.key)}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;}
 function provenienza(v){const f=v.pr.fonte;const i=v.pr.imp!=null?eur(v.pr.imp):'';
-  if(f==='busta')return 'Busta ✓'+(v.ent?'':' · '+i);if(f==='cedolino')return 'Cedolino ✓'+(v.ent?'':' · '+i);if(f==='stima')return 'Stima '+i;
+  if(f==='busta')return 'Busta ✓'+(v.ent?'':' · '+(i||'scrivi il netto'));if(f==='cedolino')return 'Cedolino ✓'+(v.ent?'':' · '+i);if(f==='stima')return 'Stima '+i;
   if(f==='lordo')return 'Solo il lordo: scrivi il netto';if(f==='calcolo')return i;return '';}
 
 // ---------- scheda "In arrivo" sotto i soldi rimanenti (E-7) ----------
@@ -146,7 +149,7 @@ function renderInArrivo(){
   let box=$('rieIn');if(!box){box=document.createElement('div');box.id='rieIn';box.className='cards';}
   if(tot.nextElementSibling!==box)tot.after(box);
   const lav=contenitore('lavIn',$('rieLav')),pen=contenitore('penIn',$('riePen'));
-  const ora=ymOra();const tutte=rieMode==='anno'||cur!==ora?[]:voci(ora).filter(v=>!v.ent&&(v.pr.imp!=null||v.pr.fonte==='lordo')).sort((a,b)=>a.ym.localeCompare(b.ym)||a.titolo.localeCompare(b.titolo));
+  const ora=ymOra();const tutte=rieMode==='anno'||cur!==ora?[]:voci(ora).filter(v=>!v.ent&&(v.pr.imp!=null||v.pr.fonte==='lordo'||v.pr.fonte==='busta')).sort((a,b)=>a.ym.localeCompare(b.ym)||a.titolo.localeCompare(b.titolo));
   const di=t=>tutte.filter(v=>v.tipo===t),somma=L=>eur(r2(L.reduce((a,v)=>a+(v.pr.imp||0),0)));
   const P=di('prog');
   box.innerHTML=P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora)}</section>`:'';

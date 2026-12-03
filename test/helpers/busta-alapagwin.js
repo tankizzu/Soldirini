@@ -14,7 +14,9 @@ const VALORI = {
   coniuge: '41,67', figli: '23,58', altriFam: '', fondoSan: '8,13', fondoPrev: '19,26',
   ifnSuppl: '', impSuppl: '', tif: '', l207: '912,30',
   pImpNetto: '17.842,66', pDeduz: '', pIre: '17.842,66', pLorda: '4.103,81', pDetr: '1.612,84', pPagata: '2.490,97', pCong: '',
-  costo: '2.513,40', tfr: '1.987,36', tfrVoce: ''
+  costo: '2.513,40', tfr: '1.987,36', tfrVoce: '',
+  // 24c.35b: forma della busta vera dell'ultimo mese: data di cessazione, voce MAL/MAT con l'importo, NETTO sulla riga sotto l'etichetta
+  cessazione: '31/10/2026', malMatAliq: '12,00', malMat: '', nettoSotto: false
 };
 async function pdfAlapagwin(v) {
   const { PDFDocument, StandardFonts } = window.PDFLib;
@@ -27,7 +29,7 @@ async function pdfAlapagwin(v) {
   T('Ditta  ESEMPIO PRODUZIONI SRL', 34, 30); T('Codice fiscale 01234567890', 330, 30);
   T('Cognome e nome  BIANCHI GIULIA', 34, 44); T('Codice fiscale BNCGLI80A41H501Z', 330, 44);
   T('Residenza  VIA DELLE PROVE 1 ROMA', 34, 58);
-  fila(74, [['Data Assunzione', '01/03/2026'], ['Data Cessazione', '31/10/2026'], ['Scadenza contratt.', '']]);
+  fila(74, [['Data Assunzione', '01/03/2026'], ['Data Cessazione', v.cessazione], ['Scadenza contratt.', '']]);
   fila(112, [['Periodo', v.periodo], ['Contratto Applicato', 'G123-TROUPES CINEAUDIOV.'], ['Matricola', '']]);
   T('Pag. Accredito su C/C  IBAN IT60X0542811101000000123456', 34, 150);
   // voci del mese
@@ -37,7 +39,7 @@ async function pdfAlapagwin(v) {
   voce('1001', 'GIORNI PRESTAZIONE  ++', v.giornate, v.paga, v.competenzeGiorni, '');
   if (v.tfrVoce) voce('1501', 'QUOTA T.F.R. MENSILE', '', '', v.tfrVoce, ''); // 24c.26: TFR pagato ogni mese (solo se chiesto)
   voce('5010', 'EX-ENPALS POST 95 IVS', v.ivsBase, v.ivsAliq, '', v.ivs);
-  voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, '12,00', '', '');
+  voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, v.malMatAliq, '', v.malMat);
   voce('5030', 'INPS F.DO INTEGR.SALAR.', v.fisBase, v.fisAliq, '', v.fis);
   voce('6001', 'IRPEF A CONGUAGLIO', '', '', '', v.irpefVoce);
   voce('6101', 'ADD.REG. DOVUTA ANNO COR.', v.regDov, '', '', '');
@@ -51,7 +53,7 @@ async function pdfAlapagwin(v) {
   voce('8001', 'F.DO ASSIST. SANITARIA', '', '', '', v.sanitaria);
   voce('9001', 'INAIL IMPONIBILE C/AZIENDA', v.ivsBase, '', '', '');
   y += 20; T('TOTALE COMPETENZE', 200, y); D(v.totComp, 330, y); T('TOTALE TRATTENUTE', 370, y); D(v.totTratt, C.tratt, y);
-  y += 40; T('NETTO', 470, y); D(v.netto, C.tratt, y);
+  y += 40; T('NETTO', 470, y); if (v.nettoSotto) D(v.netto, C.tratt, y + 13); else D(v.netto, C.tratt, y);
   // ferie (righe senza nome leggibile: restano vuote)
   y += 22; fila(y, [['ANNO PREC.', ''], ['MATURATE', ''], ['GODUTE', ''], ['SALDO', '']]); T('16,00   8,00   4,00   20,00', 34, y + 11);
   // parte fiscale del mese
