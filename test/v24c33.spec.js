@@ -50,9 +50,9 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     const prima = await tutte(page, id); const per1 = (await page.evaluate(id => prog(id).programma, id))[0];
     // il secondo: dal 2/11/2026 al 31/3/2027, martedì e giovedì
     await apri(page, id);
-    await expect(page.locator('#pjProg [data-pi="0"] [data-ptit]')).toHaveText('Dal 7 settembre 2026 al 30 giugno 2027');
+    await expect(page.locator('#pjProg [data-pi="0"] [data-ptit]')).toHaveText('Dal 7/9/2026 al 30/6/2027');
     await aggiungi(page, '2026-11-02', '2027-03-31', [[1, 'lC', '16:00', '17:30'], [3, 'lC', '16:00', '17:30']]);
-    await expect(page.locator('#pjProg [data-pi="1"] [data-ptit]')).toHaveText('Dal 2 novembre 2026 al 31 marzo 2027');
+    await expect(page.locator('#pjProg [data-pi="1"] [data-ptit]')).toHaveText('Dal 2/11/2026 al 31/3/2027');
     await expect(page.locator('#pjProgDal, #pjProgNuovo')).toHaveCount(0);
     await expect(page.locator('#pjProgSum')).toHaveText('2 programmi');
     await salva(page);
@@ -115,7 +115,7 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     expect((await vivi()).filter(d => via.includes(d))).toEqual([]);
     // orario del lunedì cambiato: le attività future si rifanno con l'orario nuovo, il 30/11 resta tolto
     await apri(page, id); await page.fill('#pjProg [data-pi="0"] [data-ri="0"] [data-rk="da"]', '17:30'); await page.click('#pjSave');
-    await expect(page.locator('#dlgMsg')).toHaveText(/^Tolgo \d+ attività dal 23 novembre 2026 e ne creo \d+\.$/);
+    await expect(page.locator('#dlgMsg')).toHaveText(/^Aggiornare le attività del calendario\?Da domani in poi: \d+ attività tolte e \d+ nuove\.I giorni passati e le attività che hai cambiato tu restano come sono\.$/);
     await page.locator('#dlgBtns button', { hasText: 'Aggiorna le attività' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
     let E = (await tutte(page, id)).filter(e => !e.deleted);
     expect(E.filter(e => via.includes(e.data))).toEqual([]);
@@ -153,10 +153,10 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     await page.fill('#pjProg [data-pi="0"] [data-ri="1"] [data-rk="da"]', '18:00'); await page.fill('#pjProg [data-pi="0"] [data-ri="1"] [data-rk="a"]', '20:00');
     await page.fill('#pjProg [data-pi="0"] [data-pk="al"]', '2027-03-31');
     await page.click('#pjProg [data-pi="0"] [data-radd]'); await riga(page, 0, 2, 4, 'lC', '19:00', '21:00'); // un giorno nuovo: venerdì
-    await expect(page.locator('#pjProg [data-pi="0"] [data-ptit]')).toHaveText('Dal 7 settembre 2026 al 31 marzo 2027');
+    await expect(page.locator('#pjProg [data-pi="0"] [data-ptit]')).toHaveText('Dal 7/9/2026 al 31/3/2027');
     await page.click('#pjSave');
-    const msg = page.locator('#dlgMsg'); await expect(msg).toHaveText(/^Tolgo \d+ attività dal 18 novembre 2026 e ne creo \d+\.$/);
-    const [, nTolte, nCreo] = (await msg.textContent()).match(/Tolgo (\d+) .* creo (\d+)/).map(Number);
+    const msg = page.locator('#dlgMsg'); await expect(msg).toHaveText(/^Aggiornare le attività del calendario\?Da domani in poi: \d+ attività tolte e \d+ nuove\./);
+    const [, nTolte, nCreo] = (await msg.textContent()).match(/(\d+) attività tolte e (\d+) nuove/).map(Number);
     await expect(page.locator('#dlgBtns button')).toHaveText(['Annulla', 'Aggiorna le attività']);
     await page.locator('#dlgBtns button', { hasText: 'Aggiorna le attività' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
     const dopo = await tutte(page, id); const vive = dopo.filter(e => !e.deleted);
@@ -202,11 +202,11 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     expect(await tutte(page, id)).toEqual(prima);
     // due programmi indipendenti, senza «Nuovo periodo dal…»
     await apri(page, id);
-    await expect(page.locator('#pjProg [data-ptit]')).toHaveText(['Dal 7 settembre 2026 al 6 gennaio 2027', 'Dal 7 gennaio 2027 al 30 giugno 2027']);
+    await expect(page.locator('#pjProg [data-ptit]')).toHaveText(['Dal 7/9/2026 al 6/1/2027', 'Dal 7/1/2027 al 30/6/2027']);
     await expect(page.locator('#pjProgDal, #pjProgNuovo')).toHaveCount(0);
     await page.click('#pjSave'); await expect(page.locator('#pjModal')).toBeHidden();
     const nFatte = nPrev - 2;
-    await expect(page.locator('#toast')).toHaveText(`Ora contano anche ${nFatte} attività previste.`);
+    await expect(page.locator('#toast')).toHaveText(`${nFatte} attività previste del programma ora contano nei compensi.`);
     const dopo = await tutte(page, id);
     expect(dopo.length).toBe(prima.length); // niente creato, niente tolto
     for (const e of prima) { const n = dopo.find(x => x.id === e.id);
@@ -254,11 +254,11 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     expect(x.height).toBeGreaterThanOrEqual(44); await expect(page.locator('#pjProg [data-ri="0"] .pr-x')).toHaveText('Togli riga');
     // «Annulla» non toglie niente
     await page.click('#pjProg [data-pi="0"] [data-pdel]');
-    await expect(page.locator('#dlgMsg')).toHaveText('Elimino il programma dal 7 settembre 2026 al 30 giugno 2027? Quando salvi il progetto tolgo le sue attività da domani; quelle passate e quelle che hai cambiato restano.');
+    await expect(page.locator('#dlgMsg')).toHaveText(/^Eliminare il programma dal 7\/9\/2026 al 30\/6\/2027\?Tolgo dal calendario \d+ attività da domani in poi\.I giorni passati e le attività che hai cambiato tu restano\.$/);
     await page.locator('#dlgBtns button', { hasText: 'Annulla' }).click(); await expect(page.locator('#pjProg .prper')).toHaveCount(1);
     await page.click('#pjProg [data-pi="0"] [data-pdel]'); await page.locator('#dlgBtns button', { hasText: 'Elimina il programma' }).click();
     await expect(page.locator('#pjProg .prper')).toHaveCount(0);
-    await page.click('#pjSave'); await expect(page.locator('#dlgMsg')).toHaveText(/^Tolgo \d+ attività dal 23 novembre 2026 e ne creo 0\.$/);
+    await page.click('#pjSave'); await expect(page.locator('#dlgMsg')).toHaveText(/^Aggiornare le attività del calendario\?Da domani in poi: \d+ attività tolte\.I giorni passati/);
     await page.locator('#dlgBtns button', { hasText: 'Aggiorna le attività' }).click(); await expect(page.locator('#pjModal')).toBeHidden();
     const dopo = await tutte(page, id);
     for (const e of prima) { const n = dopo.find(y => y.id === e.id); if (e.data > '2026-11-16') expect(n.deleted).toBe(true); else expect(n).toEqual(e); }

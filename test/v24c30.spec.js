@@ -119,7 +119,7 @@ test.describe('24c.30 · programma settimanale', () => {
       const e = Object.assign(defaultsEv(prog(id)), { id: 'g1', data: '2026-06-29', created: 1, updatedAt: 5, progTs: 5, stato: 'previsto', serie: 'v1', progRiga: 'q1', spese: [] }); D().eventi[e.id] = e; changed(); }, id);
     const prima = await tutte(page, id);
     await apri(page, id);
-    await expect(page.locator('#pjProg .prper.fin .prtit')).toHaveText('Dall’8 settembre 2025 al 30 giugno 2026 · finito');
+    await expect(page.locator('#pjProg .prper.fin .prtit')).toHaveText('Dal 8/9/2025 al 30/6/2026 · finito');
     await expect(page.locator('#pjProg .prper.fin input, #pjProg .prper.fin select, #pjProg .prper.fin [data-pdel]')).toHaveCount(0);
     await expect(page.locator('#pjProg .prper.fin li')).toHaveText(['Lunedì · Palestra Esempio A · 18:00–20:00']);
     await expect(page.locator('#pjProgAdd')).toHaveText('+ Aggiungi un programma');
@@ -136,9 +136,9 @@ test.describe('24c.30 · programma settimanale', () => {
     await apri(page, id); await page.click('#pjProgAdd');
     await expect(page.locator('#pjProg [data-pk="dal"]')).toHaveValue('2026-11-16'); await expect(page.locator('#pjProg [data-pk="al"]')).toHaveValue('2027-06-30');
     await page.fill('#pjProg [data-pk="al"]', '2027-12-01'); await page.click('#pjSave');
-    await expect(page.locator('#pjProg [data-perr]')).toHaveText('Al massimo 12 mesi: la fine può essere fino al 15 novembre 2027.');
+    await expect(page.locator('#pjProg [data-perr]')).toHaveText('Un programma dura al massimo 12 mesi. Accorcia la fine, oppure aggiungi un secondo programma.');
     await page.fill('#pjProg [data-pk="al"]', '2026-12-31'); await page.click('#pjSave');
-    await expect(page.locator('#pjProg [data-perr]')).toHaveText('Scrivi l’orario di ogni giorno: dalle… alle…, con la fine dopo l’inizio.');
+    await expect(page.locator('#pjProg [data-perr]')).toHaveText('L’ora di fine deve essere dopo quella di inizio.');
     // orario tipico del progetto e luogo nuovo
     await page.locator('#pjProg [data-rk="tipico"]').selectOption('0');
     await expect(page.locator('#pjProg [data-rk="da"]')).toHaveValue('19:00');

@@ -18,9 +18,13 @@
   const wdDi=iso=>(parseYmd(iso).getDay()+6)%7;
   const piuGiorni=(iso,n)=>{const d=parseYmd(iso);d.setDate(d.getDate()+n);return ymd(d);};
   const maxAl=dal=>{const d=parseYmd(dal);d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);return ymd(d);};
-  const dataLunga=iso=>{const d=parseYmd(iso);return `${d.getDate()} ${MESI[d.getMonth()]} ${d.getFullYear()}`;};
-  // «dal 7 gennaio» ma «dall’8 gennaio» (1, 8, 11 cominciano con una vocale)
-  const con=(prep,iso)=>{const g=parseYmd(iso).getDate();return ([1,8,11].includes(g)?{dal:'dall’',al:'all’',il:'l’'}[prep]:prep+' ')+dataLunga(iso);};
+  // 24c.34 (02 t79): date dei testi del programma nel formato corto dell'app, «1/9/2026»
+  const dataBreve=iso=>{const d=parseYmd(iso);return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;};
+  const dalAl=x=>`dal ${dataBreve(x.dal)} al ${dataBreve(x.al)}`;
+  const dateOk=x=>okData(x.dal)&&okData(x.al)&&x.al>=x.dal;
+  // 24c.34 (03 t79 R5, t80): tetto di sicurezza alle attività create in un salvataggio (800, valore di 03). Un anno con tutti e 7 i giorni
+  // in 2 programmi fa circa 730 attività; un file rovinato da Drive con 60 programmi × 40 righe non riempie la memoria
+  const TETTO=800;
 
   // ---------- lettura prudente (dati anche da Drive): le righe e i periodi rovinati si saltano senza errori ----------
   function riga(r){
@@ -32,7 +36,8 @@
   function periodo(x){
     if(!x||typeof x!=='object'||!okId(x.id)||!okData(x.dal)||!okData(x.al)||x.al<x.dal)return null;
     const al=x.al>maxAl(x.dal)?maxAl(x.dal):x.al;
-    return {id:x.id,dal:x.dal,al,righe:(Array.isArray(x.righe)?x.righe:[]).slice(0,40).map(riga).filter(Boolean),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:0};
+    const viste=new Set(); // 24c.34 (03 t79 R1): due righe con lo stesso id in un programma: vale la prima
+    return {id:x.id,dal:x.dal,al,righe:(Array.isArray(x.righe)?x.righe:[]).slice(0,40).map(riga).filter(r=>r&&!viste.has(r.id)&&viste.add(r.id)),updatedAt:Number.isFinite(x.updatedAt)?x.updatedAt:0};
   }
   function programmaDi(p){
     // 24c.33: programmi indipendenti, anche sovrapposti, nell'ordine in cui sono stati aggiunti; un id doppio vale una volta
@@ -78,7 +83,7 @@
         }
       }
     }
-    return {crea,togli,fatte,feste:feste.size,doppioni};
+    return {crea,togli,fatte,feste:feste.size,doppioni,troppe:crea.length>TETTO};
   }
   // attività come una scritta a mano nel progetto (defaultsEv), con luogo e orario della riga
   function evento(p,c,now,i){
@@ -93,11 +98,12 @@
     for(const e of P.fatte||[]){const x=Object.assign({},D().eventi[e.id],{updatedAt:now,progTs:now});delete x.stato;D().eventi[e.id]=x;markExport(exportKeysOf(x));}
     P.crea.forEach((c,i)=>{const x=evento(p,c,now,i);D().eventi[x.id]=x;markExport(exportKeysOf(x));});
   }
-  // testi di 02 (t77 §A.3): «Create N attività. Saltate M feste nazionali.»
+  // 24c.34: testi di 02 (t79 §4). Le parti a 0 non si scrivono; con 1 la forma al singolare
   const testoFatto=P=>{const n=P.crea.length,m=P.feste,t=P.togli.length,f=(P.fatte||[]).length;
-    return [t?(t===1?'Tolta 1 attività.':`Tolte ${t} attività.`):'',n||!(t||f)?(n===1?'Creata 1 attività.':`Create ${n} attività.`):'',
-      f?(f===1?'Ora conta anche 1 attività prevista.':`Ora contano anche ${f} attività previste.`):'',
-      m?(m===1?'Saltata 1 festa nazionale.':`Saltate ${m} feste nazionali.`):''].filter(Boolean).join(' ');};
+    const prima=t?`Aggiornate le attività: ${[t===1?'1 tolta':`${t} tolte`,n?(n===1?'1 nuova':`${n} nuove`):''].filter(Boolean).join(', ')}.`
+      :n?(n===1?'Creata 1 attività.':`Create ${n} attività.`):f?'':'Nessuna attività nuova: sono già tutte nel calendario.';
+    return [prima,m&&(n||!t)?(m===1?'Saltata 1 festa nazionale.':`Saltate ${m} feste nazionali.`):'',
+      f?(f===1?'1 attività prevista del programma ora conta nei compensi.':`${f} attività previste del programma ora contano nei compensi.`):''].filter(Boolean).join(' ');};
 
   // ---------- finestra del progetto ----------
   let L=null; // copia di lavoro del programma
@@ -121,28 +127,48 @@
     </div>`;
   }
   // titolo della scheda: «Dal 7 settembre 2026 al 30 giugno 2027»
-  const titolo=x=>okData(x.dal)&&okData(x.al)&&x.al>=x.dal?`${con('dal',x.dal).replace(/^d/,'D')} ${con('al',x.al)}`:'Programma nuovo';
+  // 24c.34 (02 t79 §1): «Dal 1/9/2026 al 30/6/2027»
+  const titolo=x=>dateOk(x)?'D'+dalAl(x).slice(1):'Programma nuovo';
+  // 02 t79 §5: riga grigia per i programmi che si sovrappongono (ammessi, non è un errore); solo date valide
+  function sovrapposti(x){if(!dateOk(x))return [];return L.filter(y=>y!==x&&dateOk(y)&&y.dal<=x.al&&x.dal<=y.al);}
+  function testoSovr(x){const S=sovrapposti(x);if(!S.length)return '';
+    return S.length===1?`Si sovrappone al programma ${dalAl(S[0])}: nei giorni in comune valgono tutti e due.`:`Si sovrappone ad altri ${S.length} programmi: nei giorni in comune valgono tutti.`;}
   function periodoHtml(x,i){
-    if(finito(x))return `<div class="prper fin" data-pi="${i}"><p class="prtit"><b>${esc(titolo(x))}</b> · finito</p>
+    const sv=testoSovr(x),sovr=`<p class="muted sm prsov" data-psov${sv?'':' hidden'}>${esc(sv)}</p>`;
+    if(finito(x))return `<div class="prper fin" data-pi="${i}"><p class="prtit"><b>${esc(titolo(x))}</b> · finito</p>${sovr}
       <ul class="prlist">${x.righe.map(r=>`<li>${esc(descrRiga(r))}</li>`).join('')}</ul></div>`;
-    return `<div class="prper" data-pi="${i}"><p class="prtit"><b data-ptit>${esc(titolo(x))}</b></p>
+    const da=dateOk(x)?' '+dalAl(x):''; // aria-label dei pulsanti (02 t79 §1)
+    return `<div class="prper" data-pi="${i}"><p class="prtit"><b data-ptit>${esc(titolo(x))}</b></p>${sovr}
       <div class="g2"><label>Dal<input type="date" data-pk="dal" value="${esc(x.dal)}"></label><label>Al<input type="date" data-pk="al" value="${esc(x.al)}"></label></div>
       <div class="stack">${x.righe.map(rigaHtml).join('')}</div>
-      <div class="acts"><button type="button" class="btn ghost sm" data-radd>+ Giorno</button><button type="button" class="btn ghost sm" data-pdel>Elimina il programma</button></div>
+      <div class="acts"><button type="button" class="btn ghost" data-radd aria-label="${esc('Aggiungi un giorno al programma'+da)}">+ Giorno</button><button type="button" class="btn danger" data-pdel aria-label="${esc('Elimina il programma'+da)}">Elimina il programma</button></div>
       <p class="prerr" role="alert" data-perr hidden></p></div>`;
   }
+  // 24c.34 (02 t79 §2, §7): frase grigia una volta sola sotto l'ultima scheda; senza programmi lo stato vuoto
+  const FRASE_ATT='Le attività create contano subito nei rimborsi e nei compensi, anche quelle dei giorni già passati. Se salti un giorno, toglilo dal calendario con «Elimina»: non torna quando salvi di nuovo.';
   function renderProg(){
     const box=$('pjProg');if(!box||!pe||!L)return;
     $('pjProgSum').textContent=L.length?(L.length===1?'1 programma':`${L.length} programmi`):'';
-    box.innerHTML=L.map(periodoHtml).join('')+`<button type="button" class="btn ghost sm" id="pjProgAdd">+ Aggiungi un programma</button>`;
+    box.innerHTML=(L.length?L.map(periodoHtml).join('')+`<p class="muted sm prnota">${esc(FRASE_ATT)}</p>`
+      :`<div class="prvuoto"><p class="sm"><b>Nessun programma</b></p><p class="muted sm">Aggiungi un programma se vai ogni settimana negli stessi giorni. Scegli i giorni, il luogo e l’orario: le attività arrivano da sole nel calendario.</p></div>`)
+      +`<button type="button" class="btn ghost" id="pjProgAdd">+ Aggiungi un programma</button>`;
   }
+  // riga dei sovrapposti aggiornata mentre si cambiano le date, senza ridisegnare (il focus resta nel campo)
+  function aggiornaSovr(){document.querySelectorAll('#pjProg [data-pi]').forEach(c=>{const x=L[+c.dataset.pi];const b=c.querySelector('[data-psov]');if(!x||!b)return;const t=testoSovr(x);b.textContent=t;b.hidden=!t;});}
+  // schede in ordine di «Dal», dal più vecchio (02 t79 §1); le date non valide in fondo
+  const ordina=()=>L.sort((a,b)=>(okData(a.dal)?a.dal:'9999')<(okData(b.dal)?b.dal:'9999')?-1:(okData(a.dal)?a.dal:'9999')>(okData(b.dal)?b.dal:'9999')?1:0);
   const nuovaRiga=(wd=0)=>({id:uid(),wd,luogoId:'',fasce:[{da:'',a:''}]});
   // 24c.33: un programma nuovo, da oggi a fine stagione; quelli di prima non cambiano
-  function aggiungiProgramma(){const t=today();L.push({id:uid(),dal:t,al:finStagione(parseYmd(t)),righe:[nuovaRiga((parseYmd(t).getDay()+6)%7)],updatedAt:0});renderProg();
-    document.querySelector(`#pjProg [data-pi="${L.length-1}"]`)?.scrollIntoView({block:'nearest'});}
+  function aggiungiProgramma(){const t=today();const x={id:uid(),dal:t,al:finStagione(parseYmd(t)),righe:[nuovaRiga((parseYmd(t).getDay()+6)%7)],updatedAt:0};L.push(x);ordina();renderProg();
+    document.querySelector(`#pjProg [data-pi="${L.indexOf(x)}"]`)?.scrollIntoView({block:'nearest'});}
   async function eliminaProgramma(x){
-    const gia=salvato().some(q=>q.id===x.id),t=titolo(x);const nome=t==='Programma nuovo'?'questo programma':'il programma '+t.replace(/^D/,'d');
-    if(!await conferma(`Elimino ${nome}?${gia?' Quando salvi il progetto tolgo le sue attività da domani; quelle passate e quelle che hai cambiato restano.':''}`,'Elimina il programma','danger'))return;
+    // attività che il salvataggio toglierà: create da questo programma (già salvato), intatte, da domani (come piano)
+    const gia=salvato().some(q=>q.id===x.id),oggi=today();
+    const n=gia?Object.values(D().eventi).filter(e=>e&&!e.deleted&&e.pid===pe.p.id&&e.serie===x.id&&okId(e.progRiga)&&Number.isFinite(e.progTs)&&e.updatedAt===e.progTs&&typeof e.data==='string'&&e.data>oggi).length:0;
+    const tit=dateOk(x)?`Eliminare il programma ${dalAl(x)}?`:'Eliminare questo programma?';
+    const corpo=n?`<span class="dlgp">Tolgo dal calendario ${n} attività da domani in poi.</span><span class="dlgp muted sm">I giorni passati e le attività che hai cambiato tu restano.</span>`
+      :'<span class="dlgp">Il programma sparisce. Nel calendario non cambia niente.</span>';
+    if(!await ask(`<b class="dlgt">${esc(tit)}</b>${corpo}`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Elimina il programma',v:true,cls:'danger'}],true))return;
     const i=L.indexOf(x);if(i>=0)L.splice(i,1);renderProg();
   }
   // controllo prima di salvare: messaggio sotto il programma sbagliato (24c.33: i programmi sovrapposti sono ammessi)
@@ -151,18 +177,27 @@
     for(const x of L){
       const box=document.querySelector(`#pjProg [data-pi="${L.indexOf(x)}"] [data-perr]`);if(!box)continue;
       let m='';
-      if(!okData(x.dal))m='Scegli il giorno di inizio.';
-      else if(!okData(x.al))m='Scegli il giorno di fine.';
-      else if(x.al<x.dal)m='La fine è prima dell’inizio.';
-      else if(x.al>maxAl(x.dal))m=`Al massimo 12 mesi: la fine può essere fino ${con('al',maxAl(x.dal))}.`;
-      else if(!x.righe.length)m='Aggiungi almeno un giorno.';
-      else if(x.righe.some(r=>!okOra(r.fasce[0]?.da)||!okOra(r.fasce[0]?.a)||min(r.fasce[0].a)<=min(r.fasce[0].da)))m='Scrivi l’orario di ogni giorno: dalle… alle…, con la fine dopo l’inizio.';
-      else if(conRimb()&&x.righe.some(r=>r.luogoId==='__new'&&!String(r._nl?.nome||'').trim()))m='Scrivi il nome del luogo nuovo.';
-      else if(conRimb()&&x.righe.some(r=>r.luogoId==='__new'&&!(+String(r._nl?.km??'').replace(',','.')>0)))m='Scrivi i chilometri del luogo nuovo, oppure tocca «Calcola km».';
-      else if(conRimb()&&x.righe.some(r=>r.luogoId!=='__new'&&!luoghiUI().some(l=>l.id===r.luogoId)))m='Scegli il luogo di ogni giorno.';
-      box.textContent=m;box.hidden=!m;if(m&&!primo)primo=box;
+      // 24c.34: testi di 02 (t79 §6); il campo sbagliato è collegato al messaggio (aria-describedby) e riceve il focus
+      const card=box.closest('[data-pi]'),ri=r=>x.righe.indexOf(r),campo=(sel,r)=>card.querySelector(r?`[data-ri="${ri(r)}"] ${sel}`:sel);
+      const orarioNo=r=>!okOra(r.fasce[0]?.da)||!okOra(r.fasce[0]?.a)||min(r.fasce[0].a)<=min(r.fasce[0].da);
+      const nlNome=r=>r.luogoId==='__new'&&!String(r._nl?.nome||'').trim(),nlKm=r=>r.luogoId==='__new'&&!(+String(r._nl?.km??'').replace(',','.')>0);
+      const luogoNo=r=>r.luogoId!=='__new'&&!luoghiUI().some(l=>l.id===r.luogoId);
+      let f=null,r=null;
+      if(!okData(x.dal)){m='Scegli la data di inizio del programma.';f=campo('[data-pk="dal"]');}
+      else if(!okData(x.al)){m='Scegli la data di fine del programma.';f=campo('[data-pk="al"]');}
+      else if(x.al<x.dal){m='La data di fine è prima di quella di inizio. Cambia una delle due.';f=campo('[data-pk="al"]');}
+      else if(x.al>maxAl(x.dal)){m='Un programma dura al massimo 12 mesi. Accorcia la fine, oppure aggiungi un secondo programma.';f=campo('[data-pk="al"]');}
+      else if(!x.righe.length){m='Aggiungi almeno un giorno al programma.';f=campo('[data-radd]');}
+      else if((r=x.righe.find(orarioNo))){m='L’ora di fine deve essere dopo quella di inizio.';f=campo(okOra(r.fasce[0]?.da)?'[data-rk="a"]':'[data-rk="da"]',r);}
+      else if(conRimb()&&(r=x.righe.find(nlNome))){m='Scrivi il nome del luogo nuovo.';f=campo('[data-rk="nlnome"]',r);}
+      else if(conRimb()&&(r=x.righe.find(nlKm))){m='Scrivi i chilometri del luogo nuovo, oppure tocca «Calcola km».';f=campo('[data-rk="nlkm"]',r);}
+      else if(conRimb()&&(r=x.righe.find(luogoNo))){m='Scegli il luogo di ogni giorno.';f=campo('[data-rk="luogo"]',r);}
+      if(!box.id)box.id='prErr-'+x.id;
+      card.querySelectorAll('[aria-invalid]').forEach(e=>{e.removeAttribute('aria-invalid');e.removeAttribute('aria-describedby');});
+      if(f&&m){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',box.id);}
+      box.textContent=m;box.hidden=!m;if(m&&!primo)primo={box,f};
     }
-    if(primo){$('pjProgBox').open=true;primo.scrollIntoView({block:'center'});}
+    if(primo){$('pjProgBox').open=true;primo.box.scrollIntoView({block:'center'});if(primo.f)try{primo.f.focus({preventScroll:true});}catch(e){}}
     return !primo;
   }
   // luoghi nuovi scritti nel programma → luoghi del progetto (stesso nome = stesso luogo)
@@ -178,7 +213,7 @@
       const v=vecchi.get(x.id);if(!v||canon(Object.assign({},v,{updatedAt:0}))!==canon(Object.assign({},y,{updatedAt:0})))y.updatedAt=now;return y;})});};
 
   const _openProjP=openProj;
-  openProj=function(id){_openProjP(id);L=clone(programmaDi(pe.p));renderProg();};
+  openProj=function(id){_openProjP(id);L=clone(programmaDi(pe.p));ordina();renderProg();};
   const _saveProjP=saveProj;
   saveProj=async function(){
     if(!pe||!L)return _saveProjP();
@@ -189,14 +224,20 @@
     const vecchio=salvato(),nuovo=pulito();
     const pp={id:pe.p.id,rimborso:{attivo:conRimb(),luoghi:luoghiUI()}};
     const P=piano(pp,vecchio,nuovo,Object.values(D().eventi),today());
-    if(P.togli.length){const da=P.togli.map(e=>e.data).sort()[0];
-      if(!await ask(`Tolgo ${P.togli.length} attività ${con('dal',da)} e ne creo ${P.crea.length}.`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Aggiorna le attività',v:true}]))return;}
+    // 03 t79 R5: oltre il tetto non si crea niente (testo di 02, T19)
+    if(P.troppe){toast(`Questi programmi creerebbero più di ${TETTO} attività in una volta, quindi Soldirini non le ha create. Accorcia il periodo «Dal–Al» o togli un programma che non usi, poi tocca «Salva progetto».`,'err');return;}
+    // 24c.34 (02 t79 §3.1): la finestra si apre solo se c'è qualcosa da togliere
+    if(P.togli.length){const t=P.togli.length,n=P.crea.length;
+      const riga=`Da domani in poi: ${[t===1?'1 attività tolta':`${t} attività tolte`,n?(n===1?'1 nuova':`${n} nuove`):''].filter(Boolean).join(' e ')}.`;
+      if(!await ask(`<b class="dlgt">Aggiornare le attività del calendario?</b><span class="dlgp">${esc(riga)}</span><span class="dlgp muted sm">I giorni passati e le attività che hai cambiato tu restano come sono.</span>`,
+        [{t:'Annulla',v:false,cls:'ghost'},{t:'Aggiorna le attività',v:true}],true))return;}
     const id=pe.p.id,vecchioP=prog(id);
     if(nuovo.length||Array.isArray(vecchioP?.programma))pe.p.programma=nuovo;else delete pe.p.programma; // senza programma il progetto resta com'era
     const r=_saveProjP();
     if(!$('pjModal').hidden||!prog(id))return r; // non salvato
     if(P.crea.length||P.togli.length||P.fatte.length){applica(id,P);changed();render();}
-    if(P.crea.length||P.togli.length||P.fatte.length||P.feste)toast(testoFatto(P));
+    const cambiati=canon(vecchio.map(x=>Object.assign({},x,{updatedAt:0})))!==canon(nuovo.map(x=>Object.assign({},x,{updatedAt:0})));
+    if(P.crea.length||P.togli.length||P.fatte.length||P.feste||nuovo.length&&cambiati)toast(testoFatto(P));
     return r;
   };
   function legaProg(){
@@ -204,7 +245,8 @@
     const rigaDi=t=>{const R=t.closest('[data-ri]'),Pp=t.closest('[data-pi]');return Pp?{x:L[+Pp.dataset.pi],r:R?L[+Pp.dataset.pi].righe[+R.dataset.ri]:null}:{};};
     const cambia=r=>{r.id=uid();}; // riga cambiata = riga nuova: le sue previste future si rifanno
     box.addEventListener('input',ev=>{const t=ev.target,{x,r}=rigaDi(t);if(!x)return;
-      if(t.dataset.pk){x[t.dataset.pk]=t.value;const b=t.closest('[data-pi]').querySelector('[data-ptit]');if(b)b.textContent=titolo(x);return;}
+      if(t.dataset.pk){x[t.dataset.pk]=t.value;const c=t.closest('[data-pi]'),b=c.querySelector('[data-ptit]');if(b)b.textContent=titolo(x);
+        const da=dateOk(x)?' '+dalAl(x):'';c.querySelector('[data-radd]')?.setAttribute('aria-label','Aggiungi un giorno al programma'+da);c.querySelector('[data-pdel]')?.setAttribute('aria-label','Elimina il programma'+da);aggiornaSovr();return;}
       if(!r)return;const k=t.dataset.rk;
       if(k==='nlnome'||k==='nlkm'){r._nl=Object.assign(r._nl||{},{[k==='nlnome'?'nome':'km']:t.value});return;}
       if(k==='da'||k==='a'){if(!r.fasce[0])r.fasce[0]={da:'',a:''};if(r.fasce[0][k]!==t.value){r.fasce[0][k]=t.value;cambia(r);}}});
@@ -226,5 +268,5 @@
     $('pjLuogoAdd').addEventListener('click',()=>setTimeout(renderProg,0));
   }
   legaProg();
-  window.Programma={programmaDi,piano,evento,okData,maxAl,wdDi};
+  window.Programma={programmaDi,piano,evento,okData,maxAl,wdDi,testoFatto,TETTO};
 })();

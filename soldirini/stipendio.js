@@ -110,8 +110,14 @@ const MAGG_K=['stra','nott','fest','dom','straNott','straFest'];
 // 24c.26 (D-211): «Quando non lavori, ti pagano?»: ferie, permessi, malattia e lavoro chiuso. Niente più «Altre assenze pagate»:
 // «Altra assenza pagata» è sempre pagata (StipCalc.assenzaPagata); un altre:false già salvato resta nei dati e si ignora
 const AP_K=['ferie','permessi','malattia'];
-const apMetti=v=>{for(const k of AP_K)$('lvAp-'+k).value=v;};
+const apMetti=v=>{for(const k of AP_K)$('lvAp-'+k).value=v;if($('lvApN-malattia'))notaMal();};
+// 24c.34 (D-222 punto 1, testi di 02 t77 §B.2): la malattia ha tre voci; 'inps' = «Solo la parte INPS» (StipCalc, R-MAL di 04)
+const AP_MAL_NOTA={si:'Il datore di lavoro paga la malattia per intero: la stima dello stipendio non cambia.',
+  inps:'Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi il 50% fino al 20° giorno e il 66,66% dal 21°. È una stima: se il tuo contratto integra, scegli «Sì, tutta».',
+  no:'I giorni di malattia non sono pagati: non entrano nella stima dello stipendio.'};
+function notaMal(){$('lvApN-malattia').textContent=AP_MAL_NOTA[$('lvAp-malattia').value]||AP_MAL_NOTA.si;}
 function apriAp(x,isNew){if(isNew&&!x.assPagate)apMetti(x.paga.tipo==='giornaliera'?'no':'si');else for(const k of AP_K)$('lvAp-'+k).value=x.assPagate&&x.assPagate[k]===false?'no':'si';
+  if(!(isNew&&!x.assPagate)&&x.assPagate&&x.assPagate.malattia==='inps')$('lvAp-malattia').value='inps';notaMal();
   $('lvAp-chiuso').value=x.assPagate&&x.assPagate.chiuso===true?'si':'no';} // D-203: «Lavoro chiuso» di partenza «No» in tutti i lavori, anche già salvati
 // 24c.26 (D-206): «Come ti pagano il TFR?» sotto la tredicesima; valore sconosciuto = «Alla fine del contratto» (03 t71 R1)
 const TFR_NOTA={fine:'Il TFR non è nella stima dei mesi. Lo ricevi alla fine del contratto.',mese:'Ogni mese la stima comprende la quota di TFR che ti pagano in busta, già al netto delle tasse.'};
@@ -167,6 +173,7 @@ function leggiLavoro(){
   x.perm={unita:$('lvPermU').value,anno:$('lvPermA').value.trim()};if(x.modo==='fisso')x.calMostra=document.querySelector('[name=lvCalMostra]:checked')?.value||'diversi';x.tratt=trattDaSalvare();x.contratto=$('lvContratto').value.trim();leggiMens(x);
   const apPrima=x.assPagate&&typeof x.assPagate==='object'?x.assPagate:{};x.assPagate={};if(typeof apPrima.altre==='boolean')x.assPagate.altre=apPrima.altre; // D-211: chiave vecchia conservata, ignorata
   for(const k of AP_K)x.assPagate[k]=$('lvAp-'+k).value!=='no';x.assPagate.chiuso=$('lvAp-chiuso').value==='si'; // D-202, D-203
+  if($('lvAp-malattia').value==='inps')x.assPagate.malattia='inps'; // 24c.34: «Solo la parte INPS»
   x.tfrPaga=$('lvTfr').value==='mese'?'mese':'fine'; // D-206
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
@@ -384,6 +391,9 @@ window.datiMeseLavoro=datiMese;
 window.stipendioV23=(l,ym)=>{const M=C.calcolaMese(l,turniDi(l.id),ym);const tr=C.trattenute(l,busteDi(l.id));
   return M.lordo!=null&&tr?r2(M.lordo*(1-tr.p)):(M.lordo||0);};
 // 24c.21 (D-187, testi di 02 tornate 63-64 §2): riga «Stipendio previsto» e frasi sotto, solo quando servono; con la busta del mese niente
+// 24c.34 (02 t77 §B.4): con «Solo la parte INPS» e malattia nel mese, quanto toglie la stima. Il mese a cavallo ha la sua riga
+function rigaMalInps(l,M){const x=M&&M.malInps;if(!x||!x.giorni)return '';const g=x.giorni===1?'1 giorno':`${x.giorni} giorni`;
+  return `<p class="muted sm">${x.episodi>1?`Malattie per ${g} in tutto`:`Malattia di ${g}`}: la stima toglie <span class="tnum">${eur(x.tolto)}</span>, perché paga solo l’INPS.</p>`;}
 function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="muted sm">${t}</p>`;const mese=esc(monthName(ym));const out=[];
   out.push(`<div class="kv"><span>Stipendio previsto</span><b>${eur(S.totale)}</b></div>`);
   // 24c.22 (R-SP-11, 02 §21 e aggiunta t68): mensilità e conguaglio in una frase; nell'ultimo mese del contratto «maturata»
@@ -427,7 +437,7 @@ function cardMese(l,ym){
   return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· lavoro dipendente</small></span></h3>
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}
-      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)}
+      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
@@ -819,7 +829,7 @@ function bind15(){
   // 24c.26 (02 t71 §1.5): errori delle date del lavoro chiuso alla perdita del fuoco e a «Salva»; si tolgono appena la data è giusta
   for(const k of ['tuDal','tuAl'])$(k).addEventListener('change',()=>{if(!$('tuPeriodo').hidden)erroriPeriodo(periodoChiuso($('tuDal').value,$('tuAl').value));});
   $('lvModal').addEventListener('change',e=>{const id=e.target.id;if(id==='lvMens'){lv.mensToccato=true;lv.mensAuto=null;notaMens();}if(id==='lvMens14')notaMens();if(id==='lvContratto')autoMens(e.target.value);
-    if(e.target.id&&e.target.id.startsWith('lvAp-')&&e.target.id!=='lvAp-chiuso')lv.apToccate=true;
+    if(e.target.id&&e.target.id.startsWith('lvAp-')&&e.target.id!=='lvAp-chiuso')lv.apToccate=true;if(id==='lvAp-malattia')notaMal();
     if(e.target.name==='lvModo'||e.target.id==='lvPagaTipo'){leggiTipi();aggiornaModo();renderTipi();}if(['cat','aggiunta'].includes(e.target.dataset?.k)){leggiTipi();renderTipi();}});
   $('lvDocBusta').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)leggiDoc(f,'busta');};
   $('lvDocContr').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)leggiDoc(f,'contratto');};

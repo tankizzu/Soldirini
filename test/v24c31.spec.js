@@ -26,7 +26,7 @@ test.describe('24c.31 · messaggi d\'errore (U1)', () => {
     await page.unroute(/https:\/\/www\.googleapis\.com\/drive\//);
     for (const [st, corpo, atteso] of [
       [403, { error: { message: 'The user\'s Drive storage quota has been exceeded.', errors: [{ reason: 'storageQuotaExceeded' }] } }, 'Google Drive è pieno: libera un po’ di spazio e riprova.'],
-      [404, { error: { message: 'File not found: x.' } }, 'Non trovo il file su Google Drive: forse è stato spostato o eliminato.'],
+      [404, { error: { message: 'File not found: x.' } }, 'Non trovo il file su Google Drive: forse è stato spostato o eliminato. Controllalo in Drive e riprova.'],
       [503, { error: { message: 'Backend Error' } }, 'Google è occupato in questo momento. Riprova tra qualche minuto.']]) {
       await page.route(/https:\/\/www\.googleapis\.com\/drive\/v3\/about/, r => r.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify(corpo) }));
       await page.evaluate(() => { document.getElementById('toast').textContent = ''; login(); });
@@ -42,7 +42,7 @@ test.describe('24c.31 · messaggi d\'errore (U1)', () => {
       const ex = (n, m) => { const e = new Error(m); e.name = n; return e; };
       return {
         app: errMsg(new ErrApp('Manca la cartella Soldirini.')),
-        auth: errMsg(new AuthErr('Accesso scaduto: tocca "Sincronizza" per riconnetterti.')),
+        auth: errMsg(new AuthErr('Accesso a Google scaduto. Accedi di nuovo da Impostazioni → Account.')),
         tempo: errMsg(new TempoErr('Google Drive non risponde: riprova più tardi.')),
         rete: errMsg(new TypeError('Failed to fetch')),
         pdf: errMsg(ex('InvalidPDFException', 'Invalid PDF structure.'), 'file'),
@@ -56,16 +56,16 @@ test.describe('24c.31 · messaggi d\'errore (U1)', () => {
     });
     expect(r).toEqual({
       app: 'Manca la cartella Soldirini.',
-      auth: 'Accesso scaduto: tocca "Sincronizza" per riconnetterti.',
+      auth: 'Accesso a Google scaduto. Accedi di nuovo da Impostazioni → Account.',
       tempo: 'Google Drive non risponde: riprova più tardi.',
       rete: 'Non riesco a collegarmi. Controlla la connessione e riprova.',
       pdf: 'Il file non si apre. Prova con un altro PDF o con una foto più nitida.',
       pw: 'Il PDF è protetto da una password: salvalo senza password e riprova.',
       zip: 'Il file non si apre. Prova con un altro PDF o con una foto più nitida.',
-      gen: 'L’operazione non è riuscita. Riprova tra poco.',
+      gen: 'L’operazione non è riuscita. Riprova tra poco; se succede ancora, chiudi e riapri Soldirini.',
       script: 'Non riesco a collegarmi. Controlla la connessione e riprova.',
-      http401: 'Accesso a Google scaduto: tocca «Sincronizza» per riconnetterti.',
-      stringa: 'L’operazione non è riuscita. Riprova tra poco.',
+      http401: 'Accesso a Google scaduto. Accedi di nuovo da Impostazioni → Account.',
+      stringa: 'L’operazione non è riuscita. Riprova tra poco; se succede ancora, chiudi e riapri Soldirini.',
     });
     for (const m of Object.values(await page.evaluate(() => ERR_MSG))) { expect(m).not.toMatch(INGLESE); expect(m.split(/[.!?](\s|$)/).filter(x => x && x.trim()).length).toBeLessThanOrEqual(2); }
     // tutti i messaggi dell'app scritti con throw sono ErrApp, tranne i codici interni

@@ -161,7 +161,7 @@ async function azioneWord(pid,tipo){
       try{busy(true,'Creo il PDF…');const tmp=await uploadNew({name:'tmp '+f.nome,parents:[folder],mimeType:'application/vnd.google-apps.document'},blob,DOCX_MIME);
         const r=await gfetch('GET',`${DRIVE}/files/${tmp.id}/export?mimeType=application/pdf`,{raw:true});const pdf=await r.blob();await trash(tmp.id);
         const nomePdf=f.nome.replace(/\.docx$/,'.pdf');const fp=rec.pdf?.id&&await exists(rec.pdf.id)?await uploadUpdate(rec.pdf.id,{name:nomePdf},pdf,'application/pdf'):await uploadNew({name:nomePdf,parents:[folder],mimeType:'application/pdf'},pdf,'application/pdf');
-        rec.pdf={id:fp.id,link:fp.webViewLink};}catch(e){console.warn('Soldirini:',e);toast('Word salvato su Drive; il PDF non è riuscito: riprova più tardi.','err');}
+        rec.pdf={id:fp.id,link:fp.webViewLink};}catch(e){console.warn('Soldirini:',e);toast('Il Word è su Drive, ma il PDF non è riuscito. Riprova più tardi.','err');}
       rec.updatedAt=Date.now();D().files[key]=rec;changed();busy(false);renderDoc();if(rec.pdf)toast('Word e PDF salvati nella cartella del progetto');}
   }catch(e){toast(errMsg(e),'err');}finally{busy(false);}
 }

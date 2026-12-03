@@ -25,8 +25,8 @@ test.describe('24c.23 · informativa (03 t70) e controllo di P1 (04 t70 §2.2)',
     // la riga della quattordicesima chiude l'elenco, dopo ferie e permessi
     expect(t).toContain("<li>le ore di ferie e permessi;</li>\n<li>se nella busta c'è la quattordicesima: solo un sì o un no, non l'importo, per sapere in che mese te la pagano anche negli anni dopo.</li>\n</ul>");
     for (const vecchia of ['quanti e quanto pagati', 'il TFR (del mese e totale)', '(solo sì o no)', 'versione 24c.22']) expect(t).not.toContain(vecchia);
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.33');
-    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-24c.33';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.34');
+    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-24c.34';");
     expect(errori).toEqual([]);
   });
   test('P1 con il lordo del mese basso: senza la paga resta vuoto (⚠), con la paga mensile 1.600 si legge 9.104,62', async ({ browser }) => {

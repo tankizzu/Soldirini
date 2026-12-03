@@ -217,14 +217,14 @@ async function togliDatiVecchi(){
 class ErrApp extends Error{}
 const ERR_MSG={
   rete:'Non riesco a collegarmi. Controlla la connessione e riprova.',
-  accesso:'Accesso a Google scaduto: tocca «Sincronizza» per riconnetterti.',
+  accesso:'Accesso a Google scaduto. Accedi di nuovo da Impostazioni → Account.', // 24c.34 (02 t77 §1): non c'è un pulsante «Sincronizza», testo di riserva
   pieno:'Google Drive è pieno: libera un po’ di spazio e riprova.',
-  permesso:'Google non ha dato il permesso per questa operazione. Accedi di nuovo e riprova.',
-  manca:'Non trovo il file su Google Drive: forse è stato spostato o eliminato.',
+  permesso:'Google non ha dato il permesso per questa operazione. Accedi di nuovo e accetta quando te lo chiede.',
+  manca:'Non trovo il file su Google Drive: forse è stato spostato o eliminato. Controllalo in Drive e riprova.',
   occupato:'Google è occupato in questo momento. Riprova tra qualche minuto.',
   password:'Il PDF è protetto da una password: salvalo senza password e riprova.',
   file:'Il file non si apre. Prova con un altro PDF o con una foto più nitida.',
-  gen:'L’operazione non è riuscita. Riprova tra poco.'};
+  gen:'L’operazione non è riuscita. Riprova tra poco; se succede ancora, chiudi e riapri Soldirini.'};
 // tipo: 'file' quando si stava leggendo un file (busta, cedolino, PDF, Word, foto)
 function errMsg(e,tipo){
   if(e instanceof ErrApp)return e.message;
@@ -258,7 +258,7 @@ async function gfetch(method,url,{json,body,headers,raw}={}){
   const h=Object.assign({Authorization:'Bearer '+t},headers||{});
   if(json!==undefined){h['Content-Type']='application/json';body=JSON.stringify(json);}
   const r=await fetchTempo(url,{method,headers:h,body},url.startsWith(UPLOAD)?TEMPI.caricamento:TEMPI.richiesta,'Google Drive');
-  if(r.status===401){TOK=null;localStorage.removeItem('soldirini-tok');throw new AuthErr('Accesso scaduto: tocca "Sincronizza" per riconnetterti.');}
+  if(r.status===401){TOK=null;localStorage.removeItem('soldirini-tok');throw new AuthErr(ERR_MSG.accesso);}
   if(!r.ok){let m='',rs='';try{const j=await r.json();m=j.error?.message||'';rs=j.error?.errors?.[0]?.reason||'';}catch(e){}const err=new Error(`Google Drive (${r.status}): ${m||r.statusText}`);err.status=r.status;err.reason=rs;throw err;} // 24c.17: reason (es. storageQuotaExceeded)
   if(raw)return r;
   const ct=r.headers.get('content-type')||'';return ct.includes('json')?r.json():r.text();

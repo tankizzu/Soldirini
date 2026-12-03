@@ -470,9 +470,9 @@ tr.trvai{cursor:pointer}tr.trvai:hover td,tr.trvai:focus-visible td{background:c
 @keyframes apri{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 details[open]>.fbody,details[open]>:not(summary){animation:apri calc(280ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
 details>summary .chev,details.fold>summary::after{transition:transform calc(220ms*var(--t)) ease}
-@supports (interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}details::details-content{transition:block-size calc(280ms*var(--t)) cubic-bezier(.2,.8,.2,1),content-visibility calc(280ms*var(--t)) allow-discrete;block-size:0;overflow:clip}details[open]::details-content{block-size:auto}}
-button,.btn,.chip,.pchip,.fchip,.ib,.fab,.calbtn,.subnav button,.prow{transition:transform calc(120ms*var(--t)) ease,filter calc(120ms*var(--t)) ease,background-color .15s}
-button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav button:active{transform:scale(.95);filter:brightness(.96)}
+/* 24c.34 (U6, 02 t77 §26): niente più altezza animata delle sezioni: l'altezza cambia subito e il contenuto compare con «apri» (opacity e transform) */
+button,.btn,.chip,.pchip,.fchip,.ib,.fab,.calbtn,.subnav button,.prow{transition:transform calc(120ms*var(--t)) ease,opacity calc(120ms*var(--t)) ease,background-color .15s}
+button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav button:active{transform:scale(.95);opacity:.88} /* 24c.34 (U6, §26): al posto di filter:brightness(.96) */
 .grid .day:active{transform:scale(.96)}
 @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .cascata :is(.cards,#rieTot,.stack,#docList,#tasList,#risBody)>*,.cascata.pagrie>*{animation:up calc(340ms*var(--t)) cubic-bezier(.2,.8,.2,1) both}
@@ -596,6 +596,7 @@ body.kbd .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
   .prriga .pr-wd{grid-column:1;grid-row:1}.prriga .pr-lu{grid-column:2;grid-row:1}.prriga .pr-da{grid-column:3;grid-row:1}.prriga .pr-a{grid-column:4;grid-row:1}.prriga .pr-x{grid-column:5;grid-row:1}}
 .prkm{display:flex;gap:6px;align-items:center}.prkm input{flex:1;min-width:0}
 .prerr{margin:0;color:var(--err);font-size:14px;font-weight:600}
+.prsov,.prnota,.prvuoto p{margin:0}.tnum{font-variant-numeric:tabular-nums}.prvuoto{display:flex;flex-direction:column;gap:4px} /* 24c.34 (02 t79 §2, §5, §7) */
 .prper .g2>*{min-width:0}.prper input,.prper select{min-width:0;max-width:100%;box-sizing:border-box}
 /* 24c.29 (02 t74, regola §24): voce attiva con grassetto 750 e fondo tenue nei due temi; colore --sez nel chiaro, --ink nello scuro
    (i colori di sezione su --card scuro arrivano a 2,9-3,2:1); ombra solo nel chiaro; da 700 px voci in una colonna centrata di 560 px */
@@ -921,7 +922,7 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
       </div>
     </div>
     <details class="card fold prog" id="pjProgBox"><summary><span class="st">🔁 Programma settimanale</span><span class="sum" id="pjProgSum"></span></summary><div class="fbody">
-      <p class="muted sm" style="margin-top:0">Gli impegni fissi di ogni settimana, con il luogo e l’orario di ogni giorno. Salvando creo le attività: contano subito, come quelle scritte a mano. Un allenamento saltato toglilo dal calendario. Nelle feste nazionali non creo niente.</p>
+      <p class="muted sm" style="margin-top:0">Per chi va ogni settimana negli stessi giorni, con luoghi e orari diversi. Le attività si creano da sole nel calendario.</p>
       <div id="pjProg" class="stack"></div></div></details>
     <div class="blk"><label>Documenti da compilare</label>
       <label class="check" style="font-weight:600"><input type="radio" name="pjMod" value="standard"> Modello standard (ricevuta a piè di lista + nota km)</label>
@@ -972,9 +973,9 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
     <details class="card fold" id="lvApBox"><summary><span class="st"><span aria-hidden="true">🏢</span> Quando non lavori, ti pagano?</span></summary><div class="fbody">
       <div class="lvap"><label>Ferie<select id="lvAp-ferie"><option value="si">Pagate</option><option value="no">Non pagate</option></select></label>
       <label>Permessi<select id="lvAp-permessi"><option value="si">Pagati</option><option value="no">Non pagati</option></select></label>
-      <label>Malattia<select id="lvAp-malattia"><option value="si">Pagata</option><option value="no">Non pagata</option></select></label>
+      <label>Malattia<select id="lvAp-malattia" aria-describedby="lvApN-malattia"><option value="si">Sì, tutta</option><option value="inps">Solo la parte INPS</option><option value="no">No</option></select></label><p class="muted sm" id="lvApN-malattia"></p>
       <label>Lavoro chiuso<select id="lvAp-chiuso" aria-describedby="lvApN-chiuso"><option value="si">Pagato</option><option value="no">Non pagato</option></select></label><p class="muted sm" id="lvApN-chiuso">Solo i giorni in cui avresti lavorato (orario o turni segnati).</p></div>
-      <p class="muted sm" id="lvApNota">I giorni non pagati valgono 0 € nella stima. Il saldo di ferie e permessi scende lo stesso.</p></div></details>
+      <p class="muted sm" id="lvApNota">I giorni non pagati valgono 0 € nella stima. Il saldo di ferie e permessi scende lo stesso.</p><p class="muted sm">Per la malattia puoi scegliere anche «Solo la parte INPS».</p></div></details>
     <details class="card fold"><summary><span class="st">📋 Netto e contratto</span></summary><div class="fbody"><div id="lvTrattBox"><p id="lvTrattRiga" style="margin:0"></p><p class="sm" id="lvTrattNota" style="margin:4px 0 0" hidden></p><div id="lvTrattCampo" style="margin-top:8px" hidden><label for="lvTratt">Trattenute scritte da te (%)</label><span class="conunita"><input id="lvTratt" type="text" inputmode="decimal" autocomplete="off" aria-describedby="lvTrattAiuto lvTrattErr"><span class="unita" aria-hidden="true">%</span></span><p class="sm" id="lvTrattAiuto" style="margin:4px 0 0">Scrivi un numero da 0 a 100, per esempio 22,5. Al posto del calcolo dalle buste.</p><p class="sm err" id="lvTrattErr" role="alert" hidden></p></div><div class="lvtratt" style="margin-top:8px"><button type="button" class="btn ghost" id="lvTrattCorreggi">Correggi</button><button type="button" class="btn ghost" id="lvTrattBuste" hidden>Usa le buste</button></div></div>
       <label>Contratto (facoltativo)<input id="lvContratto" placeholder="es. Commercio, livello 4"></label><p class="muted sm" id="lvContrFile"></p>
       <label>Tredicesima e quattordicesima<select id="lvMens" aria-describedby="lvMensNota lvMensAuto"><option value="">Scegli il contratto</option></select></label>

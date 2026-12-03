@@ -142,6 +142,45 @@
     let p=pausa;for(const x of P.slice().sort((x,y)=>x.fuori-y.fuori)){const t=Math.min(p,x.e-x.s);x.min=x.e-x.s-t;p-=t;}
     return P;
   }
+  // ================= 24c.34 · «Malattia pagata: Solo la parte INPS» (D-222 punto 1, regole R-MAL-1…6 di 04) =================
+  // lv.assPagate.malattia: false = «No», 'inps' = «Solo la parte INPS», il resto = «Sì, tutta» (D-117: nessuna migrazione;
+  // assenzaPagata legge 'inps' come pagata, quindi una versione vecchia vede «Sì» e le cifre di prima)
+  const malattiaInps=lv=>!!(lv&&lv.assPagate&&typeof lv.assPagate==='object'&&lv.assPagate.malattia==='inps');
+  // R-MAL-2 · quota INPS del giorno n dell'episodio: 1-3 carenza, 4-20 50%, 21-180 66,66%, oltre 180 niente
+  const PCT_MAL=n=>n<=3?0:n<=20?0.5:n<=180?0.6666:0;
+  const MAL_GIRO=400; // giorni guardati prima e dopo il mese per trovare l'inizio e la fine di un episodio (oltre i 180 giorni pagati)
+  const isoPiu=(iso,n)=>{const d=new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)+n));return d.toISOString().slice(0,10);};
+  const giorniTra=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10)))/864e5);
+  // R-MAL-1 · com'è un giorno per l'episodio: M malattia, W lavoro vero (orario previsto o turno di lavoro non sostituito),
+  // A un'altra assenza (spezza l'episodio), N giorno in cui non avresti lavorato (fine settimana, festa, senza turno: non spezza)
+  function statoMalattia(lv,L,iso){const G=vociGiorno(lv,L,iso);
+    if(G.voci.some(v=>v.cat==='malattia'))return 'M';
+    if(G.voci.some(v=>v.implicito||LAVORO.includes(v.cat)&&!G.annulla&&!v.sottoChiuso))return 'W';
+    if(G.voci.some(v=>PAGATE.includes(v.cat)||v.cat==='nonretr'))return 'A';
+    return 'N';}
+  // giorni degli episodi di malattia che cadono nel mese ym, ognuno con il suo numero n (contato nel calendario dal primo giorno
+  // dell'episodio, anche nel mese prima). I giorni N in mezzo sono dell'episodio solo se dopo arriva un altro giorno di malattia.
+  function episodiMalattia(lv,turni,ym){
+    const per={};for(const t of turni)if(t&&!t.deleted&&dataOk(t.data))(per[t.data]=per[t.data]||[]).push(t);
+    const memo={};const st=iso=>memo[iso]||(memo[iso]=per[iso]?statoMalattia(lv,per[iso],iso):statoMalattia(lv,[],iso));
+    const primo=`${ym}-01`,ultimo=`${ym}-${pad(giorniDelMese(ym))}`;
+    let c=false;for(let d=primo;d<=ultimo;d=isoPiu(d,1))if(per[d]&&st(d)==='M'){c=true;break;}
+    if(!c)return null;
+    // inizio dell'episodio che contiene il giorno di malattia m
+    const inizio=m=>{let s=m;for(let d=isoPiu(m,-1),i=0;i<MAL_GIRO;d=isoPiu(d,-1),i++){const x=st(d);if(x==='M')s=d;else if(x!=='N')break;}return s;};
+    let cur=null;
+    for(let d=isoPiu(primo,-1),i=0;i<MAL_GIRO;d=isoPiu(d,-1),i++){const x=st(d);if(x==='M'){cur=inizio(d);break;}if(x!=='N')break;}
+    const giorni=[],episodi=new Set();let attesa=[];
+    const tieni=(d,mal)=>{giorni.push({data:d,n:giorniTra(cur,d)+1,mal,ep:cur});episodi.add(cur);};
+    for(let d=primo;d<=ultimo;d=isoPiu(d,1)){const x=st(d);
+      if(x==='M'){if(!cur)cur=d;for(const a of attesa)tieni(a,false);attesa=[];tieni(d,true);}
+      else if(x==='N'){if(cur)attesa.push(d);}
+      else{cur=null;attesa=[];}}
+    if(cur&&attesa.length)for(let d=isoPiu(ultimo,1),i=0;i<MAL_GIRO;d=isoPiu(d,1),i++){const x=st(d);if(x==='M'){for(const a of attesa)tieni(a,false);break;}if(x!=='N')break;}
+    giorni.sort((a,b)=>a.data<b.data?-1:1);
+    return {giorni,episodi:new Set(giorni.filter(g=>g.mal).map(g=>g.ep)).size};
+  }
+
   // calcolo di un mese. turni = tutti i turni del lavoro (non eliminati)
   function calcolaMese(lv,turni,ym){
     const h=oraria(lv),P=lv.magg||{};const pS=pct(P.stra),pN=pct(P.nott),pF=pct(P.fest),pD=pct(P.dom);
@@ -151,9 +190,10 @@
     const perData={};for(const t of turni)if(t&&dataOk(t.data)&&t.data.startsWith(ym))(perData[t.data]=perData[t.data]||[]).push(t);
     const T={giorniPag:0,giorniLav:0,lav:0,ord:0,stra:0,nott:0,fest:0,dom:0,pagate:0,ferie:0,ferieOre:0,perm:0,mal:0,chiuso:0,nonretr:0,variab:0,senzaOre:0,straNott:0,straFest:0,festePag:0};
     const giorni=[];let cum=0;const soglia=lv.modo==='turni'?num(lv.oreMese):null;
+    const malG={}; // 24c.34: per giorno, ore di malattia pagate e se la giornata (paga a giornata) è contata dalla malattia
     for(let d=1;d<=giorniDelMese(ym);d++){
       const iso=`${ym}-${pad(d)}`;const G=vociGiorno(lv,(perData[iso]||[]).filter(t=>!t.deleted),iso);
-      let W=0,N=0,PG=0,senzaOre=false;const pvMin=G.previsto?G.previsto.min:0;
+      let W=0,N=0,PG=0,senzaOre=false,malOre=0,malGg=false;const pvMin=G.previsto?G.previsto.min:0;
       const assParz=G.voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore*60,0);
       const pezzi=[]; // 24c.3 (R-MAGG-1 punto 3): pezzi di lavoro del giorno, per sapere quali minuti sono straordinario e se sono di notte
       for(const v of G.voci){
@@ -170,7 +210,7 @@
           const o=v.ass.ore;v.min=o*60;if(v.ass.punto===8)senzaOre=true;
           // D-202: un'assenza che il lavoro non paga vale come «Assenza non pagata» (niente giornata né ore pagate); il turno del giorno
           // resta sostituito (D-110) e il saldo di ferie e permessi scende lo stesso (saldi() conta i giorni, non i soldi)
-          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(!v.ass.zero)PG++;}
+          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(!v.ass.zero)PG++;if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero)malGg=true;}}
           if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;if(v.cat==='chiuso'&&!v.ass.zero)T.chiuso+=1;
         }
       }
@@ -188,6 +228,7 @@
       }
       if(senzaOre)T.senzaOre++; // giorni con un'assenza contata 0 ore (punto 8): avviso nella pagina del mese
       if(W>0)T.giorniLav++;else if(PG)T.giorniPag++;
+      if(malOre>0||malGg)malG[iso]={ore:malOre,giorno:W===0&&malGg,orario:lv.modo==='turni'||!!G.previsto}; // R-MAL-3: a orario fisso conta solo un giorno con l'orario
       T.lav+=W/60;T.stra+=S/60;T.ord+=(W-S)/60;T.nott+=N/60;
       if(G.fest&&W)T.fest+=W/60;else if(giornoSett(iso)===7&&W)T.dom+=W/60;
       // R-MAGG-1: minuti di straordinario di notte (SN) e nei giorni di festa o di domenica
@@ -208,7 +249,7 @@
       giorni.push({data:iso,fest:G.fest,voci:G.voci,min:W,stra:S});
     }
     // soldi (solo se c'è la paga)
-    const E={base:0,stra:0,nott:0,fest:0,dom:0};let lordo=null;
+    const E={base:0,stra:0,nott:0,fest:0,dom:0};let lordo=null,malInps=null;
     if(h!=null){
       if(lv.paga.tipo==='mensile')E.base=Math.max(0,num(lv.paga.importo)-T.nonretr*h);
       else if(lv.paga.tipo==='giornaliera')E.base=(T.giorniLav+T.giorniPag)*num(lv.paga.importo); // a giornata: ogni giorno lavorato o pagato vale la paga giornaliera
@@ -216,10 +257,21 @@
       if(festePag){if(tipoPaga==='giornaliera')E.base+=festeGg*num(lv.paga.importo);else E.base+=T.festePag*h;} // R-FESTE-1 punto 5
       if(!speciali){E.stra=T.stra*h*(1+(pS||0));E.nott=T.nott*h*(pN||0);E.fest=T.fest*h*(pF||0);E.dom=T.dom*h*(pD||0);} // campi vuoti: come prima
       else{E.stra=straPay/60*h;E.nott=Math.max(0,T.nott-exN/60)*h*(pN||0);E.fest=Math.max(0,T.fest-exF/60)*h*(pF||0);E.dom=Math.max(0,T.dom-exD/60)*h*(pD||0);}
+      // 24c.34 · R-MAL-3/4/5: con «Solo la parte INPS» la stima toglie la parte della malattia che l'INPS non paga.
+      // Si calcola senza arrotondare giorno per giorno e si arrotonda una volta sola il totale del mese (metà verso l'alto)
+      if(malattiaInps(lv)){const EP=episodiMalattia(lv,turni,ym);
+        if(EP){let tolto=0;const imp=num(lv.paga.importo);
+          if(lv.paga.tipo==='mensile'){const g30=imp/30;
+            const T30=EP.giorni.length*g30,TNo=T.mal*h,I=EP.giorni.reduce((a,g)=>a+g30*PCT_MAL(g.n),0);
+            tolto=Math.max(0,Math.min(T30,TNo)-I);}
+          else for(const g of EP.giorni){const x=g.mal&&malG[g.data];if(!x)continue;
+            tolto+=(lv.paga.tipo==='giornaliera'?(x.giorno?imp:0):x.ore*h)*(1-(x.orario?PCT_MAL(g.n):0));}
+          tolto=rs(tolto);E.base=Math.max(0,E.base-tolto);
+          malInps={giorni:EP.giorni.filter(g=>g.mal).length,episodi:EP.episodi,tolto};}}
       for(const k in E)E[k]=r2(E[k]);lordo=r2(E.base+E.stra+E.nott+E.fest+E.dom);
     }
     for(const k in T)T[k]=Math.round(T[k]*100)/100;
-    return {ym,T,E,lordo,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
+    return {ym,T,E,lordo,malInps,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
   }
 
   // 24c.26 (D-208): percentuale delle trattenute scritta a mano nel lavoro; un valore non numerico o fuori 0-100 (da Drive) vale vuoto (come D-077)

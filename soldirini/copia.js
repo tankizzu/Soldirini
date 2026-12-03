@@ -290,7 +290,9 @@
     $('cpTit').textContent = tit; $('cpBody').innerHTML = html; $('cpX').hidden = !chiudibile;
     const sh = M().querySelector('[role=dialog]'); if ($('cpMotivo')) sh.setAttribute('aria-describedby', 'cpMotivo'); else sh.removeAttribute('aria-describedby'); // 02, tornata 30 §4
     M().hidden = false; document.body.classList.add('noscroll');
-    const f = $('cpBody').querySelector('input:not([type=file]):not([type=checkbox]),.foot .btn:last-child'); if (f) try { f.focus(); } catch (e) { }
+    let f = $('cpBody').querySelector('input:not([type=file]):not([type=checkbox]),.foot .btn:last-child');
+    if (f && f.classList.contains('danger')) f = f.parentElement.querySelector('.btn.ghost') || f; // 24c.34 (02 t77 §4): con il pulsante rosso, il focus va su «Annulla»
+    if (f) try { f.focus(); } catch (e) { }
   }
   function chiudi() { if (occupato) return; M().hidden = true; passo = null; aperta = null; primaVolta = false; $('cpBody').innerHTML = ''; if ([...document.querySelectorAll('.modal')].every(m => m.hidden)) document.body.classList.remove('noscroll'); }
   const errore = (t) => { const e = $('cpErr'); if (!e) return; e.textContent = t || ''; e.hidden = !t; };
@@ -304,7 +306,7 @@
       <div role="radiogroup" aria-label="Password della copia">
       <button type="button" class="cpopt on" role="radio" aria-checked="true" data-pw="1"><b>🔒 Sì, con password <span class="tag">Consigliato</span></b><span class="pro">Il file è protetto anche se finisce in mani sbagliate.</span><span class="con">Se dimentichi la password, la copia non si apre più. Nessuno può recuperarla, nemmeno l’autore dell’app.</span></button>
       <button type="button" class="cpopt" role="radio" aria-checked="false" data-pw="0"><b>🔓 No, senza password</b><span class="con">Chi apre il file vede tutti i tuoi dati.</span></button></div>
-      <div class="foot"><button class="btn" data-cp="continua">Conferma la scelta</button></div>
+      <div class="foot"><button class="btn" data-cp="continua">Imposta la password</button></div>
       <p class="muted sm">Con "Sì" la password ti viene chiesta ogni volta che salvi una copia: Soldirini non la conserva. Puoi cambiare la scelta in Impostazioni → Dati e copie di sicurezza → Copia di sicurezza.</p>`, true);
   }
   // 13 · password (prima volta) o "Password per questa copia"
@@ -506,7 +508,9 @@
   document.addEventListener('click', e => {
     const w = e.target.closest('[data-cpw]'); if (w) { C().password = w.dataset.cpw === '1'; persist(); renderBox(); return; }
     const r = e.target.closest('[data-cprem]'); if (r) { C().piuTardi = Date.now(); persist(); promemoria(); toast('Il promemoria torna tra 7 giorni.'); return; }
-    const o = e.target.closest('#cpBody .cpopt'); if (o) { o.parentElement.querySelectorAll('.cpopt').forEach(x => { x.classList.toggle('on', x === o); x.setAttribute('aria-checked', x === o); }); return; }
+    const o = e.target.closest('#cpBody .cpopt'); if (o) { o.parentElement.querySelectorAll('.cpopt').forEach(x => { x.classList.toggle('on', x === o); x.setAttribute('aria-checked', x === o); });
+      // 24c.34 (02 t77 §2): il pulsante dice cosa succede con la scelta fatta
+      const bc = $('cpBody').querySelector('[data-cp=continua]'); if (bc && o.dataset.pw) bc.textContent = o.dataset.pw === '1' ? 'Imposta la password' : 'Salva senza password'; return; }
     const b = e.target.closest('[data-cp]'); if (b && !b.disabled && (b.closest('#cpModal') || b.closest('#cpBox') || b.closest('#cpRem'))) azione(b);
   });
   document.addEventListener('change', e => {
