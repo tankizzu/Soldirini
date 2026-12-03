@@ -16,12 +16,17 @@ const VALORI = {
   pImpNetto: '17.842,66', pDeduz: '', pIre: '17.842,66', pLorda: '4.103,81', pDetr: '1.612,84', pPagata: '2.490,97', pCong: '',
   costo: '2.513,40', tfr: '1.987,36', tfrVoce: '',
   // 24c.35b: forma della busta vera dell'ultimo mese: data di cessazione, voce MAL/MAT con l'importo, NETTO sulla riga sotto l'etichetta
-  cessazione: '31/10/2026', malMatAliq: '12,00', malMat: '', nettoSotto: false
+  cessazione: '31/10/2026', malMatAliq: '12,00', malMat: '', nettoSotto: false,
+  // 24c.35b: forma annotata da 00 sulla busta vera (pdftotext -layout): totali senza etichetta, MAL/MAT e voci C/AZIENDA con gli
+  // importi nelle colonne centrali, IBAN subito sotto il NETTO, saldo ferie con il punto all'estrema destra
+  formaVera: false, paroleSeparate: false, fiscaleInAlto: false
 };
 async function pdfAlapagwin(v) {
   const { PDFDocument, StandardFonts } = window.PDFLib;
   const doc = await PDFDocument.create(); const pag = doc.addPage([595, 842]); const f = await doc.embedFont(StandardFonts.Helvetica);
-  const S = 8, T = (t, x, y) => { if (t) pag.drawText(t, { x, y: 842 - y, size: S, font: f }); };
+  const S = 8, T0 = (t, x, y) => { if (t) pag.drawText(t, { x, y: 842 - y, size: S, font: f }); };
+  // variante: ogni parola è un pezzo di testo a sé (come in molti PDF), i numeri restano interi
+  const T = (t, x, y) => { if (!t) return; if (!v.paroleSeparate || !/ /.test(t)) return T0(t, x, y); for (const w of t.split(/( +)/)) { if (w.trim()) T0(w, x, y); x += f.widthOfTextAtSize(w, S); } };
   const W = t => f.widthOfTextAtSize(t, S), D = (t, xr, y) => { if (t) T(t, xr - W(t), y); };
   // etichette in fila e valori due righe sotto, nella colonna dell'etichetta (allineati a sinistra)
   const fila = (y, coppie) => { let x = 34; for (const [lab, val] of coppie) { T(lab, x, y); T(val, x, y + 22); x += Math.max(W(lab), W(val || '')) + 16; } };
@@ -31,15 +36,17 @@ async function pdfAlapagwin(v) {
   T('Residenza  VIA DELLE PROVE 1 ROMA', 34, 58);
   fila(74, [['Data Assunzione', '01/03/2026'], ['Data Cessazione', v.cessazione], ['Scadenza contratt.', '']]);
   fila(112, [['Periodo', v.periodo], ['Contratto Applicato', 'G123-TROUPES CINEAUDIOV.'], ['Matricola', '']]);
-  T('Pag. Accredito su C/C  IBAN IT60X0542811101000000123456', 34, 150);
+  if (!v.formaVera) T('Pag. Accredito su C/C  IBAN IT60X0542811101000000123456', 34, 150);
   // voci del mese
-  const C = { num: 330, uni: 400, comp: 480, tratt: 560 }; let y = 176;
+  const FIS1 = [['IMP. PREVIDENZ.', v.impPrev], ['IMP. FISCALE LORDO', v.impLordo], ['IMP. FISCALE NETTO', v.impNetto], ['TOT. RIT. PREV.', v.ritPrev], ['IMPOSTA LORDA', v.lorda], ['IMPOSTA NETTA', v.netta]];
+  if (v.fiscaleInAlto) fila(150, FIS1); // variante: riquadro fiscale del mese in alto, sopra le voci
+  const C = { num: 330, uni: 400, comp: 480, tratt: 560 }; let y = v.fiscaleInAlto ? 200 : 176;
   T('COD', 34, y); T('DESCRIZIONE', 62, y); D('NUMERO', C.num, y); D('COMPENSO UNITARIO', C.uni + 10, y); D('COMPETENZE', C.comp, y); D('TRATTENUTE', C.tratt, y);
   const voce = (cod, desc, n, u, comp, tr) => { y += 13; T(cod, 34, y); T(desc, 62, y); D(n, C.num, y); D(u, C.uni, y); D(comp, C.comp, y); D(tr, C.tratt, y); };
   voce('1001', 'GIORNI PRESTAZIONE  ++', v.giornate, v.paga, v.competenzeGiorni, '');
   if (v.tfrVoce) voce('1501', 'QUOTA T.F.R. MENSILE', '', '', v.tfrVoce, ''); // 24c.26: TFR pagato ogni mese (solo se chiesto)
   voce('5010', 'EX-ENPALS POST 95 IVS', v.ivsBase, v.ivsAliq, '', v.ivs);
-  voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, v.malMatAliq, '', v.malMat);
+  if (v.formaVera) voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, v.malMatAliq, v.malMat, ''); else voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, v.malMatAliq, '', v.malMat);
   voce('5030', 'INPS F.DO INTEGR.SALAR.', v.fisBase, v.fisAliq, '', v.fis);
   voce('6001', 'IRPEF A CONGUAGLIO', '', '', '', v.irpefVoce);
   voce('6101', 'ADD.REG. DOVUTA ANNO COR.', v.regDov, '', '', '');
@@ -52,12 +59,16 @@ async function pdfAlapagwin(v) {
   voce('7101', 'TRATT. SINDACALE FILCAMS-ESEMPIO', '', '', '', v.sindacato);
   voce('8001', 'F.DO ASSIST. SANITARIA', '', '', '', v.sanitaria);
   voce('9001', 'INAIL IMPONIBILE C/AZIENDA', v.ivsBase, '', '', '');
-  y += 20; T('TOTALE COMPETENZE', 200, y); D(v.totComp, 330, y); T('TOTALE TRATTENUTE', 370, y); D(v.totTratt, C.tratt, y);
-  y += 40; T('NETTO', 470, y); if (v.nettoSotto) D(v.netto, C.tratt, y + 13); else D(v.netto, C.tratt, y);
+  if (v.formaVera) { voce('9002', 'INAIL C/AZIENDA', '', '', '18,47', ''); voce('9003', 'INPS F.DO INT.SAL. C/AZ', '34,67', v.fisBase, '1,80', '');
+    voce('9004', 'INPS CONTR. IDIS C/AZ', '34,67', v.fisBase, '1,80', ''); voce('9005', 'INPS C/AZIENDA', '', '', '523,91', ''); }
+  if (v.formaVera) { y += 20; D(v.totComp, C.comp, y); D(v.totTratt, C.tratt, y);
+    y += 20; D('NETTO', C.tratt, y); D(v.netto, C.tratt, y + 13); T('Pag. Accredito su C/C', 34, y + 26); T('IBAN', 34, y + 39); T('IT60X0542811101000000123456', 80, y + 39); y += 20; }
+  else { y += 20; T('TOTALE COMPETENZE', 200, y); D(v.totComp, 330, y); T('TOTALE TRATTENUTE', 370, y); D(v.totTratt, C.tratt, y);
+  y += 40; T('NETTO', 470, y); if (v.nettoSotto) D(v.netto, C.tratt, y + 13); else D(v.netto, C.tratt, y); }
   // ferie (righe senza nome leggibile: restano vuote)
-  y += 22; fila(y, [['ANNO PREC.', ''], ['MATURATE', ''], ['GODUTE', ''], ['SALDO', '']]); T('16,00   8,00   4,00   20,00', 34, y + 11);
+  y += 22; fila(y, [['ANNO PREC.', ''], ['MATURATE', ''], ['GODUTE', ''], ['SALDO', '']]); if (v.formaVera) D('2.50', 560, y + 11); else T('16,00   8,00   4,00   20,00', 34, y + 11);
   // parte fiscale del mese
-  y += 46; fila(y, [['IMP. PREVIDENZ.', v.impPrev], ['IMP. FISCALE LORDO', v.impLordo], ['IMP. FISCALE NETTO', v.impNetto], ['TOT. RIT. PREV.', v.ritPrev], ['IMPOSTA LORDA', v.lorda], ['IMPOSTA NETTA', v.netta]]);
+  y += 46; if (!v.fiscaleInAlto) fila(y, FIS1);
   y += 40; fila(y, [['DETRAZIONE L207 MESE', v.detrL207], ['DETRAZ. / DEDUZ. LAV. DIPEND', v.detrLav], ['DETRAZ. ONERI', v.detrOneri], ['TOT. DEDUZ.', v.totDeduz], ['TOT. DETRAZ.', v.totDetr]]);
   y += 40; T('DETRAZIONI / DEDUZIONI PER ONERI DI FAMIGLIA', 34, y - 11);
   fila(y, [['CONIUGE', v.coniuge], ['FIGLI', v.figli], ['ALTRI FAM.', v.altriFam], ['F.DO ASSIST. SANITARIA', v.fondoSan], ['F.DO PREVIDENZA COMPL.', v.fondoPrev]]);

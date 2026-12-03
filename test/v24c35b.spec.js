@@ -1,9 +1,10 @@
 // 24c.35b · Busta di novembre salvata senza un netto leggibile: il mese spariva da «In arrivo» senza avviso (paga a giornata,
 // mese passato senza turni, quindi senza stima). Ora resta in «In arrivo» con «importo da scrivere». Solo dati inventati (D-089).
+// Lettura: un «NETTO» dentro «IMP. FISCALE NETTO» (riquadro fiscale del mese sopra le voci) veniva preso per il netto in busta.
 // Orologio fisso: giovedì 3 dicembre 2026.
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio } = require('./helpers/app');
-const { creaAlapagwin } = require('./helpers/busta-alapagwin');
+const { creaAlapagwin, leggiAlapagwin } = require('./helpers/busta-alapagwin');
 
 const OGGI = '2026-12-03T10:00:00+01:00';
 // busta inventata della forma ALAPAGWIN dell'ultimo contratto: periodo novembre, data di cessazione a dicembre, NETTO sotto l'etichetta
@@ -68,4 +69,24 @@ test('la riga di stato del mese dice che manca il netto', async ({ browser }) =>
   await lavoro(page, { '2026-11': { lordo: '1926.03', trattenute: '456.33', netto: '' } });
   expect(await page.evaluate(() => Entrate.voce('lav|lg|2026-11').pr)).toEqual({ imp: null, fonte: 'busta', lordo: null });
   expect(await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = Entrate.rigaStato('lav|lg|2026-11'); return d.querySelector('small').textContent; })).toBe('Busta ✓ · scrivi il netto');
+});
+
+// forma annotata da 00 sulla busta vera: totali senza etichetta, MAL/MAT e voci C/AZIENDA nelle colonne centrali, IBAN sotto il NETTO,
+// riquadro fiscale del mese sopra le voci, ogni parola un pezzo di testo a sé
+const VERA = Object.assign({}, NOV, { formaVera: true, fiscaleInAlto: true, paroleSeparate: true });
+test('lettura: il NETTO di «IMP. FISCALE NETTO» in alto non è il netto in busta', async ({ browser }) => {
+  const { page, errori } = await telefono(browser);
+  for (const v of [VERA, Object.assign({}, VERA, { paroleSeparate: false }), Object.assign({}, VERA, { fiscaleInAlto: false }), NOV]) {
+    const r = await leggiAlapagwin(page, v);
+    expect([r.mese, r.lordo, r.trattenute, r.netto, r.contribLav]).toEqual(['2026-11', 1926.03, 456.33, 1469.7, 182.2]);
+  }
+  // la finestra propone il netto giusto e novembre arriva in «In arrivo» con quello
+  await lavoro(page); const b64 = await creaAlapagwin(page, VERA);
+  await page.evaluate(() => document.querySelector('[data-bpnew="lg"]').click());
+  await page.setInputFiles('#bpFile', { name: 'busta-novembre.pdf', mimeType: 'application/pdf', buffer: Buffer.from(b64, 'base64') });
+  await expect(page.locator('#bp-netto')).toHaveValue('1469.7'); await expect(page.locator('#bp-trattenute')).toHaveValue('456.33');
+  await page.click('#bpSave'); await expect(page.locator('#bpModal')).toBeHidden();
+  await page.evaluate(() => { render(); vaiA('dlav'); });
+  await expect(inArrivo(page).filter({ hasText: 'Stipendio di novembre' })).toContainText('1.469,70 €');
+  expect(errori).toEqual([]);
 });

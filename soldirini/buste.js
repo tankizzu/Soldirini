@@ -216,7 +216,12 @@
     const S = struttura(pezzi);const { N, numero, P, H, righe, testo, primo, primoCon, conCentesimi } = S;
     // 24.2: gli importi (netto, totali, imponibile, contributi) valgono solo se stampati con i centesimi: un pezzo letto a metà
     // ("1004") o con la virgola persa ("1.23500" → 1,235) resta vuoto invece di dare un valore sbagliato
-    let netto = primoCon(conCentesimi, /^NETTO (DEL MESE|A PAGARE|IN BUSTA|BUSTA|DA PAGARE|IN PAGAMENTO)$/, /^NETTO$/);
+    let netto = primoCon(conCentesimi, /^NETTO (DEL MESE|A PAGARE|IN BUSTA|BUSTA|DA PAGARE|IN PAGAMENTO)$/);
+    // 24c.35b: un «NETTO» che è l'ultima parola di un'etichetta più lunga («IMP. FISCALE NETTO» del riquadro fiscale del mese, che
+    // nella busta ALAPAGWIN sta sopra le voci) non è il netto in busta: il suo valore sarebbe l'imponibile o i contributi
+    const parteDi = e => { const prima = e.riga.el[e.j - 1], io = e.riga.el[e.j];
+      return !!prima && io.x0 === e.x0 && prima.v == null && /[A-Z]/.test(prima.u) && e.x0 - prima.x1 < H * 1.5; };
+    if (netto == null) for (const e of S.trova(/^NETTO$/)) { if (parteDi(e)) continue; const v = S.valoreDi(e, conCentesimi); if (v != null && v > 0) { netto = v; break; } }
     // v22: l'imponibile previdenziale NON è il lordo (report 04, caso T-C6): ha un campo suo
     let lordo = primo(/^TOT(ALE|\.)? ?COMPETENZE$/, /^COMPETENZE LORDE$/, /^(RETRIBUZIONE|TOTALE) LORD[AO]$/);
     if (lordo == null) lordo = primoCon(conCentesimi, /^TOTALI$/);
