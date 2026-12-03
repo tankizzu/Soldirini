@@ -162,6 +162,7 @@ test.describe('24c.12', () => {
     const { page, errori } = await telefono(browser);
     expect(await page.evaluate(() => Banca.pulisci('a؜b‮c'))).toBe('a b c');
     await page.setInputFiles('#bcFile', file(lista([carta('03/11/2026', '02/11/2026', -1, '=1+1'), carta('04/11/2026', '03/11/2026', -2, '<img src=x onerror=alert(1)>'), carta('05/11/2026', '04/11/2026', -3, 'BAR‮OIPMESE')])));
+    await page.locator('#bcList .bcrow').first().waitFor({ state: 'attached' }); // prove-data: il file si legge in modo asincrono
     expect(await page.locator('#bcList .bcn').allTextContents()).toEqual(['=1+1', '<img src=x onerror=alert(1)>', 'BAR OIPMESE']);
     expect(await page.locator('#bcList img').count()).toBe(0);
     // E11

@@ -97,4 +97,18 @@ async function confermaEsci(page) {
     await b.click(); await page.waitForTimeout(50);
   }
 }
-module.exports = { confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };
+// Apre (o chiude) una sezione <details> toccando il suo <summary> e aspetta l'evento «toggle», con cui l'app ricorda la
+// sezione aperta (pensione.js, plus.js). L'evento arriva dopo il tocco, in un compito a parte: un render() chiamato prima
+// ricostruirebbe la pagina senza saperlo (con la macchina carica le prove fallivano, prove-data 03/12/2026).
+async function tocca(summary) {
+  const det = summary.locator('xpath=..');
+  await det.evaluate(d => { d.__toggle = new Promise(r => d.addEventListener('toggle', () => r(d.open), { once: true })); });
+  await summary.click();
+  return det.evaluate(d => d.__toggle);
+}
+
+// Aspetta che animazioni e transizioni CSS della pagina siano finite (con «riduci movimento» durano 1 ms, ma con la macchina
+// carica il fotogramma dopo può tardare): si misurano colori e posizioni solo a pagina ferma (prove-data 03/12/2026).
+const ferma = page => page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
+
+module.exports = { ferma, tocca, confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };

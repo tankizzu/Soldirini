@@ -27,9 +27,12 @@ const conLavoroELuce = page => page.evaluate(() => {
   const f = { id: uid(), cat: 'utenze', nome: 'Luce', importo: '40', giorno: '5', dal: '2026-11', al: '', rate: '', nota: '', updatedAt: 1 }; (D().fissi || (D().fissi = {}))[f.id] = f;
   DB.meta.skipWelcome = true; changed(); render(); return { lid: l.id, fid: f.id };
 });
-const righe = page => page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => ({
+// prove-data (03/12/2026): il file si legge dopo setInputFiles, in modo asincrono; con la macchina carica le righe si leggevano
+// prima che la lista ci fosse (lista vuota). Si aspetta la prima riga: la lista si scrive tutta insieme.
+const lista0 = page => page.locator('#bcList .bcrow').first().waitFor({ state: 'attached' });
+const righe = async page => (await lista0(page), page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => ({
   data: r.querySelector('.bcd').textContent, scelta: r.querySelector('select')?.value ?? null,
-  mese: r.querySelector('.bcmese')?.textContent.trim() ?? null, gia: r.classList.contains('gia') })));
+  mese: r.querySelector('.bcmese')?.textContent.trim() ?? null, gia: r.classList.contains('gia') }))));
 const speseSalvate = page => page.evaluate(() => Object.values(D().spesePers).map(s => [s.data, s.importo, s.meseConto ?? null]).sort((a, b) => a[0].localeCompare(b[0])));
 
 test.describe('24c.11', () => {
@@ -175,10 +178,10 @@ test.describe('24c.11', () => {
     expect(rete).toEqual([]);
     await expect(page.locator('#bcOk')).toBeVisible(); // stesso saldo
     await expect(page.locator('#bcSub')).toHaveText('Lista movimenti ING · dal 01/11/2026 al 13/11/2026 · 5 movimenti');
-    const daXlsx = await page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => r.textContent.replace(/\s+/g, ' ').trim() + ' | ' + (r.querySelector('select')?.value ?? '')));
+    await lista0(page); const daXlsx = await page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => r.textContent.replace(/\s+/g, ' ').trim() + ' | ' + (r.querySelector('select')?.value ?? '')));
     await page.click('#bcAnn');
     await page.setInputFiles('#bcFile', file(csv));
-    const daCsv = await page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => r.textContent.replace(/\s+/g, ' ').trim() + ' | ' + (r.querySelector('select')?.value ?? '')));
+    await lista0(page); const daCsv = await page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => r.textContent.replace(/\s+/g, ' ').trim() + ' | ' + (r.querySelector('select')?.value ?? '')));
     expect(daXlsx).toEqual(daCsv); // stessi movimenti, stesse proposte, stesso "Conta nei soldi di ottobre"
     expect(daCsv.length).toBe(5); expect(daCsv[3]).toContain('−1.234,56 €');
     await page.click('#bcImporta').then(() => page.click('#bcFatto'));

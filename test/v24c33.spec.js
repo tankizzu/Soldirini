@@ -1,7 +1,7 @@
 // 24c.33 · D-224: programma settimanale più semplice. Programmi indipendenti, attività che contano subito,
 // modifiche solo da domani, dati della 24c.30 portati avanti. Solo dati inventati (D-089).
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio, ferma } = require('./helpers/app');
 
 const OGGI = '2026-11-16T10:00:00+01:00'; // lunedì 16 novembre 2026
 async function telefono(browser, o = {}) {
@@ -245,7 +245,7 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     const id = await progetto(page);
     await apri(page, id); await aggiungi(page, '2026-09-07', '2027-06-30', [[0, 'lA', '18:00', '20:00']]); await salva(page);
     const prima = await tutte(page, id);
-    await apri(page, id);
+    await apri(page, id); await ferma(page); // prove-data: si misura a finestra ferma (apertura animata)
     // riga: Giorno e «Togli riga» sulla stessa riga, il Luogo sotto a tutta larghezza, gli orari sotto ancora
     const box = async s => page.locator(`#pjProg [data-pi="0"] [data-ri="0"] ${s}`).boundingBox();
     const [g, x, l, da, a] = [await box('.pr-wd'), await box('.pr-x'), await box('.pr-lu'), await box('.pr-da'), await box('.pr-a')];

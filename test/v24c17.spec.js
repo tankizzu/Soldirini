@@ -468,11 +468,13 @@ test.describe('24c.17 · D-156 «Elimina i dati di un mese»', () => {
     // reimportando la stessa lista le due spese si possono importare di nuovo (una volta sola); l'entrata da confermare resta «Già importato»
     await page.evaluate(() => vaiA('dsp'));
     await page.setInputFiles('#bcFile', B.file(CSV));
+    await page.locator('#bcList .bcrow').first().waitFor({ state: 'attached' }); // prove-data: il file si legge in modo asincrono
     const g = await page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => r.classList.contains('gia')));
     expect(g).toEqual([false, true, false]);
     await page.click('#bcImporta'); await page.click('#bcNoCons'); await page.click('#bcFatto');
     expect(await page.evaluate(() => Object.values(D().spesePers).filter(s => !s.deleted && s.origine === 'banca').length)).toBe(2);
     await page.setInputFiles('#bcFile', B.file(CSV));
+    await page.locator('#bcList .bcrow').first().waitFor({ state: 'attached' }); // prove-data: il file si legge in modo asincrono
     expect(await page.locator('#bcList .bcrow.gia').count()).toBe(3);
     await page.click('#bcAnn');
     expect(A.errori).toEqual([]); expect(B2.errori).toEqual([]);

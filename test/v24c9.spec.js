@@ -2,7 +2,7 @@
 // grande, "Festa nazionale" / "Dalle “Feste locali” del lavoro …" nel giorno aperto, "Pasquetta (Lunedì dell’Angelo)",
 // frase grigia sotto la scelta. Solo vista. Contrasti misurati nella pagina. Solo dati inventati.
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, ferma } = require('./helpers/app');
 
 async function telefono(browser, ora = '2026-12-25T10:00:00+01:00') {
   const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora });
@@ -25,6 +25,9 @@ test.describe('24c.9 · D-146: feste più visibili', () => {
       const { page, errori } = await telefono(browser);
       await page.evaluate(t => { impost().tema = t; applyTema(); }, tema);
       await mese(page, '2026-12', '2026-12-08');
+      // il cambio di tema fa partire le transizioni dei colori (1 ms con «riduci movimento»): con la macchina carica i colori si
+      // misuravano a metà (sfondo ancora chiaro nel tema scuro). Si misura quando sono finite.
+      await ferma(page);
       expect(await rosse(page)).toEqual(['2026-12-08', '2026-12-25', '2026-12-26']);
       const m = await page.evaluate(CONTRASTO => { const c = eval(CONTRASTO);
         const bg = getComputedStyle(document.getElementById('grid')).backgroundColor !== 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.getElementById('grid')).backgroundColor : getComputedStyle(document.body).backgroundColor;

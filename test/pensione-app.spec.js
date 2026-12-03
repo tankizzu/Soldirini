@@ -27,10 +27,13 @@ function sitoV21() {
     return { motivo: 'impossibile prendere la v21 (commit 0d04c94) dal repository git: ' + String(e.stderr || e.message).trim().split('\n')[0] };
   }
 }
-const { DriveFinto, nuovoDispositivo, accedi, accediEsistente, sincronizza } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, accediEsistente, sincronizza, tocca } = require('./helpers/app');
 
-const anno = new Date().getFullYear();
-const mesePassato = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+// prove-data (03/12/2026): orologio fisso del telefono e anno della prova dalla stessa data. Prima l'anno era quello della macchina
+// (UTC) e il telefono usava l'ora vera di Roma: la notte di Capodanno i due anni erano diversi.
+const ORA = '2026-12-03T10:00:00+01:00';
+const anno = new Date(ORA).getFullYear();
+const mesePassato = (() => { const d = new Date(ORA); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
 
 // pezzi di testo con le posizioni, come li restituisce la lettura di un PDF (una riga per voce, importo a destra)
 const pezzi = righe => righe.flatMap(([testo, importo], i) => { const y = 40 + i * 20; let x = 20;
@@ -42,7 +45,7 @@ async function profilo(page, o = {}) {
 }
 
 test('T-C6: l\'imponibile previdenziale non è più usato come lordo; i campi della pensione si leggono', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { telefono: false });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, telefono: false });
   const r = await page.evaluate(p => Buste.analizzaBusta(p), pezzi([['CEDOLINO PAGA OTTOBRE 2026'], ['IMPONIBILE PREVIDENZIALE', '2.400,00'], ['CONTRIBUTI PREVIDENZIALI', '220,56'], ['GG INPS', '26'], ['NETTO DEL MESE', '1.800,00']]));
   expect(r.lordo).toBeNull();
   expect([r.imponibilePrev, r.contribLav, r.giorniInps, r.netto, r.mese]).toEqual([2400, 220.56, 26, 1800, '2026-10']);
@@ -52,7 +55,7 @@ test('T-C6: l\'imponibile previdenziale non è più usato come lordo; i campi de
 });
 
 test('busta paga: gruppo "Per la pensione", controllo C-2 sotto il campo, contributi nell\'archivio e nella pagina Pensione', async ({ browser }) => {
-  const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page);
   const lid = await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta di prova'; l.dal = '2026-01-01'; l.settimana[1] = { da: '09:00', a: '17:00', pausa: '' };
     D().lavori[l.id] = l; changed(); return l.id; });
@@ -80,7 +83,7 @@ test('busta paga: gruppo "Per la pensione", controllo C-2 sotto il campo, contri
 });
 
 test('busta vecchia: campi vuoti con "Non letto"; valori letti in automatico "da controllare" finché non si salva', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page);
   const lid = await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta'; l.settimana[1] = { da: '09:00', a: '17:00', pausa: '' }; D().lavori[l.id] = l;
     (D().buste || (D().buste = {}))[l.id + '|2026-03'] = { lid: l.id, mese: '2026-03', lordo: '2000', netto: '1500', updatedAt: 1 };
@@ -100,7 +103,7 @@ test('busta vecchia: campi vuoti con "Non letto"; valori letti in automatico "da
 });
 
 test('"La mia pensione": errori accanto al campo, stima mentre scrivi, sezione in Impostazioni', async ({ browser }) => {
-  const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page);
   await page.click('nav [data-tab=pro]');
   await page.locator('#foldPen summary').click();
@@ -127,7 +130,7 @@ test('"La mia pensione": errori accanto al campo, stima mentre scrivi, sezione i
 });
 
 test('anno del pensionamento con un lavoro: si chiede quale detrazione e si scrive "stima prudente" (D-039)', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page);
   await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta'; l.dal = '2010-01-01'; l.settimana[1] = { da: '09:00', a: '17:00', pausa: '' }; D().lavori[l.id] = l; changed(); });
   await page.evaluate(() => Pensione.apriProfilo());
@@ -140,7 +143,7 @@ test('anno del pensionamento con un lavoro: si chiede quale detrazione e si scri
 });
 
 test('pagina Pensione: stato vuoto, poi per il pensionato le sezioni, chiuse a ogni apertura', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page);
   await page.evaluate(() => { tab = 'rie'; render(); });
   await page.click('[data-goto=pen]');
@@ -151,7 +154,7 @@ test('pagina Pensione: stato vuoto, poi per il pensionato le sezioni, chiuse a o
   await expect(page.locator('#penBody details')).toHaveCount(2);
   await expect(page.locator('[data-sez=mia] summary .sum')).toHaveText('898,11 €/mese');
   for (const d of await page.locator('#penBody details').all()) await expect(d).not.toHaveAttribute('open', '');
-  await page.locator('[data-sez=mia] summary').click();
+  await tocca(page.locator('[data-sez=mia] summary'));
   await expect(page.locator('[data-sez=mia]')).toHaveAttribute('open', '');
   await page.evaluate(() => render()); // un aggiornamento dentro la pagina non richiude la sezione
   await expect(page.locator('[data-sez=mia]')).toHaveAttribute('open', '');
@@ -165,7 +168,7 @@ test('pagina Pensione: stato vuoto, poi per il pensionato le sezioni, chiuse a o
 });
 
 test('cedolino scritto a mano: bastano mese, lorda e netto; K-3 blocca; K-8 chiede se sostituire', async ({ browser }) => {
-  const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page); await profilo(page);
   await page.evaluate(m => Pensione.apriCedolino(m, false), mesePassato);
   await page.click('#cdManuale');
@@ -198,7 +201,7 @@ test('cedolino scritto a mano: bastano mese, lorda e netto; K-3 blocca; K-8 chie
 
 test('cedolino da PDF: voci lette "da controllare", altre trattenute senza descrizione, file su Drive in Soldirini/Pensione/<anno>', async ({ browser }) => {
   const drive = new DriveFinto();
-  const { page, errori } = await nuovoDispositivo(browser, { drive });
+  const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive });
   await accedi(page); await profilo(page);
   // PDF inventato creato nel browser con jsPDF (lo stesso dell'app)
   const b64 = await page.evaluate(() => { const doc = new jspdf.jsPDF(); doc.setFontSize(10);
@@ -235,7 +238,7 @@ test('cedolino da PDF: voci lette "da controllare", altre trattenute senza descr
 // v24 (D-009, E-2, sostituisce D-040 punto 2): la pensione conta nei soldi rimanenti solo quando è segnata "Entrata".
 // Prima della v24: entrate 898,11 (stima) e rimanenti 905 (cedolino) senza nessuna voce entrata.
 test('Riepilogo: riga "Pensione · mese" con la stima, poi il netto del cedolino; nei soldi rimanenti conta quando entra (v24)', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page); await profilo(page);
   await page.evaluate(m => { cur = m; rieMode = 'mese'; tab = 'rie'; render(); }, mesePassato);
   const card = page.locator('#riePen .pencard');
@@ -254,7 +257,7 @@ test('Riepilogo: riga "Pensione · mese" con la stima, poi il netto del cedolino
 });
 
 test('L\'anno in breve: 12 barre con la linea della stima; confronto solo con 12 cedolini', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page); await profilo(page);
   await page.evaluate(() => { D().cedolini = {}; for (let m = 1; m <= 12; m++) { const k = `2025-${String(m).padStart(2, '0')}`;
     D().cedolini[k] = { mese: k, pensioneLorda: '1000', netto: m === 12 ? '1800' : '890', crediti: m === 12 ? [{ tipo: '13', importo: '1000' }] : [], updatedAt: 1 }; } changed(); });
@@ -271,7 +274,7 @@ test('L\'anno in breve: 12 barre con la linea della stima; confronto solo con 12
 });
 
 test('fondo pensione: limite 5.300 €, oltre il limite, risparmio "stima", reddito proposto dalle buste "da controllare"', async ({ browser }) => {
-  const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page);
   await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta'; l.settimana[1] = { da: '09:00', a: '17:00', pausa: '' }; D().lavori[l.id] = l;
     for (let m = 1; m <= 12; m++) (D().buste || (D().buste = {}))[`${l.id}|2026-${String(m).padStart(2, '0')}`] = { lid: l.id, mese: `2026-${String(m).padStart(2, '0')}`, lordo: '2500', netto: '1900', updatedAt: 1 };
@@ -291,12 +294,12 @@ test('compatibilità: un telefono con la v21 sincronizza senza perdere i dati de
   const v21 = sitoV21();
   test.skip(!v21.sito, v21.motivo);
   const drive = new DriveFinto();
-  const A = await nuovoDispositivo(browser, { drive });
+  const A = await nuovoDispositivo(browser, { ora: ORA, drive });
   await accedi(A.page); await profilo(A.page);
   await A.page.evaluate(() => { D().cedolini = { '2026-10': { mese: '2026-10', pensioneLorda: '1000', netto: '898', updatedAt: Date.now() } };
     D().fondi = { 2026: { anno: '2026', propri: '1000', updatedAt: Date.now() } }; changed(); });
   await sincronizza(A.page);
-  const B = await nuovoDispositivo(browser, { drive, sito: v21.sito });
+  const B = await nuovoDispositivo(browser, { ora: ORA, drive, sito: v21.sito });
   await accediEsistente(B.page);
   expect(await B.page.evaluate(() => typeof window.PenCalc)).toBe('undefined'); // è davvero la v21
   await B.page.evaluate(() => { const id = uid(); D().spesePers = D().spesePers || {}; D().spesePers[id] = { id, data: '2026-10-03', cat: 'bar', importo: '2', nota: '', created: 1, updatedAt: Date.now() }; changed(); });
@@ -310,7 +313,7 @@ test('compatibilità: un telefono con la v21 sincronizza senza perdere i dati de
 });
 
 test('v22c: acconto comunale segnato "stima" e addizionali non dovute con IRPEF zero, nella pagina e nella finestra', async ({ browser }) => {
-  const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+  const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
   await accedi(page); await profilo(page, { addReg: '1,23', addCom: '0,8' });
   await page.evaluate(() => { tab = 'pen'; render(); });
   await page.locator('[data-sez=mia] summary').click();

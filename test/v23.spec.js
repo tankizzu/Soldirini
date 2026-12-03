@@ -1,9 +1,12 @@
 // v23 "Ordine, leggibilità e consenso" (compito 01-sviluppo-v23.md, D-010, D-017, D-024, D-043, D-045).
 // Tutti i dati sono inventati.
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, CalendarFinto, nuovoDispositivo, accedi } = require('./helpers/app');
+const { DriveFinto, CalendarFinto, nuovoDispositivo, accedi, tocca } = require('./helpers/app');
 
-const oggi = () => new Date().toISOString().slice(0, 10);
+// prove-data (03/12/2026): orologio fisso del telefono. Prima «oggi» era la data UTC della macchina, mentre l'app usa l'ora di
+// Roma: tra mezzanotte e l'una (le due d'estate) le date non coincidevano.
+const ORA = '2026-12-03T10:00:00+01:00';
+const oggi = () => ORA.slice(0, 10);
 async function conLavoro(page, modo = 'turni', nome = 'Reparto di prova') {
   return page.evaluate(([modo, nome]) => { const l = Stip15.nuovoLavoro(modo); l.nome = nome; l.dal = '2026-01-01';
     if (modo === 'fisso') for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
@@ -14,12 +17,12 @@ const aperte = (page, sel) => page.evaluate(s => [...document.querySelectorAll(s
 // ================= A. sezioni chiuse a ogni apertura (D-010) =================
 test.describe('A · sezioni chiuse a ogni apertura', () => {
   test('Impostazioni: all\'apertura nessuna sezione è aperta; riaprendo la pagina si richiudono', async ({ browser }) => {
-    const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page);
     await page.click('nav [data-tab=pro]');
     expect(await aperte(page, '#v-pro')).toBe(0);
-    await page.locator('#foldLav > summary').click();
-    await page.locator('#foldFix > summary').click();
+    await tocca(page.locator('#foldLav > summary'));
+    await tocca(page.locator('#foldFix > summary'));
     expect(await aperte(page, '#v-pro')).toBe(2);
     await page.evaluate(() => render()); // un aggiornamento mentre resto nella pagina non le richiude
     expect(await aperte(page, '#v-pro')).toBe(2);
@@ -31,14 +34,14 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
   });
 
   test('Riepilogo: i riquadri partono chiusi, restano aperti durante la visita e si richiudono riaprendo l\'app', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); await conLavoro(page, 'fisso', 'Ufficio di prova');
     // 24b.1 (D-098): le sezioni del lavoro sono nella pagina "Lavoro dipendente" del Riepilogo
     await page.click('nav [data-tab=rie]'); await page.evaluate(() => vaiA('dlav'));
     // 24b.2 (D-099 punto 4): all'arrivo nella pagina tutte le sezioni sono chiuse, anche la principale
     await expect(page.locator('#v-dlav details.fold').first()).toBeVisible();
     expect(await aperte(page, '#v-dlav')).toBe(0);
-    await page.locator('#v-dlav details.fold > summary').first().click();
+    await tocca(page.locator('#v-dlav details.fold > summary').first());
     expect(await aperte(page, '#v-dlav')).toBe(1);
     await page.evaluate(() => render());
     expect(await aperte(page, '#v-dlav')).toBe(1);
@@ -51,7 +54,7 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
   });
 
   test('Nuova attività: sezioni chiuse; modificando un\'attività si apre solo quella in modifica', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); await conLavoro(page);
     await page.evaluate(d => openEv([d]), oggi());
     expect(await aperte(page, '#evModal')).toBe(0);
@@ -61,7 +64,7 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
   });
 
   test('Nuova attività: si salva ciò che è compilato, anche con le sezioni richiuse; la sezione con un errore si apre', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); const lid = await conLavoro(page);
     const d = oggi();
     await page.evaluate(d => openEv([d]), d);
@@ -89,7 +92,7 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
   });
 
   test('finestra Lavoro e finestra Progetto: sezioni chiuse a ogni apertura', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); const lid = await conLavoro(page, 'fisso');
     await page.evaluate(id => { tab = 'pro'; render(); document.querySelector(`[data-lav="${id}"]`).click(); }, lid);
     await expect(page.locator('#lvModal')).toBeVisible();
@@ -110,7 +113,7 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
 // ================= B. contrasti e tocchi =================
 test.describe('B · contrasti e tocchi', () => {
   test('a 390 px i comandi piccoli misurano almeno 44 × 44 px', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); await conLavoro(page);
     const misura = sel => page.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [s, Math.round(r.width), Math.round(r.height)]; }), sel);
     let tutti = [];
@@ -127,7 +130,7 @@ test.describe('B · contrasti e tocchi', () => {
   });
 
   test('contrasti nei due temi: testo ≥ 4,5:1, bordo dei campi ≥ 3:1', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page);
     for (const tema of ['light', 'dark']) {
       const r = await page.evaluate(async t => {
@@ -173,7 +176,7 @@ test.describe('C · Google Calendar', () => {
 
   test('finestra di consenso vera, con i blocchi visibili, pulsanti da 44 px non preselezionati; "Non ora" non cambia niente', async ({ browser }) => {
     const calendar = new CalendarFinto();
-    const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto(), calendar });
+    const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto(), calendar });
     await accedi(page);
     await apriConsenso(page);
     const dlg = page.locator('#gcModal [role=dialog]');
@@ -193,7 +196,7 @@ test.describe('C · Google Calendar', () => {
   });
 
   test('senza accesso: la finestra chiede di accedere con Google', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser);
+    const { page } = await nuovoDispositivo(browser, { ora: ORA });
     await page.click('#skipW');
     await apriConsenso(page);
     await expect(page.locator('#gcNoAcc')).toHaveText('Per usare Google Calendar devi prima accedere con Google.');
@@ -202,7 +205,7 @@ test.describe('C · Google Calendar', () => {
 
   test('schermata di Google chiusa o permesso negato: messaggio chiaro, Calendar resta spento', async ({ browser }) => {
     const calendar = new CalendarFinto();
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto(), calendar });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto(), calendar });
     await accedi(page);
     for (const rifiuto of ['popup_closed', 'access_denied']) {
       await page.evaluate(r => { window.__gsiRifiuto = r; }, rifiuto);
@@ -216,7 +219,7 @@ test.describe('C · Google Calendar', () => {
 
   test('malattia: di base "Assenza" senza note; con la scelta in Impostazioni diventa "Malattia"', async ({ browser }) => {
     const calendar = new CalendarFinto();
-    const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto(), calendar });
+    const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto(), calendar });
     await accedi(page);
     const lid = await conLavoro(page);
     const d = oggi();
@@ -249,7 +252,7 @@ test.describe('C · Google Calendar', () => {
 // ================= D. Turni da foto in "Nuova attività" (D-043) =================
 test.describe('D · Turni da foto', () => {
   test('compare con un lavoro a turni e apre la lettura della foto; non compare con solo orario fisso', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page);
     await conLavoro(page, 'fisso', 'Ufficio');
     await page.evaluate(d => openEv([d]), oggi());
@@ -265,7 +268,7 @@ test.describe('D · Turni da foto', () => {
   });
 
   test('con più lavori a turni chiede quale', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
+    const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page);
     await conLavoro(page, 'turni', 'Reparto A'); const b = await conLavoro(page, 'turni', 'Reparto B');
     await page.evaluate(d => openEv([d]), oggi());
