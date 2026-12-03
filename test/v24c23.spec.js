@@ -22,8 +22,8 @@ test.describe('24c.23 · informativa (03 t70) e controllo di P1 (04 t70 §2.2)',
     expect(t).toContain("<li>le addizionali regionale e comunale: quanto è dovuto nell'anno, quanto è già stato trattenuto, la rata del mese e l'acconto dell'addizionale comunale;</li>");
     expect(t).toContain('<li>le giornate lavorate e la paga di una giornata, le ore di straordinario (e quanto sono pagate), le ore di notte e di festivo del mese, per confrontarle con i tuoi turni;</li>');
     expect(t).toContain('<li>il TFR del mese (maturato oppure, se te lo pagano ogni mese, pagato nella busta) e quello maturato in totale, e la quota del mese versata al fondo pensione;</li>');
-    // la riga della quattordicesima chiude l'elenco, dopo ferie e permessi
-    expect(t).toContain("<li>le ore di ferie e permessi;</li>\n<li>se nella busta c'è la quattordicesima: solo un sì o un no, non l'importo, per sapere in che mese te la pagano anche negli anni dopo.</li>\n</ul>");
+    // la riga della quattordicesima viene dopo ferie e permessi; dalla 24c.36 l'elenco si chiude con la riga del TFR di fine rapporto
+    expect(t).toContain("<li>le ore di ferie e permessi;</li>\n<li>se nella busta c'è la quattordicesima: solo un sì o un no, non l'importo, per sapere in che mese te la pagano anche negli anni dopo.</li>\n<li>se nella busta c'è il TFR di fine rapporto:");
     for (const vecchia of ['quanti e quanto pagati', 'il TFR (del mese e totale)', '(solo sì o no)', 'versione 24c.22']) expect(t).not.toContain(vecchia);
     expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.36');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-24c.36';");
