@@ -17,12 +17,18 @@ const soglia=id=>impost().soglie.find(s=>s.id===id)?.limite??(id==='sport15'?150
 
 // ---------- ritenuta dei compensi sportivi: solo oltre i 15.000 € dell'anno ----------
 const _soldiOre=soldiOre;let SPC={k:'',m:{}};
+// 24c.35 (04 t81 §2.3): un solo contatore all'anno per i compensi sportivi. Entrano anche i lavori «Sportivo dilettante» (StipCalc.lordiSport,
+// nel mese dello stipendio); nello stesso mese prima i lavori (ord 'AAAA-MM0…'), poi i progetti (ord 'AAAA-MM1…', come prima per data)
+function sportProgetti(){const L=[];for(const e of eventi()){if(!e.ore)continue;const p=prog(e.pid);if(!p||catOf(p)!=='sportivo')continue;const s=_soldiOre(e);
+    const mi=meseIncasso(e.pid,e.data.slice(0,7),'o');L.push({id:e.id,y:mi.slice(0,4),ord:mi+'1'+e.data+(e.created||0),lordo:s.lordo,pct:s.rp});}return L;}
+const lavoriSport=(y,escludi)=>typeof window.lordiLavoriSport==='function'?window.lordiLavoriSport(y,escludi):[]; // stipendio.js
+// voci dello stesso anno per la stima di un lavoro sportivo (tutte tranne quelle del lavoro stesso)
+window.vociSport=(y,escludi)=>lavoriSport(y,escludi).concat(sportProgetti().filter(x=>x.y===String(y)).map(x=>({ord:x.ord,lordo:x.lordo})));
 function sportMap(){
   const k=DB.meta.seq+'|'+Object.keys(D().eventi).length+'|'+soglia('sport15');if(SPC.k===k)return SPC.m;
-  const L=[];for(const e of eventi()){if(!e.ore)continue;const p=prog(e.pid);if(!p||catOf(p)!=='sportivo')continue;const s=_soldiOre(e);
-    const mi=meseIncasso(e.pid,e.data.slice(0,7),'o');L.push({id:e.id,y:mi.slice(0,4),ord:mi+e.data+(e.created||0),lordo:s.lordo,pct:s.rp});}
+  const P=sportProgetti();const L=P.concat([...new Set(P.map(x=>x.y))].flatMap(y=>lavoriSport(y,null)));
   L.sort((a,b)=>a.ord.localeCompare(b.ord));const T=soglia('sport15');const cum={};const m={};
-  for(const x of L){const b=cum[x.y]||0,a=b+x.lordo;cum[x.y]=a;m[x.id]=r2(Math.max(0,a-Math.max(T,b))*x.pct/100);}
+  for(const x of L){const b=cum[x.y]||0,a=b+x.lordo;cum[x.y]=a;if(x.id)m[x.id]=r2(Math.max(0,a-Math.max(T,b))*x.pct/100);}
   SPC={k,m};return m;
 }
 soldiOre=function(e){const s=_soldiOre(e);if(!e.ore)return s;const p=prog(e.pid);if(catOf(p)!=='sportivo')return s;

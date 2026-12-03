@@ -16,6 +16,18 @@
   const toMin=v=>{if(v==null||v==='')return null;const m=String(v).match(/^(\d{1,2})[:.](\d{2})$/);if(!m)return null;const h=+m[1],mi=+m[2];if(h>24||mi>59)return null;return (h%24)*60+mi;};
   const giornoSett=iso=>{const d=new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))).getUTCDay();return d===0?7:d;}; // 1 = lunedì … 7 = domenica
   const giorniDelMese=ym=>new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
+  // ================= 24c.35 · «Tipo di rapporto» (D-222 parte 2, D-227; regole R-TR di 04 t78 e t81) =================
+  // Codici fissi (03 t81 P1): 'dip' Dipendente · 'appr' Apprendista · 'stag' Stagista · 'dom' Lavoro domestico · 'cococo' Collaborazione ·
+  // 'sport' Sportivo dilettante. Mancante, vuoto o sconosciuto (anche da Drive) = 'dip': nessuna migrazione, cifre di prima (D-117)
+  const TIPI_RAPPORTO=['dip','appr','stag','dom','cococo','sport'];
+  const tipoRapportoDi=lv=>{const t=lv&&lv.tipoRapporto;return typeof t==='string'&&TIPI_RAPPORTO.includes(t)?t:'dip';};
+  const conInps=t=>t==='dip'||t==='appr';                 // malattia «Solo la parte INPS» e settore
+  const senzaFerie=t=>t==='cococo'||t==='stag'||t==='sport'; // niente ferie, permessi, lavoro chiuso pagati, 13ª, 14ª, TFR
+  // settore (solo Dipendente e Apprendista): 'gen' Generico (di partenza) · 'pe' Bar, ristoranti, alberghi · 'spet' Spettacolo
+  const SETTORI=['gen','pe','spet'];
+  const settoreDi=lv=>{if(!conInps(tipoRapportoDi(lv)))return 'gen';const s=lv.settore;return typeof s==='string'&&SETTORI.includes(s)?s:'gen';};
+  // «già in pensione o con i contributi da un altro lavoro» (Collaborazione e Sportivo dilettante): vale solo true scritto (03 t81 P1)
+  const altraCassaDi=lv=>{const t=tipoRapportoDi(lv);return (t==='cococo'||t==='sport')&&!!lv&&lv.altraCassa===true;};
 
   // ---------- festività italiane ----------
   function pasqua(y){
@@ -49,7 +61,11 @@
   // campo mancante (lavori già salvati, altri telefoni) o valore sconosciuto = «Sì», come prima (D-117)
   const AP_CHIAVE={ferie:'ferie',permesso:'permessi',malattia:'malattia',retribuita:'altre',chiuso:'chiuso'};
   // D-203: «Lavoro chiuso» al contrario: pagato solo con true scritto (categoria nuova, di partenza «No» in tutti i lavori)
-  const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';if(cat==='chiuso')return !!(ok&&ap.chiuso===true);
+  // 24c.35: Collaborazione, Stagista e Sportivo dilettante non hanno ferie, permessi e lavoro chiuso pagati (02 t78 §2, t81 §1.3):
+  // le scelte salvate restano nel dato e tornano valide con «Dipendente»
+  const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';
+    if(senzaFerie(tipoRapportoDi(lv))&&(cat==='ferie'||cat==='permesso'||cat==='chiuso'))return false;
+    if(cat==='chiuso')return !!(ok&&ap.chiuso===true);
     if(cat==='retribuita')return true; // 24c.26 (D-211): «Altra assenza pagata» sempre pagata; un altre:false già salvato si ignora
     return !(ok&&ap[AP_CHIAVE[cat]]===false);};
   const LAVORO=['lavoro','variabile'];
@@ -145,9 +161,12 @@
   // ================= 24c.34 · «Malattia pagata: Solo la parte INPS» (D-222 punto 1, regole R-MAL-1…6 di 04) =================
   // lv.assPagate.malattia: false = «No», 'inps' = «Solo la parte INPS», il resto = «Sì, tutta» (D-117: nessuna migrazione;
   // assenzaPagata legge 'inps' come pagata, quindi una versione vecchia vede «Sì» e le cifre di prima)
-  const malattiaInps=lv=>!!(lv&&lv.assPagate&&typeof lv.assPagate==='object'&&lv.assPagate.malattia==='inps');
+  // 24c.35: «Solo la parte INPS» vale solo per Dipendente e Apprendista; con gli altri tipi un 'inps' salvato conta come «Sì, tutta» (02 t78 §2.1)
+  const malattiaInps=lv=>!!(lv&&lv.assPagate&&typeof lv.assPagate==='object'&&lv.assPagate.malattia==='inps')&&conInps(tipoRapportoDi(lv));
   // R-MAL-2 · quota INPS del giorno n dell'episodio: 1-3 carenza, 4-20 50%, 21-180 66,66%, oltre 180 niente
-  const PCT_MAL=n=>n<=3?0:n<=20?0.5:n<=180?0.6666:0;
+  // 24c.35 (04 t81 §1.1, D-227 n. 18): bar, ristoranti, alberghi 80% dal 4° giorno; spettacolo 60% dal 4° al 20°, 80% dal 21°
+  const PCT_SETT={gen:n=>n<=3?0:n<=20?0.5:n<=180?0.6666:0,pe:n=>n<=3?0:n<=180?0.8:0,spet:n=>n<=3?0:n<=20?0.6:n<=180?0.8:0};
+  const PCT_MAL=PCT_SETT.gen;
   const MAL_GIRO=400; // giorni guardati prima e dopo il mese per trovare l'inizio e la fine di un episodio (oltre i 180 giorni pagati)
   const isoPiu=(iso,n)=>{const d=new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10)+n));return d.toISOString().slice(0,10);};
   const giorniTra=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10)))/864e5);
@@ -259,15 +278,15 @@
       else{E.stra=straPay/60*h;E.nott=Math.max(0,T.nott-exN/60)*h*(pN||0);E.fest=Math.max(0,T.fest-exF/60)*h*(pF||0);E.dom=Math.max(0,T.dom-exD/60)*h*(pD||0);}
       // 24c.34 · R-MAL-3/4/5: con «Solo la parte INPS» la stima toglie la parte della malattia che l'INPS non paga.
       // Si calcola senza arrotondare giorno per giorno e si arrotonda una volta sola il totale del mese (metà verso l'alto)
-      if(malattiaInps(lv)){const EP=episodiMalattia(lv,turni,ym);
+      if(malattiaInps(lv)){const EP=episodiMalattia(lv,turni,ym);const PM=PCT_SETT[settoreDi(lv)];
         if(EP){let tolto=0;const imp=num(lv.paga.importo);
           if(lv.paga.tipo==='mensile'){const g30=imp/30;
-            const T30=EP.giorni.length*g30,TNo=T.mal*h,I=EP.giorni.reduce((a,g)=>a+g30*PCT_MAL(g.n),0);
+            const T30=EP.giorni.length*g30,TNo=T.mal*h,I=EP.giorni.reduce((a,g)=>a+g30*PM(g.n),0);
             tolto=Math.max(0,Math.min(T30,TNo)-I);}
           else for(const g of EP.giorni){const x=g.mal&&malG[g.data];if(!x)continue;
-            tolto+=(lv.paga.tipo==='giornaliera'?(x.giorno?imp:0):x.ore*h)*(1-(x.orario?PCT_MAL(g.n):0));}
+            tolto+=(lv.paga.tipo==='giornaliera'?(x.giorno?imp:0):x.ore*h)*(1-(x.orario?PM(g.n):0));}
           tolto=rs(tolto);E.base=Math.max(0,E.base-tolto);
-          malInps={giorni:EP.giorni.filter(g=>g.mal).length,episodi:EP.episodi,tolto};}}
+          malInps={giorni:EP.giorni.filter(g=>g.mal).length,episodi:EP.episodi,tolto,settore:settoreDi(lv)};}}
       for(const k in E)E[k]=r2(E[k]);lordo=r2(E.base+E.stra+E.nott+E.fest+E.dom);
     }
     for(const k in T)T[k]=Math.round(T[k]*100)/100;
@@ -346,7 +365,7 @@
     for(const id of ORDINE_PAROLE){const c=CONTRATTI.find(x=>x.id===id);if(c.parole&&c.parole.test(s))return id;}return null;}
   // tredicesima e quattordicesima del lavoro (campo «Tredicesima e quattordicesima», D-190 punto 8). Vuoto = nessuna mensilità (D-117).
   // Dati da Drive controllati: solo voci dell'elenco, mese 1-12.
-  function mensilitaDi(lv){const m=lv&&lv.mens;if(!m||typeof m!=='object')return null;
+  function mensilitaDi(lv){const m=lv&&lv.mens;if(!m||typeof m!=='object')return null;if(senzaFerie(tipoRapportoDi(lv)))return null; // 24c.35: impostazione salvata ma nascosta
     if(m.c==='altro'){const t13=m.t13==='si';const mm=parseInt(m.m14,10);const m14=m.t14==='si'&&mm>=1&&mm<=12?mm:null;
       return {id:'altro',nome:'Altro contratto',t13,m14,fraz:1,pezzi:'ge15'};}
     const c=CONTRATTI.find(x=>x.id===m.c);if(!c)return null;
@@ -437,8 +456,20 @@
     // la mensilità di una busta già caricata è dentro la busta: non si conta di nuovo
     const mensAnno=y=>memo('ma|'+y,()=>mensilitaPagate(lv,y,m14Busta(y)).filter(x=>inContratto(lv,x.ym)&&!bustaDi(x.ym)));
     // R-SP-2 · aliquota dei contributi senza buste: 9,19% (+1% oltre la prima fascia, contributiAttesi)
-    const aliqBase=y=>memo('ab|'+y,()=>{const P=PC();const v=P.valori(y);let L=0;for(let m=1;m<=12;m++){const b=baseMese(`${y}-${pad(m)}`);if(b)L+=b.lordo;}
-      for(const x of mensAnno(y))L+=x.lordo;const base=v.aliqDip/100;return L>v.primaFascia?P.contributiAttesi(L,y)/L:base;});
+    // 24c.35 (R-TR di 04): Apprendista 5,84% (+1% oltre la prima fascia, come i dipendenti); Collaborazione 35,03% ÷ 3, oppure 24% ÷ 3
+    // se già in pensione o assicurato altrove; Stagista 0; Lavoro domestico 0 qui (contributi a ore, contribDom)
+    const TR=tipoRapportoDi(lv);
+    const aliqBase=y=>memo('ab|'+y,()=>{const P=PC();const v=P.valori(y);
+      if(TR==='cococo')return (altraCassaDi(lv)?v.aliqCococoRidotta:v.aliqCococo)/100;
+      if(TR==='stag'||TR==='dom'||TR==='sport')return 0;
+      let L=0;for(let m=1;m<=12;m++){const b=baseMese(`${y}-${pad(m)}`);if(b)L+=b.lordo;}
+      for(const x of mensAnno(y))L+=x.lordo;
+      if(TR==='appr')return L>v.primaFascia?(L*v.aliqApprendista/100+(L-v.primaFascia)*v.aliqExtra/100)/L:v.aliqApprendista/100;
+      const base=v.aliqDip/100;return L>v.primaFascia?P.contributiAttesi(L,y)/L:base;});
+    // regole fiscali del tipo: ult = ulteriore detrazione (c. 6), cuneo = somma (c. 4), ti = trattamento integrativo, irpef = IRPEF trattenuta
+    // Collaborazione: detrazione art. 13 e integrativo, niente cuneo e ulteriore (04 t78 §4). Stagista: detrazione art. 13, niente
+    // contributi, cuneo, ulteriore e integrativo (D-227 n. 20). Lavoro domestico: niente IRPEF (la famiglia non è sostituto d'imposta)
+    const REG={irpef:TR!=='dom',ult:conInps(TR),cuneo:conInps(TR),ti:TR!=='stag'&&TR!=='dom'};
     // R-SP-3 e R-SP-4 · reddito dell'anno e valori fiscali dell'anno (aliq = aliquota dei contributi da usare)
     const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;
       for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
@@ -446,14 +477,14 @@
         const bm=baseMese(ym);if(bm)R+=bm.lordo-rs(bm.lordo*a);}
       for(const x of mensAnno(y))R+=x.lordo-rs(x.lordo*a);
       R=rs(R);const ga=giorniAnno(y),gg=giorniIn(lv,`${y}-01-01`,`${y}-12-31`);
-      const a13=detrArt13(R),ult=ulteriore(R),a13g=gg?a13*gg/ga:0;
-      const Dm=mesiC?rs((a13+ult)*gg/ga/mesiC):0;const teorico=gg?R*ga/gg:R;const pct=cuneoPerc(R,teorico);
+      const a13=detrArt13(R),ult=REG.ult?ulteriore(R):0,a13g=gg?a13*gg/ga:0;
+      const Dm=mesiC?rs((a13+ult)*gg/ga/mesiC):0;const teorico=gg?R*ga/gg:R;const pct=REG.cuneo?cuneoPerc(R,teorico):0;
       const lordaAnno=P.irpefLorda(R,y);let Tm=0;
-      if(R<=15000)Tm=lordaAnno>a13g-75?100:0;else if(R<=28000)Tm=rs(Math.min(1200,Math.max(0,a13g-lordaAnno))/12);
+      if(!REG.ti)Tm=0;else if(R<=15000)Tm=lordaAnno>a13g-75?100:0;else if(R<=28000)Tm=rs(Math.min(1200,Math.max(0,a13g-lordaAnno))/12);
       return {y,R,giorni:gg,mesi:mesiC,art13:a13,ulteriore:ult,Dm,pct,Tm,aliq:a,regole:P.valori(y).regole};});
     // conti di un mese con le regole: L = lordo, A = valori dell'anno; contributi C (se letti dalla busta) e resto
     const contiMese=(L,y,A,{C,resto=0,mensilita=false}={})=>{const P=PC();const c=C!=null?C:rs(L*A.aliq);const I=rs(L-c);
-      const lorda=rs(irpefGrezza(I*12,y)/12);const irpef=rs(Math.max(0,mensilita?lorda:lorda-A.Dm));const S=rs(I*A.pct);const ti=mensilita?0:A.Tm;
+      const lorda=REG.irpef?rs(irpefGrezza(I*12,y)/12):0;const irpef=rs(Math.max(0,mensilita?lorda:lorda-A.Dm));const S=rs(I*A.pct);const ti=mensilita?0:A.Tm;
       return {lordo:L,contributi:c,imponibile:I,irpefLorda:lorda,irpef,cuneo:S,ti,resto:mensilita?0:resto,netto:rs(L-c-irpef+S+ti-(mensilita?0:resto))};};
     // R-SP-5 · «resto» di una busta: addizionali e altre trattenute che le regole non conoscono
     const restoBusta=(b,aliq)=>{const y=+b.mese.slice(0,4);const A=anno(y,aliq);const L=numB(b.lordo),N=numB(b.netto),c=numB(b.contribLav);
@@ -526,22 +557,37 @@
         for(const z of mensY.filter(z=>z.ym===x)){const kz=contiMese(z.lordo,y,A,{mensilita:true});R+=kz.imponibile;irpefDopo+=kz.irpef;cuneoDopo+=kz.cuneo;}}
       R+=K.imponibile;for(const z of mensC)R+=z.imponibile;R=rs(R);
       const ga=giorniAnno(y),g=A.giorni||ga;
-      const detr=(detrArt13(R)+ulteriore(R))*g/ga+pf*12;
+      const detr=(detrArt13(R)+(REG.ult?ulteriore(R):0))*g/ga+pf*12;
       const lorda=irpefGrezza(R,y);const irpefGiusta=Math.max(0,lorda-detr);
       const irpefC=irpefGiusta-T0.p4-irpefDopo;
-      const teorico=g?R*ga/g:R;const cuneoGiusto=rs(R*cuneoPerc(R,teorico));const cuneoC=cuneoGiusto-T0.p6-cuneoDopo;
-      const tiC=tiGiusto(R,g,ga,lorda,pf*12)-T0.p7-tiDopo; // 24c.23: familiari nella somma, tetto 1.200 × g/365 (04 t70 §3)
+      const teorico=g?R*ga/g:R;const cuneoGiusto=REG.cuneo?rs(R*cuneoPerc(R,teorico)):0;const cuneoC=cuneoGiusto-T0.p6-cuneoDopo;
+      const tiC=(REG.ti?tiGiusto(R,g,ga,lorda,pf*12):0)-T0.p7-tiDopo; // 24c.23: familiari nella somma, tetto 1.200 × g/365 (04 t70 §3)
       const irpefMens=mensC.reduce((a,z)=>a+z.irpef,0),cuneoMens=mensC.reduce((a,z)=>a+z.cuneo,0);
       let v=rs((K.irpef-pf+irpefMens-irpefC)+(cuneoC-K.cuneo-cuneoMens)+(tiC-K.ti));
       if(Math.abs(v)<=1)v=0; // tra −1 € e +1 € si mostra 0, senza frase
       // frase «{k} mesi su {n}»: n = mesi di contratto nell'anno prima di C, k = quelli fino alla busta
       const n=mesiPrima.length,k=mesiPrima.filter(x=>x<=mb).length;
       return {stato:'ok',valore:v,mese:C,busta:bu?mb:null,k,n,R,P:T0};};
-    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio};
+    // 24c.35 · R-TR-D (04 t78 §3.2, tabella confermata in t81 §3): contributi del lavoro domestico senza buste = ore del mese × quota
+    // oraria del lavoratore. Ore del mese = ore pagate (lavorate + assenze pagate); senza turni né orario: «Ore al mese» (poi il divisore,
+    // 168) con la paga mensile, lordo ÷ paga oraria con le altre. Paga oraria effettiva × 13/12 con la tredicesima. Oltre 24 ore a
+    // settimana (strettamente) la quota ridotta: ore della settimana dall'orario fisso, altrimenti ore del mese × 12 ÷ 52
+    const contribDom=(bm,y)=>{const q=PC().valori(y).quoteDomestico;const tp=tipoPaga,imp=num((lv.paga||{}).importo);
+      let ore;if(bm.base==='turni'||bm.base==='orario')ore=(bm.M.T.lav||0)+(bm.M.T.pagate||0);
+      else if(tp==='mensile')ore=num(lv.oreMese)||num((lv.paga||{}).divisore)||168;else{const h=oraria(lv);ore=h>0?bm.lordo/h:0;}
+      if(!(ore>0))return {contributi:0,ore:0,quota:0,sett:0};
+      const ms=mensilitaDi(lv),f=ms&&ms.t13?13/12:1;
+      const pEff=(tp==='mensile'?imp/ore:oraria(lv))*f;
+      let sett=null;if(lv.modo==='fisso'){let mn=0,c=0;for(const d of [1,2,3,4,5,6,7]){const x=(lv.settimana||{})[d];if(!x)continue;const a=toMin(x.da),b=toMin(x.a);if(a==null||b==null)continue;let e=b;if(e<=a)e+=1440;mn+=Math.max(0,e-a-(num(x.pausa)||0));c++;}if(c)sett=mn/60;}
+      if(sett==null)sett=ore*12/52;
+      const quota=sett>24?q.oltre24:pEff<=q.f1?q.q[0]:pEff<=q.f2?q.q[1]:q.q[2];
+      return {contributi:rs(ore*quota),ore:r2(ore),quota,sett:r2(sett),pagaEff:r2(pEff)};};
+    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio,TR,REG,contribDom};
   }
 
   // 24c.26 (D-206, 04 t71 R-TFR-M1…M5): «Come ti pagano il TFR?». Valori ammessi 'fine' (di partenza) e 'mese'; altro = 'fine' (03 t71 R1)
-  const tfrComeDi=lv=>lv&&lv.tfrPaga==='mese'?'mese':'fine';
+  // 24c.35: Collaborazione, Stagista e Sportivo dilettante non hanno il TFR: nessuna quota in busta (la scelta salvata resta nel dato)
+  const tfrComeDi=lv=>lv&&lv.tfrPaga==='mese'&&!senzaFerie(tipoRapportoDi(lv))?'mese':'fine';
   // quota del mese pagata in busta: base = lordo del mese (senza mensilità né rimborsi); quota = r(base ÷ 13,5) − r(base × 0,50%);
   // tassazione separata con aliquota media: imposta = r(IRPEF a scaglioni(quota × 144) ÷ 144), niente detrazioni, niente contributi.
   // Non entra in P1/P4, nel conguaglio né nelle addizionali (R-TFR-M3). Mese senza paga → null (nessuna riga)
@@ -566,19 +612,23 @@
     if(p!=null){ // percentuale scritta nel lavoro: resta la regola di prima (l'ha scelta l'utente)
       const q=1-p/100;const M=mens.map(x=>Object.assign({},x,{netto:rs(x.lordo*q)}));const netto=rs(bm.lordo*q);
       const tfrP=tfrComeDi(lv)==='mese'?tfrMese(bm.lordo,y):null;
-      return {ym,base:bm.base,lordo:bm.lordo,netto,mensilita:M,tfr:tfrP,totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)+(tfrP?tfrP.netto:0)),M:bm.M,
+      return {ym,base:bm.base,lordo:bm.lordo,netto,mensilita:M,tfr:tfrP,tipoRapporto:tipoRapportoDi(lv),totale:rs(netto+M.reduce((a,x)=>a+x.netto,0)+(tfrP?tfrP.netto:0)),M:bm.M,
         aff:{fonte:'percentuale',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:M.length>0,regole:y,mesiMedia:bm.mesi||0}};}
-    const S=X.scelta(ym);const A=X.anno(y,S.aliq);
-    const K=X.contiMese(bm.lordo,y,A,{resto:S.resto});
+    if(X.TR==='sport')return stimaSport(lv,ym,X,bm,opz);
+    const S=X.scelta(ym);const A=X.anno(y,S.aliq);const dom=X.TR==='dom';
+    // 24c.35 · R-TR-D: lavoro domestico senza aliquota dalle buste → contributi a ore dalla tabella INPS; con le buste come oggi
+    const CD=dom&&S.aliq==null?X.contribDom(bm,y):null;
+    const K=X.contiMese(bm.lordo,y,A,{resto:S.resto,C:CD?CD.contributi:undefined});
     // 24c.23 (04 t70 §1): contratto senza mesi prima di C nell'anno → nel mese C il trattamento integrativo è già quello giusto
     // (1.200 × g/365 se spetta, non 100 €): la busta del mese è anche quella del conguaglio, che esce 0
     if(ym===X.meseC(y)&&K.ti>0&&!X.mesiPrimaDi(ym).length){
       K.ti=tiGiusto(A.R,A.giorni,giorniAnno(y),irpefGrezza(A.R,y),0);K.netto=rs(K.lordo-K.contributi-K.irpef+K.cuneo+K.ti-K.resto);}
-    const M=mens.map(x=>Object.assign({},x,X.contiMese(x.lordo,y,A,{mensilita:true}),{tipo:x.tipo,meta:x.meta}));
+    // 24c.35 (04 t78 §3.1, D3): nel lavoro domestico la tredicesima è netta = lorda (nessun contributo a parte, nessuna IRPEF)
+    const M=mens.map(x=>Object.assign({},x,dom?{lordo:x.lordo,contributi:0,imponibile:x.lordo,irpefLorda:0,irpef:0,cuneo:0,ti:0,resto:0,netto:x.lordo}:X.contiMese(x.lordo,y,A,{mensilita:true}),{tipo:x.tipo,meta:x.meta}));
     const netto=Math.max(0,K.netto);let totale=rs(netto+M.reduce((a,x)=>a+x.netto,0));
     // 24c.22 · R-SP-11: conguaglio nel mese C (dicembre o ultimo mese del contratto). opz.forzaConguaglio solo per le prove (SP-AA, SP-AD)
     let cong=null;
-    if(ym===X.meseC(y)){cong=X.conguaglio(ym,K,M,A,S);
+    if(ym===X.meseC(y)&&!dom){cong=X.conguaglio(ym,K,M,A,S); // 24c.35: nel lavoro domestico nessun conguaglio (la famiglia non trattiene IRPEF)
       if(cong.stato==='ok'&&opz.forzaConguaglio!=null)cong.valore=rs(opz.forzaConguaglio);
       if(cong.stato==='ok'){const prima=totale;totale=rs(prima+cong.valore);cong.prima=prima;cong.resto=0;
         // conguaglio in meno più grande dello stipendio: 0,00, mai sotto zero; il resto solo nella frase (riquadro se strettamente più grande)
@@ -586,10 +636,32 @@
       cong.fine=ym!==`${y}-12`;}
     // 24c.26 (D-206): quota netta del TFR «Ogni mese in busta», sommata al totale dopo il conguaglio (non ne fa parte, R-TFR-M3)
     const tfr=tfrComeDi(lv)==='mese'?tfrMese(bm.lordo,y):null;if(tfr)totale=rs(totale+tfr.netto);
-    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,tfr,totale,conguaglio:cong,reddito:A.R,detrazioni:A.Dm,M:bm.M,
+    return Object.assign({},K,{ym,base:bm.base,netto,mensilita:M,tfr,totale,conguaglio:cong,reddito:A.R,detrazioni:A.Dm,M:bm.M,tipoRapporto:X.TR,domestico:CD,
       aff:{fonte:'regole',buste:S.usate,scartate:S.scartate,base:bm.base,senzaBuste:S.usate===0&&S.scartate===0,mensilita:M.length>0,regole:A.regole,mesiMedia:bm.mesi||0,addizionali:S.addizionali}});
   }
+  // 24c.35 · Sportivo dilettante (04 t81 §2.3): un solo contatore all'anno, per cassa, con i lavori «Sportivo dilettante» e i progetti
+  // sportivi. Il lavoro conta nel mese dello stipendio (il lavoro non ha un giorno di paga); nello stesso mese prima i lavori, poi i progetti.
+  // opz.sportAltri(y) = le altre voci dell'anno [{ord,lordo}] (ord = 'AAAA-MM' + '0…' per i lavori, '1…' per i progetti);
+  // opz.soglieSport = {tasse, contrib} (le soglie modificabili di Progetti → Impostazioni). Tasse: ritenuta sulla parte oltre i 15.000 €;
+  // contributi: 1/3 di (25% sul 50% + 2,03%) = 4,8433% della parte oltre i 5.000 € (4% se già in pensione o assicurato altrove).
+  // Niente IRPEF a scaglioni, conguaglio, mensilità, TFR. Le ricevute caricate contano solo come lordo del mese
+  function lordiSport(lv,y,opz={}){const X=contesto(lv,opz);const out=[];
+    for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;const b=X.bustaDi(ym);const bm=b?null:X.baseMese(ym);
+      const L=b?numB(b.lordo):bm?bm.lordo:null;if(L>0)out.push({ym,ord:ym+'0'+(lv.id||''),lordo:rs(L)});}
+    return out;}
+  function stimaSport(lv,ym,X,bm,opz){const y=+ym.slice(0,4);const V=PC().valori(y).sport;const so=opz.soglieSport||{};
+    const sT=num(so.tasse)>0?num(so.tasse):V.tasse,sC=num(so.contrib)>0?num(so.contrib):V.contrib;
+    const miei=lordiSport(lv,y,opz),io=miei.find(v=>v.ym===ym);const L=io?io.lordo:bm.lordo,ord=io?io.ord:ym+'0'+(lv.id||'');
+    const altri=(typeof opz.sportAltri==='function'?opz.sportAltri(y):[])||[];
+    let prima=0;for(const v of miei.concat(altri))if(v&&typeof v.ord==='string'&&v.ord<ord&&v.ord.slice(0,4)===String(y)&&+v.lordo>0)prima+=+v.lordo;prima=rs(prima);
+    const oltre=(sg)=>Math.max(0,prima+L-Math.max(sg,prima));
+    const rit=rs(oltre(sT)*V.rit/100),contributi=rs(oltre(sC)*(altraCassaDi(lv)?V.aliqRidotta:V.aliq)/100);
+    const netto=Math.max(0,rs(L-contributi-rit));
+    return {ym,base:bm.base,lordo:L,contributi,imponibile:L,irpefLorda:0,irpef:rit,cuneo:0,ti:0,resto:0,netto,mensilita:[],tfr:null,totale:netto,conguaglio:null,M:bm.M,tipoRapporto:'sport',
+      sport:{prima,dopo:rs(prima+L),soglia:sT,sogliaContrib:sC,ritenuta:rit},
+      aff:{fonte:'sport',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:false,regole:y,mesiMedia:bm.mesi||0}};}
   const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste};
+  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport};
 })(typeof window!=='undefined'?window:globalThis);

@@ -21,7 +21,14 @@ const ANNI={
     fondoLimite:5300,                                           // L. 199/2025 c. 201
     sogliaSett:244.74,primaFascia:56224,massimale:122295,       // circ. INPS 6/2026
     aliqDip:9.19,aliqExtra:1,                                   // circ. INPS 23/2007 e 88/2023
-    controllo:[8,11],controlloApprendisti:[5,7]                 // fasce dell'avviso C-2 (proposta 04)
+    controllo:[8,11],controlloApprendisti:[5,7],                // fasce dell'avviso C-2 (proposta 04)
+    // 24c.35 · tipo di rapporto (04 t78 §6 e t81 §2-§3): apprendisti (circ. INPS 108/2018), quote orarie del lavoratore domestico
+    // (circ. INPS 9/2026), Gestione separata 35,03% e 24% a carico del collaboratore per 1/3 (circ. INPS 8/2026), sportivi dilettanti
+    // (franchigie 15.000 € e 5.000 €, IVS 25% sul 50% + 2,03%, 1/3 al lavoratore; ritenuta 20% come nei progetti)
+    aliqApprendista:5.84,
+    quoteDomestico:{f1:9.61,f2:11.70,q:[0.43,0.48,0.59],oltre24:0.31},
+    aliqCococo:35.03/3,aliqCococoRidotta:24/3,
+    sport:{tasse:15000,contrib:5000,aliq:(25*0.5+2.03)/3,aliqRidotta:24*0.5/3,rit:20}
   }
 };
 // 2025: oltre al limite del fondo (T-F4) si conoscono solo gli scaglioni IRPEF già usati da Tasse; il resto è preso dal 2026

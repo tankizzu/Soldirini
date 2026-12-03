@@ -149,7 +149,10 @@ renderRiepilogo=function(){_renderRie18();
       ['senza','previsto · senza buste','stipendio previsto, stimato senza buste, con le regole generali'],['media','previsto · dalla media','stipendio previsto, stimato dalla media dei mesi con turni'],
       ['contr','previsto · dal contratto','stipendio previsto, stimato dal contratto']];
     const ha=k=>!anno&&S.some(x=>k==='tred'?x.mensilita.some(m=>m.tipo==='13'):k==='mens'?x.mensilita.some(m=>m.tipo==='14'):k==='senza'?x.aff.senzaBuste:k==='media'?x.base==='media':x.base==='contratto');
-    const c=casi.find(([k])=>k==='senza'?!busta&&S.length&&S.every(x=>x.aff.senzaBuste):ha(k));return c?{n:c[1],a:c[2]}:{n:'stipendio previsto',a:'stipendio previsto'};};
+    const c=casi.find(([k])=>k==='senza'?!busta&&S.length&&S.every(x=>x.aff.senzaBuste):ha(k));if(c)return {n:c[1],a:c[2]};
+    // 24c.35 (02 t81 §1.3, §21): solo stage → «indennità prevista»; solo collaborazioni e sport → «compenso previsto»
+    const T=S.map(x=>x.tipoRapporto||'dip');const nome=T.length&&T.every(t=>t==='stag')?'indennità prevista':T.length&&T.every(t=>t==='cococo'||t==='sport')?'compenso previsto':'stipendio previsto';
+    return {n:nome,a:nome};};
   const np=lavP!=null?notaPrev():null;
   const perP=anno?cur.slice(0,4):MESI[+cur.slice(5)-1]+' '+cur.slice(0,4);
   const entrate=[lavV||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',!lavV&&inArrivo('lav')?'stipendio in arrivo':'','dlav'):

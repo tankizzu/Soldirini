@@ -228,7 +228,7 @@ test.describe('24c.34 · «Malattia pagata» nella finestra e nella pagina del l
     await expect(page.locator('#lvApNota + p')).toHaveText('Per la malattia puoi scegliere anche «Solo la parte INPS».');
     await s.selectOption('no'); await expect(page.locator('#lvApN-malattia')).toHaveText('I giorni di malattia non sono pagati: non entrano nella stima dello stipendio.');
     await s.selectOption('inps');
-    await expect(page.locator('#lvApN-malattia')).toHaveText('Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi il 50% fino al 20° giorno e il 66,66% dal 21°. È una stima: se il tuo contratto integra, scegli «Sì, tutta».');
+    await expect(page.locator('#lvApN-malattia')).toHaveText('Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi il 50% fino al 20° giorno e il 66,66% dal 21°. Se il tuo contratto integra, scegli «Sì, tutta».');
     await page.click('#lvSave'); await expect(page.locator('#lvModal')).toBeHidden();
     expect(await page.evaluate(() => D().lavori.lm.assPagate)).toEqual({ ferie: true, permessi: true, malattia: 'inps', chiuso: false });
     await apriLav(page); expect(await s.inputValue()).toBe('inps');

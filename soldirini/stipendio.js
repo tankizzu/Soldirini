@@ -74,7 +74,7 @@ function apriLavoro(l,isNew){
   $('lvNottDa').value=x.nott?.da||'';$('lvNottA').value=x.nott?.a||'';
   $('lvLocali').value=x.locali||'';$('lvFerieU').value=x.ferie.unita;$('lvFerieA').value=x.ferie.anno;$('lvFerieR').value=x.ferie.residuo;
   document.querySelectorAll('[name=lvCalMostra]').forEach(r=>r.checked=r.value===calMostra(x));$('lvPermU').value=x.perm.unita;$('lvPermA').value=x.perm.anno;apriTratt(x,isNew);$('lvContratto').value=x.contratto||'';
-  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
+  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
   $('lvContrFile').innerHTML=x.contrattoFile?(x.contrattoFile.file?.link?`Contratto su Drive: <a href="${esc(x.contrattoFile.file.link)}" target="_blank" rel="noopener">${esc(x.contrattoFile.nome)} ↗</a>`:`Contratto “${esc(x.contrattoFile.nome)}” da caricare su Drive`):'';
   renderSett();renderTipi();aggiornaModo();apri('lvModal');
 }
@@ -113,16 +113,65 @@ const AP_K=['ferie','permessi','malattia'];
 const apMetti=v=>{for(const k of AP_K)$('lvAp-'+k).value=v;if($('lvApN-malattia'))notaMal();};
 // 24c.34 (D-222 punto 1, testi di 02 t77 §B.2): la malattia ha tre voci; 'inps' = «Solo la parte INPS» (StipCalc, R-MAL di 04)
 const AP_MAL_NOTA={si:'Il datore di lavoro paga la malattia per intero: la stima dello stipendio non cambia.',
-  inps:'Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi il 50% fino al 20° giorno e il 66,66% dal 21°. È una stima: se il tuo contratto integra, scegli «Sì, tutta».',
   no:'I giorni di malattia non sono pagati: non entrano nella stima dello stipendio.'};
-function notaMal(){$('lvApN-malattia').textContent=AP_MAL_NOTA[$('lvAp-malattia').value]||AP_MAL_NOTA.si;}
+// 24c.35 (02 t81 §0.4): la frase di «Solo la parte INPS» segue il settore
+const AP_MAL_INPS={gen:'Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi il 50% fino al 20° giorno e il 66,66% dal 21°. Se il tuo contratto integra, scegli «Sì, tutta».',
+  pe:'Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi l’80%. Se il tuo contratto integra, scegli «Sì, tutta».',
+  spet:'Conta solo quello che paga l’INPS: niente per i primi 3 giorni di ogni malattia, poi il 60% fino al 20° giorno e l’80% dal 21°. Se il tuo contratto integra, scegli «Sì, tutta».'};
+function notaMal(){const v=$('lvAp-malattia').value;const t=$('lvTipo')?$('lvTipo').value:'dip';
+  $('lvApN-malattia').textContent=v==='inps'?AP_MAL_INPS[(t==='dip'||t==='appr')&&$('lvSettore')?$('lvSettore').value:'gen']||AP_MAL_INPS.gen:AP_MAL_NOTA[v]||AP_MAL_NOTA.si;
+  if($('lvSettNota'))notaSett();}
+// ================= 24c.35 · «Tipo di rapporto» (D-222 parte 2, D-227; testi di 02 t78 e t81, regole di 04, requisiti 03 t81 P1-P3) =================
+// Codici fissi in x.tipoRapporto ('dip' di partenza, mai scritto se non si cambia), x.settore ('gen' · 'pe' · 'spet'), x.altraCassa (solo true).
+// Quello che il tipo non usa si nasconde con una riga e resta nel dato (D-117): tornando a «Dipendente» ricompare com'era
+const TIPO_NOTA={dip:'Lavori con una busta paga. La stima toglie tasse e contributi come in una busta normale.',
+  appr:'Contratto di apprendistato. I contributi trattenuti sono di solito più bassi, circa il 5,84%. Se carichi le buste, l’app usa quelle.',
+  stag:'Tirocinio o stage con un’indennità. Di solito non ci sono contributi, e le tasse si pagano solo sopra una certa cifra all’anno.',
+  dom:'Colf, badante o baby-sitter assunti da una famiglia. La famiglia non trattiene le tasse: le paghi tu con la dichiarazione dei redditi. La stima toglie solo i contributi.',
+  cococo:'Collaborazione coordinata e continuativa (co.co.co.). Niente 13ª, ferie e TFR. La stima toglie i contributi (circa l’11,68%) e le tasse.',
+  sport:'Compensi da associazioni o società sportive dilettantistiche. Fino a 15.000 € all’anno niente tasse; i contributi solo sopra 5.000 €.'};
+const TIPO_NO={cococo:{mens:'Le collaborazioni non hanno 13ª e 14ª.',ferie:'Le collaborazioni non hanno ferie e permessi pagati.',tfr:'Le collaborazioni non hanno il TFR.'},
+  stag:{mens:'Gli stage non hanno 13ª e 14ª.',ferie:'Negli stage le assenze di solito non sono pagate.',tfr:'Gli stage non hanno il TFR.'},
+  sport:{mens:'I compensi sportivi non hanno 13ª e 14ª.',ferie:'I compensi sportivi non hanno ferie e permessi pagati.',tfr:'I compensi sportivi non hanno il TFR.'}};
+const TIPO_DOC={cococo:'Per le collaborazioni, carica la ricevuta o il cedolino del compenso.',sport:'Per lo sport dilettantistico, carica la ricevuta del compenso.'};
+const SETT_NOTA={gen:'L’INPS paga il 50% dal 4° al 20° giorno e il 66,66% dal 21°. Vale per la maggior parte dei lavori.',
+  pe:'Per bar, ristoranti, alberghi e pasticcerie l’INPS paga l’80% dal 4° giorno.',
+  spet:'Per chi lavora nello spettacolo l’INPS paga il 60% dal 4° al 20° giorno e l’80% dal 21°.'};
+// domanda del collaboratore (02 t81 §1.4); per lo Sportivo dilettante la stessa domanda (04 t81 §2.3, caso SD3), con frasi mie provvisorie
+const CASSA_NOTA={cococo:{no:'Contributi della collaborazione: circa l’11,68% del compenso.',si:'Paghi meno contributi: circa l’8% del compenso. Vale se sei già in pensione o se versi già i contributi per un altro lavoro o a un’altra cassa.'},
+  sport:{no:'Contributi oltre i 5.000 € dell’anno: circa il 4,84% della parte in più.',si:'Paghi meno contributi: circa il 4% della parte oltre i 5.000 €. Vale se sei già in pensione o se versi già i contributi per un altro lavoro o a un’altra cassa.'}};
+const conInpsT=t=>t==='dip'||t==='appr',senzaFerieT=t=>t==='cococo'||t==='stag'||t==='sport';
+function notaSett(){const v=$('lvSettore').value;
+  $('lvSettNota').textContent='Serve solo per la malattia pagata dall’INPS. '+(SETT_NOTA[v]||SETT_NOTA.gen)+($('lvAp-malattia').value==='inps'?'':' Con la scelta di malattia di questo lavoro il settore non cambia la stima.');}
+function notaCassa(){const t=$('lvTipo').value;const N=CASSA_NOTA[t]||CASSA_NOTA.cococo;$('lvCassaNota').textContent=N[$('lvCassa').value]||N.no;}
+// mostra e nasconde secondo il tipo scelto (nessun dato cambia qui)
+function vistaTipo(){const t=$('lvTipo').value;const no=TIPO_NO[t];
+  $('lvTipoNota').textContent=TIPO_NOTA[t]||TIPO_NOTA.dip;
+  $('lvSettBox').hidden=!conInpsT(t);$('lvCassaBox').hidden=!(t==='cococo'||t==='sport');notaCassa();
+  $('lvTipoSport').hidden=!(t==='sport'&&progetti().some(p=>(p.ore&&p.ore.categoria)==='sportivo'));
+  for(const k of ['mens','tfr']){$('lv'+(k==='mens'?'Mens':'Tfr')+'No').textContent=no?no[k]:'';$('lv'+(k==='mens'?'Mens':'Tfr')+'No').hidden=!no;$('lv'+(k==='mens'?'Mens':'Tfr')+'Box').hidden=!!no;}
+  $('lvApNo').textContent=no?no.ferie:'';$('lvApNo').hidden=!no;for(const k of ['ferie','permessi','chiuso'])$('lvApL-'+k).hidden=!!no;$('lvApNota').hidden=!!no;
+  // malattia: «Solo la parte INPS» solo per Dipendente e Apprendista; un 'inps' salvato resta nel dato e la stima conta «Sì, tutta»
+  const o=$('lvApO-inps');o.hidden=o.disabled=!conInpsT(t);$('lvApInps').hidden=!conInpsT(t);
+  if(!conInpsT(t)&&$('lvAp-malattia').value==='inps'){$('lvAp-malattia').value='si';lv.malInps=true;}
+  else if(conInpsT(t)&&lv.malInps&&!lv.malToccata&&$('lvAp-malattia').value==='si')$('lvAp-malattia').value='inps';
+  $('lvApMalTipo').hidden=!(!conInpsT(t)&&lv.malInps&&!lv.malToccata);
+  $('lvDocTipo').textContent=TIPO_DOC[t]||'';$('lvDocTipo').hidden=!TIPO_DOC[t];
+  notaMal();rigaTratt();}
+function apriTipo(x){const t=C.tipoRapportoDi(x);$('lvTipo').value=t;$('lvSettore').value=['gen','pe','spet'].includes(x.settore)?x.settore:'gen';$('lvCassa').value=x.altraCassa===true?'si':'no';
+  lv.malInps=!!(x.assPagate&&x.assPagate.malattia==='inps');lv.malToccata=false;lv.tipoPrima=t;$('lvTipoCambio').textContent='';vistaTipo();}
+function cambiaTipo(){vistaTipo();$('lvTipoCambio').textContent=$('lvTipo').value!==lv.tipoPrima?'Con il nuovo tipo la stima è cambiata. I dati che hai già scritto restano salvati.':'';}
+function leggiTipo(x){const t=$('lvTipo').value;
+  if(C.TIPI_RAPPORTO.includes(t)&&(t!=='dip'||x.tipoRapporto!=null))x.tipoRapporto=t; // P1: solo codici fissi; un lavoro mai toccato resta senza campo
+  const se=$('lvSettore').value;if(se!=='gen'||x.settore!=null)x.settore=['gen','pe','spet'].includes(se)?se:'gen';
+  if($('lvCassa').value==='si')x.altraCassa=true;else delete x.altraCassa;}
 function apriAp(x,isNew){if(isNew&&!x.assPagate)apMetti(x.paga.tipo==='giornaliera'?'no':'si');else for(const k of AP_K)$('lvAp-'+k).value=x.assPagate&&x.assPagate[k]===false?'no':'si';
   if(!(isNew&&!x.assPagate)&&x.assPagate&&x.assPagate.malattia==='inps')$('lvAp-malattia').value='inps';notaMal();
   $('lvAp-chiuso').value=x.assPagate&&x.assPagate.chiuso===true?'si':'no';} // D-203: «Lavoro chiuso» di partenza «No» in tutti i lavori, anche già salvati
 // 24c.26 (D-206): «Come ti pagano il TFR?» sotto la tredicesima; valore sconosciuto = «Alla fine del contratto» (03 t71 R1)
 const TFR_NOTA={fine:'Il TFR non è nella stima dei mesi. Lo ricevi alla fine del contratto.',mese:'Ogni mese la stima comprende la quota di TFR che ti pagano in busta, già al netto delle tasse.'};
 function notaTfr(){$('lvTfrNota').textContent=TFR_NOTA[$('lvTfr').value]||TFR_NOTA.fine;}
-function apriTfr(x){$('lvTfr').value=C.tfrComeDi(x);notaTfr();}
+function apriTfr(x){$('lvTfr').value=x&&x.tfrPaga==='mese'?'mese':'fine';notaTfr();} // 24c.35: la scelta salvata, anche se il tipo la nasconde
 // 24c.26 (D-208): trattenute lette dalle buste, con la correzione a mano. Un lavoro con «tratt» già scritto la tiene (D-117);
 // un valore non numerico o fuori 0-100 vale vuoto (C.trattScritte)
 function erroreTratt(t){$('lvTrattErr').textContent=t||'';$('lvTrattErr').hidden=!t;if(t){$('lvTrattCampo').hidden=false;$('lvTratt').focus();}}
@@ -135,10 +184,17 @@ function rigaTratt(){const x=lv.l;
     riga.textContent=`Trattenute scritte da te: ${nf(C.num(lv.trattVal),1)}%`;
     nota.textContent=tb?`Dalle buste risulterebbe circa ${nf(tb.perc,1)}%.`:'';nota.hidden=!tb;
     b1.hidden=true;b2.hidden=false;b2.textContent=tb?'Usa le buste':'Togli la cifra';return;}
-  riga.textContent=tb?`Trattenute dalle tue buste: circa ${nf(tb.perc,1)}% (${tb.n===1?'ultima busta':`ultime ${tb.n} buste`}).`:'Nessuna busta caricata: la stima usa le regole generali.';
-  nota.textContent=tb?'È la parte del lordo che non arriva sul conto: tasse e contributi.':'';nota.hidden=!tb;
+  const tp=$('lvTipo')?$('lvTipo').value:'dip';const nb=tb?(tb.n===1?'ultima busta':`ultime ${tb.n} buste`):'';
+  riga.textContent=tb?(tp==='dom'?`Contributi trattenuti dalle tue buste: circa ${nf(tb.perc,1)}% (${nb}).`:`Trattenute dalle tue buste: circa ${nf(tb.perc,1)}% (${nb}).`):(TRATT_B[tp]||TRATT_B.dip)();
+  nota.textContent=tb&&tp!=='dom'?(tp==='cococo'?'È la parte che non arriva sul conto: tasse e contributi.':'È la parte del lordo che non arriva sul conto: tasse e contributi.'):'';nota.hidden=!nota.textContent;
   b2.hidden=true;b1.hidden=false;b1.textContent=lv.trattAperto?'Annulla':tb?'Correggi':'Scrivi tu la cifra';
   $('lvTratt').placeholder=tb?nf(tb.perc,1):'';}
+// 24c.35 (02 t78 §2, t81 §1.3): stato B per tipo
+const TRATT_B={dip:()=>'Nessuna busta caricata: la stima usa le regole generali.',appr:()=>'Nessuna busta caricata: la stima usa i contributi da apprendista (circa 5,84%).',
+  dom:()=>'Nessuna busta caricata: la stima usa la tabella dei contributi INPS 2026 per il lavoro domestico.',
+  cococo:()=>`Nessuna busta caricata: la stima usa le regole delle collaborazioni (circa ${$('lvCassa').value==='si'?'8':'11,68'}% di contributi).`,
+  stag:()=>'Nessuna busta caricata: la stima usa le regole degli stage (di solito niente contributi).',
+  sport:()=>'Nessuna busta caricata: la stima usa le regole dello sport dilettantistico (soglie di 15.000 € e 5.000 €).'};
 function apriTratt(x,isNew){const v=C.trattScritte(x);lv.trattVal=v!=null?String(v):'';lv.trattAperto=false;$('lvTratt').value='';$('lvTrattCampo').hidden=true;erroreTratt('');rigaTratt();}
 function correggiTratt(){erroreTratt('');$('lvTratt').value='';
   if(lv.trattAperto){lv.trattAperto=false;$('lvTrattCampo').hidden=true;rigaTratt();return;} // «Annulla»: chiude e svuota
@@ -174,6 +230,8 @@ function leggiLavoro(){
   const apPrima=x.assPagate&&typeof x.assPagate==='object'?x.assPagate:{};x.assPagate={};if(typeof apPrima.altre==='boolean')x.assPagate.altre=apPrima.altre; // D-211: chiave vecchia conservata, ignorata
   for(const k of AP_K)x.assPagate[k]=$('lvAp-'+k).value!=='no';x.assPagate.chiuso=$('lvAp-chiuso').value==='si'; // D-202, D-203
   if($('lvAp-malattia').value==='inps')x.assPagate.malattia='inps'; // 24c.34: «Solo la parte INPS»
+  else if(lv.malInps&&!lv.malToccata&&$('lvAp-malattia').value==='si')x.assPagate.malattia='inps'; // 24c.35: nascosta dal tipo, resta salvata
+  leggiTipo(x);
   x.tfrPaga=$('lvTfr').value==='mese'?'mese':'fine'; // D-206
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
@@ -375,7 +433,9 @@ function stimaLav(l,ym){const k={D:D(),seq:DB.meta.seq,oggi:today()};
   if(!spChiave||spChiave.D!==k.D||spChiave.seq!==k.seq||spChiave.oggi!==k.oggi){spCache.clear();spChiave=k;}
   if(!spGiro){spGiro=true;setTimeout(()=>{spCache.clear();spGiro=false;},0);}
   const ck='st|'+l.id+'|'+ym;if(spCache.has(ck))return spCache.get(ck);
-  let S=null;try{S=C.stimaStipendio(l,ym,{turni:turniDi(l.id),buste:busteDi(l.id),oggi:today(),cache:spCache});}catch(e){S=null;}
+  // 24c.35: lo Sportivo dilettante conta nel contatore unico con i progetti sportivi e gli altri lavori sportivi (tasse.js vociSport)
+  const sp=C.tipoRapportoDi(l)==='sport'?{sportAltri:y=>window.vociSport?vociSport(y,l.id):[],soglieSport:typeof soglia==='function'?{tasse:soglia('sport15'),contrib:soglia('sport5')}:null}:{};
+  let S=null;try{S=C.stimaStipendio(l,ym,Object.assign({turni:turniDi(l.id),buste:busteDi(l.id),oggi:today(),cache:spCache},sp));}catch(e){S=null;}
   spCache.set(ck,S);return S;}
 {const _changed=changed;changed=function(){spCache.clear();return _changed.apply(this,arguments);};}
 // nei mesi passati e in quello di oggi, senza turni con la paga oraria o a giornata, nessuna stima (come prima): la media e il
@@ -383,6 +443,11 @@ function stimaLav(l,ym){const k={D:D(),seq:DB.meta.seq,oggi:today()};
 function stimaVisibile(l,ym){const S=stimaLav(l,ym);if(!S)return null;if(ym>today().slice(0,7))return S;
   if((S.base==='media'||S.base==='contratto')&&(l.paga||{}).tipo!=='mensile')return null;return S;}
 window.stimaLavoro=stimaVisibile;
+// 24c.35 (04 t81 §2.3): lordi dei lavori «Sportivo dilettante» dell'anno y, per il contatore unico dei compensi sportivi (tasse.js)
+window.lordiLavoriSport=(y,escludi)=>{const out=[];
+  for(const l of lavori()){if(l.id===escludi||C.tipoRapportoDi(l)!=='sport')continue;
+    try{for(const v of C.lordiSport(l,+y,{turni:turniDi(l.id),buste:busteDi(l.id),oggi:today()}))out.push({y:String(y),ord:v.ord,lordo:v.lordo});}catch(e){}}
+  return out;};
 function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
   return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
 window.datiMeseLavoro=datiMese;
@@ -392,10 +457,17 @@ window.stipendioV23=(l,ym)=>{const M=C.calcolaMese(l,turniDi(l.id),ym);const tr=
   return M.lordo!=null&&tr?r2(M.lordo*(1-tr.p)):(M.lordo||0);};
 // 24c.21 (D-187, testi di 02 tornate 63-64 §2): riga «Stipendio previsto» e frasi sotto, solo quando servono; con la busta del mese niente
 // 24c.34 (02 t77 §B.4): con «Solo la parte INPS» e malattia nel mese, quanto toglie la stima. Il mese a cavallo ha la sua riga
+// 24c.35 (02 t81 §0.5): con un settore diverso da «Generico» la riga dice anche la percentuale
+const MAL_SETT={pe:' (80%, settore bar, ristoranti, alberghi)',spet:' (60% e 80%, settore spettacolo)'};
 function rigaMalInps(l,M){const x=M&&M.malInps;if(!x||!x.giorni)return '';const g=x.giorni===1?'1 giorno':`${x.giorni} giorni`;
-  return `<p class="muted sm">${x.episodi>1?`Malattie per ${g} in tutto`:`Malattia di ${g}`}: la stima toglie <span class="tnum">${eur(x.tolto)}</span>, perché paga solo l’INPS.</p>`;}
+  return `<p class="muted sm">${x.episodi>1?`Malattie per ${g} in tutto`:`Malattia di ${g}`}: la stima toglie <span class="tnum">${eur(x.tolto)}</span>, perché paga solo l’INPS${MAL_SETT[x.settore]||''}.</p>`;}
+// 24c.35 (02 t78 §2, t81 §1.3): nome della stima per tipo
+const NOME_STIMA={dom:'Stipendio previsto (senza tasse)',cococo:'Compenso previsto',stag:'Indennità prevista',sport:'Compenso previsto'};
+const NOME_CARD={cococo:'collaborazione',stag:'stage',sport:'sport dilettantistico'};
 function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="muted sm">${t}</p>`;const mese=esc(monthName(ym));const out=[];
-  out.push(`<div class="kv"><span>Stipendio previsto</span><b>${eur(S.totale)}</b></div>`);
+  const tp=C.tipoRapportoDi(l);out.push(`<div class="kv"><span>${NOME_STIMA[tp]||'Stipendio previsto'}</span><b>${eur(S.totale)}</b></div>`);
+  if(tp==='dom')out.push(p('Le tasse di questo lavoro si pagano con la dichiarazione dei redditi: la famiglia non le trattiene.'));
+  if(S.sport){const x=S.sport,sg=`${nf(x.soglia,0)} €`;out.push(p(x.dopo<=x.soglia?`Mancano <span class="tnum">${eur(x.soglia-x.dopo)}</span> alla soglia di ${sg} dell’anno.`:`Hai superato i ${sg} dell’anno: da qui la stima toglie anche le tasse.`));}
   // 24c.22 (R-SP-11, 02 §21 e aggiunta t68): mensilità e conguaglio in una frase; nell'ultimo mese del contratto «maturata»
   const cg=S.conguaglio,fine=!!(cg&&cg.fine),mat=fine?' maturata':'';
   const parti=S.mensilita.map(x=>x.tipo==='13'?`la tredicesima${mat} (${eur(x.netto)})`:x.meta?`la quattordicesima${mat}, metà mensilità (${eur(x.netto)})`:`la quattordicesima${mat} (${eur(x.netto)})`);
@@ -410,7 +482,8 @@ function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="
   if(S.base==='media')out.push(p(`Nessun turno segnato in ${mese}: la stima usa la media dei mesi con turni.`));
   else if(S.base==='contratto'&&l.modo==='turni')out.push(p(`Nessun turno segnato in ${mese}: la stima usa il contratto.`));
   if(A.fonte==='percentuale')out.push(p(`Trattenute ${nf(C.trattScritte(l),1)}% scritte da te nel lavoro.`)); // 24c.26 (D-208)
-  else{if(A.senzaBuste)out.push(p('Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.'));
+  else if(A.fonte==='sport'){} // 24c.35: le frasi della riga della soglia bastano
+  else{if(A.senzaBuste)out.push(p(tp==='dom'?'Stima senza buste: contributi calcolati con la tabella INPS del lavoro domestico. Carica una busta paga per un numero più preciso.':'Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.'));
     else if(A.buste>=2)out.push(p(`Stima basata su ${A.buste} buste: contributi e tasse come nelle ultime buste.`));
     else if(A.buste===1)out.push(p('Stima basata su 1 busta.'));
     if(A.scartate)out.push(p(A.scartate===1?'1 busta non usata per calcolare le trattenute: è molto diversa dalle altre.':`${A.scartate} buste non usate per calcolare le trattenute: sono molto diverse dalle altre.`));
@@ -422,7 +495,7 @@ function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="
   else if(cg&&cg.stato==='non')out.push(p(fine?`Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di uno dei 3 mesi prima di ${esc(monthName(ym).split(' ')[0])}, con le tasse trattenute. Carica la più recente.`
     :'Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di settembre, ottobre o novembre con le tasse trattenute. Carica la più recente.'));
   // TFR nell'ultima busta (decisione 1 di 04 t68, consiglio A, provvisoria): non è nella stima
-  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(ym===al&&C.tfrComeDi(l)==='fine')out.push(p('Nell’ultima busta può esserci anche il TFR: non è nella stima.')); // con «Ogni mese» no (D-206)
+  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(ym===al&&C.tfrComeDi(l)==='fine'&&!senzaFerieT(tp))out.push(p('Nell’ultima busta può esserci anche il TFR: non è nella stima.')); // con «Ogni mese» no (D-206)
   return out.join('');}
 function cardMese(l,ym){
   const {M,S,busta,saldi}=datiMese(l,ym);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
@@ -434,7 +507,7 @@ function cardMese(l,ym){
   const sal=[saldi.ferie?`Ferie: ${nOre(saldi.ferie.saldo)} ${saldi.ferie.unita}`:'',saldi.rol?`Permessi: ${nOre(saldi.rol.saldo)} ${saldi.rol.unita}`:'',saldi.exfest?`Ex festività: ${nOre(saldi.exfest.saldo)} ${saldi.exfest.unita}`:''].filter(Boolean).map(esc);
   const bL=busta?bn(busta.lordo):null,bN=busta?bn(busta.netto):null;
   const diff=busta&&M.lordo!=null&&bL!=null?r2(bL-M.lordo):null;
-  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· lavoro dipendente</small></span></h3>
+  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}
       <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)}
@@ -826,10 +899,11 @@ function bind15(){
   $('lvTrattCorreggi').onclick=correggiTratt;$('lvTrattBuste').onclick=usaBuste;$('lvTratt').addEventListener('input',()=>{erroreTratt('');rigaTratt();});
   $('lvTratt').addEventListener('blur',()=>{const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100))erroreTratt('Scrivi un numero da 0 a 100.');});
   $('lvTfr').addEventListener('change',notaTfr);
+  $('lvTipo').addEventListener('change',cambiaTipo);$('lvSettore').addEventListener('change',()=>{notaSett();notaMal();});$('lvCassa').addEventListener('change',()=>{notaCassa();rigaTratt();});
   // 24c.26 (02 t71 §1.5): errori delle date del lavoro chiuso alla perdita del fuoco e a «Salva»; si tolgono appena la data è giusta
   for(const k of ['tuDal','tuAl'])$(k).addEventListener('change',()=>{if(!$('tuPeriodo').hidden)erroriPeriodo(periodoChiuso($('tuDal').value,$('tuAl').value));});
   $('lvModal').addEventListener('change',e=>{const id=e.target.id;if(id==='lvMens'){lv.mensToccato=true;lv.mensAuto=null;notaMens();}if(id==='lvMens14')notaMens();if(id==='lvContratto')autoMens(e.target.value);
-    if(e.target.id&&e.target.id.startsWith('lvAp-')&&e.target.id!=='lvAp-chiuso')lv.apToccate=true;if(id==='lvAp-malattia')notaMal();
+    if(e.target.id&&e.target.id.startsWith('lvAp-')&&e.target.id!=='lvAp-chiuso')lv.apToccate=true;if(id==='lvAp-malattia'){lv.malToccata=true;$('lvApMalTipo').hidden=true;notaMal();}
     if(e.target.name==='lvModo'||e.target.id==='lvPagaTipo'){leggiTipi();aggiornaModo();renderTipi();}if(['cat','aggiunta'].includes(e.target.dataset?.k)){leggiTipi();renderTipi();}});
   $('lvDocBusta').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)leggiDoc(f,'busta');};
   $('lvDocContr').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)leggiDoc(f,'contratto');};
