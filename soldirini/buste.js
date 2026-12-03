@@ -194,7 +194,14 @@
     // (TOTALE T.F.R. di questo mese meno quello del mese prima). Mai le righe fiscali del TFR (I.F.N., imposta, aliquota), il totale o il fondo
     const NO_TFR=/TOTALE|IMPOSTA|I\.?F\.?N|ALIQUOT|F\.?DO|FONDO|PREVID|ANTICIP|RIVALUT|IMPONIB|SOGGETT|FINE RAPP/;
     const rTfr=righe.filter(r=>/(^|[^A-Z])(T\.\s?F\.\s?R\.?|TFR)([^A-Z]|$)/.test(r.testo)&&!NO_TFR.test(r.testo)&&!VIETATE.test(r.testo));
-    if(rTfr.length===1){const n=numeriVoce(rTfr[0]);const v=n.length?n[n.length-1].v:null;if(v!=null&&v>0&&(L==null||v<=L/13.5+1))out.tfrMese=v;else dubbio('tfrMese');}
+    // 24c.36 (D-227 n. 15, 03 t80 T2): TFR di fine rapporto nella busta = solo un sì (tfrFine), MAI gli importi. Sì se c'è un importo in
+    // «I.F.N. FINE RAPPORTO» o «IMPOSTA IND. F. RAPP.», oppure una competenza T.F.R. più del doppio della quota di un mese (lordo ÷ 13,5, 04 §1.6).
+    // Riquadri vuoti (anche «TOTALE T.F.R.» vuoto nell'ultima busta) = nessun TFR: non è un dubbio
+    const pieno=re=>{const x=uno(trova(re));return x.v!=null&&x.v>0;};
+    let tfrFine=pieno(/^I\.?F\.?N\.? FINE RAPP(ORTO|\.)?$/)||pieno(/^IMPOSTA IND\.? F\.? RAPP\.?$/);
+    if(rTfr.length===1){const n=numeriVoce(rTfr[0]);const v=n.length?n[n.length-1].v:null;
+      if(v!=null&&v>0&&L!=null&&v>2*L/13.5)tfrFine=true; // il saldo del TFR, non la quota del mese
+      else if(v!=null&&v>0&&(L==null||v<=L/13.5+1))out.tfrMese=v;else dubbio('tfrMese');}
     else if(rTfr.length>1)dubbio('tfrMese');
     const fp=uno(etM(/^F\.?DO PREVIDENZA COMPL\.?$/));if(fp.v!=null){if(fp.v>=0&&(L==null||fp.v<=L*0.2))out.fondoMese=fp.v;else dubbio('fondoMese');}else if(fp.ill)dubbio('fondoMese');
     // ---- contributi ex-ENPALS (consegna 00): somma delle voci del lavoratore, base = imponibile previdenziale ----
@@ -209,7 +216,7 @@
     const ifn=uno(trova(/^I\.?F\.?N\.? MENS\.? SUPPL\.?$/)).v;
     const m14=mm&&mm!==12&&((ifn!=null&&ifn>0)||righe.some(r=>/QUATTORDICESIMA|\b14\s*[ªA^°]\s*(MENS|$)|MENSILITA'? AGGIUNTIVA/.test(r.testo)&&r.el.some(p=>p.v!=null&&p.v>0&&conCentesimi(p))));
     for(const k of ALTRI_DATI)if(out[k]===undefined)out[k]=null;
-    return {dati:out,nonLetti,m14:!!m14};
+    return {dati:out,nonLetti,m14:!!m14,tfrFine:!!tfrFine};
   }
   const MM = ['GENNAIO','FEBBRAIO','MARZO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE'];
   function analizzaBusta(pezzi, opz = {}) {
@@ -332,7 +339,7 @@
     if (D._contrib) { if (D._contrib.dubbio) { contrib = null; if (!dubbi.includes('contribLav')) dubbi.push('contribLav'); } else { contrib = D._contrib.contribLav; if (impPrev == null) impPrev = D._contrib.imponibilePrev; } }
     if (impPrev == null && D._impPrev != null) impPrev = D._impPrev;if (gInps == null && D._gg != null) gInps = D._gg;
     delete D._contrib; delete D._impPrev; delete D._gg;
-    return Object.assign({ mese, lordo, trattenute, netto: nettoF, ferie: ferieV, unita, rol: sr.v, exfest: sx.v, unitaPermessi: sr.unita || sx.unita || 'ore', imponibilePrev: impPrev, contribLav: contrib, dubbi, giorniInps: gInps, testo }, D, { nonLetti: A.nonLetti, m14: A.m14 });
+    return Object.assign({ mese, lordo, trattenute, netto: nettoF, ferie: ferieV, unita, rol: sr.v, exfest: sx.v, unitaPermessi: sr.unita || sx.unita || 'ore', imponibilePrev: impPrev, contribLav: contrib, dubbi, giorniInps: gInps, testo }, D, { nonLetti: A.nonLetti, m14: A.m14, tfrFine: A.tfrFine });
   }
 
   // ---------- v22: cedolino della pensione INPS ----------

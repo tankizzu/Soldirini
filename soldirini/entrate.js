@@ -39,13 +39,16 @@ function mesiDa(da,a){const out=[];if(!da||da>a)return out;for(let ym=da;ym<=a;y
 // Fuori dal contratto (prima di «dal», dopo «al») nessuna stima (SP-K); nei mesi futuri la stima c'è anche senza turni (D-189).
 function propostaLav(l,ym){const {M,S,busta}=datiMeseLavoro(l,ym);const T=M.T||{};
   const c=!!busta||(T.lav||0)>0||(T.pagate||0)>0||(M.lordo||0)>0||!!S;if(!c)return null;
-  if(busta&&busta.netto!==''&&num(busta.netto)!=null)return {imp:num(busta.netto),fonte:'busta'};
+  // 24c.36 (02 TFR §2, T13): la busta del mese dopo «Al» senza il TFR di fine contratto: la stima del TFR resta e si somma
+  if(busta&&busta.netto!==''&&num(busta.netto)!=null)return S&&S.tfrFine?{imp:r2(num(busta.netto)+S.totale),fonte:'busta',st:S}:{imp:num(busta.netto),fonte:'busta'};
   if(S)return {imp:S.totale,fonte:'stima',st:S};
   // 24c.35b: busta del mese salvata senza un netto leggibile e senza stima: il mese resta in «In arrivo» con il netto da scrivere
   // (prima spariva senza avviso, per esempio a novembre con la paga a giornata e senza turni)
   if(busta)return {imp:null,fonte:'busta',lordo:M.lordo||null};
   if(!StipCalc.SP.inContratto(l,ym))return null;
   return {imp:null,fonte:M.lordo?'lordo':null,lordo:M.lordo||null};}
+// 24c.36: nel mese dopo «Al» la voce è il TFR di fine contratto (stima), non uno stipendio
+const titoloLav=(pr,ym)=>pr&&pr.st&&pr.st.tfrFine&&pr.fonte==='stima'?'TFR di fine contratto':`Stipendio di ${MESE(ym)}`;
 function propostaPen(ym){const x=pensioneMese(ym);if(!x||!(x.v>0))return null;return {imp:x.v,fonte:x.ced?'cedolino':'stima'};}
 function mesiPen(){const P=window.Pensione;const p=P&&P.profilo?P.profilo():null;const c=[];
   if(p&&p.dal&&RE_YM.test(String(p.dal).slice(0,7)))c.push(String(p.dal).slice(0,7));
@@ -54,7 +57,7 @@ function mesiPen(){const P=window.Pensione;const p=P&&P.profilo?P.profilo():null
 // tutte le voci fino al mese `fino` compreso
 function voci(fino){fino=fino||ymOra();const out=[];const E=EN();
   for(const l of lavori()){for(const ym of mesiDa(primoMeseLavoro(l),fino)){const pr=propostaLav(l,ym);if(!pr)continue;const k=`lav|${l.id}|${ym}`;
-      out.push({key:k,tipo:'lav',ym,l,titolo:`Stipendio di ${MESE(ym)}`,fonteNome:l.nome||'Lavoro',pr,ent:leggi(E[k])});}}
+      out.push({key:k,tipo:'lav',ym,l,titolo:titoloLav(pr,ym),fonteNome:l.nome||'Lavoro',pr,ent:leggi(E[k])});}}
   for(const ym of mesiPen()){if(ym>fino)continue;const pr=propostaPen(ym);if(!pr)continue;const k=`pen|${ym}`;
     out.push({key:k,tipo:'pen',ym,titolo:`Pensione di ${MESE(ym)}`,fonteNome:'Pensione',pr,ent:leggi(E[k])});}
   for(const d of dovuti()){if(d.ym>fino)continue;const k='prog|'+d.key;
@@ -63,7 +66,7 @@ function voci(fino){fino=fino||ymOra();const out=[];const E=EN();
 // una voce per chiave (anche di mesi futuri)
 function voce(key){const m=/^(lav)\|([^|]+)\|(\d{4}-\d{2})$/.exec(key)||/^(pen)\|(\d{4}-\d{2})$/.exec(key)||/^prog\|([^|]+)\|(\d{4}-\d{2})\|([or])$/.exec(key);if(!m)return null;
   if(m[1]==='lav'){const l=lavoroDi(m[2]);if(!l)return null;const ym=m[3];const pr=propostaLav(l,ym)||{imp:null,fonte:null};
-    return {key,tipo:'lav',ym,l,titolo:`Stipendio di ${MESE(ym)}`,fonteNome:l.nome||'Lavoro',pr,ent:leggi(EN()[key])};}
+    return {key,tipo:'lav',ym,l,titolo:titoloLav(pr,ym),fonteNome:l.nome||'Lavoro',pr,ent:leggi(EN()[key])};}
   if(m[1]==='pen'){const ym=m[2];const pr=propostaPen(ym)||{imp:null,fonte:null};return {key,tipo:'pen',ym,titolo:`Pensione di ${MESE(ym)}`,fonteNome:'Pensione',pr,ent:leggi(EN()[key])};}
   const pk=key.slice(5);const d=dovuti().find(x=>x.key===pk);const [pid,ym,t]=pk.split('|');const p=prog(pid);if(!p)return null;
   return {key,tipo:'prog',t,ym,pid,titolo:`${t==='r'?'Rimborsi':'Compensi'} di ${MESE(ym)}`,fonteNome:p.nome,pr:{imp:d?d.imp:null,fonte:'calcolo'},previsto:meseIncasso(pid,ym,t),ent:leggiPag(pagamenti()[pk])};}
@@ -170,7 +173,8 @@ async function forseChiedi(){if(chiesto)return;chiesto=true;const E=EN();if(E['v
   if(r==='si')toast(`Segnati come entrati ${n} ${n===1?'mese':'mesi'} di stipendio e pensione.`);}
 // importo che la v23 contava per quel mese (anche il lordo, E-10)
 // 24c.21: la proposta dello stipendio è ora la stima con le regole (D-187); qui resta il valore della v23 (busta, percentuale o lordo)
-function valoreV23(v){if(v.tipo==='lav'){const pr=v.pr;if(pr.fonte==='busta')return pr.imp;return window.stipendioV23?stipendioV23(v.l,v.ym):(pr.imp!=null?pr.imp:(pr.lordo||0));}return v.pr.imp||0;}
+function valoreV23(v){if(v.tipo==='lav'){const pr=v.pr;if(pr.st&&pr.st.tfrFine)return pr.fonte==='busta'?r2(pr.imp-pr.st.totale):0; // 24c.36: la v23 non contava il TFR
+    if(pr.fonte==='busta')return pr.imp;return window.stipendioV23?stipendioV23(v.l,v.ym):(pr.imp!=null?pr.imp:(pr.lordo||0));}return v.pr.imp||0;}
 
 // ---------- collegamenti ----------
 document.addEventListener('click',e=>{const b=e.target.closest('[data-en]');if(b){e.preventDefault();e.stopPropagation();apri(b.getAttribute('data-en'));}},true);

@@ -136,7 +136,7 @@ test.describe('24c.26 · finestra del lavoro', () => {
     const sotto = await page.evaluate(() => { const a = document.getElementById('lvMens'), b = document.getElementById('lvTfr'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); });
     expect(sotto).toBe(true);
     await expect(page.locator('#lvTfr')).toHaveValue('fine');
-    expect(await page.locator('#lvTfr option').allTextContents()).toEqual(['Alla fine del contratto', 'Ogni mese in busta']);
+    expect(await page.locator('#lvTfr option').allTextContents()).toEqual(['Alla fine del contratto', 'Ogni mese in busta', 'Al fondo pensione']); // 24c.36: terza voce (D-227 n. 12)
     await expect(page.locator('#lvTfrNota')).toHaveText('Il TFR non è nella stima dei mesi. Lo ricevi alla fine del contratto.');
     expect((await page.locator('#lvTfr').boundingBox()).height).toBeGreaterThanOrEqual(44);
     await page.selectOption('#lvTfr', 'mese');
@@ -246,7 +246,9 @@ test.describe('24c.26 · busta: competenza «T.F.R.» del mese (D-206, 04 §1.4 
     const con = await leggiAlapagwin(page, { tfrVoce: '134,35' }), senza = await leggiAlapagwin(page);
     expect(con.tfrMese).toBe(134.35); expect(con.tfrTot).toBe(1987.36);
     expect(senza.tfrMese).toBeNull(); expect(senza.tfrTot).toBe(1987.36);
-    // una cifra impossibile (più del lordo ÷ 13,5) non vale: campo vuoto da controllare
-    const strana = await leggiAlapagwin(page, { tfrVoce: '934,35' }); expect(strana.tfrMese).toBeNull(); expect(strana.nonLetti).toContain('tfrMese');
+    // una cifra impossibile per un mese (più del lordo ÷ 13,5, ma non più del doppio) non vale: campo vuoto da controllare
+    const strana = await leggiAlapagwin(page, { tfrVoce: '234,35' }); expect(strana.tfrMese).toBeNull(); expect(strana.nonLetti).toContain('tfrMese'); expect(strana.tfrFine).toBe(false);
+    // 24c.36 (04 §1.6, D-227 n. 15): più del doppio della quota di un mese è il TFR di fine rapporto: solo il sì, nessun importo, nessun dubbio
+    const fine = await leggiAlapagwin(page, { tfrVoce: '934,35' }); expect(fine.tfrMese).toBeNull(); expect(fine.nonLetti).not.toContain('tfrMese'); expect(fine.tfrFine).toBe(true);
   });
 });

@@ -160,7 +160,9 @@ test.describe('24c.22 · conguaglio nella pagina del lavoro (02 §21 e aggiunta 
     await expect(c).toContainText('Comprende la tredicesima maturata (');
     await expect(c).toContainText('Il contratto finisce a marzo: il conguaglio si fa nell’ultima busta, non a dicembre, e la tredicesima è la parte maturata fino a quel mese.');
     await expect(c).toContainText('Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di uno dei 3 mesi prima di marzo, con le tasse trattenute. Carica la più recente.');
-    await expect(c).toContainText('Nell’ultima busta può esserci anche il TFR: non è nella stima.');
+    // 24c.36 (02 TFR fine contratto T10): con la stima del TFR nel mese dopo «Al» la frase lo dice
+    await expect(c).toContainText('Il TFR di fine contratto è stimato a aprile. Se è già in questa busta, quando la carichi vale la busta.');
+    await expect(c).not.toContainText('Nell’ultima busta può esserci anche il TFR');
     const f = await pagina(page, '2027-02');
     await expect(f).not.toContainText('Il contratto finisce'); await expect(f).not.toContainText('TFR');
   });

@@ -318,7 +318,8 @@ test.describe('24c.22 · conguaglio nell\'ultimo mese del contratto (D-197, SP-X
     expect(s.mensilita[0]).toMatchObject({ tipo: '13', mesi: 9, lordo: 1200, netto: 891.39 });
     expect(s.conguaglio).toMatchObject({ stato: 'ok', valore: -2.45, mese: '2026-09', busta: '2026-08', fine: true, k: 8, n: 8 });
     expect(s.totale).toBe(2314.93);
-    expect(stima(lv, '2026-10', [], B)).toBeNull();
+    // 24c.36: a ottobre nessuno stipendio, solo il TFR di fine contratto stimato (R-TFR-F)
+    expect(stima(lv, '2026-10', [], B)).toMatchObject({ base: 'tfr', lordo: 0, mensilita: [], conguaglio: null });
     // SP-AD: conguaglio forzato −2.900 → settembre 0,00, resto 582,62; ottobre e dopo nessuna stima
     const ad = C.stimaStipendio(lv, '2026-09', { turni: [], buste: B, oggi: OGGI, forzaConguaglio: -2900 });
     expect(ad.totale).toBe(0); expect(ad.conguaglio.resto).toBe(582.62);

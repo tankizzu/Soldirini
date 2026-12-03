@@ -169,9 +169,15 @@ function apriAp(x,isNew){if(isNew&&!x.assPagate)apMetti(x.paga.tipo==='giornalie
   if(!(isNew&&!x.assPagate)&&x.assPagate&&x.assPagate.malattia==='inps')$('lvAp-malattia').value='inps';notaMal();
   $('lvAp-chiuso').value=x.assPagate&&x.assPagate.chiuso===true?'si':'no';} // D-203: «Lavoro chiuso» di partenza «No» in tutti i lavori, anche già salvati
 // 24c.26 (D-206): «Come ti pagano il TFR?» sotto la tredicesima; valore sconosciuto = «Alla fine del contratto» (03 t71 R1)
-const TFR_NOTA={fine:'Il TFR non è nella stima dei mesi. Lo ricevi alla fine del contratto.',mese:'Ogni mese la stima comprende la quota di TFR che ti pagano in busta, già al netto delle tasse.'};
-function notaTfr(){$('lvTfrNota').textContent=TFR_NOTA[$('lvTfr').value]||TFR_NOTA.fine;}
-function apriTfr(x){$('lvTfr').value=x&&x.tfrPaga==='mese'?'mese':'fine';notaTfr();} // 24c.35: la scelta salvata, anche se il tipo la nasconde
+// 24c.36 (02 TFR fine contratto §1.5 T11, §3.1 T16; D-227 n. 12 e 19): terza voce «Al fondo pensione»; con «Al» la frase dice il mese
+// della stima; con «Dal» dopo il 30/06/2026 una frase sull'adesione automatica (testo di 04 t81 J, provvisorio per 02)
+const TFR_NOTA={fine:'Il TFR non è nella stima dei mesi. Lo ricevi alla fine del contratto.',mese:'Ogni mese la stima comprende la quota di TFR che ti pagano in busta, già al netto delle tasse.',
+  fondo:'Il TFR va al tuo fondo pensione: non arriva sul conto, quindi non è nella stima.'};
+const TFR_V=['fine','mese','fondo'];
+function notaTfr(){const v=$('lvTfr').value,al=$('lvAl').value,dal=$('lvDal').value;
+  $('lvTfrNota').textContent=v==='fine'&&C.dataOk(al)?`Il TFR non è nella stima dei mesi: lo trovi stimato a ${monthName(C.SP.addYm(al.slice(0,7),1))}, dopo la fine del contratto.`:TFR_NOTA[v]||TFR_NOTA.fine;
+  const nuovi=$('lvTfrNuovi');if(nuovi)nuovi.hidden=!(v!=='fondo'&&C.dataOk(dal)&&dal>'2026-06-30');}
+function apriTfr(x){$('lvTfr').value=x&&TFR_V.includes(x.tfrPaga)?x.tfrPaga:'fine';notaTfr();} // 24c.35: la scelta salvata, anche se il tipo la nasconde
 // 24c.26 (D-208): trattenute lette dalle buste, con la correzione a mano. Un lavoro con «tratt» già scritto la tiene (D-117);
 // un valore non numerico o fuori 0-100 vale vuoto (C.trattScritte)
 function erroreTratt(t){$('lvTrattErr').textContent=t||'';$('lvTrattErr').hidden=!t;if(t){$('lvTrattCampo').hidden=false;$('lvTratt').focus();}}
@@ -232,7 +238,7 @@ function leggiLavoro(){
   if($('lvAp-malattia').value==='inps')x.assPagate.malattia='inps'; // 24c.34: «Solo la parte INPS»
   else if(lv.malInps&&!lv.malToccata&&$('lvAp-malattia').value==='si')x.assPagate.malattia='inps'; // 24c.35: nascosta dal tipo, resta salvata
   leggiTipo(x);
-  x.tfrPaga=$('lvTfr').value==='mese'?'mese':'fine'; // D-206
+  x.tfrPaga=TFR_V.includes($('lvTfr').value)?$('lvTfr').value:'fine'; // D-206, 24c.36 «Al fondo pensione»
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
 }
@@ -498,10 +504,35 @@ function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="
   else if(cg&&cg.stato==='non')out.push(p(fine?`Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di uno dei 3 mesi prima di ${esc(monthName(ym).split(' ')[0])}, con le tasse trattenute. Carica la più recente.`
     :'Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di settembre, ottobre o novembre con le tasse trattenute. Carica la più recente.'));
   // TFR nell'ultima busta (decisione 1 di 04 t68, consiglio A, provvisoria): non è nella stima
-  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(ym===al&&C.tfrComeDi(l)==='fine'&&!senzaFerieT(tp))out.push(p('Nell’ultima busta può esserci anche il TFR: non è nella stima.')); // con «Ogni mese» no (D-206)
+  // 24c.36 (02 TFR fine contratto §1.4, T10): con la stima del TFR nel mese dopo, la frase lo dice; senza stima resta quella di prima
+  const al=C.dataOk(l.al)?l.al.slice(0,7):null;if(ym===al&&C.tfrComeDi(l)==='fine'&&!senzaFerieT(tp)){const dopo=C.SP.addYm(al,1);const TF=(stimaLav(l,dopo)||{}).tfrFine;
+    out.push(p(TF?`Il TFR di fine contratto è stimato a ${esc(meseRel(dopo,ym))}. Se è già in questa busta, quando la carichi vale la busta.`:'Nell’ultima busta può esserci anche il TFR: non è nella stima.'));} // con «Ogni mese» e «Al fondo pensione» no (D-206)
   return out.join('');}
+// 24c.36 (02 TFR fine contratto §1-§3, D-227 n. 13-15): mese dopo «Al» con il TFR stimato. Una riga con «stima», la frase grigia e il
+// dettaglio chiuso a ogni apertura. Nessun dato salvato (03 T1); testi fissi e numeri con eur(), date e nomi con esc() (T4)
+const meseRel=(x,rif)=>x.slice(0,4)===String(rif).slice(0,4)?MESI[+x.slice(5,7)-1]:monthName(x);
+const dataIt=iso=>`${iso.slice(8,10)}/${iso.slice(5,7)}/${iso.slice(0,4)}`;
+function cardTfr(l,ym,T,busta){const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;const tp=C.tipoRapportoDi(l);
+  const bL=busta?bn(busta.lordo):null,bN=busta?bn(busta.netto):null;
+  const frase=T.bustaSenza?`La busta di ${esc(meseRel(T.bustaSenza,ym))} non contiene il TFR di fine contratto: resta la stima.`
+    :T.dom?'Le tasse su questa somma le chiede dopo l’Agenzia delle Entrate. Quando carichi la busta che la contiene, vale la busta.'
+    :`È la liquidazione del contratto finito a ${esc(meseRel(T.al,ym))}. Quando carichi la busta che la contiene, vale la busta.`;
+  const par=T.partenza?`<p class="muted sm">${T.partenza.k===0?`Usa il TFR della tua busta di ${esc(monthName(T.partenza.mese))}.`
+    :`Parte dal TFR della tua busta di ${esc(monthName(T.partenza.mese))} (${eur(T.partenza.tot)}) e aggiunge ${T.partenza.k===1?'1 mese stimato':T.partenza.k+' mesi stimati'}.`}</p>`:'';
+  const det=`<details class="extra" data-tfrdet="${esc(l.id)}"><summary>Vedi come è calcolato</summary>
+      ${kv('Contratto',`dal ${esc(dataIt(T.dal))} al ${esc(dataIt(T.alG))} · ${T.mesi===1?'1 mese':T.mesi+' mesi'}`)}
+      ${T.dom?kv('TFR che ricevi, stima',eur(T.lordo))+par
+        :kv('TFR maturato, prima delle tasse',eur(T.lordo))+par+kv('Tasse sul TFR','− '+eur(T.imposta))+kv('TFR che ricevi, stima',eur(T.netto))}
+      ${T.dom?'<p class="muted sm">È una stima un po’ più bassa del vero: non comprende la rivalutazione.</p>'
+        :'<p class="muted sm">Le tasse sul TFR sono separate dallo stipendio: non cambiano il conguaglio né le altre trattenute.</p><p class="muted sm">È una stima un po’ più bassa del vero: non comprende la rivalutazione. Dopo, l’Agenzia delle Entrate ricontrolla le tasse e può chiederti o restituirti qualcosa.</p>'}</details>`;
+  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[tp]||'lavoro dipendente'}</small></span></h3>
+    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>`:''}
+    <div class="kv big" data-tfrfine><span>TFR di fine contratto <span class="stima">stima</span></span><b>${eur(T.totale)}</b></div>
+    <p class="muted sm">${frase}</p>${det}
+    ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
+    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':BTN_BUSTA[tp]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;}
 function cardMese(l,ym){
-  const {M,S,busta,saldi}=datiMese(l,ym);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+  const {M,S,busta,saldi}=datiMese(l,ym);if(S&&S.tfrFine)return cardTfr(l,ym,S.tfrFine,busta);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
   const ore=[`${nOre(T.lav)} ore lavorate`,T.stra?`${nOre(T.stra)} di straordinario`:'',T.nott?`${nOre(T.nott)} notturne`:'',T.fest?`${nOre(T.fest)} festive`:'',T.dom?`${nOre(T.dom)} di domenica`:'',T.festePag?`${nOre(T.festePag)} di feste pagate`:''].filter(Boolean);
   const ass=[T.ferie?`${T.ferie} ${T.ferie===1?'giorno':'giorni'} di ferie`:'',T.perm?`${nOre(T.perm)} ore di permesso`:'',T.mal?`${nOre(T.mal)} ore di malattia`:'',T.chiuso?`${T.chiuso} ${T.chiuso===1?'giorno':'giorni'} di lavoro chiuso`:'',T.nonretr?`${nOre(T.nonretr)} ore non pagate`:''].filter(Boolean);
   const mg=(k,lab)=>M.magg[k]==null&&T[k==='stra'?'stra':k]?`<p class="muted sm">${lab}: maggiorazione non impostata, contata come ora normale.</p>`:'';
@@ -516,7 +547,7 @@ function cardMese(l,ym){
       <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
-    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
+    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
     ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}
     <p class="muted sm">${NOTA_STIMA[C.tipoRapportoDi(l)]||'È una stima: lo stipendio vero è quello della busta.'}</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
@@ -534,7 +565,7 @@ function cardAnno(l,y){
     <div class="acts"><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;
 }
 // netto del mese di un lavoro: dalla busta se c'è, altrimenti la stima (netto, o lordo se manca il netto)
-function nettoMese(l,ym){const {M,netto,busta}=datiMese(l,ym);const bN=busta?bn(busta.netto):null;if(bN!=null)return {v:bN,fonte:'busta'};if(netto!=null)return {v:netto,fonte:'stima'};if(M.lordo)return {v:M.lordo,fonte:'lordo'};return {v:0,fonte:null};}
+function nettoMese(l,ym){const {M,S,netto,busta}=datiMese(l,ym);const bN=busta?bn(busta.netto):null;if(bN!=null)return S&&S.tfrFine?{v:r2(bN+S.totale),fonte:'stima'}:{v:bN,fonte:'busta'};if(netto!=null)return {v:netto,fonte:'stima'};if(M.lordo)return {v:M.lordo,fonte:'lordo'};return {v:0,fonte:null};}
 function totaleLavoro(periodo){const L=lavori();let v=0,stima=false;
   for(const l of L){const mesi=periodo.length===4?Array.from({length:12},(_,i)=>`${periodo}-${pad(i+1)}`):[periodo];
     for(const ym of mesi){const n=nettoMese(l,ym);v+=n.v;if(n.fonte&&n.fonte!=='busta')stima=true;}}return {v:r2(v),stima};}
@@ -609,7 +640,7 @@ function apriBusta(lid,mese,esistente){
   // 24c.6 (P2): un numero salvato che non si capisce ("1.680": 1.680 € o 1,68 €?) non si indovina: campo vuoto con il bordo rosso.
   // Se resta vuoto, salvando il valore di prima non si tocca (R-D6: Drive cambia solo con quello che l'utente scrive).
   for(const k of NUM_B){const v=$('bp-'+k).value;if(v!==''&&capisciNumero(v,true).stato!=='ok'){bp.ambigui[k]=v;$('bp-'+k).value='';}}
-  bp.nonLetti=Array.isArray(b?.nonLetti)?b.nonLetti.filter(k=>ALT_K.includes(k)):[];bp.m14=!!b?.m14;altriBusta(b||{});
+  bp.nonLetti=Array.isArray(b?.nonLetti)?b.nonLetti.filter(k=>ALT_K.includes(k)):[];bp.m14=!!b?.m14;bp.tfrFine=!!b?.tfrFine;altriBusta(b||{});
   $('bpPenNota').hidden=!(esistente&&PEN_B.every(k=>(b?.[k]??'')===''));penBusta();numeriBusta();
   $('bpNote').textContent=esistente?'':'';apri('bpModal');
 }
@@ -628,7 +659,7 @@ async function leggiBusta(file){
   bp.dc=PEN_B.filter(k=>r[k]!=null);$('bpPenNota').hidden=true;penBusta();
   bp.toccati=new Set();bp.ambigui={};numeriBusta();
   // 24c.22 (D-196): altri dati letti; TFR del mese = differenza con la busta del mese prima dello stesso lavoro (scelta di 01)
-  bp.nonLetti=(r.nonLetti||[]).filter(k=>ALT_K.includes(k));bp.m14=!!r.m14;const ra=Object.assign({},r,{tfrMese:tfrLetto(r)});altriBusta(ra);
+  bp.nonLetti=(r.nonLetti||[]).filter(k=>ALT_K.includes(k));bp.m14=!!r.m14;bp.tfrFine=!!r.tfrFine;const ra=Object.assign({},r,{tfrMese:tfrLetto(r)});altriBusta(ra);
   bp.letti=letteVoci(r);
   $('bpNote').innerHTML=`<b>${bp.letti.ok.length?'Busta letta':'Non ho trovato le voci'}</b><br>${bp.letti.html}<br>${bp.letti.manca.length?'Quelle mancanti (bordo rosso) scrivile tu o lasciale vuote.':'Controlla e salva.'}`;
 }
@@ -647,7 +678,7 @@ async function salvaBusta(){
   for(const k of PEN_B)b[k]=val(k);delete b.daControllare;
   // 24c.22 (D-196): altri dati, tutti facoltativi: un numero che non si capisce non blocca il salvataggio e non si salva (resta ⚠)
   const nl=[];for(const k of ALT_K){const v=$('bp-'+k).value.trim();const c=capisciScritto(k,v);b[k]=c.stato==='ok'?String(c.n):'';if(!b[k]&&(bp.nonLetti.includes(k)||(v!==''&&c.stato!=='ok')))nl.push(k);}
-  if(nl.length)b.nonLetti=nl;else delete b.nonLetti;if(bp.m14)b.m14=1;else delete b.m14;
+  if(nl.length)b.nonLetti=nl;else delete b.nonLetti;if(bp.m14)b.m14=1;else delete b.m14;if(bp.tfrFine)b.tfrFine=1;else delete b.tfrFine; // 24c.36: solo il sì (D-227 n. 15)
   if(bp.file){await fset(key,{nome:bp.file.name,tipo:bp.file.type||'application/pdf',blob:bp.file});b.daCaricare=true;b.nomeFile=bp.file.name;}
   if(bp.letti)b.lettura={auto:bp.letti.ok,manca:bp.letti.manca.filter(k=>!b[k==='mese'?'mese':k])};else if(!bp.key)b.lettura={manuale:true};
   BUS()[key]=b;changed();chiudi('bpModal');render();
@@ -749,7 +780,7 @@ let molte=[];
 function valoriBusta(r,lid){const s=v=>v==null?'':String(v);return {lordo:s(r.lordo),trattenute:s(r.trattenute),netto:s(r.netto),ferie:s(r.ferie),rol:s(r.rol),exfest:s(r.exfest),
     imponibilePrev:s(r.imponibilePrev),contribLav:s(r.contribLav),giorniInps:s(r.giorniInps),daControllare:PEN_B.filter(k=>r[k]!=null),
     // 24c.22 (D-196): altri dati (solo numeri dell'elenco chiuso), quelli non letti, la voce della quattordicesima
-    ...Object.fromEntries(ALT_K.map(k=>[k,s(k==='tfrMese'?tfrLetto(r,lid):r[k])])),nonLetti:(r.nonLetti||[]).length?r.nonLetti.filter(k=>ALT_K.includes(k)):undefined,m14:r.m14?1:undefined};}
+    ...Object.fromEntries(ALT_K.map(k=>[k,s(k==='tfrMese'?tfrLetto(r,lid):r[k])])),nonLetti:(r.nonLetti||[]).length?r.nonLetti.filter(k=>ALT_K.includes(k)):undefined,m14:r.m14?1:undefined,tfrFine:r.tfrFine?1:undefined};}
 async function leggiMolte(files){
   $('bpStep1').hidden=true;$('bpStep2').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;$('bpRis').hidden=true;molte=[];
   const righe=[];const valori=r=>valoriBusta(r,bp.lid);
@@ -790,6 +821,7 @@ function aggiornaDaLettura(b,r,lid){const v=valoriBusta(r,lid);const scritti=[],
   const dc=PEN_B.filter(k=>scritti.includes(k)&&r[k]!=null);if(dc.length)b.daControllare=[...new Set([...(b.daControllare||[]),...dc])];
   const nl=(v.nonLetti||[]).filter(k=>vuoto(b[k]));if(nl.length)b.nonLetti=[...new Set([...(b.nonLetti||[]),...nl])];
   if(r.m14&&!b.m14){b.m14=1;scritti.push('m14');}
+  if(r.tfrFine&&!b.tfrFine){b.tfrFine=1;scritti.push('tfrFine');} // 24c.36: solo il sì, mai l'importo
   if(scritti.length)b.updatedAt=Date.now();
   return {scritti,diversi};}
 async function rileggiBuste(lid){
@@ -901,7 +933,7 @@ function bind15(){
   // 24c.26 (D-206, D-208)
   $('lvTrattCorreggi').onclick=correggiTratt;$('lvTrattBuste').onclick=usaBuste;$('lvTratt').addEventListener('input',()=>{erroreTratt('');rigaTratt();});
   $('lvTratt').addEventListener('blur',()=>{const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100))erroreTratt('Scrivi un numero da 0 a 100.');});
-  $('lvTfr').addEventListener('change',notaTfr);
+  $('lvTfr').addEventListener('change',notaTfr);for(const id of ['lvAl','lvDal'])for(const ev of ['input','change'])$(id).addEventListener(ev,notaTfr); // 24c.36
   $('lvTipo').addEventListener('change',cambiaTipo);$('lvSettore').addEventListener('change',()=>{notaSett();notaMal();});$('lvCassa').addEventListener('change',()=>{notaCassa();rigaTratt();});
   // 24c.26 (02 t71 §1.5): errori delle date del lavoro chiuso alla perdita del fuoco e a «Salva»; si tolgono appena la data è giusta
   for(const k of ['tuDal','tuAl'])$(k).addEventListener('change',()=>{if(!$('tuPeriodo').hidden)erroriPeriodo(periodoChiuso($('tuDal').value,$('tuAl').value));});

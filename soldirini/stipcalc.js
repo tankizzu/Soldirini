@@ -589,12 +589,56 @@
 
   // 24c.26 (D-206, 04 t71 R-TFR-M1…M5): «Come ti pagano il TFR?». Valori ammessi 'fine' (di partenza) e 'mese'; altro = 'fine' (03 t71 R1)
   // 24c.35: Collaborazione, Stagista e Sportivo dilettante non hanno il TFR: nessuna quota in busta (la scelta salvata resta nel dato)
-  const tfrComeDi=lv=>lv&&lv.tfrPaga==='mese'&&!senzaFerie(tipoRapportoDi(lv))?'mese':'fine';
+  // 24c.36 (D-227 n. 12): 'fondo' = «Al fondo pensione»: nessun TFR, né ogni mese né alla fine
+  const tfrComeDi=lv=>lv&&(lv.tfrPaga==='mese'||lv.tfrPaga==='fondo')&&!senzaFerie(tipoRapportoDi(lv))?lv.tfrPaga:'fine';
   // quota del mese pagata in busta: base = lordo del mese (senza mensilità né rimborsi); quota = r(base ÷ 13,5) − r(base × 0,50%);
   // tassazione separata con aliquota media: imposta = r(IRPEF a scaglioni(quota × 144) ÷ 144), niente detrazioni, niente contributi.
   // Non entra in P1/P4, nel conguaglio né nelle addizionali (R-TFR-M3). Mese senza paga → null (nessuna riga)
   function tfrMese(L,y){const b=+L;if(!(b>0))return null;const quota=rs(rs(b/13.5)-rs(b*0.005));if(!(quota>0))return null;
     const imposta=rs(irpefGrezza(rs(quota*144),y)/144);return {base:rs(b),quota,imposta,netto:rs(quota-imposta)};}
+  // ---- 24c.36 · R-TFR-F (04 consegna «regole TFR fine contratto», D-222 parte 4, D-227 n. 12-15; 03 t80 T1-T7) ----
+  // TFR stimato nel mese dopo «Al». Si calcola quando serve e non si salva mai (T1).
+  const TFR_MAX_MESI=600; // 03 T3: oltre 50 anni di contratto nessuna stima (un «Dal» rovinato non fa girare il conto all'infinito)
+  const mesiTra=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5,7)-+a.slice(5,7));
+  // tassa separata (art. 19 TUIR): riferimento = r(TFR × 144 ÷ mesi); imposta = r(TFR × IRPEF(rif) ÷ rif), scaglioni dell'anno di «Al»
+  function tfrTassa(lordo,mesi,y){if(!(lordo>0)||!isFinite(lordo)||!(mesi>=1))return null;const rif=rs(lordo*144/mesi);if(!(rif>0)||!isFinite(rif))return null;
+    const imposta=rs(lordo*irpefGrezza(rif,y)/rif),netto=rs(lordo-imposta);if(!isFinite(imposta)||!isFinite(netto))return null;
+    return {lordo:rs(lordo),rif,imposta,netto,mesi};}
+  // TFR lordo di una base: r(base ÷ 13,5) − r(base × 0,50%)
+  const tfrDiBase=b=>b>0?rs(rs(b/13.5)-rs(b*0.005)):0;
+  // mesi del contratto per la tassa: il primo e l'ultimo contano con almeno 15 giorni (04 §1.4); minimo 1
+  function mesiTfr(d,a){const d7=d.slice(0,7),a7=a.slice(0,7);let n=0;
+    for(let ym=d7;ym<=a7;ym=addYm(ym,1)){const s=ym===d7?+d.slice(8,10):1,e=ym===a7?+a.slice(8,10):giorniDelMese(ym);if(e-s+1>=15)n++;}
+    return Math.max(1,n);}
+  // la busta contiene il TFR di fine rapporto: il sì/no letto (tfrFine, D-227 n. 15) oppure una competenza TFR più del doppio della quota di un mese
+  const bustaConTfr=b=>{if(!b)return false;if(b.tfrFine===1||b.tfrFine===true||b.tfrFine==='1')return true;const L=numB(b.lordo),t=numB(b.tfrMese);return L>0&&t>0&&t>2*L/13.5;};
+  // null se non c'è stima; altrimenti {ym, al, dal, mesi, base, lordo, rif, imposta, netto, totale, dom, partenza, bustaSenza}
+  function tfrFine(lv,opz={}){
+    if(!lv||typeof lv!=='object')return null;const TR=tipoRapportoDi(lv);if(senzaFerie(TR)||tfrComeDi(lv)!=='fine')return null;
+    const d=dalDi(lv),a=alDi(lv);if(!d||!a||d>a)return null;
+    const d7=d.slice(0,7),a7=a.slice(0,7);if(mesiTra(d7,a7)+1>TFR_MAX_MESI)return null;
+    const ym=addYm(a7,1);
+    const tutte=(Array.isArray(opz.buste)?opz.buste:Object.values(opz.buste||{})).filter(b=>b&&typeof b==='object'&&!b.deleted&&ymOk(b.mese));
+    if(tutte.some(b=>(b.mese===a7||b.mese===ym)&&bustaConTfr(b)))return null; // 04 §1.6: vince la busta
+    const X=contesto(lv,opz);
+    // con le buste: si parte dal «TOTALE T.F.R.» dell'ultima busta del contratto che lo ha (numero finito, ≥ 0, T3); un riquadro vuoto non conta
+    let par=null;for(const b of tutte){if(b.mese<d7||b.mese>a7)continue;const t=numB(b.tfrTot);if(t!=null&&isFinite(t)&&t>=0&&(!par||b.mese>par.mese))par={mese:b.mese,tot:rs(t)};}
+    let base=0,k=0;const mens=new Map();
+    for(let m=par?addYm(par.mese,1):d7;m<=a7;m=addYm(m,1)){k++;const b=X.bustaDi(m);let L=null;
+      if(b)L=numB(b.lordo);
+      else{const bm=X.baseMese(m);if(bm){L=bm.lordo;const mi=bm.M&&bm.M.malInps;if(mi&&mi.tolto>0)L+=mi.tolto;}} // malattia: la paga piena (art. 2120 c. 3)
+      if(L>0&&isFinite(L))base+=L;
+      for(const x of X.mensAnno(+m.slice(0,4)))if(x.ym===m&&x.lordo>0)mens.set(x.ym+'|'+x.tipo,x.lordo);}
+    for(const v of mens.values())base+=v;base=rs(base);
+    const lordo=rs((par?par.tot:0)+tfrDiBase(base));
+    const T=tfrTassa(lordo,mesiTfr(d,a),+a.slice(0,4));if(!T)return null;
+    const dom=TR==='dom';
+    const senza=tutte.find(b=>b.mese===ym);
+    return Object.assign(T,{ym,al:a7,dal:d,alG:a,base,dom,totale:dom?T.lordo:T.netto,partenza:par?{mese:par.mese,tot:par.tot,k}:null,bustaSenza:senza?ym:null});}
+  // la voce del mese dopo «Al» come stima del mese (pagina del lavoro, «In arrivo», Riepilogo): solo il TFR
+  function stimaTfr(lv,T){const y=+T.ym.slice(0,4);
+    return {ym:T.ym,base:'tfr',lordo:0,netto:0,mensilita:[],tfr:null,totale:T.totale,conguaglio:null,tfrFine:T,tipoRapporto:tipoRapportoDi(lv),
+      aff:{fonte:'tfr',buste:0,scartate:0,base:'tfr',senzaBuste:false,mensilita:false,regole:PC().valori(+T.al.slice(0,4)).regole,mesiMedia:0}};}
   // 24c.26 (D-208): trattenute medie delle buste che la stima usa per il mese (1 − netto/lordo, una cifra decimale); null senza buste
   function trattenuteBuste(lv,ym,opz={}){if(!lv||!ymOk(ym))return null;const X=contesto(lv,opz);const S=X.scelta(ym);
     // 24c.29 (04 t72 R-TR-1): somma delle trattenute ÷ somma dei lordi delle buste usate, in centesimi interi, una cifra «metà in su»;
@@ -605,8 +649,10 @@
 
   // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
   function stimaStipendio(lv,ym,opz={}){
-    if(!lv||!ymOk(ym))return null;const X=contesto(lv,opz);
-    if(!inContratto(lv,ym))return null;
+    if(!lv||!ymOk(ym))return null;
+    // 24c.36: nel mese dopo «Al» c'è solo il TFR di fine contratto, se si stima (R-TFR-F)
+    if(!inContratto(lv,ym)){const a=alDi(lv);if(a&&ym===addYm(a.slice(0,7),1)){const T=tfrFine(lv,opz);if(T)return stimaTfr(lv,T);}return null;}
+    const X=contesto(lv,opz);
     if(ym>X.ymOggi&&!alDi(lv)&&ym>addYm(X.ymOggi,12))return null;
     const bm=X.baseMese(ym);if(!bm)return null;const y=+ym.slice(0,4);
     const mens=X.mensAnno(y).filter(x=>x.ym===ym);
@@ -662,8 +708,8 @@
     return {ym,base:bm.base,lordo:L,contributi,imponibile:L,irpefLorda:0,irpef:rit,cuneo:0,ti:0,resto:0,netto,mensilita:[],tfr:null,totale:netto,conguaglio:null,M:bm.M,tipoRapporto:'sport',
       sport:{prima,dopo:rs(prima+L),soglia:sT,sogliaContrib:sC,ritenuta:rit},
       aff:{fonte:'sport',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:false,regole:y,mesiMedia:bm.mesi||0}};}
-  const SP={CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
+  const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine};
 })(typeof window!=='undefined'?window:globalThis);

@@ -135,6 +135,9 @@ renderRiepilogo=function(){_renderRie18();
     C.risMesso||C.risPreso?cella(risT,risV,'',risN,'ris',`${risT} ${perL}: ${risV}${risN?', '+risN:''}. Apri i risparmi.`):null].filter(Boolean);
   // 24c.1 (02, tornata 27 §3): casella a 0,00 € che c'è solo per una voce in arrivo → nota "stipendio/pensione in arrivo", senza importo
   const inArrivo=t=>!anno&&cur===ora&&!!window.Entrate&&Entrate.voci(ora).some(v=>v.tipo===t&&!v.ent);
+  // 24c.36 (02 TFR §1.3, T8): se l'unica voce in arrivo è il TFR di fine contratto, «TFR in arrivo»
+  const tfrV=v=>!!(v.pr&&v.pr.st&&v.pr.st.tfrFine);
+  const notaArrivoLav=()=>{const V=Entrate.voci(ora).filter(v=>v.tipo==='lav'&&!v.ent&&v.ym===ora);return V.length&&V.every(tfrV)?'TFR in arrivo':'stipendio in arrivo';};
   // 24c.19 (D-185): mesi dopo quello di oggi (il mese mostrato, o quelli dell'anno mostrato) con turni o una stima: la casella c'è,
   // con la stima e la nota "stipendio previsto"/"pensione prevista". Solo da vedere: non entra nei soldi rimanenti né in Entrate
   // (D-009, D-071), che restano a 0 finché lo stipendio non è segnato entrato. Le caselle che c'erano già non cambiano.
@@ -144,7 +147,11 @@ renderRiepilogo=function(){_renderRie18();
   const previsto=t=>{const V=Vprev(t);return V.length?r2(V.reduce((a,v)=>a+(v.pr.imp??v.pr.lordo??0),0)):null;};
   const lavP=lavV||(lavori().length&&conVoce('lav'))?null:previsto('lav'),penP=penV||conVoce('pen')?null:previsto('pen');
   // nota della casella (02, tornata 63 §2.1 e regole grafiche §21): prima la mensilità, poi senza buste, dalla media, dal contratto
-  const notaPrev=()=>{const S=Vprev('lav').map(v=>v.pr.st).filter(Boolean);const busta=Vprev('lav').some(v=>v.pr.fonte==='busta');
+  const notaPrev=()=>{const VL=Vprev('lav');
+    // 24c.36 (T8, T9): solo il TFR di fine contratto → «TFR · stima»; insieme a uno stipendio vince la nota dello stipendio
+    if(VL.length&&VL.every(tfrV)){const imp=eur(r2(VL.reduce((a,v)=>a+(v.pr.imp||0),0)));
+      return {n:'TFR · stima',a:'',full:VL.length===1?`${VL[0].l.nome||'Lavoro'}, ${perP}: TFR di fine contratto, ${imp}, stimato.`:`Lavoro dipendente, ${perP}: TFR di fine contratto, ${imp}, stimato.`};}
+    const S=VL.map(v=>v.pr.st).filter(x=>x&&!x.tfrFine);const busta=VL.some(v=>v.pr.fonte==='busta');
     const casi=[['tred','previsto + tredicesima','stipendio previsto, con la tredicesima'],['mens','previsto + mensilità','stipendio previsto, con la quattordicesima'],
       ['senza','previsto · senza buste','stipendio previsto, stimato senza buste, con le regole generali'],['media','previsto · dalla media','stipendio previsto, stimato dalla media dei mesi con turni'],
       ['contr','previsto · dal contratto','stipendio previsto, stimato dal contratto']];
@@ -153,10 +160,10 @@ renderRiepilogo=function(){_renderRie18();
     // 24c.35 (02 t81 §1.3, §21): solo stage → «indennità prevista»; solo collaborazioni e sport → «compenso previsto»
     const T=S.map(x=>x.tipoRapporto||'dip');const nome=T.length&&T.every(t=>t==='stag')?'indennità prevista':T.length&&T.every(t=>t==='cococo'||t==='sport')?'compenso previsto':'stipendio previsto';
     return {n:nome,a:nome};};
-  const np=lavP!=null?notaPrev():null;
   const perP=anno?cur.slice(0,4):MESI[+cur.slice(5)-1]+' '+cur.slice(0,4);
-  const entrate=[lavV||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',!lavV&&inArrivo('lav')?'stipendio in arrivo':'','dlav'):
-      lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
+  const np=lavP!=null?notaPrev():null;
+  const entrate=[lavV||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',!lavV&&inArrivo('lav')?notaArrivoLav():'','dlav'):
+      lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?'pensione in arrivo':'','pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
     anno&&r2(tot.netto+tot.rimb)?cella('Incassato dai progetti',eur(r2(tot.netto+tot.rimb)),'','','dinc'):null, // 02 (Decisione 3): "Mese per mese (incassi)"

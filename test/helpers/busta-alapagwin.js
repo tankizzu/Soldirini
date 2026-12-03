@@ -14,12 +14,14 @@ const VALORI = {
   coniuge: '41,67', figli: '23,58', altriFam: '', fondoSan: '8,13', fondoPrev: '19,26',
   ifnSuppl: '', impSuppl: '', tif: '', l207: '912,30',
   pImpNetto: '17.842,66', pDeduz: '', pIre: '17.842,66', pLorda: '4.103,81', pDetr: '1.612,84', pPagata: '2.490,97', pCong: '',
-  costo: '2.513,40', tfr: '1.987,36', tfrVoce: '',
+  costo: '2.513,40', tfr: '1.987,36', tfrVoce: '', tfrVoceNome: 'QUOTA T.F.R. MENSILE',
   // 24c.35b: forma della busta vera dell'ultimo mese: data di cessazione, voce MAL/MAT con l'importo, NETTO sulla riga sotto l'etichetta
   cessazione: '31/10/2026', malMatAliq: '12,00', malMat: '', nettoSotto: false,
   // 24c.35b: forma annotata da 00 sulla busta vera (pdftotext -layout): totali senza etichetta, MAL/MAT e voci C/AZIENDA con gli
   // importi nelle colonne centrali, IBAN subito sotto il NETTO, saldo ferie con il punto all'estrema destra
-  formaVera: false, paroleSeparate: false, fiscaleInAlto: false
+  formaVera: false, paroleSeparate: false, fiscaleInAlto: false,
+  // 24c.36: riga del TFR di fine rapporto (forma della busta vera dell'ultimo mese); fine = true la disegna, con i valori qui sotto (vuoti di partenza)
+  fine: false, ifnFine: '', parteSogg: '', aliqFine: '', impFine: ''
 };
 async function pdfAlapagwin(v) {
   const { PDFDocument, StandardFonts } = window.PDFLib;
@@ -44,7 +46,7 @@ async function pdfAlapagwin(v) {
   T('COD', 34, y); T('DESCRIZIONE', 62, y); D('NUMERO', C.num, y); D('COMPENSO UNITARIO', C.uni + 10, y); D('COMPETENZE', C.comp, y); D('TRATTENUTE', C.tratt, y);
   const voce = (cod, desc, n, u, comp, tr) => { y += 13; T(cod, 34, y); T(desc, 62, y); D(n, C.num, y); D(u, C.uni, y); D(comp, C.comp, y); D(tr, C.tratt, y); };
   voce('1001', 'GIORNI PRESTAZIONE  ++', v.giornate, v.paga, v.competenzeGiorni, '');
-  if (v.tfrVoce) voce('1501', 'QUOTA T.F.R. MENSILE', '', '', v.tfrVoce, ''); // 24c.26: TFR pagato ogni mese (solo se chiesto)
+  if (v.tfrVoce) voce('1501', v.tfrVoceNome, '', '', v.tfrVoce, ''); // 24c.26: TFR pagato ogni mese (solo se chiesto)
   voce('5010', 'EX-ENPALS POST 95 IVS', v.ivsBase, v.ivsAliq, '', v.ivs);
   if (v.formaVera) voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, v.malMatAliq, v.malMat, ''); else voce('5020', 'EX-ENPALS IMP. MAL/MAT', v.ivsBase, v.malMatAliq, '', v.malMat);
   voce('5030', 'INPS F.DO INTEGR.SALAR.', v.fisBase, v.fisAliq, '', v.fis);
@@ -74,6 +76,7 @@ async function pdfAlapagwin(v) {
   fila(y, [['CONIUGE', v.coniuge], ['FIGLI', v.figli], ['ALTRI FAM.', v.altriFam], ['F.DO ASSIST. SANITARIA', v.fondoSan], ['F.DO PREVIDENZA COMPL.', v.fondoPrev]]);
   y += 40; fila(y, [['I.F.N. MENS. SUPPL.', v.ifnSuppl], ['IMPOSTA MENS. SUPPL.', v.impSuppl], ['GG', '26'], ['INAIL ORE MESE', ''], ['GG DET.', '31']]);
   y += 40; fila(y, [['CU CREDITO TIF COMPLES.', v.tif], ['CU CREDITO L207 COMPLES.', v.l207]]);
+  if (v.fine) { y += 40; fila(y, [['I.F.N. FINE RAPPORTO', v.ifnFine], ['PARTE SOGGETTA', v.parteSogg], ['ALIQUOTA', v.aliqFine], ['IMPOSTA IND. F. RAPP.', v.impFine]]); }
   // progressivi dell'anno (ultima riga fiscale)
   y += 40; fila(y, [['IMP. FISCALE NETTO', v.pImpNetto], ['DEDUZIONI APPLICATE', v.pDeduz], ['IMPONIBILE AI FINI IRE', v.pIre], ['IMPOSTA LORDA', v.pLorda], ['DETRAZIONI APPLICATE', v.pDetr], ['IMPOSTA PAGATA', v.pPagata], ['CONGUAGLIO', v.pCong]]);
   y += 40; fila(y, [['COSTO C/AZIENDA', v.costo], ['TOTALE T.F.R.', v.tfr]]);
