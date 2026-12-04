@@ -491,14 +491,15 @@ function rigaMalInps(l,M){const x=M&&M.malInps;if(!x||!x.giorni)return '';const 
 // 24c.35 (02 t78 §2, t81 §1.3): nome della stima per tipo
 // 24c.37 (02 t81 §2.4-2.5): una riga per tipo, senza ⚠ (D-137); niente riga a 100%; con la busta non compare (come la malattia)
 // «al 50%», ma «all’80%», «all’8%», «all’1%», «all’11%» (come «Sei all’80%» delle soglie)
-const alPct=p=>/^(8|11?([,.]|$))/.test(p)?'all’':'al ';
+// 24c.38 (02 t82 A1): «allo 0%»
+const alPct=p=>/^0([,.]|$)/.test(p)?'allo ':/^(8|11?([,.]|$))/.test(p)?'all’':'al ';
 const ENTE_NOME={infortunio:'infortunio',maternita:'maternità',congedo:'congedo parentale'};
 function righeEnte(l,M){const A=M&&M.assEnte;if(!A)return '';let h='';
   for(const k of C.ENTE){const x=A[k];if(!x||!x.giorni)continue;const g=x.giorni===1?'1 giorno':`${x.giorni} giorni`;
     if(k==='congedo'&&x.pct===0&&C.tipoRapportoDi(l)==='dom'){h+='<p class="muted sm">I giorni di congedo parentale nel lavoro domestico non sono pagati.</p>';continue;}
     if(!(x.tolto>0))continue;
-    const p=String(x.pct).replace('.',',');
-    h+=`<p class="muted sm">Comprende ${g} di ${ENTE_NOME[k]}, ${x.pct==null?'pagati in parte':`pagati ${alPct(p)}${esc(p)}%`} (<span class="tnum">${eur(x.tolto)}</span> in meno).</p>`;}
+    const p=String(x.pct).replace('.',','),pg=x.giorni===1?'pagato':'pagati'; // 24c.38 (02 t82 A1): singolare
+    h+=`<p class="muted sm">Comprende ${g} di ${ENTE_NOME[k]}, ${x.pct==null?pg+' in parte':`${pg} ${alPct(p)}${esc(p)}%`} (<span class="tnum">${eur(x.tolto)}</span> in meno).</p>`;}
   return h;}
 const NOME_STIMA={dom:'Stipendio previsto (senza tasse)',cococo:'Compenso previsto',stag:'Indennità prevista',sport:'Compenso previsto'};
 const NOME_CARD={cococo:'collaborazione',stag:'stage',sport:'sport dilettantistico',dom:'lavoro domestico'};

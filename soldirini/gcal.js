@@ -63,8 +63,9 @@ function desiderati(){
       G.voci.forEach((v,i)=>{if(v.cat==='riposo'||v.sottoChiuso)return; // 24c.26 (D-209): niente evento per il turno sotto il lavoro chiuso
         // v23 (D-045, privacy prima di tutto): la malattia è un dato sulla salute; di base va su Google Calendar
         // come "Assenza", senza icona e senza note. Per esteso solo se l'utente lo sceglie in Impostazioni.
-        // 24c.37 (03 t81 P5; maternità decisa da 00): infortunio e maternità come la malattia, con la stessa scelta
-        const nascondi=(v.cat==='malattia'||v.cat==='infortunio'||v.cat==='maternita')&&!c.malattiaEstesa;
+        // 24c.37 (03 t81 P5; maternità decisa da 00): infortunio e maternità come la malattia. 24c.38 (03 t82 S1, D1 consiglio A): per
+        // infortunio e maternità vale solo la scelta data con la finestra nuova (saluteEstesa); la malattia resta com'era stata scelta
+        const nascondi=v.cat==='malattia'?!c.malattiaEstesa:(v.cat==='infortunio'||v.cat==='maternita')&&!saluteEstesa(c);
         const dopo=(l.modo==='turni'||lavori().length>1?' · '+l.nome:'');
         // 24c.24 (D-203): il lavoro chiuso va come le assenze, «Assenza · <lavoro>», con il nome del lavoro sempre
         const nome=v.implicito?l.nome:v.cat==='chiuso'?'Assenza · '+l.nome:nascondi?'Assenza'+dopo:((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+dopo);
@@ -130,13 +131,18 @@ async function attiva(){
   const oggi=today();GC().cfg={attivo:true,dal:oggi.slice(0,7)+'-01',updatedAt:Date.now()};changed();
   busy(true,'Creo i calendari…');try{const n=await sincronizza(true);toast(`Google Calendar attivo: ${n} ${n===1?'attività copiata':'attività copiate'}.`);}catch(e){toast(diRete(e)?MSG_RETE:errMsg(e),'err');}finally{busy(false);renderGcal();}
 }
-// v23 (D-045): scelta facoltativa "Scrivi «Malattia» nel calendario Google" (testi di 02)
+// v23 (D-045): scelta facoltativa per scrivere nel calendario il nome dei giorni di malattia.
+// 24c.38 (03 t82 S1, D1 consiglio A; testi di 02 t82 A2): la scelta nomina malattia, infortunio e maternità. Accendendola con la
+// finestra nuova si salvano malattiaEstesa e saluteEstesa. Chi l'aveva accesa prima ha solo malattiaEstesa: la malattia resta
+// «Malattia», infortunio e maternità restano «Assenza» e l'interruttore appare spento finché non riconferma (nessun avviso, D-137).
+// Variante B (se l'utente sceglie che valga la scelta vecchia): const saluteEstesa=c=>!!(c&&(c.saluteEstesa||c.malattiaEstesa));
+const saluteEstesa=c=>!!(c&&c.saluteEstesa);
+const sceltaAccesa=c=>!!(c&&c.malattiaEstesa&&saluteEstesa(c));
 async function sceltaMalattia(on){const c=GC().cfg;if(!c)return;
-  if(on&&!await ask('<b>Scrivere “Malattia” nel calendario?</b><br>Nei calendari “Soldirini · …” i giorni di malattia avranno il nome “Malattia”. Se condividi questi calendari con qualcuno, lo vedrà anche lui.',[{t:'Annulla',v:false,cls:'ghost'},{t:'Scrivi “Malattia”',v:true}],true)){renderGcal();return;}
-  c.malattiaEstesa=!!on;c.updatedAt=Date.now();changed();
-  const msg=on?'i giorni di malattia ora si chiamano «Malattia».':'i giorni di malattia ora si chiamano «Assenza».';
-  if(haPermesso()){busy(true,'Aggiorno Google Calendar…');try{await sincronizza(true);toast('Calendario aggiornato: '+msg);}catch(e){toast(diRete(e)?MSG_RETE:errMsg(e),'err');}finally{busy(false);renderGcal();}}
-  else{renderGcal();toast('Scelta salvata: al prossimo aggiornamento del calendario '+msg);}
+  if(on&&!await ask('<b>Scrivere il nome di queste assenze nel calendario?</b><br>Nei calendari “Soldirini · …” i giorni di malattia, infortunio e maternità avranno il loro nome. Se condividi questi calendari con qualcuno, lo vedrà anche lui.',[{t:'Annulla',v:false,cls:'ghost'},{t:'Scrivi i nomi',v:true}],true)){renderGcal();return;}
+  c.malattiaEstesa=c.saluteEstesa=!!on;c.updatedAt=Date.now();changed();
+  if(haPermesso()){busy(true,'Aggiorno Google Calendar…');try{await sincronizza(true);toast(on?'Calendario aggiornato: malattia, infortunio e maternità ora hanno il loro nome.':'Calendario aggiornato: malattia, infortunio e maternità ora compaiono come «Assenza».');}catch(e){toast(diRete(e)?MSG_RETE:errMsg(e),'err');}finally{busy(false);renderGcal();}}
+  else{renderGcal();toast(on?'Scelta salvata: al prossimo aggiornamento del calendario malattia, infortunio e maternità avranno il loro nome.':'Scelta salvata: al prossimo aggiornamento del calendario malattia, infortunio e maternità compariranno come «Assenza».');} // testi miei (prov.), sul modello di 02
 }
 async function collega(){try{await chiediPermesso();busy(true,'Aggiorno Google Calendar…');const n=await sincronizza(true);toast(n?`Calendario aggiornato (${n} modifiche).`:'Calendario già aggiornato.');}catch(e){toast(errMsg(e),'err');}finally{busy(false);renderGcal();}}
 async function disattiva(){
@@ -160,8 +166,8 @@ function renderGcal(){
     <div class="acts">${!DB.meta.gcalOk?'<button class="btn sm" id="gcalLink">Collega questo telefono</button>':'<button class="btn ghost sm" id="gcalNow">Aggiorna ora</button>'}<button class="btn ghost sm" id="gcalOff">Disattiva</button></div>
     <label>Avvisami prima di ogni attività<select id="gcalAvv">${[[0,'nessun avviso'],[15,'15 minuti prima'],[30,'30 minuti prima'],[60,'1 ora prima'],[120,'2 ore prima'],[1440,'il giorno prima']].map(([v,t])=>`<option value="${v}" ${+(c.avviso||0)===v?'selected':''}>${t}</option>`).join('')}</select></label>
     <p class="muted sm">L’avviso arriva da Google Calendar sul telefono, anche con Soldirini chiusa. Gli eventi di tutto il giorno avvisano la sera prima.</p>
-    ${lavori().length?`<label class="check" style="margin-top:10px"><input type="checkbox" id="gcalMal" ${c.malattiaEstesa?'checked':''}> Scrivi “Malattia” e “Infortunio” nel calendario Google</label>
-    <p class="muted sm" style="margin-top:2px">Di base i giorni di malattia compaiono come “Assenza”: chi vede il tuo calendario non ne conosce il motivo. Accendi questa scelta solo se vuoi leggere “Malattia”.</p>`:''}
+    ${lavori().length?`<label class="check" style="margin-top:10px"><input type="checkbox" id="gcalMal" ${sceltaAccesa(c)?'checked':''}> Scrivi malattia, infortunio e maternità nel calendario Google</label>
+    <p class="muted sm" style="margin-top:2px">Di base i giorni di malattia, infortunio e maternità compaiono come “Assenza”: chi vede il tuo calendario non ne conosce il motivo. Accendi questa scelta solo se vuoi leggere il loro nome.</p>`:''}
     <p class="muted sm">Le modifiche si fanno in Soldirini: quelle fatte direttamente in Google Calendar vengono sovrascritte.</p>
     <p class="muted sm">Quello che copia è nel tuo account Google e lo vedi solo tu, se non condividi il calendario. <a href="privacy.html">Informativa privacy</a></p>`;
 }

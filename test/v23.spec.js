@@ -235,15 +235,15 @@ test.describe('C · Google Calendar', () => {
     // la scelta facoltativa, con conferma
     await apriCardGcal(page);
     await page.locator('#gcalMal').click(); // apre la conferma: il riquadro si ridisegna dopo la scelta
-    await expect(page.locator('#dlgMsg')).toContainText('Scrivere “Malattia” nel calendario?');
-    await page.getByRole('button', { name: 'Scrivi “Malattia”' }).click();
-    await expect(page.locator('#toast')).toHaveText('Calendario aggiornato: i giorni di malattia ora si chiamano «Malattia».');
+    await expect(page.locator('#dlgMsg')).toContainText('Scrivere il nome di queste assenze nel calendario?');
+    await page.getByRole('button', { name: 'Scrivi i nomi' }).click();
+    await expect(page.locator('#toast')).toHaveText('Calendario aggiornato: malattia, infortunio e maternità ora hanno il loro nome.');
     mal = eventi().filter(e => e.start.date === d || (e.start.dateTime || '').startsWith(d));
     expect(mal[0].summary).toMatch(/Malattia · Reparto di prova/);
     expect(mal[0].description).toBe('febbre');
     // spegnendola torna "Assenza", senza conferma
     await page.locator('#gcalMal').click();
-    await expect(page.locator('#toast')).toHaveText('Calendario aggiornato: i giorni di malattia ora si chiamano «Assenza».');
+    await expect(page.locator('#toast')).toHaveText('Calendario aggiornato: malattia, infortunio e maternità ora compaiono come «Assenza».');
     expect(eventi().filter(e => e.start.date === d)[0].summary).toBe('Assenza · Reparto di prova');
     expect(errori).toEqual([]);
   });

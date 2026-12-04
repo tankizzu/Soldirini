@@ -78,6 +78,8 @@ test.describe('24c.37 · campo «Pagata al … %» (02 §2.3)', () => {
       expect((await page.locator('#lvPct-' + k).boundingBox()).height).toBeGreaterThanOrEqual(44);
     }
     await expect(page.locator('#lvPct-infortunio')).toHaveAttribute('placeholder', 'regola INAIL');
+    for (const k of ['maternita', 'congedo']) await expect(page.locator('#lvPct-' + k)).toHaveAttribute('placeholder', '80, di partenza');
+    await expect(page.locator('#lvPct-maternita')).toHaveAccessibleName('Maternità Pagata al … %'); // 02 t82 A5
     await expect(page.locator('#lvPctL-infortunio')).toHaveAccessibleName('Infortunio');
     for (const [t, vis] of [['dom', ['infortunio', 'maternita']], ['cococo', []], ['stag', []], ['sport', []], ['appr', ['infortunio', 'maternita', 'congedo']]]) {
       await page.selectOption('#lvTipo', t);
@@ -134,14 +136,14 @@ test.describe('24c.37 · righe nella pagina del lavoro (02 §2.4-2.5)', () => {
     await lavoro(page, {}, { infortunio: giorniDa('2026-11-02', '2026-11-11'), maternita: ['2026-11-20'] });
     let c = await scheda(page, '2026-11');
     await expect(c.locator('p', { hasText: 'Comprende' })).toHaveText(['Comprende 10 giorni di infortunio, pagati in parte (216,00 € in meno).',
-      'Comprende 1 giorno di maternità, pagati all’80% (12,00 € in meno).']);
+      'Comprende 1 giorno di maternità, pagato all’80% (12,00 € in meno).']);
     await expect(c.locator('p', { hasText: 'Comprende' }).first()).not.toContainText('⚠');
     await page.evaluate(() => { D().lavori.lt.assPct = { infortunio: '100', maternita: '50' }; changed(); });
     c = await scheda(page, '2026-11');
-    await expect(c.locator('p', { hasText: 'Comprende' })).toHaveText(['Comprende 1 giorno di maternità, pagati al 50% (30,00 € in meno).']);
-    for (const [p, al] of [['8', 'all’8%'], ['1', 'all’1%'], ['11', 'all’11%'], ['1,5', 'all’1,5%'], ['18', 'al 18%'], ['12', 'al 12%'], ['85,5', 'all’85,5%'], ['0', 'al 0%']]) {
+    await expect(c.locator('p', { hasText: 'Comprende' })).toHaveText(['Comprende 1 giorno di maternità, pagato al 50% (30,00 € in meno).']);
+    for (const [p, al] of [['8', 'all’8%'], ['1', 'all’1%'], ['11', 'all’11%'], ['1,5', 'all’1,5%'], ['18', 'al 18%'], ['12', 'al 12%'], ['85,5', 'all’85,5%'], ['0', 'allo 0%'], ['0,5', 'allo 0,5%']]) {
       await page.evaluate(p => { D().lavori.lt.assPct = { maternita: p }; changed(); }, p); c = await scheda(page, '2026-11');
-      await expect(c.locator('p', { hasText: 'di maternità' })).toContainText('pagati ' + al + ' (');
+      await expect(c.locator('p', { hasText: 'di maternità' })).toContainText('pagato ' + al + ' (');
     }
     // lavoro domestico con giorni di congedo già salvati: 0% e la riga di 02
     await lavoro(page, { tipoRapporto: 'dom' }, { congedo: giorniDa('2026-11-02', '2026-11-06') });
@@ -191,8 +193,8 @@ test.describe('24c.37 · privacy (03 t81 P5-P7, informativa B-D)', () => {
     expect(eventi('2026-12-08').map(e => [e.summary, e.description])).toEqual([['Assenza · Lavoro Esempio', '']]);
     expect(eventi('2026-12-09').map(e => e.summary)).toEqual(['Congedo parentale · Lavoro Esempio']);
     expect(JSON.stringify(Object.values(calendar.cal))).not.toMatch(/Infortunio|Maternità|testo vecchio|nota vecchia/);
-    await expect(page.locator('label.check', { has: page.locator('#gcalMal') })).toHaveText('Scrivi “Malattia” e “Infortunio” nel calendario Google');
-    await page.locator('#gcalMal').click(); await page.getByRole('button', { name: 'Scrivi “Malattia”' }).click();
+    await expect(page.locator('label.check', { has: page.locator('#gcalMal') })).toHaveText('Scrivi malattia, infortunio e maternità nel calendario Google');
+    await page.locator('#gcalMal').click(); await page.getByRole('button', { name: 'Scrivi i nomi' }).click();
     await expect(page.locator('#toast')).toContainText('Calendario aggiornato');
     expect(eventi('2026-12-07')[0].summary).toBe('Infortunio · Lavoro Esempio');
     expect(eventi('2026-12-08')[0].summary).toBe('Maternità · Lavoro Esempio');
@@ -202,9 +204,9 @@ test.describe('24c.37 · privacy (03 t81 P5-P7, informativa B-D)', () => {
   test('informativa: assenze, Google Calendar, data e versione', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia, infortunio e maternità sono dati sulla salute: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
+    expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia, infortunio e maternità possono rivelare dati sulla salute, per esempio una gravidanza: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
     expect(t).toContain('i giorni di <b>malattia</b>, <b>infortunio</b> e <b>maternità</b> compaiono solo come “Assenza”, a meno che tu non scelga in Impostazioni → Account → Google Calendar di copiarli per esteso. Il tipo di rapporto non viene copiato. Importi,');
-    expect(t).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.37)</i>');
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.37');
+    expect(t).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.38)</i>');
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.38');
   });
 });

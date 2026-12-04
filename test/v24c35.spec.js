@@ -223,7 +223,7 @@ test.describe('24c.35 · requisiti di 03 (t81 P1-P3) e informativa', () => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(t).toContain('<ul><li><b>Dati che inserisci</b>: attività, progetti e lavori (con il tipo di rapporto: dipendente, apprendista, stagista, lavoro domestico, collaborazione, anche se sei già in pensione o assicurato altrove, oppure sportivo dilettante), ore e turni, rimborsi e km,');
-    expect(t).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.37)</i>');
+    expect(t).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.38)</i>');
     expect(t).toContain('<b>infortunio</b>'); // 24c.37: parti B e C arrivate con l'Infortunio
   });
 });
