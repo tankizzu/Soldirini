@@ -285,7 +285,7 @@
           // D-202: un'assenza che il lavoro non paga vale come «Assenza non pagata» (niente giornata né ore pagate); il turno del giorno
           // resta sostituito (D-110) e il saldo di ferie e permessi scende lo stesso (saldi() conta i giorni, non i soldi)
           if(v.cat==='cassa'){if(conInps(tipoRapportoDi(lv))){T.cassa+=o;cassaO+=o;}else T.nonretr+=o;} // 24c.38: ore in cassa; per gli altri rapporti non pagate
-          else if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='bancaore')T.banca+=o; // 24c.39: ore usate dalla banca oreif(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}
+          else if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='bancaore')T.banca+=o; /* 24c.39: ore usate dalla banca ore */if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}
             else if(ENTE.includes(v.cat)){enteO[v.cat]=(enteO[v.cat]||0)+o;if(!v.ass.zero&&!malSenzaOrario){enteGg[v.cat]=true;PG++;}} // 24c.37: come la malattia
             else if(!v.ass.zero)PG++;}
           if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;if(v.cat==='chiuso'&&!v.ass.zero)T.chiuso+=1;
