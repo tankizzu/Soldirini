@@ -159,10 +159,14 @@ test.describe('24c.38 · Cassa integrazione (02 t82 B1-B6)', () => {
     let c = await schedaC(page, '2026-11');
     await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveText(['Comprende 40 ore di cassa integrazione, pagate dall’INPS fino al massimo del mese (109,39 € in meno).']);
     await expect(c.locator('p', { hasText: 'direttamente l’INPS' })).toHaveText(FRASE_K);
+    // sotto «Lordo stimato» la riga con la cassa netta (richiesta di 00; testo provvisorio)
+    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText('Cassa integrazione (40 ore)319,18 €');
+    expect(await c.locator('.kv').evaluateAll(k => { const t = k.map(e => e.querySelector('span').textContent); return t.indexOf('Cassa integrazione (40 ore)') - t.indexOf('Lordo stimato'); })).toBe(1);
     // un'ora sola con 1.200 € al mese: 80% (sotto il massimale), singolare
     await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2026-11-02'] }, { '2026-11-02': '1' });
     c = await schedaC(page, '2026-11');
     await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveText(/^Comprende 1 ora di cassa integrazione, pagata all’80% \([\d,]+ € in meno\)\.$/);
+    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText(/^Cassa integrazione \(1 ora\)[\d,]+ €$/);
     // Riepilogo di gennaio 2027 (stipendio stimato): la nota
     await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2027-01-11'] }, { '2027-01-11': '1' });
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); cur = '2027-01'; rieMode = 'mese'; tab = 'rie'; render(); });
@@ -180,6 +184,7 @@ test.describe('24c.38 · Cassa integrazione (02 t82 B1-B6)', () => {
     await page.evaluate(() => { D().buste = D().buste || {}; D().buste['lt|2026-11'] = { id: 'lt|2026-11', lid: 'lt', mese: '2026-11', lordo: '1800', netto: '1400', updatedAt: 1 }; changed(); });
     c = await schedaC(page, '2026-11');
     await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveCount(0);
+    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveCount(0);
     expect(errori).toEqual([]);
   });
   test('Google Calendar: la cassa integrazione col suo nome e la sua nota (non è un dato sulla salute, 03 t82)', async ({ browser }) => {

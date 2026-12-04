@@ -528,6 +528,8 @@ function righeEnte(l,M){const A=M&&M.assEnte;if(!A)return '';let h='';
     h+=`<p class="muted sm">Comprende ${g} di ${ENTE_NOME[k]}, ${x.pct==null?pg+' in parte':`${pg} ${alPct(p)}${esc(p)}%`} (<span class="tnum">${eur(x.tolto)}</span> in meno).</p>`;}
   return h;}
 // 24c.38 (02 t82 B3; decisione K, consiglio: la stima nel mese delle ore, con la frase sotto). {importo} = paga piena delle ore − cassa netta
+// 24c.38 (richiesta di 00, testo provvisorio, lo rivede 02): sotto «Lordo stimato» la cassa netta, così il netto più alto del lordo si legge
+function rigaCassaKv(M){const x=M&&M.cassa;if(!x||!(x.ore>0))return '';return `<div class="kv"><span>Cassa integrazione (${x.ore===1?'1 ora':nOre(x.ore)+' ore'})</span><b>${eur(x.netto)}</b></div>`;}
 function rigaCassa(l,M){const x=M&&M.cassa;if(!x||!(x.ore>0))return '';const uno=x.ore===1;const n=uno?'1 ora':`${nOre(x.ore)} ore`;
   return `<p class="muted sm">Comprende ${n} di cassa integrazione, ${uno?'pagata':'pagate'} ${x.alMax?'dall’INPS fino al massimo del mese':'all’80%'} (<span class="tnum">${eur(x.tolto)}</span> in meno).</p>`+
     '<p class="muted sm">Se la cassa te la paga direttamente l’INPS, i soldi possono arrivare qualche mese dopo.</p>';}
@@ -607,7 +609,7 @@ function cardMese(l,ym){
   return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}
-      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)+rigaCassa(l,M)}
+      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':rigaCassaKv(M)}${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)+rigaCassa(l,M)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
