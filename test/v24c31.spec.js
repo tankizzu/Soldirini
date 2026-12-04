@@ -143,7 +143,8 @@ test.describe('24c.31 · focus nelle finestre (U4)', () => {
     await page.evaluate(() => { const p = nuovoProgetto(); p.nome = 'Squadra Esempio'; D().progetti[p.id] = p; changed(); tab = 'cal'; render(); });
     // tutte le finestre hanno il ruolo e aria-modal
     const ruoli = await page.locator('.modal').evaluateAll(L => L.map(m => { const s = m.querySelector('[role="dialog"],[role="alertdialog"]'); return [m.id, !!s && s.getAttribute('aria-modal') === 'true' && !!(s.getAttribute('aria-labelledby') || s.getAttribute('aria-label'))]; }));
-    expect(ruoli.length).toBe(31); // 24c.39: «Segna ore pagate» (boModal) expect(ruoli.filter(([, ok]) => !ok)).toEqual([]);
+    expect(ruoli.length).toBe(31); // 24c.39: «Segna ore pagate» (boModal)
+    expect(ruoli.filter(([, ok]) => !ok)).toEqual([]);
     const dentro = id => page.evaluate(id => document.getElementById(id).contains(document.activeElement), id);
     for (const [apri, finestra, prima] of [['#fab', 'evModal', () => {}], ['#listBtn', 'listModal', () => {}], ['#projNew', 'pjModal', () => page.evaluate(() => { tab = 'pro'; render(); let d = $('projNew'); while ((d = d.parentElement && d.parentElement.closest('details'))) d.open = true; })]]) {
       // il pulsante deve avere davvero il focus prima di Invio (la sezione Progetti si apre appena prima)
@@ -163,6 +164,8 @@ test.describe('24c.31 · focus nelle finestre (U4)', () => {
       await page.locator('#projNew').focus(); await expect(page.locator('#projNew')).toBeFocused({ timeout: 1000 });
       await page.keyboard.press('Enter'); await expect(page.locator('#pjModal')).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 15000 });
+    // il focus deve essere già entrato nella finestra, come quando la domanda arriva da un pulsante della finestra
+    await expect.poll(() => dentro('pjModal')).toBe(true);
     await page.evaluate(() => { conferma('Domanda di prova?', 'Togli'); });
     await expect.poll(() => dentro('dlg')).toBe(true);
     for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); expect(await dentro('dlg')).toBe(true); }
