@@ -63,7 +63,8 @@ function desiderati(){
       G.voci.forEach((v,i)=>{if(v.cat==='riposo'||v.sottoChiuso)return; // 24c.26 (D-209): niente evento per il turno sotto il lavoro chiuso
         // v23 (D-045, privacy prima di tutto): la malattia è un dato sulla salute; di base va su Google Calendar
         // come "Assenza", senza icona e senza note. Per esteso solo se l'utente lo sceglie in Impostazioni.
-        const nascondi=v.cat==='malattia'&&!c.malattiaEstesa;
+        // 24c.37 (03 t81 P5): l'infortunio come la malattia, con la stessa scelta
+        const nascondi=(v.cat==='malattia'||v.cat==='infortunio')&&!c.malattiaEstesa;
         const dopo=(l.modo==='turni'||lavori().length>1?' · '+l.nome:'');
         // 24c.24 (D-203): il lavoro chiuso va come le assenze, «Assenza · <lavoro>», con il nome del lavoro sempre
         const nome=v.implicito?l.nome:v.cat==='chiuso'?'Assenza · '+l.nome:nascondi?'Assenza'+dopo:((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+dopo);
@@ -159,7 +160,7 @@ function renderGcal(){
     <div class="acts">${!DB.meta.gcalOk?'<button class="btn sm" id="gcalLink">Collega questo telefono</button>':'<button class="btn ghost sm" id="gcalNow">Aggiorna ora</button>'}<button class="btn ghost sm" id="gcalOff">Disattiva</button></div>
     <label>Avvisami prima di ogni attività<select id="gcalAvv">${[[0,'nessun avviso'],[15,'15 minuti prima'],[30,'30 minuti prima'],[60,'1 ora prima'],[120,'2 ore prima'],[1440,'il giorno prima']].map(([v,t])=>`<option value="${v}" ${+(c.avviso||0)===v?'selected':''}>${t}</option>`).join('')}</select></label>
     <p class="muted sm">L’avviso arriva da Google Calendar sul telefono, anche con Soldirini chiusa. Gli eventi di tutto il giorno avvisano la sera prima.</p>
-    ${lavori().length?`<label class="check" style="margin-top:10px"><input type="checkbox" id="gcalMal" ${c.malattiaEstesa?'checked':''}> Scrivi “Malattia” nel calendario Google</label>
+    ${lavori().length?`<label class="check" style="margin-top:10px"><input type="checkbox" id="gcalMal" ${c.malattiaEstesa?'checked':''}> Scrivi “Malattia” e “Infortunio” nel calendario Google</label>
     <p class="muted sm" style="margin-top:2px">Di base i giorni di malattia compaiono come “Assenza”: chi vede il tuo calendario non ne conosce il motivo. Accendi questa scelta solo se vuoi leggere “Malattia”.</p>`:''}
     <p class="muted sm">Le modifiche si fanno in Soldirini: quelle fatte direttamente in Google Calendar vengono sovrascritte.</p>
     <p class="muted sm">Quello che copia è nel tuo account Google e lo vedi solo tu, se non condividi il calendario. <a href="privacy.html">Informativa privacy</a></p>`;

@@ -52,11 +52,17 @@
   // ---------- categorie dei tipi di turno ----------
   // lavoro: ore lavorate da orario · variabile: ore lavorate scritte a mano · ferie/permesso/malattia/retribuita: assenze pagate
   // nonretr: assenza non pagata · riposo: niente
-  const CAT={lavoro:'Lavoro',variabile:'Lavoro a ore',ferie:'Ferie',permesso:'Permesso',malattia:'Malattia',retribuita:'Altra assenza pagata',nonretr:'Assenza non pagata',riposo:'Riposo',chiuso:'Lavoro chiuso'};
+  const CAT={lavoro:'Lavoro',variabile:'Lavoro a ore',ferie:'Ferie',permesso:'Permesso',malattia:'Malattia',infortunio:'Infortunio',maternita:'Maternità',congedo:'Congedo parentale',retribuita:'Altra assenza pagata',nonretr:'Assenza non pagata',riposo:'Riposo',chiuso:'Lavoro chiuso'};
   // 24c.24 (D-203): «Lavoro chiuso» (chiusura dell'azienda, sospensione) è un'assenza come le altre, ma non scala ferie né permessi
   // e si paga solo con «Sì» nel lavoro (assenzaPagata). Un tipo unico per tutti i lavori, con id fisso: nessun lavoro salvato cambia
-  const PAGATE=['ferie','permesso','malattia','retribuita','chiuso'];
+  const PAGATE=['ferie','permesso','malattia','retribuita','chiuso','infortunio','maternita','congedo'];
   const TIPO_CHIUSO=Object.freeze({id:'chiuso',nome:'Lavoro chiuso',sigla:'Ch',icona:'🚧',cat:'chiuso',colore:'#6741d9',da:'',a:'',pausa:'',ore:''});
+  // 24c.37 (D-222 parte 3, 02 t81 §2): Infortunio, Maternità e Congedo parentale, assenze pagate in parte da un ente, come la malattia.
+  // Tipi unici con id fisso (come il lavoro chiuso): nessun lavoro salvato cambia. Sigle In/Mt/Cp, fondo della malattia, niente icona.
+  // Un tipo con un id sconosciuto (per esempio da una versione più nuova, via Drive) resta com'è: tipoDi dà null e il giorno vale un turno
+  const ENTE=['infortunio','maternita','congedo'];
+  const TIPI_ENTE=Object.freeze([['infortunio','Infortunio','In'],['maternita','Maternità','Mt'],['congedo','Congedo parentale','Cp']]
+    .map(([id,nome,sigla])=>Object.freeze({id,nome,sigla,icona:'',cat:id,colore:'#c92a2a',da:'',a:'',pausa:'',ore:''})));
   // 24c.24 (D-202): «Assenze pagate dal datore di lavoro» nel lavoro, una scelta per tipo. Vale «No» solo con false scritto;
   // campo mancante (lavori già salvati, altri telefoni) o valore sconosciuto = «Sì», come prima (D-117)
   const AP_CHIAVE={ferie:'ferie',permesso:'permessi',malattia:'malattia',retribuita:'altre',chiuso:'chiuso'};
@@ -64,7 +70,7 @@
   // 24c.35: Collaborazione, Stagista e Sportivo dilettante non hanno ferie, permessi e lavoro chiuso pagati (02 t78 §2, t81 §1.3):
   // le scelte salvate restano nel dato e tornano valide con «Dipendente»
   const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';
-    if(senzaFerie(tipoRapportoDi(lv))&&(cat==='ferie'||cat==='permesso'||cat==='chiuso'))return false;
+    if(senzaFerie(tipoRapportoDi(lv))&&(cat==='ferie'||cat==='permesso'||cat==='chiuso'||ENTE.includes(cat)))return false; // 24c.37: anche i tre tipi nuovi
     if(cat==='chiuso')return !!(ok&&ap.chiuso===true);
     if(cat==='retribuita')return true; // 24c.26 (D-211): «Altra assenza pagata» sempre pagata; un altre:false già salvato si ignora
     return !(ok&&ap[AP_CHIAVE[cat]]===false);};
@@ -85,7 +91,18 @@
     const fasce=a>b?[[a-1440,b],[a,b+1440],[a+1440,b+2880]]:[[a,b],[a+1440,b+1440]];
     let t=0;for(const [x,y] of fasce)t+=Math.max(0,Math.min(e,y)-Math.max(s,x));return t;
   }
-  const tipoDi=(lv,id)=>(lv.tipi||[]).find(t=>t.id===id)||(id===TIPO_CHIUSO.id?TIPO_CHIUSO:null);
+  const tipoDi=(lv,id)=>(lv.tipi||[]).find(t=>t.id===id)||(id===TIPO_CHIUSO.id?TIPO_CHIUSO:TIPI_ENTE.find(t=>t.id===id)||null);
+  // 24c.37 (02 t81 §2.5): quali dei tre tipi si offrono nel menu, per tipo di rapporto. Lavoro domestico: niente congedo parentale
+  // (l'INPS non paga l'indennità ai domestici, 04 t81 §1.2); Collaborazione, Stagista, Sportivo dilettante: nessuno
+  const tipiEnteDi=lv=>{const t=tipoRapportoDi(lv);return conInps(t)?TIPI_ENTE:t==='dom'?TIPI_ENTE.filter(x=>x.cat!=='congedo'):[];};
+  // percentuale pagata, giorno n dell'episodio → frazione. Campo «Pagata al … %» del lavoro (lv.assPct[cat], 0-100); vuoto o strano
+  // = valore di partenza: maternità e congedo 80%, infortunio regola INAIL (art. 68 DPR 1124/1965, 04 t78 §3): giorno 1 100%,
+  // dal 2° al 90° 60%, dal 91° 75%. Lavoro domestico con un giorno di congedo già salvato: 0% (02 t81 §2.5)
+  const PCT_INAIL=n=>n<=1?1:n<=90?0.6:0.75;
+  const pctScritta=v=>{if(typeof v==='number')v=String(v);if(typeof v!=='string'||!/^\s*\d{1,3}([.,]\d+)?\s*$/.test(v))return null;const n=parseFloat(v.replace(',','.'));return n>=0&&n<=100?n:null;};
+  const pctAssenza=(lv,cat)=>{if(cat==='congedo'&&tipoRapportoDi(lv)==='dom')return ()=>0;
+    const ap=lv&&lv.assPct&&typeof lv.assPct==='object'?lv.assPct:{};const p=pctScritta(ap[cat]);
+    if(p!=null)return ()=>p/100;return cat==='infortunio'?PCT_INAIL:()=>0.8;};
   // giorni dal lunedì al venerdì del mese che non sono festivi (anche le feste locali)
   function giorniLavorativi(ym,locali){let n=0;for(let d=1;d<=giorniDelMese(ym);d++){const iso=`${ym}-${pad(d)}`;if(giornoSett(iso)<=5&&!festivo(iso,locali))n++;}return n;}
   // 24c.1 · R-TURNI-1 (04, tornata 29) e D-110: ore di un giorno di assenza (ferie, permesso, malattia, altra assenza
@@ -129,13 +146,13 @@
     // altra assenza pagata → assenza non pagata (le pagate prima: un'unione di telefoni non toglie soldi dalla stima); le seguenti valgono 0
     if(senza.length){
       const scritte=voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore,0);let resto=Math.max(0,r2(senza[0].ass.ore-scritte));
-      const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
+      const ORDINE={malattia:0,infortunio:0.1,maternita:0.2,congedo:0.3,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
       for(const v of senza.slice().sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat])){const o=resto;resto=0;v.ass=Object.assign({},v.ass,{ore:o,zero:o===0&&v.ass.punto!==8});}
     }
     // 24c.6 (T3 di 04, D-114 anche a orario fisso): due o più assenze senza ore nello stesso giorno (es. dall'unione di due telefoni)
     // valgono una giornata sola: la tiene la prima nell'ordine di D-114, le altre valgono 0. Una sola assenza resta com'era.
     if(lv.modo!=='turni'){const gior=voci.filter(v=>v.ass&&v.ass.punto===5);
-      if(gior.length>1){const ORDINE={malattia:0,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
+      if(gior.length>1){const ORDINE={malattia:0,infortunio:0.1,maternita:0.2,congedo:0.3,ferie:1,permesso:2,retribuita:3,chiuso:4,nonretr:5};
         gior.sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat]).slice(1).forEach(v=>{v.ass=Object.assign({},v.ass,{ore:0,zero:true});});}}
     // 24c.26 (D-209): il giorno chiuso conta (pagato, o tolto con la paga mensile) solo se quel giorno avresti lavorato: a orario fisso
     // se il giorno ha un orario nella settimana del lavoro, a turni se c'è un turno di lavoro segnato. Altrimenti vale 0 (ore e giornata).
@@ -172,16 +189,17 @@
   const giorniTra=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10)))/864e5);
   // R-MAL-1 · com'è un giorno per l'episodio: M malattia, W lavoro vero (orario previsto o turno di lavoro non sostituito),
   // A un'altra assenza (spezza l'episodio), N giorno in cui non avresti lavorato (fine settimana, festa, senza turno: non spezza)
-  function statoMalattia(lv,L,iso){const G=vociGiorno(lv,L,iso);
-    if(G.voci.some(v=>v.cat==='malattia'))return 'M';
+  // 24c.37: lo stesso per gli episodi di infortunio, maternità e congedo (cat): le altre assenze spezzano l'episodio
+  function statoMalattia(lv,L,iso,cat='malattia'){const G=vociGiorno(lv,L,iso);
+    if(G.voci.some(v=>v.cat===cat))return 'M';
     if(G.voci.some(v=>v.implicito||LAVORO.includes(v.cat)&&!G.annulla&&!v.sottoChiuso))return 'W';
     if(G.voci.some(v=>PAGATE.includes(v.cat)||v.cat==='nonretr'))return 'A';
     return 'N';}
   // giorni degli episodi di malattia che cadono nel mese ym, ognuno con il suo numero n (contato nel calendario dal primo giorno
   // dell'episodio, anche nel mese prima). I giorni N in mezzo sono dell'episodio solo se dopo arriva un altro giorno di malattia.
-  function episodiMalattia(lv,turni,ym){
+  function episodiMalattia(lv,turni,ym,cat='malattia'){
     const per={};for(const t of turni)if(t&&!t.deleted&&dataOk(t.data))(per[t.data]=per[t.data]||[]).push(t);
-    const memo={};const st=iso=>memo[iso]||(memo[iso]=per[iso]?statoMalattia(lv,per[iso],iso):statoMalattia(lv,[],iso));
+    const memo={};const st=iso=>memo[iso]||(memo[iso]=per[iso]?statoMalattia(lv,per[iso],iso,cat):statoMalattia(lv,[],iso,cat));
     const primo=`${ym}-01`,ultimo=`${ym}-${pad(giorniDelMese(ym))}`;
     let c=false;for(let d=primo;d<=ultimo;d=isoPiu(d,1))if(per[d]&&st(d)==='M'){c=true;break;}
     if(!c)return null;
@@ -210,9 +228,10 @@
     const T={giorniPag:0,giorniLav:0,lav:0,ord:0,stra:0,nott:0,fest:0,dom:0,pagate:0,ferie:0,ferieOre:0,perm:0,mal:0,chiuso:0,nonretr:0,variab:0,senzaOre:0,straNott:0,straFest:0,festePag:0};
     const giorni=[];let cum=0;const soglia=lv.modo==='turni'?num(lv.oreMese):null;
     const malG={}; // 24c.34: per giorno, ore di malattia pagate e se la giornata (paga a giornata) è contata dalla malattia
+    const enteG={infortunio:{},maternita:{},congedo:{}}; // 24c.37: lo stesso per i tre tipi nuovi
     for(let d=1;d<=giorniDelMese(ym);d++){
       const iso=`${ym}-${pad(d)}`;const G=vociGiorno(lv,(perData[iso]||[]).filter(t=>!t.deleted),iso);
-      let W=0,N=0,PG=0,senzaOre=false,malOre=0,malGg=false;const pvMin=G.previsto?G.previsto.min:0;
+      let W=0,N=0,PG=0,senzaOre=false,malOre=0,malGg=false;const enteO={},enteGg={};const pvMin=G.previsto?G.previsto.min:0;
       // 24c.35 · D-229 (MAL-8): a giornata con orario fisso, un giorno di malattia senza orario non vale una giornata, né con «Sì» né con «Solo la parte INPS» (R-MAL-3)
       const malSenzaOrario=tipoPaga==='giornaliera'&&lv.modo==='fisso'&&!G.previsto;
       const assParz=G.voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore*60,0);
@@ -231,7 +250,9 @@
           const o=v.ass.ore;v.min=o*60;if(v.ass.punto===8)senzaOre=true;
           // D-202: un'assenza che il lavoro non paga vale come «Assenza non pagata» (niente giornata né ore pagate); il turno del giorno
           // resta sostituito (D-110) e il saldo di ferie e permessi scende lo stesso (saldi() conta i giorni, non i soldi)
-          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}else if(!v.ass.zero)PG++;}
+          if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}
+            else if(ENTE.includes(v.cat)){enteO[v.cat]=(enteO[v.cat]||0)+o;if(!v.ass.zero&&!malSenzaOrario){enteGg[v.cat]=true;PG++;}} // 24c.37: come la malattia
+            else if(!v.ass.zero)PG++;}
           if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;if(v.cat==='chiuso'&&!v.ass.zero)T.chiuso+=1;
         }
       }
@@ -250,6 +271,7 @@
       if(senzaOre)T.senzaOre++; // giorni con un'assenza contata 0 ore (punto 8): avviso nella pagina del mese
       if(W>0)T.giorniLav++;else if(PG)T.giorniPag++;
       if(malOre>0||malGg)malG[iso]={ore:malOre,giorno:W===0&&malGg,orario:lv.modo==='turni'||!!G.previsto}; // R-MAL-3: a orario fisso conta solo un giorno con l'orario
+      for(const c of ENTE)if(enteO[c]>0||enteGg[c])enteG[c][iso]={ore:enteO[c]||0,giorno:W===0&&!!enteGg[c],orario:lv.modo==='turni'||!!G.previsto};
       T.lav+=W/60;T.stra+=S/60;T.ord+=(W-S)/60;T.nott+=N/60;
       if(G.fest&&W)T.fest+=W/60;else if(giornoSett(iso)===7&&W)T.dom+=W/60;
       // R-MAGG-1: minuti di straordinario di notte (SN) e nei giorni di festa o di domenica
@@ -270,7 +292,7 @@
       giorni.push({data:iso,fest:G.fest,voci:G.voci,min:W,stra:S});
     }
     // soldi (solo se c'è la paga)
-    const E={base:0,stra:0,nott:0,fest:0,dom:0};let lordo=null,malInps=null;
+    const E={base:0,stra:0,nott:0,fest:0,dom:0};let lordo=null,malInps=null,assEnte=null;
     if(h!=null){
       if(lv.paga.tipo==='mensile')E.base=Math.max(0,num(lv.paga.importo)-T.nonretr*h);
       else if(lv.paga.tipo==='giornaliera')E.base=(T.giorniLav+T.giorniPag)*num(lv.paga.importo); // a giornata: ogni giorno lavorato o pagato vale la paga giornaliera
@@ -289,10 +311,22 @@
             tolto+=(lv.paga.tipo==='giornaliera'?(x.giorno?imp:0):x.ore*h)*(1-(x.orario?PM(g.n):0));}
           tolto=rs(tolto);E.base=Math.max(0,E.base-tolto);
           malInps={giorni:EP.giorni.filter(g=>g.mal).length,episodi:EP.episodi,tolto,settore:settoreDi(lv)};}}
+      // 24c.37 · R-MAP-3 (04): infortunio, maternità e congedo parentale pagati al «… %» (stesso percorso della malattia «Solo la
+      // parte INPS», senza carenza). Paga mensile: per ogni giorno di calendario dell'episodio (1 − %) × paga ÷ 30, al massimo 30 giorni
+      // nel mese (un mese intero vale 30 giorni anche se ne ha 31: 04 C1). Paga oraria e a giornata: solo i giorni con turno o orario,
+      // ore × paga oraria (o la giornata) × (1 − %). Un arrotondamento solo per tipo. Il tipo non pagato (collaborazioni) va già in nonretr
+      for(const c of ENTE){if(!assenzaPagata(lv,c))continue;const EP=episodiMalattia(lv,turni,ym,c);if(!EP)continue;
+        const PC=pctAssenza(lv,c),imp=num(lv.paga.importo);let tolto=0;
+        if(lv.paga.tipo==='mensile'){const g30=imp/30;tolto=EP.giorni.reduce((a,g)=>a+g30*(1-PC(g.n)),0);if(EP.giorni.length>30)tolto=tolto*30/EP.giorni.length;}
+        else for(const g of EP.giorni){const x=g.mal&&enteG[c][g.data];if(!x||!x.orario)continue;
+          tolto+=(lv.paga.tipo==='giornaliera'?(x.giorno?imp:0):x.ore*h)*(1-PC(g.n));}
+        tolto=rs(tolto);E.base=Math.max(0,E.base-tolto);
+        const scritta=pctScritta(lv.assPct&&typeof lv.assPct==='object'?lv.assPct[c]:null);
+        (assEnte||(assEnte={}))[c]={giorni:EP.giorni.filter(g=>g.mal).length,tolto,pct:c==='congedo'&&tipoRapportoDi(lv)==='dom'?0:scritta!=null?scritta:c==='infortunio'?null:80};}
       for(const k in E)E[k]=r2(E[k]);lordo=r2(E.base+E.stra+E.nott+E.fest+E.dom);
     }
     for(const k in T)T[k]=Math.round(T[k]*100)/100;
-    return {ym,T,E,lordo,malInps,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
+    return {ym,T,E,lordo,malInps,assEnte,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
   }
 
   // 24c.26 (D-208): percentuale delle trattenute scritta a mano nel lavoro; un valore non numerico o fuori 0-100 (da Drive) vale vuoto (come D-077)
@@ -626,7 +660,7 @@
     let base=0,k=0;const mens=new Map();
     for(let m=par?addYm(par.mese,1):d7;m<=a7;m=addYm(m,1)){k++;const b=X.bustaDi(m);let L=null;
       if(b)L=numB(b.lordo);
-      else{const bm=X.baseMese(m);if(bm){L=bm.lordo;const mi=bm.M&&bm.M.malInps;if(mi&&mi.tolto>0)L+=mi.tolto;}} // malattia: la paga piena (art. 2120 c. 3)
+      else{const bm=X.baseMese(m);if(bm){L=bm.lordo;const mi=bm.M&&bm.M.malInps;if(mi&&mi.tolto>0)L+=mi.tolto;const ae=bm.M&&bm.M.assEnte;if(ae)for(const c of ['infortunio','maternita'])if(ae[c])L+=ae[c].tolto;}} // malattia (e 24c.37 infortunio e maternità): la paga piena (art. 2120 c. 3); il congedo parentale no (non è nell'articolo: base più bassa, prudente)
       if(L>0&&isFinite(L))base+=L;
       for(const x of X.mensAnno(+m.slice(0,4)))if(x.ym===m&&x.lordo>0)mens.set(x.ym+'|'+x.tipo,x.lordo);}
     for(const v of mens.values())base+=v;base=rs(base);
@@ -710,6 +744,6 @@
       aff:{fonte:'sport',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:false,regole:y,mesiMedia:bm.mesi||0}};}
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
+  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine};
 })(typeof window!=='undefined'?window:globalThis);

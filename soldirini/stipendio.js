@@ -74,7 +74,7 @@ function apriLavoro(l,isNew){
   $('lvNottDa').value=x.nott?.da||'';$('lvNottA').value=x.nott?.a||'';
   $('lvLocali').value=x.locali||'';$('lvFerieU').value=x.ferie.unita;$('lvFerieA').value=x.ferie.anno;$('lvFerieR').value=x.ferie.residuo;
   document.querySelectorAll('[name=lvCalMostra]').forEach(r=>r.checked=r.value===calMostra(x));$('lvPermU').value=x.perm.unita;$('lvPermA').value=x.perm.anno;apriTratt(x,isNew);$('lvContratto').value=x.contratto||'';
-  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
+  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);apriPct(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
   $('lvContrFile').innerHTML=x.contrattoFile?(x.contrattoFile.file?.link?`Contratto su Drive: <a href="${esc(x.contrattoFile.file.link)}" target="_blank" rel="noopener">${esc(x.contrattoFile.nome)} ↗</a>`:`Contratto “${esc(x.contrattoFile.nome)}” da caricare su Drive`):'';
   renderSett();renderTipi();aggiornaModo();apri('lvModal');
 }
@@ -157,7 +157,7 @@ function vistaTipo(){const t=$('lvTipo').value;const no=TIPO_NO[t];
   else if(conInpsT(t)&&lv.malInps&&!lv.malToccata&&$('lvAp-malattia').value==='si')$('lvAp-malattia').value='inps';
   $('lvApMalTipo').hidden=!(!conInpsT(t)&&lv.malInps&&!lv.malToccata);
   $('lvDocTipo').textContent=TIPO_DOC[t]||'';$('lvDocTipo').hidden=!TIPO_DOC[t];
-  notaMal();rigaTratt();}
+  vistaPct(t);notaMal();rigaTratt();}
 function apriTipo(x){const t=C.tipoRapportoDi(x);$('lvTipo').value=t;$('lvSettore').value=['gen','pe','spet'].includes(x.settore)?x.settore:'gen';$('lvCassa').value=x.altraCassa===true?'si':'no';
   lv.malInps=!!(x.assPagate&&x.assPagate.malattia==='inps');lv.malToccata=false;lv.tipoPrima=t;$('lvTipoCambio').textContent='';vistaTipo();}
 function cambiaTipo(){vistaTipo();$('lvTipoCambio').textContent=$('lvTipo').value!==lv.tipoPrima?'Con il nuovo tipo la stima è cambiata. I dati che hai già scritto restano salvati.':'';}
@@ -168,6 +168,22 @@ function leggiTipo(x){const t=$('lvTipo').value;
 function apriAp(x,isNew){if(isNew&&!x.assPagate)apMetti(x.paga.tipo==='giornaliera'?'no':'si');else for(const k of AP_K)$('lvAp-'+k).value=x.assPagate&&x.assPagate[k]===false?'no':'si';
   if(!(isNew&&!x.assPagate)&&x.assPagate&&x.assPagate.malattia==='inps')$('lvAp-malattia').value='inps';notaMal();
   $('lvAp-chiuso').value=x.assPagate&&x.assPagate.chiuso===true?'si':'no';} // D-203: «Lavoro chiuso» di partenza «No» in tutti i lavori, anche già salvati
+// ================= 24c.37 · Infortunio, Maternità e Congedo parentale (D-222 parte 3; testi di 02 t81 §2.3-2.5, R-MAP-3 di 04) =================
+// x.assPct = {infortunio, maternita, congedo}: testo scritto da 0 a 100; vuoto (chiave assente) = valore di partenza (StipCalc.pctAssenza).
+// Un campo nascosto dal tipo di rapporto resta nel dato (D-117). Un valore strano da Drive si mostra vuoto e non si tocca finché non si scrive
+const PCT_NOTA={infortunio:'Il giorno dell’infortunio è pagato per intero, poi il 60% fino al 90° giorno e il 75% dopo (prov.). Se il tuo contratto paga di più, scrivi tu la percentuale.',
+  maternita:'Di solito l’INPS paga l’80% (prov.). Se il tuo contratto integra fino al 100%, cambia la percentuale.',
+  congedo:'Di solito è l’80% per i primi mesi (prov.). Dopo i primi 3 mesi di solito è il 30%: cambia la percentuale.'};
+const pctOk=v=>!v.trim()||C.pctScritta(v)!=null;
+function controllaPct(k){const ok=pctOk($('lvPct-'+k).value);$('lvPctE-'+k).hidden=ok;$('lvPct-'+k).setAttribute('aria-invalid',String(!ok));return ok;}
+function vistaPct(t){const vis=C.tipiEnteDi({tipoRapporto:t}).map(x=>x.cat);
+  for(const k of C.ENTE){$('lvPctL-'+k).hidden=!vis.includes(k);$('lvPctN-'+k).textContent=PCT_NOTA[k];}}
+function apriPct(x){const ap=x.assPct&&typeof x.assPct==='object'?x.assPct:{};
+  for(const k of C.ENTE){const p=C.pctScritta(ap[k]);$('lvPct-'+k).value=p!=null?String(ap[k]).trim():'';$('lvPctE-'+k).hidden=true;$('lvPct-'+k).removeAttribute('aria-invalid');}}
+function leggiPct(x){const prima=x.assPct&&typeof x.assPct==='object'&&!Array.isArray(x.assPct)?x.assPct:{};const ap=Object.assign({},prima);
+  for(const k of C.ENTE){if($('lvPctL-'+k).hidden)continue;const v=$('lvPct-'+k).value.trim(); // nascosto dal tipo: resta com'era
+    if(v){if(C.pctScritta(v)!=null)ap[k]=v;}else if(C.pctScritta(ap[k])!=null)delete ap[k];} // un valore strano mai toccato resta (D-117)
+  if(Object.keys(ap).length)x.assPct=ap;else delete x.assPct;}
 // 24c.26 (D-206): «Come ti pagano il TFR?» sotto la tredicesima; valore sconosciuto = «Alla fine del contratto» (03 t71 R1)
 // 24c.36 (02 TFR fine contratto §1.5 T11, §3.1 T16; D-227 n. 12 e 19): terza voce «Al fondo pensione»; con «Al» la frase dice il mese
 // della stima; con «Dal» dopo il 30/06/2026 una frase sull'adesione automatica (testo di 04 t81 J, provvisorio per 02)
@@ -214,7 +230,7 @@ function aggiornaModo(){const m=document.querySelector('[name=lvModo]:checked')?
 function renderSett(){const S=lv.l.settimana||{};
   $('lvSett').innerHTML=[1,2,3,4,5,6,7].map(d=>{const s=S[d]||{};return `<div class="srow" data-d="${d}"><b>${SETT[d].slice(0,3)}</b><input type="time" data-k="da" value="${esc(s.da||'')}" aria-label="${SETT[d]} dalle"><input type="time" data-k="a" value="${esc(s.a||'')}" aria-label="${SETT[d]} alle"><input type="number" inputmode="numeric" min="0" step="5" data-k="pausa" value="${esc(s.pausa??'')}" placeholder="pausa" aria-label="${SETT[d]} pausa in minuti"></div>`;}).join('');}
 function leggiSett(){const S={};document.querySelectorAll('#lvSett .srow').forEach(r=>{const v=k=>r.querySelector(`[data-k=${k}]`).value;if(v('da')&&v('a'))S[r.dataset.d]={da:v('da'),a:v('a'),pausa:v('pausa')};});return S;}
-const CAT_OPT=Object.entries(C.CAT).filter(([k])=>k!=='chiuso').map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+const CAT_OPT=Object.entries(C.CAT).filter(([k])=>k!=='chiuso'&&!C.ENTE.includes(k)).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 function renderTipi(){
   $('lvTipi').innerHTML=lv.l.tipi.map((t,i)=>`<div class="trow" data-i="${i}">
     <div class="trh"><input data-k="icona" value="${esc(t.icona||'')}" class="ico" aria-label="Icona" maxlength="4"><input data-k="nome" value="${esc(t.nome)}" placeholder="Nome" aria-label="Nome"><input data-k="sigla" value="${esc(t.sigla||'')}" placeholder="Sigla" class="sig" maxlength="3" aria-label="Sigla"><input type="color" data-k="colore" value="${esc(t.colore||'#888888')}" aria-label="Colore"><button type="button" class="x" data-trm="${i}" aria-label="Togli">×</button></div>
@@ -237,7 +253,7 @@ function leggiLavoro(){
   for(const k of AP_K)x.assPagate[k]=$('lvAp-'+k).value!=='no';x.assPagate.chiuso=$('lvAp-chiuso').value==='si'; // D-202, D-203
   if($('lvAp-malattia').value==='inps')x.assPagate.malattia='inps'; // 24c.34: «Solo la parte INPS»
   else if(lv.malInps&&!lv.malToccata&&$('lvAp-malattia').value==='si')x.assPagate.malattia='inps'; // 24c.35: nascosta dal tipo, resta salvata
-  leggiTipo(x);
+  leggiTipo(x);leggiPct(x);
   x.tfrPaga=TFR_V.includes($('lvTfr').value)?$('lvTfr').value:'fine'; // D-206, 24c.36 «Al fondo pensione»
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
@@ -245,6 +261,7 @@ function leggiLavoro(){
 function salvaLavoro(){
   // 24c.26 (D-208): la correzione delle trattenute vale solo da 0 a 100 (vuoto = dalle buste)
   if(lv.trattAperto){const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100)){erroreTratt('Scrivi un numero da 0 a 100.');return;}}
+  for(const k of C.ENTE)if(!$('lvPctL-'+k).hidden&&!controllaPct(k)){$('lvApBox').open=true;$('lvPct-'+k).focus();return;} // 24c.37
   const x=leggiLavoro();if(!x.nome){toast('Scrivi il nome del lavoro (es. il datore di lavoro).','err');$('lvNome').focus();return;}
   if(x.modo==='turni'&&!controllaOreGiorno()){const d=$('lvOreGiornoBox').closest('details');if(d)d.open=true;$('lvOreGiorno').focus();return;}
   if(x.modo==='fisso'&&!Object.keys(x.settimana).length){toast('Scrivi l’orario di almeno un giorno della settimana.','err');return;}
@@ -340,7 +357,10 @@ function renderTurniGiorno(d){
 function serveOre(t,l){if(t&&l&&l.modo==='turni'&&(t.cat==='permesso'||t.cat==='nonretr'))return false;
   return !t||((t.cat==='variabile'||t.cat==='permesso'||t.aggiunta||t.cat==='nonretr')&&!(t.da&&t.a)&&t.ore==='');}
 // 24c.24 (D-203): «Lavoro chiuso» in fondo ai tipi di ogni lavoro: un tipo unico con id fisso (StipCalc.TIPO_CHIUSO), nessun lavoro salvato cambia
-const tipiCon=l=>[...(l.tipi||[]),C.TIPO_CHIUSO];
+// 24c.37 (02 t81 §2.1): Infortunio, Maternità e Congedo parentale subito dopo l'ultimo tipo «Malattia» (o prima di «Lavoro chiuso»),
+// solo quelli del tipo di rapporto (StipCalc.tipiEnteDi)
+const tipiCon=l=>{const t=l.tipi||[],e=C.tipiEnteDi(l);let i=-1;t.forEach((x,k)=>{if(x.cat==='malattia')i=k;});
+  return i<0?[...t,...e,C.TIPO_CHIUSO]:[...t.slice(0,i+1),...e,...t.slice(i+1),C.TIPO_CHIUSO];};
 const TESTO_CHIUSO='Non scala ferie né permessi. Nella stima vale come scegli nel lavoro, in «Quando non lavori, ti pagano?».'; // titolo di D-211
 const dopo1=d=>{const x=parseYmd(d);x.setDate(x.getDate()+1);return ymd(x);};
 // giorni da «Dal» ad «Al» (compresi), oppure {errori:{dal,al}} con i testi di 02 t71 §1.5 (uno per campo, sotto il campo)
@@ -401,6 +421,7 @@ window.testoAssenza=testoAssenza;window.serveOre=serveOre; // usati anche da Nuo
 function renderTuTipi(){const l=lav(tu.lid);
   $('tuTipi').innerHTML=tipiCon(l).map(t=>`<button type="button" class="chip ${tu.tipo===t.id?'on':''}" style="--c:${colOk(t.colore||l.colore)}" data-tut="${esc(t.id)}">${esc((t.icona?t.icona+' ':'')+t.nome)}</button>`).join('')+`<button type="button" class="chip ${tu.tipo===null?'on':''}" data-tut="">Orario diverso</button>`;
   const t=C.tipoDi(l,tu.tipo);
+  $('tuNotaL').hidden=t?.cat==='infortunio'; // 24c.37 (03 t81 P6): nessuna nota libera sull'infortunio
   // D-203: «Lavoro chiuso» vale il giorno intero; da un giorno solo (non in modifica) si scelgono «Dal» e «Al»
   const per=t?.cat==='chiuso'&&!tu.id&&tu.dates.length===1;$('tuPeriodo').hidden=!per;
   $('tuChiusoNota').hidden=true;
@@ -414,7 +435,7 @@ function renderTuTipi(){const l=lav(tu.lid);
 }
 async function salvaTurno(){
   const extra={da:$('tuDa').value,a:$('tuA').value,pausa:$('tuPausa').value.trim(),ore:$('tuOre').value.trim(),nota:$('tuNota').value.trim()};
-  const l=lav(tu.lid),t=C.tipoDi(l,tu.tipo);
+  const l=lav(tu.lid),t=C.tipoDi(l,tu.tipo);if(t?.cat==='infortunio')extra.nota=''; // 24c.37 (P6)
   if(t?.cat==='chiuso'){Object.assign(extra,{da:'',a:'',pausa:'',ore:''}); // D-203: giorno intero, senza ore
     if(!tu.id){const dates=tu.dates.length===1?periodoChiuso($('tuDal').value,$('tuAl').value):tu.dates;if(!erroriPeriodo(dates))return;
       if(!await chiediChiuso(tu.lid,dates))return; // «Annulla»: resta tutto com'era
@@ -468,6 +489,17 @@ const MAL_SETT={pe:' (80%, settore bar, ristoranti, alberghi)',spet:' (60% e 80%
 function rigaMalInps(l,M){const x=M&&M.malInps;if(!x||!x.giorni)return '';const g=x.giorni===1?'1 giorno':`${x.giorni} giorni`;
   return `<p class="muted sm">${x.episodi>1?`Malattie per ${g} in tutto`:`Malattia di ${g}`}: la stima toglie <span class="tnum">${eur(x.tolto)}</span>, perché paga solo l’INPS${MAL_SETT[x.settore]||''}.</p>`;}
 // 24c.35 (02 t78 §2, t81 §1.3): nome della stima per tipo
+// 24c.37 (02 t81 §2.4-2.5): una riga per tipo, senza ⚠ (D-137); niente riga a 100%; con la busta non compare (come la malattia)
+// «al 50%», ma «all’80%», «all’8%», «all’1%», «all’11%» (come «Sei all’80%» delle soglie)
+const alPct=p=>/^(8|11?([,.]|$))/.test(p)?'all’':'al ';
+const ENTE_NOME={infortunio:'infortunio',maternita:'maternità',congedo:'congedo parentale'};
+function righeEnte(l,M){const A=M&&M.assEnte;if(!A)return '';let h='';
+  for(const k of C.ENTE){const x=A[k];if(!x||!x.giorni)continue;const g=x.giorni===1?'1 giorno':`${x.giorni} giorni`;
+    if(k==='congedo'&&x.pct===0&&C.tipoRapportoDi(l)==='dom'){h+='<p class="muted sm">I giorni di congedo parentale nel lavoro domestico non sono pagati.</p>';continue;}
+    if(!(x.tolto>0))continue;
+    const p=String(x.pct).replace('.',',');
+    h+=`<p class="muted sm">Comprende ${g} di ${ENTE_NOME[k]}, ${x.pct==null?'pagati in parte':`pagati ${alPct(p)}${esc(p)}%`} (<span class="tnum">${eur(x.tolto)}</span> in meno).</p>`;}
+  return h;}
 const NOME_STIMA={dom:'Stipendio previsto (senza tasse)',cococo:'Compenso previsto',stag:'Indennità prevista',sport:'Compenso previsto'};
 const NOME_CARD={cococo:'collaborazione',stag:'stage',sport:'sport dilettantistico',dom:'lavoro domestico'};
 // 24c.35 (02, revisione dei testi §8): frase della stima e pulsante della busta per tipo; gli altri tipi restano come prima
@@ -544,7 +576,7 @@ function cardMese(l,ym){
   return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}
-      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)}
+      <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
@@ -934,6 +966,7 @@ function bind15(){
   $('lvTrattCorreggi').onclick=correggiTratt;$('lvTrattBuste').onclick=usaBuste;$('lvTratt').addEventListener('input',()=>{erroreTratt('');rigaTratt();});
   $('lvTratt').addEventListener('blur',()=>{const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100))erroreTratt('Scrivi un numero da 0 a 100.');});
   $('lvTfr').addEventListener('change',notaTfr);for(const id of ['lvAl','lvDal'])for(const ev of ['input','change'])$(id).addEventListener(ev,notaTfr); // 24c.36
+  for(const k of C.ENTE){$('lvPct-'+k).addEventListener('blur',()=>controllaPct(k));$('lvPct-'+k).addEventListener('input',()=>{if(!$('lvPctE-'+k).hidden&&pctOk($('lvPct-'+k).value))controllaPct(k);});} // 24c.37: errore alla perdita del fuoco, sparisce appena è giusto
   $('lvTipo').addEventListener('change',cambiaTipo);$('lvSettore').addEventListener('change',()=>{notaSett();notaMal();});$('lvCassa').addEventListener('change',()=>{notaCassa();rigaTratt();});
   // 24c.26 (02 t71 §1.5): errori delle date del lavoro chiuso alla perdita del fuoco e a «Salva»; si tolgono appena la data è giusta
   for(const k of ['tuDal','tuAl'])$(k).addEventListener('change',()=>{if(!$('tuPeriodo').hidden)erroriPeriodo(periodoChiuso($('tuDal').value,$('tuAl').value));});
