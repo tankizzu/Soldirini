@@ -515,6 +515,14 @@ fieldset.lvcal{border:0;padding:0;margin:12px 0 4px}fieldset.lvcal legend{font-w
 :root{--pen:#5d6b7a}
 .subnav button[data-goto="pen"] .ico{background:var(--pen)}
 .live{background:color-mix(in srgb,var(--ok) 10%,var(--card));border:1px solid color-mix(in srgb,var(--ok) 35%,var(--card));border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px}.live b{font-size:18px}
+/* 24c.43 (D-188 n. 14, 02 t85): spese stimate e spesa da un link o da Condividi */
+.spgiorn .stfrase{margin:8px 0 0}.spgiorn .sttutte{width:100%;justify-content:center;min-height:44px;margin-top:10px}.spgiorn .sttutte+.sm{margin:6px 0 0}
+.spgiorn .stok{color:var(--ok);font-weight:650;margin:10px 0 0}.spgiorn .stlink,.spgiorn .stinfo,.ststima .btn.link,.stcatena{min-height:44px}
+.ststima{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;margin-top:10px;padding-top:4px;border-top:1px solid var(--line)}
+.stspiega{margin:0 0 4px}.ststima.stsolo{border-top:0;margin:0 0 10px;padding:0;justify-content:flex-start}.stvuoto .btn{width:100%;justify-content:center;min-height:44px}.stcatena{padding:0;margin-top:4px}
+#stModal label,#vlModal label{display:block;margin-top:12px}#stModal input,#vlModal input,#vlModal select{width:100%;min-height:44px}
+#stModal .sm.err,#vlModal .sm.err,#vlModal .sm.warn{margin:4px 0 0}#stMedia{width:100%;justify-content:center;min-height:44px;margin-top:12px}
+#vlDoppio{margin-top:12px}#vlDoppio .foot{margin-top:8px}
 .stima{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--gold) 28%,var(--card));color:var(--ink);margin-left:6px;vertical-align:1px}
 .err.sm{color:var(--err);margin:4px 0 0}
 .cdmsg p{margin:4px 0 0}.cdmsg .k-errore{color:var(--err);font-weight:650}.cdmsg .k-nota{color:var(--mut)}
@@ -676,6 +684,8 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
     <div class="scobox"><label class="btn ghost filebtn scofoto">📷 Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">Soldirini usa la foto solo per leggere i numeri, sul telefono, e non la salva.</p></div>
     <div class="cards" id="rieSpese"></div>
     <p class="muted sm spvuoto" id="rieSpeseVuoto" hidden>Nessuna spesa giornaliera in questo periodo.</p>
+    <!-- 24c.43 (02 t85 §2.2): mese senza spese e senza stima, l'invito a scrivere una stima (stime.js) -->
+    <div class="cards" id="stInvito"></div>
     <div class="card bcimp"><h3><span aria-hidden="true">🏦</span> Movimenti della banca</h3><p class="muted sm">Scegli la lista movimenti della tua banca in CSV o Excel (per ora solo ING). Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».</p><button type="button" class="btn ghost" data-bcimp>🏦 Importa movimenti della banca</button><p class="muted sm">La lista si scarica dall'app o dal sito della banca, tra i movimenti del conto.</p><p class="sm bcerr" id="bcErr" role="alert" hidden></p></div>
   </section>
 
@@ -1217,6 +1227,31 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
     <p class="muted sm" id="scoCatNota" hidden>Categoria proposta dal nome. Puoi cambiarla.</p>
     <div class="foot"><button type="button" class="btn ghost" id="scoAnnulla">Annulla</button><button type="button" class="btn" id="scoOk" disabled>Segna la spesa</button></div>
   </div>
+</div></div>
+<!-- 24c.43 (D-188 n. 14, 02 t85 §3): stima delle spese di tutti i giorni; stime.js -->
+<div class="modal" id="stModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="stTit">
+  <div class="sheethead"><h2 id="stTit">Stima delle spese di tutti i giorni</h2><button class="x" id="stClose" aria-label="Chiudi">×</button></div>
+  <label>Quanto spendi più o meno al mese?<input id="stImp" inputmode="decimal" placeholder="es. 400" autocomplete="off" aria-describedby="stImpE"></label>
+  <p class="sm err" id="stImpE" role="alert" hidden></p>
+  <p class="muted sm">Spesa, benzina, bar e piccole cose. Le uscite fisse sono a parte, non contarle qui.</p>
+  <p class="muted sm">La stima vale da questo mese in poi: i mesi passati non cambiano.</p>
+  <button type="button" class="btn ghost" id="stMedia" hidden>Usa la media dei mesi passati</button>
+  <p class="muted sm" id="stMediaF" aria-live="polite"></p>
+  <p class="muted sm"><b>Come conta la stima.</b> Conta tutta dal primo giorno del mese. Se le spese che segni la superano, contano le spese vere. Se importi l’estratto conto di tutto il mese, o tocchi «Ho segnato tutte le spese», contano solo le spese vere.</p>
+  <div class="foot"><button type="button" class="btn ghost" id="stTogli" hidden>Togli la stima</button><button type="button" class="btn ghost" id="stAnn">Annulla</button><button type="button" class="btn" id="stOk">Salva la stima</button></div>
+</div></div>
+<!-- 24c.43 (D-188 n. 14, 02 t85 §5, 03 t36 L1-L10 e S1-S6): spesa arrivata da un link o da Condividi, da confermare; veloce.js -->
+<div class="modal" id="vlModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vlTit">
+  <div class="sheethead"><h2 id="vlTit">Nuova spesa da confermare</h2><button class="x" id="vlClose" aria-label="Non salvare">×</button></div>
+  <p class="sm" id="vlDa" style="margin-top:0"></p>
+  <label>Importo €<input id="vlImp" inputmode="decimal" placeholder="es. 12,50" autocomplete="off" aria-describedby="vlImpE"></label>
+  <p class="sm err" id="vlImpE" role="alert" hidden></p>
+  <label>Dove<input id="vlDove" maxlength="60" placeholder="es. Bar" autocomplete="off"></label>
+  <label>Data<input id="vlData" type="date" aria-describedby="vlDataW"></label>
+  <p class="sm warn" id="vlDataW" hidden></p>
+  <label>Categoria<select id="vlCat"></select></label>
+  <div class="vcavv" id="vlDoppio" hidden><span id="vlDoppioT"></span><div class="foot"><button type="button" class="btn ghost" id="vlStessa">È la stessa, non salvare</button><button type="button" class="btn" id="vlAltra">È un’altra, salva</button></div></div>
+  <div class="foot" id="vlFoot"><button type="button" class="btn ghost" id="vlNo">Non salvare</button><button type="button" class="btn" id="vlOk">Salva la spesa</button></div>
 </div></div>
 <!-- 24c.20 (D-180): «Nuova scelta» / «Modifica scelta» per le spese giornaliere e le uscite fisse (02, tornata 62 §2.2, mockup B2-B4); scelte.js -->
 <div class="modal" id="scModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="scTit">

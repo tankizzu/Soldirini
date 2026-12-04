@@ -62,14 +62,18 @@ function contiMese(ym,IDX){
   const prog=r2(I.prog),lav={v:r2(I.lav),stima:false},pen={v:r2(I.pen),stima:false};
   const ext=r2(I.ext||0); // 24c.13 (D-074): entrate extra del mese (extra.js); mai nei conti fiscali
   const R=risMese(ym); // 24c.14 (D-169)
-  const entrate=r2(prog+lav.v+pen.v+ext+R.preso);const usciti=r2(fTot+sp+R.messo);
-  return {prog,lav,pen,ext,fAdd,fTot,fArrivo:r2(fTot-fAdd),sp,risMesso:R.messo,risPreso:R.preso,ris:r2(R.messo-R.preso),entrate,usciti,rimanenti:r2(entrate-usciti)};
+  // 24c.43 (D-188 n. 14, SS-2/SS-3 di 04): spese giornaliere contate = il più alto tra stima e segnate, solo le segnate nel mese
+  // completo; senza stima = le segnate (stime.js). «Messi da parte» resta una riga a sé e non consuma la stima (SS-14)
+  const S=window.Stime?Stime.contiSpese(ym,sp):{spStima:0,spContate:sp,spDaStima:false,completo:''};
+  const entrate=r2(prog+lav.v+pen.v+ext+R.preso);const usciti=r2(fTot+S.spContate+R.messo);
+  return {prog,lav,pen,ext,fAdd,fTot,fArrivo:r2(fTot-fAdd),sp,spStima:S.spStima,spContate:S.spContate,spDaStima:S.spDaStima,completo:S.completo,risMesso:R.messo,risPreso:R.preso,ris:r2(R.messo-R.preso),entrate,usciti,rimanenti:r2(entrate-usciti)};
 }
 // vista Anno (E-13 a): anno in corso fino al mese in corso; anni passati tutti i 12 mesi; anni futuri nessun mese.
 // fResto = uscite fisse dei mesi dopo quello in corso (riga "ancora da addebitare entro dicembre"), non contate.
-function contiAnno(y){const T={prog:0,lav:0,pen:0,ext:0,risMesso:0,risPreso:0,ris:0,fAdd:0,fTot:0,sp:0,entrate:0,usciti:0,rimanenti:0,fResto:0,stima:false,penStima:false};
+function contiAnno(y){const T={prog:0,lav:0,pen:0,ext:0,risMesso:0,risPreso:0,ris:0,fAdd:0,fTot:0,sp:0,spContate:0,spDaStima:false,entrate:0,usciti:0,rimanenti:0,fResto:0,stima:false,penStima:false};
   const ora=today().slice(0,7),oy=+ora.slice(0,4);const ult=+y<oy?12:+y===oy?+ora.slice(5):0;T.mesi=ult;const I=window.Entrate?Entrate.indice():{};
-  for(let m=1;m<=ult;m++){const c=contiMese(`${y}-${pad(m)}`,I);for(const k of ['prog','ext','risMesso','risPreso','ris','fAdd','fTot','sp','entrate','usciti','rimanenti'])T[k]+=c[k];T.lav+=c.lav.v;T.pen+=c.pen.v;}
+  for(let m=1;m<=ult;m++){const c=contiMese(`${y}-${pad(m)}`,I);for(const k of ['prog','ext','risMesso','risPreso','ris','fAdd','fTot','sp','spContate','entrate','usciti','rimanenti'])T[k]+=c[k];T.lav+=c.lav.v;T.pen+=c.pen.v;
+    if(c.spDaStima)T.spDaStima=true;} // 24c.43 (SS-10): mese per mese con le spese contate
   if(+y===oy)for(let m=ult+1;m<=12;m++)T.fResto+=fissiMese(`${y}-${pad(m)}`).fTot;
   for(const k in T)if(typeof T[k]==='number')T[k]=r2(T[k]);return T;}
 window.contiMese=contiMese;window.contiAnno=contiAnno;window.salvaToglie=salvaToglie;
@@ -93,8 +97,12 @@ const meseIndietro=(m,k)=>{const t=(+m.slice(0,4))*12+(+m.slice(5))-1-k;return `
 const inizioGiro=ym=>{const p=inizioConti();if(!p||p>=ym)return null;const lim=meseIndietro(ym,1200);return p<lim?lim:p;};
 function rimastiPrima(ym){const p=inizioGiro(ym);if(!p)return null; // nessun mese prima da contare: la sezione non c'è
   const I=window.Entrate?Entrate.indice():{};let x=0,m=p;
-  while(m<ym){x+=contiMese(m,I).rimanenti;m=meseDopo(m);}
+  // 24c.43 (SS-12): ogni mese porta i suoi «Soldi rimanenti», con la stima se non è completo (decisione Q in stime.js)
+  while(m<ym){const c=contiMese(m,I);x+=window.Stime?Stime.perCatena(c):c.rimanenti;m=meseDopo(m);}
   return r2(x);}
+// 24c.43 (SS-12, riga d'aiuto): mesi della catena contati con la stima
+function mesiConStima(ym){const p=inizioGiro(ym);if(!p||!window.Stime||!Stime.STIMA_IN_CATENA)return [];const I=window.Entrate?Entrate.indice():{},out=[];let m=p;
+  while(m<ym){if(contiMese(m,I).spDaStima)out.push(m);m=meseDopo(m);}return out;}
 // 24c.14: frase grigia della sezione, testi definitivi di 02 (tornata 51, righe 5-8)
 function fraseRimasti(ym){const S=inizioGiro(ym),E=mesePrima(ym),scelto=contiDa()&&contiDa()===inizioConti()&&S===inizioConti();
   const mn=m=>esc(monthName(m)),solo=esc(MESI[+ym.slice(5)-1]);
@@ -102,6 +110,9 @@ function fraseRimasti(ym){const S=inizioGiro(ym),E=mesePrima(ym),scelto=contiDa(
     :`Somma dei mesi da ${mn(S)} a ${mn(E)}${scelto?', come scelto in Impostazioni → Aspetto':''}.`;
   return `${prima} Il numero grande in alto resta solo di ${solo}.`;}
 window.rimastiPrima=rimastiPrima;
+// 24c.43 (04 t85 SS-12): «N mesi contati con la stima»; il tocco porta al primo di quei mesi (testo di 04, da rivedere con 02)
+function rigaStimaCatena(ym){const M=mesiConStima(ym);if(!M.length)return '';
+  return `<button type="button" class="btn link stcatena" data-stvai="${M[0]}">${M.length===1?'1 mese contato con la stima':M.length+' mesi contati con la stima'}</button>`;}
 
 // ---------- riepilogo: in alto i soldi rimanenti, poi lavoro dipendente, rimborsi, ritenuta, pagamenti fissi ----------
 // 24.2 (D-085): riquadro riducibile. Chiuso: soldi rimanenti, "Entrate · Uscite". Aperto: le caselle.
@@ -131,10 +142,13 @@ renderRiepilogo=function(){_renderRie18();
   // 24c.14 (D-168): una sola casella "Spese" = uscite fisse + spese giornaliere (lo stesso numero di "Uscite"); c'è se almeno una ha un valore
   // 24c.17 (02, tornata 55 §1.1 e §2.3): "Spese" senza nota, con l'aria-label delle due parti; "Messi da parte" oppure "Presi dai risparmi"
   const perL=anno?'nel '+cur.slice(0,4):'a '+MESI[+cur.slice(5)-1];
-  const spL=`Spese ${perL}: ${eur(r2(C.fTot+C.sp))}.${[['Uscite fisse',C.fTot],['spese giornaliere',C.sp]].filter(x=>x[1]).map(x=>` ${x[0]} ${eur(x[1])}`).join(',')}. Apri le spese.`;
+  // 24c.43 (02 t85 §1): spese giornaliere contate; con la stima l'etichetta «stima» e l'aria-label di 02
+  const spT=r2(C.fTot+C.spContate),stimaE=C.spDaStima?' <span class="stima">stima</span>':'';
+  const spL=C.spDaStima?`Spese ${anno?'del '+y:'di '+MESI[+cur.slice(5)-1]}: ${eur(spT)}, stimate.${C.fTot?` Uscite fisse ${eur(C.fTot)},`:''} spese giornaliere ${eur(C.spContate)} stimate. Apri le spese.`
+    :`Spese ${perL}: ${eur(spT)}.${[['Uscite fisse',C.fTot],['spese giornaliere',C.spContate]].filter(x=>x[1]).map(x=>` ${x[0]} ${eur(x[1])}`).join(',')}. Apri le spese.`;
   const preso=C.risPreso>C.risMesso,risT=preso?'Presi dai risparmi':'Messi da parte',risV=eur(Math.abs(C.ris));
   const risN=preso?(C.risMesso?`messi da parte ${eur(C.risMesso)}`:''):(C.risPreso?`prelevati ${eur(C.risPreso)}`:'');
-  const uscite=[C.sp||C.fTot?cella('Spese',eur(r2(C.fTot+C.sp)),'','','dsp',spL):null,
+  const uscite=[C.spContate||C.fTot?cella('Spese',eur(spT)+stimaE,'','','dsp',spL):null,
     // 24c.14 (D-169): solo con la scelta accesa e se nel periodo c'è qualcosa
     C.risMesso||C.risPreso?cella(risT,risV,'',risN,'ris',`${risT} ${perL}: ${risV}${risN?', '+risN:''}. Apri i risparmi.`):null].filter(Boolean);
   // 24c.1 (02, tornata 27 §3): casella a 0,00 € che c'è solo per una voce in arrivo → nota "stipendio/pensione in arrivo", senza importo
@@ -193,10 +207,10 @@ renderRiepilogo=function(){_renderRie18();
   if(!anno){const X=rimastiPrima(cur);if(X!=null){const s=v=>eur(v).replace(/^-/,'−'),T=r2(X+C.rimanenti);
     hero.insertAdjacentHTML('afterend',`<div class="cards" id="rieRim"><div class="card rimprima" data-fid="rimasti" data-sum="${s(X)}"><h3><span aria-hidden="true">↪️</span> Rimasti dai mesi prima</h3>
       <div class="kv"><span>Rimasti dai mesi prima</span><b>${s(X)}</b></div><div class="kv"><span>Soldi rimanenti di ${esc(MESI[+cur.slice(5)-1])}</span><b>${s(C.rimanenti)}</b></div>
-      <div class="kv big"><span>Totale</span><b>${s(T)}</b></div><p class="muted sm">${fraseRimasti(cur)}</p></div></div>`);
+      <div class="kv big"><span>Totale</span><b>${s(T)}</b></div><p class="muted sm">${fraseRimasti(cur)}</p>${rigaStimaCatena(cur)}</div></div>`);
     foldify($('rieRim'),'rie');}}
   // 24b.1 (D-098, 02 §2): la testata di ogni pagina mostra lo stesso importo della sua casella
-  window.VALORI_RIE={dfx:C.fTot,dsp:r2(C.fTot+C.sp),fx:C.fTot,sp:C.sp,dlav:lavV,pen:penV,drim:tot.rimb,drit:tot.rit,dinc:daInc,inc:anno?r2(tot.netto+tot.rimb):0,mesi:C.mesi};
+  window.VALORI_RIE={dfx:C.fTot,dsp:spT,fx:C.fTot,sp:C.spContate,spStima:C.spDaStima,dlav:lavV,pen:penV,drim:tot.rimb,drit:tot.rit,dinc:daInc,inc:anno?r2(tot.netto+tot.rimb):0,mesi:C.mesi};
   // uscite fisse del mese (D-065: "Uscite fisse" ovunque; righe "addebitata il N" / "addebito il N")
   const box=$('rieFix'); // 24b.1 (D-098): nella pagina "Uscite fisse"
   const F=anno?[]:fissiDel(cur);

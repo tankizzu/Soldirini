@@ -24,6 +24,7 @@ const TESTO = new Set([
   'evExNota', 'xeNota', // 24c.13 (D-074): nota dell'entrata extra
   'spmNota', // 24c.15 (D-171): nota della spesa giornaliera nella sua finestra
   'scoNome', // 24c.25 (D-181): nome del negozio letto dallo scontrino
+  'vlDove', // 24c.43 (D-188 n. 14): «Dove» della spesa arrivata da un link o da Condividi
 ]);
 const SALTA = ['checkbox', 'radio', 'date', 'month', 'time', 'color', 'file', 'hidden', 'range', 'search', 'email', 'password', 'button', 'submit'];
 const campi = page => page.evaluate(SALTA => [...document.querySelectorAll('input')].filter(i => !SALTA.includes(i.type)).map(i => {

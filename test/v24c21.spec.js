@@ -227,7 +227,7 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     expect(t.split('<body>')[1]).not.toMatch(/\{[^}]+\}/); // nessun segnaposto rimasto
     expect(t).toContain('<a href="./">← Torna a Soldirini</a>');
     // informativa: sezioni nuove nel posto giusto, versione
-    expect(p).toMatch(/\(versione 24c\.(2[1-9]|3\d)\)/); // 24c.22: la versione cambia con i rilasci che toccano l'informativa
+    expect(p).toMatch(/\(versione 24c\.(2[1-9]|3\d|4\d)\)/); // 24c.22: la versione cambia con i rilasci che toccano l'informativa
     const i = s => p.indexOf(`<h2>${s}</h2>`);
     expect(i('Dove restano i dati')).toBeLessThan(i('Cookie e memoria del dispositivo'));
     expect(i('Cookie e memoria del dispositivo')).toBeLessThan(i('Accesso a Google'));
@@ -249,8 +249,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-24c.42';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.42');
+    expect(sw).toContain("const VERSIONE = 'soldirini-24c.43';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.43');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

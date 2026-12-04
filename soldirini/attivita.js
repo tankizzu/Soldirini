@@ -317,11 +317,21 @@ renderCal=function(){_renderCal16();const per={};for(const s of speseDel(s=>s.da
   document.querySelectorAll('#grid [data-day]').forEach(b=>{const v=per[b.dataset.day];if(v)b.querySelector('.evs').insertAdjacentHTML('beforeend',`<span class="ev sp" style="--c:#8a8f98">🛒 ${nf(v,v%1?2:0)} €</span>`);});};
 const _renderRie16=renderRiepilogo;
 renderRiepilogo=function(){_renderRie16();$('rieSpese').innerHTML='';
-  const y=cur.slice(0,4);const anno=rieMode==='anno';const L=speseDel(s=>anno?meseSpesa(s).startsWith(y):meseSpesa(s)===cur);if(!L.length)return; // 24c.11 (D-152): il mese in cui conta
+  const y=cur.slice(0,4);const anno=rieMode==='anno';const L=speseDel(s=>anno?meseSpesa(s).startsWith(y):meseSpesa(s)===cur); // 24c.11 (D-152): il mese in cui conta
+  // 24c.43 (D-188 n. 14, 02 t85 §2): nel mese con una stima la scheda c'è anche senza spese, con il totale contato e la frase
+  const St=window.Stime,S=!anno&&St?St.scheda(cur):null,stE='<span class="stima">stima</span>';
+  if($('stInvito'))$('stInvito').innerHTML=!L.length&&!S&&!anno&&St?St.vuoto():'';
+  if(!L.length&&!S)return;
   const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);const per={},voce={};for(const s of L){per[s.cat]=(per[s.cat]||0)+importoUscita(s.importo);voce[s.cat]=voce[s.cat]||s;}
   const righe=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const c=catDi(k,voce[k]);return `<div class="kv"><span>${c[1]} ${esc(c[2])}</span><b>${eur(r2(v))}</b></div>`;}).join('');
-  let mesi='';if(anno){const pm={};for(const s of L){const m=meseSpesa(s);pm[m]=(pm[m]||0)+importoUscita(s.importo);}mesi='<p class="muted sm">Per mese</p>'+Object.keys(pm).sort().map(m=>`<div class="kv"><span>${esc(monthName(m))}</span><b>${eur(r2(pm[m]))}</b></div>`).join('');}
-  const h=`<div class="card"><h3>🛒 Spese giornaliere${anno?' '+y:''}</h3>${righe}<div class="kv big"><span>Totale</span><b>${eur(r2(tot))}</b></div>${mesi}</div>`;
+  // vista Anno (SS-10): mese per mese le spese contate (con la stima dove conta), il totale è la loro somma
+  let mesi='',totA=tot,stA=false;if(anno){const pm={};for(const s of L){const m=meseSpesa(s);pm[m]=(pm[m]||0)+importoUscita(s.importo);}
+    const K=window.contiAnno?contiAnno(y):null,fino=K?K.mesi:0,cm={};
+    if(St&&K&&K.spDaStima){for(let i=1;i<=fino;i++){const m=`${y}-${pad(i)}`,c=contiMese(m);if(c.spContate)cm[m]=c;}totA=K.spContate;stA=true;}
+    const M=[...new Set([...Object.keys(pm),...Object.keys(cm)])].sort();
+    mesi='<p class="muted sm">Per mese</p>'+M.map(m=>{const c=cm[m];return `<div class="kv"><span>${esc(monthName(m))}</span><b>${eur(r2(c?c.spContate:pm[m]))}${c&&c.spDaStima?' '+stE:''}</b></div>`;}).join('');}
+  const totM=S?S.tot:anno?totA:tot,stM=S?S.stima:stA;
+  const h=`<div class="card spgiorn"><h3>🛒 Spese giornaliere${anno?' '+y:''}</h3>${righe}<div class="kv big"><span>Totale</span><b>${eur(r2(totM))}${stM?' '+stE:''}</b></div>${S?S.html:''}${mesi}${!anno&&St?St.rigaStima(cur):''}</div>`;
   $('rieSpese').insertAdjacentHTML('beforeend',h);}; // 24b.1 (D-098): nella pagina "Spese giornaliere" (mese e anno)
 
 // ================= impostazioni: icone colorate per ogni sezione (v17) =================

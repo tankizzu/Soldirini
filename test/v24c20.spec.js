@@ -64,7 +64,7 @@ test.describe('24c.20 · D-182 Impostazioni più leggere', () => {
     expect(p).toContain('Impostazioni → Account → <b>Esci</b>'); // 24c.21: «Cancellare i dati» di 03
     expect(p).toContain('le scelte che crei tu per le spese e le uscite fisse (il nome, l’icona e, se li scrivi, l’importo e il giorno di solito),');
     expect(p).toContain('Le scelte che hai creato tu per le spese e le uscite fisse non si cancellano con un mese: le togli dal loro elenco.');
-    expect(p).toMatch(/versione 24c\.(2\d|3\d)/); // 24c.21: la versione cambia con i rilasci che toccano l'informativa
+    expect(p).toMatch(/versione 24c\.(2\d|3\d|4\d)/); // 24c.21: la versione cambia con i rilasci che toccano l'informativa
     for (const f of ['privacy.html', 'index.html', 'copia.js', 'gcal.js']) {
       const t = await leggi(f);
       expect(t, f).not.toContain('Impostazioni → Copia di sicurezza');
@@ -193,7 +193,7 @@ test.describe('24c.20 · D-180 scelte proprie', () => {
     // unione voce per voce (come gli altri elenchi): vince la più recente
     const u = await page.evaluate(() => mergeData({ v: 1, scelte: { a: { id: 'a', nome: 'A', updatedAt: 1 }, b: { id: 'b', nome: 'B', updatedAt: 5 } } }, { v: 1, scelte: { a: { id: 'a', nome: 'A2', updatedAt: 3 }, c: { id: 'c', nome: 'C', updatedAt: 1 } } }).scelte);
     expect(Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.nome]))).toEqual({ a: 'A2', b: 'B', c: 'C' });
-    expect(await page.evaluate(() => fetch('copia.js').then(r => r.text()))).toMatch(/RACCOLTE = \[[^\]]*'scelte'\]/);
+    expect(await page.evaluate(() => fetch('copia.js').then(r => r.text()))).toMatch(/RACCOLTE = \[[^\]]*'scelte'[^\]]*\]/);
     expect(errori).toEqual([]);
   });
 });

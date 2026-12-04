@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='24c.42';
+const APP_VERSIONE='24c.43';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -64,7 +64,7 @@ render=function(){
     const inc=tab==='dinc'&&anno&&window.testaInc,t=TESTA[inc?'inc':tab],V=window.VALORI_RIE||{},ora=today().slice(0,7);
     const f=anno&&+y===+ora.slice(0,4)?MESI[(V.mesi||+ora.slice(5))-1]:'';
     // 24c.17 (02, tornata 55 §1.2): nella testata di "Spese" sotto il totale le due parti (quella a 0 non si scrive)
-    const righe=tab==='dsp'?[['Uscite fisse',V.fx],['Spese giornaliere',V.sp]].filter(r=>r[1]).map(r=>`<span class="tr">${r[0]} ${eur(r[1])}</span>`).join(''):'';
+    const righe=tab==='dsp'?[['Uscite fisse',V.fx],['Spese giornaliere',V.sp,V.spStima]].filter(r=>r[1]).map(r=>`<span class="tr">${r[0]} ${eur(r[1])}${r[2]?' <span class="stima">stima</span>':''}</span>`).join(''):''; // 24c.43 (02 t85 §2.1)
     const box=$('v-'+tab).querySelector('.testa');if(box&&t)box.innerHTML=`<span class="ic" aria-hidden="true">${t[0]}</span><div><small>${t[1](m,anno,y,f)}</small><b>${eur(V[inc?'inc':tab]||0)}</b>${righe}</div>`;
     // 24c.14 (D-168): pagina "Spese", frase se una delle due parti è vuota; 24c.17: testi di 02 (tornata 55 §1.3)
     if(tab==='dsp'){const fx=!!$('rieFix').innerHTML.trim(),sp=!!$('rieSpese').innerHTML.trim(),mn=MESI[+cur.slice(5)-1];

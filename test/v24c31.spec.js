@@ -143,7 +143,7 @@ test.describe('24c.31 · focus nelle finestre (U4)', () => {
     await page.evaluate(() => { const p = nuovoProgetto(); p.nome = 'Squadra Esempio'; D().progetti[p.id] = p; changed(); tab = 'cal'; render(); });
     // tutte le finestre hanno il ruolo e aria-modal
     const ruoli = await page.locator('.modal').evaluateAll(L => L.map(m => { const s = m.querySelector('[role="dialog"],[role="alertdialog"]'); return [m.id, !!s && s.getAttribute('aria-modal') === 'true' && !!(s.getAttribute('aria-labelledby') || s.getAttribute('aria-label'))]; }));
-    expect(ruoli.length).toBe(31); // 24c.39: «Segna ore pagate» (boModal)
+    expect(ruoli.length).toBe(33); // 24c.39: «Segna ore pagate» (boModal); 24c.43: stima delle spese (stModal) e spesa da confermare (vlModal)
     expect(ruoli.filter(([, ok]) => !ok)).toEqual([]);
     const dentro = id => page.evaluate(id => document.getElementById(id).contains(document.activeElement), id);
     for (const [apri, finestra, prima] of [['#fab', 'evModal', () => {}], ['#listBtn', 'listModal', () => {}], ['#projNew', 'pjModal', () => page.evaluate(() => { tab = 'pro'; render(); let d = $('projNew'); while ((d = d.parentElement && d.parentElement.closest('details'))) d.open = true; })]]) {

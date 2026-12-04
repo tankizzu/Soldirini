@@ -276,7 +276,7 @@ async function impronta(t){const b=await crypto.subtle.digest('SHA-256',new Text
 let L=null; // righe della finestra, solo in memoria
 // 24c.17 (D-160): il file così com'è, solo in memoria e solo finché la finestra è aperta (03, tornata 52 §2 punti 3 e 5);
 // chiudendo la finestra si perde: vale «Non conservarlo». Mai in localStorage, nella copia di sicurezza o nei dati.
-let FILE=null,dopoImp=null;
+let FILE=null,dopoImp=null,PERIODO=null;
 // 24c.12: errori del file sotto il pulsante usato (02: testo --err, role="alert"), finché non si sceglie un altro file
 const ERRORI={banca:'Questo file non è la lista movimenti di ING in CSV o Excel, l\'unica che Soldirini sa leggere per ora. Non è stato importato niente.',
   grande:'Il file è troppo grande (più di 5 MB o di 5.000 righe): scarica un periodo più breve. Non è stato importato niente.',
@@ -289,13 +289,16 @@ function errore(t){for(const e of document.querySelectorAll('.bcerr')){e.textCon
   if(!el||!el.classList.contains('bcerr'))el=$('bcErr');el.textContent=t;el.hidden=false;}
 async function apriFile(file){
   if(!file)return;
-  FILE=null;dopoImp=null;errore('');if(window.EntrateExtra)EntrateExtra.riquadro([]);
+  FILE=null;dopoImp=null;PERIODO=null;errore('');if(window.EntrateExtra)EntrateExtra.riquadro([]);
   if(file.size>MAX_BYTE){errore(ERRORI.grande);return;}
   let A,buf,xlsx=false;try{buf=await file.arrayBuffer();const u=new Uint8Array(buf,0,Math.min(4,buf.byteLength));
     // 24c.11 (D-153): un file .xlsx è uno zip (comincia con "PK"); tutto il resto si legge come CSV
     xlsx=u[0]===0x50&&u[1]===0x4B;A=xlsx?await analizzaXlsx(buf):analizza(decodifica(buf));}catch(e){A={err:'rovinato'};}
   if(A.err){errore(ERRORI[A.err]);return;}
   FILE={buf,xlsx,dal:A.dal,al:A.al};
+  // 24c.43 (SS-13 di 04): periodo della lista e giorni degli accrediti di stipendio o pensione, per il mese completo; si salvano
+  // (solo queste date) quando si importa
+  PERIODO={dal:A.dal,al:A.al,stip:A.mov.filter(m=>m.caus.toLowerCase()==='accredito stipendio/pensione').map(m=>m.dv)};
   const imp=IMP();
   const vista=h=>!!imp[h]&&!imp[h].deleted;
   L=await Promise.all(A.mov.map(async m=>{const p=proponi(m);const h=await impronta(m.pulito);const gia=vista(h)||(m.grezzo!==m.pulito&&vista(await impronta(m.grezzo)));
@@ -387,7 +390,7 @@ async function archivia(){const d=dopoImp;if(!d||!FILE||d.stato!=='domanda')retu
     d.stato='domanda';d.err=e instanceof AuthErr||e.status===401?'auth':e.status===403&&/storageQuota|quota/i.test((e.reason||'')+' '+e.message)?'pieno':'gen';}
   if(dopoImp===d)disegnaDopo();}
 function nonConservarlo(){const d=dopoImp;if(!d||d.stato!=='domanda')return;FILE=null;d.stato='nocons';d.err='';disegnaDopo();}
-function chiudi(){$('bcModal').hidden=true;L=null;FILE=null;$('bcList').innerHTML='';$('bcDopo').innerHTML='';
+function chiudi(){$('bcModal').hidden=true;L=null;FILE=null;PERIODO=null;$('bcList').innerHTML='';$('bcDopo').innerHTML='';
   const d=dopoImp;dopoImp=null;
   // dopo la chiusura il riquadro delle entrate da confermare resta sotto il pulsante usato, come nella 24c.13
   if(d&&window.EntrateExtra)EntrateExtra.riquadro(d.ids,d.dove);
@@ -412,6 +415,8 @@ function importa(){if(!L)return;const now=Date.now();let n=0,k=0;const imp=IMP()
   const T=contoTipi(S);const parti=[T.sp&&pl(T.sp,'spesa','spese'),T.ne&&(T.ne===1?'1 entrata segnata':`${T.ne} entrate segnate`),T.dc&&(T.dc===1?'1 entrata da confermare':`${T.dc} entrate da confermare`),T.fx&&(T.fx===1?'1 uscita fissa già contata':`${T.fx} uscite fisse già contate`)].filter(Boolean);
   // 24c.17 (D-160): il messaggio va in cima alla finestra, che resta aperta e chiede cosa fare del file (niente toast)
   // 24c.13-24c.14 (D-165): il riquadro delle entrate da confermare (sotto il pulsante usato dopo la chiusura)
+  if(PERIODO&&window.Stime)Stime.segnaLista(PERIODO.dal,PERIODO.al,PERIODO.stip); // 24c.43 (SS-13)
+  PERIODO=null;
   const per=FILE?`Lista movimenti ING · dal ${gm(FILE.dal)}/${FILE.dal.slice(0,4)} al ${gm(FILE.al)}/${FILE.al.slice(0,4)}`:'';
   L=null;$('bcList').innerHTML='';changed();render();
   dopoImp={titolo:`✓ ${n===1?'Importato 1 movimento':`Importati ${n} movimenti`}:`,resto:parti.join(', ')+'.',ids:S.filter(r=>r.val==='dc:').map(r=>'dc'+r.h.slice(0,24)),
