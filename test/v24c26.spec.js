@@ -122,7 +122,7 @@ test.describe('24c.26 · finestra del lavoro', () => {
     expect(await page.locator('#lvAp-ferie option').allTextContents()).toEqual(['Pagate', 'Non pagate']);
     expect(await page.locator('#lvAp-chiuso option').allTextContents()).toEqual(['Pagato', 'Non pagato']);
     await expect(page.locator('#lvApNota')).toHaveText('I giorni non pagati valgono 0 € nella stima. Il saldo di ferie e permessi scende lo stesso.');
-    await expect(page.locator('#lvApN-chiuso')).toHaveText('Solo i giorni in cui avresti lavorato (orario o turni segnati).');
+    await expect(page.locator('#lvApN-chiuso')).toHaveText('Giorni in cui l’azienda è chiusa o il lavoro è sospeso. Se sei in cassa integrazione, usa il tipo «Cassa integrazione». Scegli «Pagato» solo se te li paga il datore di lavoro.'); // 24c.38 (02 t82 B5)
     expect(await page.evaluate(() => ['ferie', 'permessi', 'malattia', 'chiuso'].map(k => document.getElementById('lvAp-' + k).value))).toEqual(['no', 'si', 'si', 'no']);
     for (const k of ['ferie', 'permessi', 'malattia', 'chiuso']) expect((await page.locator('#lvAp-' + k).boundingBox()).height).toBeGreaterThanOrEqual(44);
     await page.click('#lvSave'); await expect(page.locator('#lvModal')).toBeHidden();

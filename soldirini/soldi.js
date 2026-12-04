@@ -156,6 +156,9 @@ renderRiepilogo=function(){_renderRie18();
       ['senza','previsto · senza buste','stipendio previsto, stimato senza buste, con le regole generali'],['media','previsto · dalla media','stipendio previsto, stimato dalla media dei mesi con turni'],
       ['contr','previsto · dal contratto','stipendio previsto, stimato dal contratto']];
     const ha=k=>!anno&&S.some(x=>k==='tred'?x.mensilita.some(m=>m.tipo==='13'):k==='mens'?x.mensilita.some(m=>m.tipo==='14'):k==='senza'?x.aff.senzaBuste:k==='media'?x.base==='media':x.base==='contratto');
+    // 24c.38 (02 t82 B4): mese con ore di cassa integrazione, dopo le mensilità in più e prima di «senza buste»
+    const oreC=anno?0:S.reduce((a,x)=>a+(x.M&&x.M.cassa?x.M.cassa.ore:0),0);
+    if(oreC>0&&!S.some(x=>x.mensilita.length))return {n:'previsto · con cassa',a:`stipendio previsto, stimato con ${oreC===1?'1 ora':nf(oreC,2)+' ore'} di cassa integrazione`};
     const c=casi.find(([k])=>k==='senza'?!busta&&S.length&&S.every(x=>x.aff.senzaBuste):ha(k));if(c)return {n:c[1],a:c[2]};
     // 24c.35 (02 t81 §1.3, §21): solo stage → «indennità prevista»; solo collaborazioni e sport → «compenso previsto»
     const T=S.map(x=>x.tipoRapporto||'dip');const nome=T.length&&T.every(t=>t==='stag')?'indennità prevista':T.length&&T.every(t=>t==='cococo'||t==='sport')?'compenso previsto':'stipendio previsto';

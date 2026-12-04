@@ -72,3 +72,122 @@ test.describe('24c.38 · S1 e D1: la scelta per esteso', () => {
     expect(r).toBeLessThanOrEqual(2);
   });
 });
+
+// ———————————————————————————————————————————————————————————————
+// 24c.38 · parte B: «Cassa integrazione» nell'app (D-222 parte 6; testi di 02 t82 B1-B6, regole di 04 t82 R-CIG). Conti in v24c38-calcoli.spec.js.
+async function telefono(browser) {
+  const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: OGGI, telefono: true });
+  await accedi(d.page); await d.page.waitForFunction(() => window.Stip15 && Archivio.avviata); await dopoAvvio(d.page); return d;
+}
+const SETT = '{"1":{"da":"09:00","a":"17:00","pausa":""},"2":{"da":"09:00","a":"17:00","pausa":""},"3":{"da":"09:00","a":"17:00","pausa":""},"4":{"da":"09:00","a":"17:00","pausa":""},"5":{"da":"09:00","a":"17:00","pausa":""}}';
+// lavoro «lt» a orario fisso (8 ore al giorno), 1.800 € al mese con divisore 168; giorni = {tipo: [date]}, ore = {data: ore}
+async function lavoroC(page, x = {}, giorni = {}, ore = {}) {
+  await page.evaluate(([x, sett, giorni, ore]) => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
+    l.settimana = JSON.parse(sett); l.assPagate = { ferie: true, permessi: true, malattia: true, chiuso: false };
+    Object.assign(l, x); D().lavori = { lt: l }; D().turni = {};
+    for (const [k, date] of Object.entries(giorni)) for (const d of date) { const tipo = (l.tipi.find(t => t.cat === k) || { id: k }).id; const id = uid(); D().turni[id] = { id, lid: 'lt', data: d, tipo, da: '', a: '', pausa: '', ore: ore[d] || '', nota: '', updatedAt: 1 }; }
+    changed(); tab = 'pro'; render(); }, [x, SETT, giorni, ore]);
+}
+const cassaSalvata = page => page.evaluate(() => Object.values(D().turni).filter(t => !t.deleted && t.tipo === 'cassa').map(t => [t.data, t.ore]).sort());
+const altriSalvati = page => page.evaluate(() => Object.values(D().turni).filter(t => !t.deleted && t.tipo !== 'cassa').map(t => [t.data, t.tipo]).sort());
+const schedaC = async (page, ym) => { await page.evaluate(ym => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); document.body.classList.remove('noscroll'); cur = ym; rieMode = 'mese'; tab = 'rie'; render(); vaiA('dlav');
+  document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); }, ym); return page.locator('#rieLav details.lavcard'); };
+const FRASE_K = 'Se la cassa te la paga direttamente l’INPS, i soldi possono arrivare qualche mese dopo.';
+
+test.describe('24c.38 · Cassa integrazione (02 t82 B1-B6)', () => {
+  test('menu: subito prima di «Lavoro chiuso», solo Dipendente e Apprendista; sigla «Ci» libera', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await lavoroC(page);
+    for (const [t, c] of [['dip', true], ['appr', true], ['dom', false], ['cococo', false], ['stag', false], ['sport', false]]) {
+      await page.evaluate(t => { D().lavori.lt.tipoRapporto = t; document.querySelectorAll('.modal').forEach(m => m.hidden = true); Stip15.apriTurno(['2026-12-02'], 'lt'); }, t);
+      const chip = await page.locator('#tuTipi .chip').allTextContents();
+      expect(chip.includes('Cassa integrazione'), t).toBe(c);
+      if (c) expect(chip[chip.indexOf('Cassa integrazione') + 1]).toBe('🚧 Lavoro chiuso');
+    }
+    const sigle = await page.evaluate(() => { const l = D().lavori.lt; l.tipoRapporto = 'dip'; return Stip15.tipiCon ? Stip15.tipiCon(l).map(t => t.sigla).filter(Boolean) : []; });
+    if (sigle.length) expect(sigle.filter(s => s === 'Ci')).toHaveLength(1);
+    expect(errori).toEqual([]);
+  });
+  test('un giorno: campo delle ore con le ore del giorno, errore alla perdita del fuoco, ore in parte salvate; ore piene non scritte nel dato', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await lavoroC(page);
+    await page.evaluate(() => Stip15.apriTurno(['2026-12-02'], 'lt'));
+    await expect(page.locator('#tuCassa')).toBeHidden();
+    await page.locator('#tuTipi [data-tut="cassa"]').click();
+    await expect(page.locator('#tuCassa')).toBeVisible();
+    await expect(page.locator('#tuCassa label')).toHaveText('Ore in cassa integrazione');
+    await expect(page.locator('#tuCassaN')).toHaveText('Se quel giorno hai lavorato in parte, scrivi solo le ore in cassa.');
+    await expect(page.locator('#tuCassaOre')).toHaveValue('8');
+    await expect(page.locator('#tuPeriodo')).toBeVisible();
+    for (const v of ['0', '9', 'abc', '0,2']) {
+      await page.fill('#tuCassaOre', v); await page.locator('#tuCassaOre').blur();
+      await expect(page.locator('#tuCassaE'), v).toHaveText('Scrivi un numero di ore da 0,5 a 8.');
+      await expect(page.locator('#tuCassaOre')).toHaveAttribute('aria-invalid', 'true');
+    }
+    await page.click('#tuSave'); await expect(page.locator('#tuModal')).toBeVisible(); await expect(page.locator('#tuCassaOre')).toBeFocused();
+    await page.fill('#tuCassaOre', '3,5'); await expect(page.locator('#tuCassaE')).toBeHidden();
+    await page.click('#tuSave'); await expect(page.locator('#toast')).toHaveText('Cassa integrazione segnata.');
+    expect(await cassaSalvata(page)).toEqual([['2026-12-02', '3.5']]);
+    // ore piene: il dato resta senza ore (valgono quelle del giorno)
+    await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); Stip15.apriTurno(['2026-12-03'], 'lt'); });
+    await page.locator('#tuTipi [data-tut="cassa"]').click(); await page.click('#tuSave');
+    expect(await cassaSalvata(page)).toEqual([['2026-12-02', '3.5'], ['2026-12-03', '']]);
+    // riaperto: il campo mostra le ore salvate
+    await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); const t = Object.values(D().turni).find(x => x.data === '2026-12-02' && x.tipo === 'cassa'); Stip15.apriTurno(['2026-12-02'], 'lt', t); });
+    await expect(page.locator('#tuCassaOre')).toHaveValue('3,5');
+    expect(errori).toEqual([]);
+  });
+  test('periodo Dal–Al: niente campo delle ore; le assenze già segnate si sostituiscono dopo la domanda col nome «Cassa integrazione»', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await lavoroC(page, {}, { ferie: ['2026-12-09'] });
+    await page.evaluate(() => Stip15.apriTurno(['2026-12-07'], 'lt'));
+    await page.locator('#tuTipi [data-tut="cassa"]').click();
+    await page.fill('#tuAl', '2026-12-11'); await page.locator('#tuAl').dispatchEvent('change');
+    await expect(page.locator('#tuCassa')).toBeHidden();
+    await page.click('#tuSave');
+    await expect(page.locator('#dlgMsg')).toContainText('Sostituire con «Cassa integrazione»?In 1 giorno del periodo c’è già un’assenza. La sostituisco con «Cassa integrazione»?');
+    await page.getByRole('button', { name: 'Sostituisci' }).click();
+    await expect(page.locator('#toast')).toHaveText('Cassa integrazione segnata in 5 giorni.');
+    expect((await cassaSalvata(page)).map(x => x[0])).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']);
+    expect(await altriSalvati(page)).toEqual([]);
+    expect(errori).toEqual([]);
+  });
+  test('pagina del lavoro: riga della cassa (80% / fino al massimo, singolare) con la frase di K; nota «previsto · con cassa» nel Riepilogo; frase del lavoro', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    // CI6 senza malattia: 40 ore (5 giorni) a novembre → sotto il massimale? 80% × 40 × 11,6071 = 371,43 > 338,97: al massimo del mese
+    await lavoroC(page, {}, { cassa: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'] });
+    let c = await schedaC(page, '2026-11');
+    await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveText(['Comprende 40 ore di cassa integrazione, pagate dall’INPS fino al massimo del mese (109,39 € in meno).']);
+    await expect(c.locator('p', { hasText: 'direttamente l’INPS' })).toHaveText(FRASE_K);
+    // un'ora sola con 1.200 € al mese: 80% (sotto il massimale), singolare
+    await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2026-11-02'] }, { '2026-11-02': '1' });
+    c = await schedaC(page, '2026-11');
+    await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveText(/^Comprende 1 ora di cassa integrazione, pagata all’80% \([\d,]+ € in meno\)\.$/);
+    // Riepilogo di gennaio 2027 (stipendio stimato): la nota
+    await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2027-01-11'] }, { '2027-01-11': '1' });
+    await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); cur = '2027-01'; rieMode = 'mese'; tab = 'rie'; render(); });
+    const nota = page.locator('#heroDet [data-vai="dlav"] .nota');
+    await expect(nota).toHaveText('previsto · con cassa');
+    expect(await page.locator('#heroDet [data-vai="dlav"]').evaluate(e => e.outerHTML)).toContain('stipendio previsto, stimato con 1 ora di cassa integrazione');
+    // nel lavoro: la frase senza campo, e «Lavoro chiuso» rimanda al tipo nuovo
+    await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); tab = 'pro'; render(); document.querySelector('[data-lav="lt"]').click(); });
+    for (const s of ['📋 Netto e contratto', 'Quando non lavori']) await page.locator('#lvModal details.fold > summary', { hasText: s }).click();
+    await expect(page.locator('#lvCassaN')).toHaveText('La paga l’INPS: circa l’80% delle ore in cassa, fino a 1.423,69 € al mese prima delle trattenute (prov.). Poi si toglie il 5,84%.');
+    await expect(page.locator('#lvApN-chiuso')).toContainText('Se sei in cassa integrazione, usa il tipo «Cassa integrazione».');
+    await page.selectOption('#lvTipo', 'dom'); await expect(page.locator('#lvCassaL')).toBeHidden();
+    // con la busta del mese le righe non compaiono
+    await lavoroC(page, {}, { cassa: ['2026-11-02'] });
+    await page.evaluate(() => { D().buste = D().buste || {}; D().buste['lt|2026-11'] = { id: 'lt|2026-11', lid: 'lt', mese: '2026-11', lordo: '1800', netto: '1400', updatedAt: 1 }; changed(); });
+    c = await schedaC(page, '2026-11');
+    await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveCount(0);
+    expect(errori).toEqual([]);
+  });
+  test('Google Calendar: la cassa integrazione col suo nome e la sua nota (non è un dato sulla salute, 03 t82)', async ({ browser }) => {
+    const { page, errori, calendar } = await conCalendar(browser);
+    await page.evaluate(() => { const id = uid(); D().turni[id] = { id, lid: 'lt', data: '2026-12-14', tipo: 'cassa', da: '', a: '', pausa: '', ore: '4', nota: 'nota di prova cassa', updatedAt: 1 }; changed(); });
+    await page.click('#gcalNow'); await expect(page.locator('#toast')).toContainText(/aggiornat|Calendario/i);
+    const ev = Object.values(calendar.cal).flatMap(c => Object.values(c.ev)).filter(e => (e.start.date || e.start.dateTime || '').startsWith('2026-12-14'));
+    expect(ev.map(e => [e.summary, e.description])).toEqual([['Cassa integrazione · Lavoro Esempio (4 h)', 'nota di prova cassa']]);
+    expect(errori).toEqual([]);
+  });
+});

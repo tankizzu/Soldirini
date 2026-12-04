@@ -34,7 +34,7 @@ test.describe('24c.37 · tipi di assenza nel menu (02 §2.1, §2.5)', () => {
     const { page, errori } = await telefono(browser);
     await lavoro(page, {}, {}, 'turni');
     const dip = await chipTurno(page);
-    expect(dip.slice(dip.indexOf('🤒 Malattia'))).toEqual(['🤒 Malattia', 'Infortunio', 'Maternità', 'Congedo parentale', '🚧 Lavoro chiuso', 'Orario diverso']);
+    expect(dip.slice(dip.indexOf('🤒 Malattia'))).toEqual(['🤒 Malattia', 'Infortunio', 'Maternità', 'Congedo parentale', 'Cassa integrazione', '🚧 Lavoro chiuso', 'Orario diverso']); // 24c.38: con la cassa
     for (const [t, attesi] of [['appr', ['Infortunio', 'Maternità', 'Congedo parentale']], ['dom', ['Infortunio', 'Maternità']], ['cococo', []], ['stag', []], ['sport', []]]) {
       await page.evaluate(t => { D().lavori.lt.tipoRapporto = t; }, t);
       const c = await chipTurno(page);
@@ -204,7 +204,7 @@ test.describe('24c.37 · privacy (03 t81 P5-P7, informativa B-D)', () => {
   test('informativa: assenze, Google Calendar, data e versione', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia, infortunio e maternità possono rivelare dati sulla salute, per esempio una gravidanza: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
+    expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale, cassa integrazione o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia, infortunio e maternità possono rivelare dati sulla salute, per esempio una gravidanza: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
     expect(t).toContain('i giorni di <b>malattia</b>, <b>infortunio</b> e <b>maternità</b> compaiono solo come “Assenza”, a meno che tu non scelga in Impostazioni → Account → Google Calendar di copiarli per esteso. Il tipo di rapporto non viene copiato. Importi,');
     expect(t).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.38)</i>');
     expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.38');

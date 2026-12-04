@@ -135,7 +135,7 @@ async function attiva(){
 // 24c.38 (03 t82 S1, D1 consiglio A; testi di 02 t82 A2): la scelta nomina malattia, infortunio e maternità. Accendendola con la
 // finestra nuova si salvano malattiaEstesa e saluteEstesa. Chi l'aveva accesa prima ha solo malattiaEstesa: la malattia resta
 // «Malattia», infortunio e maternità restano «Assenza» e l'interruttore appare spento finché non riconferma (nessun avviso, D-137).
-// Variante B (se l'utente sceglie che valga la scelta vecchia): const saluteEstesa=c=>!!(c&&(c.saluteEstesa||c.malattiaEstesa));
+// D1: l'utente ha scelto A (D-234).
 const saluteEstesa=c=>!!(c&&c.saluteEstesa);
 const sceltaAccesa=c=>!!(c&&c.malattiaEstesa&&saluteEstesa(c));
 async function sceltaMalattia(on){const c=GC().cfg;if(!c)return;

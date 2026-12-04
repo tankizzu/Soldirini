@@ -184,7 +184,7 @@ test.describe('C · Google Calendar', () => {
     await expect(page.locator('#gcTit')).toHaveText('Collegare Google Calendar?');
     for (const t of ['Cosa fa', 'Cosa non fa', 'Da sapere', 'Puoi tornare indietro quando vuoi']) await expect(dlg.getByRole('heading', { name: t })).toBeVisible();
     await expect(dlg).toContainText('comprese ferie, permessi e assenze');
-    await expect(dlg).toContainText('I giorni di malattia compaiono come “Assenza”');
+    await expect(dlg).toContainText('I giorni di malattia, infortunio e maternità compaiono come «Assenza»');
     await expect(dlg.getByRole('link', { name: 'Leggi l’informativa privacy' })).toHaveAttribute('href', 'privacy.html');
     for (const id of ['#gcNo', '#gcSi']) expect((await page.locator(id).boundingBox()).height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => ['gcSi', 'gcNo'].includes(document.activeElement?.id))).toBe(false);
