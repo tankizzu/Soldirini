@@ -45,6 +45,7 @@ test.describe('24c.38 · S1 e D1: la scelta per esteso', () => {
     await expect(page.locator('#dlgMsg')).toHaveText('Scrivere il nome di queste assenze nel calendario?Nei calendari “Soldirini · …” i giorni di malattia, infortunio e maternità avranno il loro nome. Se condividi questi calendari con qualcuno, lo vedrà anche lui.');
     await expect(page.locator('#dlgBtns button')).toHaveText(['Annulla', 'Scrivi i nomi']);
     await expect(page.locator('#dlgBtns button').first()).toBeFocused();
+    await expect(page.locator('#gcalMal')).not.toBeChecked(); // 24c.39 (02 t83 §2.3): spento finché non si conferma
     await page.getByRole('button', { name: 'Scrivi i nomi' }).click();
     await expect(page.locator('#toast')).toHaveText('Calendario aggiornato: malattia, infortunio e maternità ora hanno il loro nome.');
     expect(titoli()).toEqual(Object.assign({}, NASCOSTI, { '2026-12-07': ['🤒 Malattia · Lavoro Esempio', 'nota di prova malattia'], '2026-12-08': ['Infortunio · Lavoro Esempio', 'nota di prova infortunio'], '2026-12-09': ['Maternità · Lavoro Esempio', 'nota di prova maternita'] }));
@@ -59,8 +60,9 @@ test.describe('24c.38 · S1 e D1: la scelta per esteso', () => {
   });
   test('«Annulla» nella finestra: niente cambia', async ({ browser }) => {
     const { page, errori, titoli } = await conCalendar(browser);
-    await page.locator('#gcalMal').click(); await page.getByRole('button', { name: 'Annulla' }).click();
+    await page.locator('#gcalMal').click(); await expect(page.locator('#gcalMal')).not.toBeChecked(); await page.getByRole('button', { name: 'Annulla' }).click();
     await expect(page.locator('#gcalMal')).not.toBeChecked();
+    await expect(page.locator('#gcalMal')).toBeFocused(); // 24c.39 (02 t83 §2.3, D-221): il focus torna sull'interruttore
     expect(await page.evaluate(() => [!!D().gcal.cfg.malattiaEstesa, !!D().gcal.cfg.saluteEstesa])).toEqual([false, false]);
     expect(titoli()).toEqual(NASCOSTI);
     expect(errori).toEqual([]);
@@ -159,14 +161,16 @@ test.describe('24c.38 · Cassa integrazione (02 t82 B1-B6)', () => {
     let c = await schedaC(page, '2026-11');
     await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveText(['Comprende 40 ore di cassa integrazione, pagate dall’INPS fino al massimo del mese (109,39 € in meno).']);
     await expect(c.locator('p', { hasText: 'direttamente l’INPS' })).toHaveText(FRASE_K);
-    // sotto «Lordo stimato» la riga con la cassa netta (richiesta di 00; testo provvisorio)
-    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText('Cassa integrazione (40 ore)319,18 €');
-    expect(await c.locator('.kv').evaluateAll(k => { const t = k.map(e => e.querySelector('span').textContent); return t.indexOf('Cassa integrazione (40 ore)') - t.indexOf('Lordo stimato'); })).toBe(1);
+    // 24c.39 (02 t83 §2.1, R1): sotto la stima netta del mese, «Cassa integrazione dall’INPS (40 ore)»
+    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText('Cassa integrazione dall’INPS (40 ore)319,18 €');
+    expect(await c.locator('.kv').evaluateAll(k => { const t = k.map(e => e.querySelector('span').textContent); return t.indexOf('Cassa integrazione dall’INPS (40 ore)') - t.indexOf('Stipendio previsto'); })).toBe(1);
+    // ordine: la riga, poi «Comprende…», poi la frase K
+    expect(await c.evaluate(e => { const h = e.innerHTML; return [h.indexOf('Cassa integrazione dall’INPS'), h.indexOf('Comprende 40 ore di cassa'), h.indexOf('direttamente l’INPS')].every((x, i, a) => x > 0 && (i === 0 || x > a[i - 1])); })).toBe(true);
     // un'ora sola con 1.200 € al mese: 80% (sotto il massimale), singolare
     await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2026-11-02'] }, { '2026-11-02': '1' });
     c = await schedaC(page, '2026-11');
     await expect(c.locator('p', { hasText: 'cassa integrazione' })).toHaveText(/^Comprende 1 ora di cassa integrazione, pagata all’80% \([\d,]+ € in meno\)\.$/);
-    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText(/^Cassa integrazione \(1 ora\)[\d,]+ €$/);
+    await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText(/^Cassa integrazione dall’INPS \(1 ora\)[\d,]+ €$/);
     // Riepilogo di gennaio 2027 (stipendio stimato): la nota
     await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2027-01-11'] }, { '2027-01-11': '1' });
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); cur = '2027-01'; rieMode = 'mese'; tab = 'rie'; render(); });

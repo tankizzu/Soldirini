@@ -139,8 +139,8 @@ async function attiva(){
 const saluteEstesa=c=>!!(c&&c.saluteEstesa);
 const sceltaAccesa=c=>!!(c&&c.malattiaEstesa&&saluteEstesa(c));
 async function sceltaMalattia(on){const c=GC().cfg;if(!c)return;
-  if(on&&!await ask('<b>Scrivere il nome di queste assenze nel calendario?</b><br>Nei calendari “Soldirini · …” i giorni di malattia, infortunio e maternità avranno il loro nome. Se condividi questi calendari con qualcuno, lo vedrà anche lui.',[{t:'Annulla',v:false,cls:'ghost'},{t:'Scrivi i nomi',v:true}],true)){renderGcal();return;}
-  c.malattiaEstesa=c.saluteEstesa=!!on;c.updatedAt=Date.now();changed();
+  if(on&&!await ask('<b>Scrivere il nome di queste assenze nel calendario?</b><br>Nei calendari “Soldirini · …” i giorni di malattia, infortunio e maternità avranno il loro nome. Se condividi questi calendari con qualcuno, lo vedrà anche lui.',[{t:'Annulla',v:false,cls:'ghost'},{t:'Scrivi i nomi',v:true}],true)){renderGcal();const cb=document.getElementById('gcalMal');if(cb)cb.focus();return;} // D-221: il focus torna sull'interruttore
+  c.malattiaEstesa=c.saluteEstesa=!!on;c.updatedAt=Date.now();changed();{const cb=document.getElementById('gcalMal');if(cb)cb.checked=!!on;}
   if(haPermesso()){busy(true,'Aggiorno Google Calendar…');try{await sincronizza(true);toast(on?'Calendario aggiornato: malattia, infortunio e maternità ora hanno il loro nome.':'Calendario aggiornato: malattia, infortunio e maternità ora compaiono come «Assenza».');}catch(e){toast(diRete(e)?MSG_RETE:errMsg(e),'err');}finally{busy(false);renderGcal();}}
   else{renderGcal();toast(on?'Scelta salvata: al prossimo aggiornamento del calendario malattia, infortunio e maternità avranno il loro nome.':'Scelta salvata: al prossimo aggiornamento del calendario malattia, infortunio e maternità compariranno come «Assenza».');} // testi miei (prov.), sul modello di 02
 }
@@ -173,7 +173,8 @@ function renderGcal(){
 }
 const _renderProg17=renderProgetti;
 renderProgetti=function(){_renderProg17();renderGcal();};
-document.addEventListener('change',e=>{if(e.target.id==='gcalMal'){sceltaMalattia(e.target.checked);return;}if(e.target.id==='gcalAvv'){const c=GC().cfg;c.avviso=+e.target.value;c.updatedAt=Date.now();changed();renderGcal();toast('Avvisi aggiornati: li applico agli eventi alla prossima sincronizzazione.');}});
+// 24c.39 (02 t83 §2.3): accendendo, l'interruttore resta spento finché non si sceglie «Scrivi i nomi» nella finestra
+document.addEventListener('change',e=>{if(e.target.id==='gcalMal'){const on=e.target.checked;if(on)e.target.checked=false;sceltaMalattia(on);return;}if(e.target.id==='gcalAvv'){const c=GC().cfg;c.avviso=+e.target.value;c.updatedAt=Date.now();changed();renderGcal();toast('Avvisi aggiornati: li applico agli eventi alla prossima sincronizzazione.');}});
 document.addEventListener('click',e=>{const id=e.target.id;if(id==='gcalOn')attiva();else if(id==='gcalOff')disattiva();else if(id==='gcalLink'||id==='gcalNow')collega();});
 window.GCal={desiderati,sincronizza,evId,CAL_SCOPE};
 render();

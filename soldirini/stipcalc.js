@@ -52,11 +52,11 @@
   // ---------- categorie dei tipi di turno ----------
   // lavoro: ore lavorate da orario · variabile: ore lavorate scritte a mano · ferie/permesso/malattia/retribuita: assenze pagate
   // nonretr: assenza non pagata · riposo: niente
-  const CAT={lavoro:'Lavoro',variabile:'Lavoro a ore',ferie:'Ferie',permesso:'Permesso',malattia:'Malattia',infortunio:'Infortunio',maternita:'Maternità',congedo:'Congedo parentale',retribuita:'Altra assenza pagata',cassa:'Cassa integrazione',nonretr:'Assenza non pagata',riposo:'Riposo',chiuso:'Lavoro chiuso'};
+  const CAT={lavoro:'Lavoro',variabile:'Lavoro a ore',ferie:'Ferie',permesso:'Permesso',malattia:'Malattia',infortunio:'Infortunio',maternita:'Maternità',congedo:'Congedo parentale',retribuita:'Altra assenza pagata',cassa:'Cassa integrazione',bancaore:'Banca ore',nonretr:'Assenza non pagata',riposo:'Riposo',chiuso:'Lavoro chiuso'};
   // 24c.24 (D-203): «Lavoro chiuso» (chiusura dell'azienda, sospensione) è un'assenza come le altre, ma non scala ferie né permessi
   // e si paga solo con «Sì» nel lavoro (assenzaPagata). Un tipo unico per tutti i lavori, con id fisso: nessun lavoro salvato cambia
   // 24c.38: 'cassa' sta qui per le ore dell'assenza (oreAssenza), ma non la paga il datore: la paga l'INPS (calcolaMese, cassaMese)
-  const PAGATE=['ferie','permesso','malattia','retribuita','chiuso','infortunio','maternita','congedo','cassa'];
+  const PAGATE=['ferie','permesso','malattia','retribuita','chiuso','infortunio','maternita','congedo','cassa','bancaore'];
   const TIPO_CHIUSO=Object.freeze({id:'chiuso',nome:'Lavoro chiuso',sigla:'Ch',icona:'🚧',cat:'chiuso',colore:'#6741d9',da:'',a:'',pausa:'',ore:''});
   // 24c.37 (D-222 parte 3, 02 t81 §2): Infortunio, Maternità e Congedo parentale, assenze pagate in parte da un ente, come la malattia.
   // Tipi unici con id fisso (come il lavoro chiuso): nessun lavoro salvato cambia. Sigle In/Mt/Cp, fondo della malattia, niente icona.
@@ -69,6 +69,9 @@
   // 24c.38 (D-222 parte 6, R-CIG di 04 t82, testi di 02 t82 B1): «Cassa integrazione», a ore, tipo unico con id fisso; solo Dipendente e
   // Apprendista. Sigla Ci (libera), fondo di «Lavoro chiuso». Valori annuali (circolare INPS di gennaio): massimale lordo e netto, riduzione %
   const TIPO_CASSA=Object.freeze({id:'cassa',nome:'Cassa integrazione',sigla:'Ci',icona:'',cat:'cassa',colore:'#6741d9',da:'',a:'',pausa:'',ore:''});
+  // 24c.39 (D-222 parte 7, R-BO di 04 t83, testi di 02 t83 B7): «Banca ore», le ore della banca ore usate come riposo. Tipo unico
+  // con id fisso, sigla Bo (libera), fondo dei permessi; solo Dipendente e Apprendista. Il giorno è pagato come lavoro, il saldo scende
+  const TIPO_BANCA=Object.freeze({id:'bancaore',nome:'Banca ore',sigla:'Bo',icona:'',cat:'bancaore',colore:'#1c7ed6',da:'',a:'',pausa:'',ore:''});
   const CIG={2026:{max:1423.69,netto:1340.56,rid:5.84}}; // ✓ circ. INPS 4/2026 §2 (04 t82 §4)
   const cigAnno=y=>{const k=Object.keys(CIG).map(Number).sort((a,b)=>a-b);let v=CIG[k[0]];for(const x of k)if(x<=y)v=CIG[x];return v;};
   // 24c.24 (D-202): «Assenze pagate dal datore di lavoro» nel lavoro, una scelta per tipo. Vale «No» solo con false scritto;
@@ -80,6 +83,7 @@
   const assenzaPagata=(lv,cat)=>{const ap=lv&&lv.assPagate,ok=ap&&typeof ap==='object';
     if(senzaFerie(tipoRapportoDi(lv))&&(cat==='ferie'||cat==='permesso'||cat==='chiuso'||ENTE.includes(cat)))return false; // 24c.37: anche i tre tipi nuovi
     if(cat==='cassa')return false; // 24c.38: la cassa integrazione non la paga il datore (cassaMese)
+    if(cat==='bancaore')return conInps(tipoRapportoDi(lv)); // 24c.39: ore già lavorate; per gli altri rapporti niente banca ore
     if(cat==='chiuso')return !!(ok&&ap.chiuso===true);
     if(cat==='retribuita')return true; // 24c.26 (D-211): «Altra assenza pagata» sempre pagata; un altre:false già salvato si ignora
     return !(ok&&ap[AP_CHIAVE[cat]]===false);};
@@ -100,7 +104,7 @@
     const fasce=a>b?[[a-1440,b],[a,b+1440],[a+1440,b+2880]]:[[a,b],[a+1440,b+1440]];
     let t=0;for(const [x,y] of fasce)t+=Math.max(0,Math.min(e,y)-Math.max(s,x));return t;
   }
-  const tipoDi=(lv,id)=>(lv.tipi||[]).find(t=>t.id===id)||(id===TIPO_CHIUSO.id?TIPO_CHIUSO:id===TIPO_CASSA.id?TIPO_CASSA:TIPI_ENTE.find(t=>t.id===id)||null);
+  const tipoDi=(lv,id)=>(lv.tipi||[]).find(t=>t.id===id)||(id===TIPO_CHIUSO.id?TIPO_CHIUSO:id===TIPO_CASSA.id?TIPO_CASSA:id===TIPO_BANCA.id?TIPO_BANCA:TIPI_ENTE.find(t=>t.id===id)||null);
   const cassaDi=lv=>conInps(tipoRapportoDi(lv))?TIPO_CASSA:null; // 24c.38: nel menu solo per Dipendente e Apprendista (02 t82 B6)
   // 24c.37 (02 t81 §2.5): quali dei tre tipi si offrono nel menu, per tipo di rapporto. Lavoro domestico: niente congedo parentale
   // (l'INPS non paga l'indennità ai domestici, 04 t81 §1.2); Collaborazione, Stagista, Sportivo dilettante: nessuno
@@ -156,13 +160,13 @@
     // altra assenza pagata → assenza non pagata (le pagate prima: un'unione di telefoni non toglie soldi dalla stima); le seguenti valgono 0
     if(senza.length){
       const scritte=voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore,0);let resto=Math.max(0,r2(senza[0].ass.ore-scritte));
-      const ORDINE={malattia:0,infortunio:0.1,maternita:0.2,congedo:0.3,ferie:1,permesso:2,retribuita:3,cassa:3.5,chiuso:4,nonretr:5};
+      const ORDINE={malattia:0,infortunio:0.1,maternita:0.2,congedo:0.3,ferie:1,permesso:2,retribuita:3,bancaore:2.5,cassa:3.5,chiuso:4,nonretr:5};
       for(const v of senza.slice().sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat])){const o=resto;resto=0;v.ass=Object.assign({},v.ass,{ore:o,zero:o===0&&v.ass.punto!==8});}
     }
     // 24c.6 (T3 di 04, D-114 anche a orario fisso): due o più assenze senza ore nello stesso giorno (es. dall'unione di due telefoni)
     // valgono una giornata sola: la tiene la prima nell'ordine di D-114, le altre valgono 0. Una sola assenza resta com'era.
     if(lv.modo!=='turni'){const gior=voci.filter(v=>v.ass&&v.ass.punto===5);
-      if(gior.length>1){const ORDINE={malattia:0,infortunio:0.1,maternita:0.2,congedo:0.3,ferie:1,permesso:2,retribuita:3,cassa:3.5,chiuso:4,nonretr:5};
+      if(gior.length>1){const ORDINE={malattia:0,infortunio:0.1,maternita:0.2,congedo:0.3,ferie:1,permesso:2,retribuita:3,bancaore:2.5,cassa:3.5,chiuso:4,nonretr:5};
         gior.sort((a,b)=>ORDINE[a.cat]-ORDINE[b.cat]).slice(1).forEach(v=>{v.ass=Object.assign({},v.ass,{ore:0,zero:true});});}}
     // 24c.26 (D-209): il giorno chiuso conta (pagato, o tolto con la paga mensile) solo se quel giorno avresti lavorato: a orario fisso
     // se il giorno ha un orario nella settimana del lavoro, a turni se c'è un turno di lavoro segnato. Altrimenti vale 0 (ore e giornata).
@@ -249,13 +253,13 @@
     const lordo=rs(alMax?maxR:l80),netto=alMax?rs(V.netto*ore/oc):rs(lordo*(1-V.rid/100));
     return {ore:r2(ore),lordo,netto,alMax,piena:rs(ore*h),tolto:rs(ore*h-netto),oreContratto:r2(oc)};}
   // calcolo di un mese. turni = tutti i turni del lavoro (non eliminati)
-  function calcolaMese(lv,turni,ym){
+  function calcolaMese0(lv,turni,ym){
     const h=oraria(lv),P=lv.magg||{};const pS=pct(P.stra),pN=pct(P.nott),pF=pct(P.fest),pD=pct(P.dom);
     const pSN=pct(P.straNott),pSF=pct(P.straFest);const speciali=pSN!=null||pSF!=null; // 24c.3 · D-120, R-MAGG-1 (04, tornata 33 §3)
     const tipoPaga=(lv.paga||{}).tipo;const festePag=!!lv.festePagate&&(tipoPaga==='oraria'||tipoPaga==='giornaliera'); // 24c.3 · D-121, R-FESTE-1 (§4)
-    let straPay=0,exN=0,exF=0,exD=0,festeGg=0;
+    let straPay=0,exN=0,exF=0,exD=0,festeGg=0;const straG=new Map(); // 24c.39: minuti di straordinario per percentuale (banca ore)
     const perData={};for(const t of turni)if(t&&dataOk(t.data)&&t.data.startsWith(ym))(perData[t.data]=perData[t.data]||[]).push(t);
-    const T={giorniPag:0,giorniLav:0,lav:0,ord:0,stra:0,nott:0,fest:0,dom:0,pagate:0,ferie:0,ferieOre:0,perm:0,mal:0,chiuso:0,nonretr:0,cassa:0,cassaLav:0,variab:0,senzaOre:0,straNott:0,straFest:0,festePag:0};
+    const T={giorniPag:0,giorniLav:0,lav:0,ord:0,stra:0,nott:0,fest:0,dom:0,pagate:0,ferie:0,ferieOre:0,perm:0,mal:0,chiuso:0,nonretr:0,cassa:0,cassaLav:0,banca:0,variab:0,senzaOre:0,straNott:0,straFest:0,festePag:0};
     const giorni=[];let cum=0;const soglia=lv.modo==='turni'?num(lv.oreMese):null;
     const malG={}; // 24c.34: per giorno, ore di malattia pagate e se la giornata (paga a giornata) è contata dalla malattia
     const enteG={infortunio:{},maternita:{},congedo:{}}; // 24c.37: lo stesso per i tre tipi nuovi
@@ -281,7 +285,7 @@
           // D-202: un'assenza che il lavoro non paga vale come «Assenza non pagata» (niente giornata né ore pagate); il turno del giorno
           // resta sostituito (D-110) e il saldo di ferie e permessi scende lo stesso (saldi() conta i giorni, non i soldi)
           if(v.cat==='cassa'){if(conInps(tipoRapportoDi(lv))){T.cassa+=o;cassaO+=o;}else T.nonretr+=o;} // 24c.38: ore in cassa; per gli altri rapporti non pagate
-          else if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}
+          else if(v.cat==='nonretr'||!assenzaPagata(lv,v.cat))T.nonretr+=o;else{T.pagate+=o;if(v.cat==='bancaore')T.banca+=o; // 24c.39: ore usate dalla banca oreif(v.cat==='malattia'){malOre+=o;if(!v.ass.zero&&!malSenzaOrario){malGg=true;PG++;}}
             else if(ENTE.includes(v.cat)){enteO[v.cat]=(enteO[v.cat]||0)+o;if(!v.ass.zero&&!malSenzaOrario){enteGg[v.cat]=true;PG++;}} // 24c.37: come la malattia
             else if(!v.ass.zero)PG++;}
           if(v.cat==='ferie'&&!v.ass.zero){T.ferie+=1;T.ferieOre+=o;}if(v.cat==='permesso')T.perm+=o;if(v.cat==='malattia')T.mal+=o;if(v.cat==='chiuso'&&!v.ass.zero)T.chiuso+=1;
@@ -320,7 +324,9 @@
         else if(fsd&&pSF!=null){rA=pSF;esclF(SN);}
         if(fsd&&pSF!=null){rB=pSF;esclF(S-SN);}
         straPay+=SN*(1+rA)+(S-SN)*(1+rB);
+        if(speciali){straG.set(rA,(straG.get(rA)||0)+SN);straG.set(rB,(straG.get(rB)||0)+S-SN);}
       }
+      if(S>0&&!speciali)straG.set(pS||0,(straG.get(pS||0)||0)+S);
       giorni.push({data:iso,fest:G.fest,voci:G.voci,min:W,stra:S});
     }
     // soldi (solo se c'è la paga)
@@ -332,6 +338,8 @@
       if(festePag){if(tipoPaga==='giornaliera')E.base+=festeGg*num(lv.paga.importo);else E.base+=T.festePag*h;} // R-FESTE-1 punto 5
       if(!speciali){E.stra=T.stra*h*(1+(pS||0));E.nott=T.nott*h*(pN||0);E.fest=T.fest*h*(pF||0);E.dom=T.dom*h*(pD||0);} // campi vuoti: come prima
       else{E.stra=straPay/60*h;E.nott=Math.max(0,T.nott-exN/60)*h*(pN||0);E.fest=Math.max(0,T.fest-exF/60)*h*(pF||0);E.dom=Math.max(0,T.dom-exD/60)*h*(pD||0);}
+      // 24c.39 · R-BO §1.1: «In banca ore» lo straordinario non si paga nel mese; «…con la maggiorazione in busta» solo la percentuale
+      const bm0=boDi(lv).modo;if(bm0!=='mese'&&T.stra>0)E.stra=bm0==='banca'?0:[...straG].reduce((a,[r,m])=>a+m/60*h*r,0);
       // 24c.34 · R-MAL-3/4/5: con «Solo la parte INPS» la stima toglie la parte della malattia che l'INPS non paga.
       // Si calcola senza arrotondare giorno per giorno e si arrotonda una volta sola il totale del mese (metà verso l'alto)
       if(malattiaInps(lv)){const EP=episodiMalattia(lv,turni,ym);const PM=PCT_SETT[settoreDi(lv)];
@@ -359,8 +367,65 @@
       if(T.cassa>0)cassa=cassaMese(lv,T.cassa,+ym.slice(0,4)); // 24c.38: a parte, non entra nel lordo del datore
     }
     for(const k in T)T[k]=Math.round(T[k]*100)/100;
-    return {ym,T,E,lordo,malInps,assEnte,cassa,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
+    // 24c.39: gruppi di ore per la banca ore (con la loro percentuale; 0 se la maggiorazione è già pagata nel mese)
+    const bmo=boDi(lv).modo;const bo={modo:bmo,usate:T.banca,gruppi:bmo==='mese'?[]:[...straG].filter(([,m])=>m>0).map(([r,m])=>({pct:bmo==='magg'?0:r,ore:m/60}))};
+    return {ym,T,E,lordo,malInps,assEnte,cassa,bo,oraria:h==null?null:r2(h),giorni,magg:{stra:pS,nott:pN,fest:pF,dom:pD,straNott:pSN,straFest:pSF}};
   }
+
+  // ================= 24c.39 · R-BO (04 t83, D-222 parte 7): banca ore =================
+  // Dati nel lavoro, lv.bo (codici fissi, 03 t83 B1): modo 'mese' (di partenza, come prima) · 'banca' · 'magg'; scad (ore non usate)
+  // 'gen' (a gennaio, di partenza) · 'mesi' (dopo lv.bo.mesi mesi) · 'mano' (solo con «Segna ore pagate»); iniz = ore già in banca
+  // (numero finito, al massimo ±2.000, 03 B2) che valgono dal mese inizMese; pag = {mese: ore} segnate con «Segna ore pagate».
+  // Valori mancanti o strani (anche da Drive) = valori di partenza. Solo Dipendente e Apprendista: per gli altri 'mese' e niente saldo.
+  // Il saldo si calcola, non si salva (03 B2).
+  const BO_MAX=2000;
+  const oreBo=v=>{const n=num(v);return n!=null&&isFinite(n)&&Math.abs(n)<=BO_MAX?Math.round(n*100)/100:null;};
+  function boDi(lv){const b=lv&&lv.bo&&typeof lv.bo==='object'&&!Array.isArray(lv.bo)?lv.bo:{};const ok=conInps(tipoRapportoDi(lv));
+    const modo=ok&&['banca','magg'].includes(b.modo)?b.modo:'mese',scad=['mesi','mano'].includes(b.scad)?b.scad:'gen';
+    const ms=num(b.mesi);const mesi=ms!=null&&Number.isInteger(ms)&&ms>=1&&ms<=120?ms:12;
+    const iniz=ok?oreBo(b.iniz)||0:0,inizMese=ymOk(b.inizMese)?b.inizMese:null;
+    const pag={};if(ok&&b.pag&&typeof b.pag==='object'&&!Array.isArray(b.pag))for(const [k,v] of Object.entries(b.pag)){const o=oreBo(v);if(ymOk(k)&&o>0)pag[k]=o;}
+    return {modo,scad,mesi,iniz,inizMese,pag,ok};}
+  // la banca ore conta solo se c'è qualcosa: scelta, ore di partenza, ore pagate a mano o giorni «Banca ore» (BO11: altrimenti cifre di prima)
+  const bancaUsata=(lv,turni)=>{const b=boDi(lv);if(!b.ok)return false;if(b.modo!=='mese'||b.iniz||Object.keys(b.pag).length)return true;
+    return (turni||[]).some(t=>t&&!t.deleted&&t.tipo===TIPO_BANCA.id&&(!t.lid||!lv.id||t.lid===lv.id));};
+  const BO_CACHE=new WeakMap(); // turni → (lavoro|mese → calcolaMese0): i mesi prima si calcolano una volta per elenco di turni
+  function bancaOre(lv,turni,fino){
+    if(!ymOk(fino)||!bancaUsata(lv,turni))return null;const b=boDi(lv);const L=Array.isArray(turni)?turni:[];
+    let mc=BO_CACHE.get(L);if(!mc){mc=new Map();BO_CACHE.set(L,mc);}const sig=JSON.stringify(lv);
+    const calc0=ym=>{const k=sig+'|'+ym;if(!mc.has(k))mc.set(k,calcolaMese0(lv,L,ym));return mc.get(k);};
+    const d=dalDi(lv),a=alDi(lv);const aYm=a?a.slice(0,7):null;
+    let da=b.inizMese||(d?d.slice(0,7):null);
+    if(!da){for(const t of L)if(t&&!t.deleted&&dataOk(t.data)&&(!da||t.data.slice(0,7)<da))da=t.data.slice(0,7);for(const k of Object.keys(b.pag))if(!da||k<da)da=k;}
+    if(!da||da>fino)da=fino;
+    const h=oraria(lv);const pS=pct((lv.magg||{}).stra);
+    let G=[],deb=0;if(b.iniz>0)G.push({ym:da,ore:b.iniz,pct:b.modo==='magg'?0:(pS||0)});else if(b.iniz<0)deb=-b.iniz; // ore di partenza con la % dello straordinario
+    const paga=n=>{let ore=0,imp=0;for(const g of G){if(n<=0)break;const k=Math.min(g.ore,n);if(k<=0)continue;g.ore-=k;n-=k;ore+=k;imp+=k*(h||0)*(1+g.pct);}G=G.filter(g=>g.ore>1e-9);return {ore:Math.round(ore*100)/100,imp:rs(imp)};};
+    const saldo=()=>Math.round((G.reduce((s,g)=>s+g.ore,0)-deb)*100)/100;
+    let out=null;
+    for(let ym=da;ym<=fino;ym=addYm(ym,1)){
+      if(aYm&&ym>aYm)break;
+      const r={ym,dentro:0,usate:0,scadenza:null,richiesta:null,fine:null};
+      // 1 · ore scadute: a gennaio quelle dell'anno prima; con «dopo … mesi» quelle fatte N mesi prima (R-BO §1.4)
+      if(b.scad==='gen'&&ym.slice(5)==='01'){const n=G.filter(g=>g.ym<ym).reduce((s,g)=>s+g.ore,0);if(n>0)r.scadenza=paga(n);}
+      else if(b.scad==='mesi'){const n=G.filter(g=>addYm(g.ym,b.mesi)<=ym).reduce((s,g)=>s+g.ore,0);if(n>0)r.scadenza=paga(n);}
+      // 2 · ore di straordinario del mese (prima coprono le ore usate in anticipo); 3 · ore usate, dalle più vecchie
+      const M=calc0(ym);
+      for(const g of M.bo.gruppi){let o=g.ore;const c=Math.min(o,deb);deb-=c;o-=c;r.dentro+=g.ore;if(o>1e-9)G.push({ym,ore:o,pct:g.pct});}
+      let u=M.T.banca||0;r.usate=u;for(const g of G){if(u<=0)break;const k=Math.min(g.ore,u);g.ore-=k;u-=k;}G=G.filter(g=>g.ore>1e-9);deb+=u;
+      // 4 · ore pagate a richiesta («Segna ore pagate»), al massimo quelle che ci sono
+      if(b.pag[ym])r.richiesta=paga(b.pag[ym]);
+      // 5 · ultimo mese del contratto: tutte le ore rimaste (CCNL Turismo art. 11 c. 7)
+      if(aYm&&ym===aYm&&saldo()>0)r.fine=paga(Infinity);
+      r.dentro=Math.round(r.dentro*100)/100;r.saldo=saldo();
+      r.pagate={ore:Math.round(['scadenza','richiesta','fine'].reduce((s,k)=>s+(r[k]?r[k].ore:0),0)*100)/100,imp:rs(['scadenza','richiesta','fine'].reduce((s,k)=>s+(r[k]?r[k].imp:0),0))};
+      out=r;}
+    return out?Object.assign(out,{modo:b.modo,scad:b.scad,mesi:b.mesi}):null;}
+  // calcolaMese con la banca ore: le ore pagate nel mese (scadenza, richiesta, fine del contratto) entrano nel lordo (R-BO §1.5)
+  function calcolaMese(lv,turni,ym){const M=calcolaMese0(lv,turni,ym);
+    const B=M.lordo!=null&&ymOk(ym)?bancaOre(lv,turni,ym):null;
+    if(B&&B.ym===ym){M.bo.mese=B;if(B.pagate.imp>0){M.E.banca=B.pagate.imp;M.lordo=r2(M.lordo+B.pagate.imp);}}
+    return M;}
 
   // 24c.26 (D-208): percentuale delle trattenute scritta a mano nel lavoro; un valore non numerico o fuori 0-100 (da Drive) vale vuoto (come D-077)
   const trattScritte=lv=>{const v=num(lv&&lv.tratt);return v!=null&&isFinite(v)&&v>=0&&v<=100?v:null;};
@@ -513,12 +578,13 @@
       if(conTurni(M))return {lordo:M.lordo,base:'turni',M};
       // D-189 (anche con la paga mensile, D-195): fino a 3 mesi con turni, i più vicini prima del mese, tra quelli degli ultimi 6 mesi da oggi (anche futuri già segnati)
       const da=addYm(ymOggi,-6),scelti=[];
-      for(let x=addYm(ym,-1);x>=da&&scelti.length<3;x=addYm(x,-1)){if(!inContratto(lv,x))continue;const Mx=calc(x);if(conLavoro(Mx)&&Mx.lordo!=null)scelti.push(Mx.lordo);}
-      if(scelti.length>=2)return {lordo:rs(scelti.reduce((a,v)=>a+v,0)/scelti.length),base:'media',M,mesi:scelti.length};
+      for(let x=addYm(ym,-1);x>=da&&scelti.length<3;x=addYm(x,-1)){if(!inContratto(lv,x))continue;const Mx=calc(x);if(conLavoro(Mx)&&Mx.lordo!=null)scelti.push(Mx.lordo-(Mx.E.banca||0));} // 24c.39: senza le ore della banca ore pagate in quel mese
+      const bo=M.E.banca||0; // 24c.39: le ore della banca ore pagate in questo mese si aggiungono alla media o al contratto
+      if(scelti.length>=2)return {lordo:rs(scelti.reduce((a,v)=>a+v,0)/scelti.length+bo),base:'media',M,mesi:scelti.length};
       // senza media: il contratto (paga mensile = la paga del mese di calcolaMese, senza maggiorazioni)
       if(tipoPaga==='mensile')return {lordo:M.lordo,base:'contratto',M};
       const imp=num((lv.paga||{}).importo);
-      const lordo=tipoPaga==='giornaliera'?rs(giorniLavorativi(ym,parseLocali(lv.locali))*imp):rs(imp*(num(lv.oreMese)||num((lv.paga||{}).divisore)||168));
+      const lordo=rs((tipoPaga==='giornaliera'?rs(giorniLavorativi(ym,parseLocali(lv.locali))*imp):rs(imp*(num(lv.oreMese)||num((lv.paga||{}).divisore)||168)))+bo);
       return {lordo,base:'contratto',M};});
     // 24c.22 (R-SP-7 bis): la busta più recente degli anni prima, da maggio ad agosto, con la voce della quattordicesima (m14)
     const m14Busta=y=>{const b=B.filter(b=>b.m14&&+b.mese.slice(0,4)<y&&+b.mese.slice(5,7)>=5&&+b.mese.slice(5,7)<=8).sort((a,c)=>c.mese.localeCompare(a.mese))[0];return b?+b.mese.slice(5,7):null;};
@@ -785,6 +851,6 @@
       aff:{fonte:'sport',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:false,regole:y,mesiMedia:bm.mesi||0}};}
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
+  g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine};
 })(typeof window!=='undefined'?window:globalThis);
