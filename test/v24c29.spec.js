@@ -240,7 +240,7 @@ test.describe('24c.29 · informativa (03 t74)', () => {
     const p = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(p).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.37)</i>');
     expect(p).toContain('<li>il TFR del mese (maturato oppure, se te lo pagano ogni mese, pagato nella busta) e quello maturato in totale, e la quota del mese versata al fondo pensione;</li>');
-    expect(p).toContain('giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b> o lavoro chiuso, l’app li conserva');
+    expect(p).toContain('giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale o lavoro chiuso, l’app li conserva');
     expect(p).toContain('foto degli scontrini delle spese giornaliere (lette sul dispositivo e non conservate, vedi sotto)');
     expect(p).toContain('Con «Rileggi le buste» l’app scarica di nuovo dal tuo Google Drive i file delle buste che hai già caricato, li legge sul dispositivo e completa solo i dati che mancano; il file non viene salvato nell’app.');
     expect(p).not.toContain('versione 24c.25');

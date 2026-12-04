@@ -157,45 +157,53 @@ test.describe('24c.37 · righe nella pagina del lavoro (02 §2.4-2.5)', () => {
 });
 
 test.describe('24c.37 · privacy (03 t81 P5-P7, informativa B-D)', () => {
-  test('P6: nessuna nota sull’infortunio nella finestra del turno e in Nuova attività; gli altri tipi la hanno', async ({ browser }) => {
+  test('P6: nessuna nota su infortunio e maternità nella finestra del turno e in Nuova attività; il congedo la ha', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await lavoro(page, {}, {}, 'turni');
     await page.evaluate(() => Stip15.apriTurno(['2026-12-02'], 'lt'));
     await page.locator('#tuNota').fill('testo di prova');
     await page.locator('#tuTipi [data-tut="infortunio"]').click(); await expect(page.locator('#tuNotaL')).toBeHidden();
-    await page.locator('#tuTipi [data-tut="maternita"]').click(); await expect(page.locator('#tuNotaL')).toBeVisible();
+    await page.locator('#tuTipi [data-tut="congedo"]').click(); await expect(page.locator('#tuNotaL')).toBeVisible();
+    await page.locator('#tuTipi [data-tut="maternita"]').click(); await expect(page.locator('#tuNotaL')).toBeHidden();
     await page.locator('#tuTipi [data-tut="infortunio"]').click(); await page.click('#tuSave');
     expect(await page.evaluate(() => Object.values(D().turni).filter(t => t.tipo === 'infortunio').map(t => t.nota))).toEqual(['']);
+    await page.evaluate(() => Stip15.apriTurno(['2026-12-04'], 'lt')); await page.locator('#tuNota').fill('testo di prova');
+    await page.locator('#tuTipi [data-tut="maternita"]').click(); await page.click('#tuSave');
+    expect(await page.evaluate(() => Object.values(D().turni).filter(t => t.tipo === 'maternita').map(t => t.nota))).toEqual(['']);
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); openEv(['2026-12-03']); const s = document.getElementById('secLav'); if (s && !s.open) s.open = true; });
-    await page.locator('#evLav [data-lt="maternita"]').click(); await expect(page.locator('#evLav [data-lk="nota"]')).toBeVisible();
-    await page.locator('#evLav [data-lt="infortunio"]').click(); await expect(page.locator('#evLav [data-lk="nota"]')).toHaveCount(0);
+    await page.locator('#evLav [data-lt="congedo"]').click(); await expect(page.locator('#evLav [data-lk="nota"]')).toBeVisible();
+    for (const k of ['infortunio', 'maternita']) { await page.locator(`#evLav [data-lt="${k}"]`).click(); await expect(page.locator('#evLav [data-lk="nota"]')).toHaveCount(0); }
     expect(errori).toEqual([]);
   });
-  test('P5: in Google Calendar l’infortunio è «Assenza», senza note; con la scelta diventa «Infortunio»; P7 nessuna notifica', async ({ browser }) => {
+  test('P5: in Google Calendar infortunio e maternità sono «Assenza», senza note; con la scelta il loro nome; il congedo sempre col nome; P7 nessuna notifica', async ({ browser }) => {
     const calendar = new CalendarFinto();
     const { page, errori } = await telefono(browser, { calendar });
     await lavoro(page, {}, {}, 'turni');
     await page.evaluate(() => { const id = uid(); D().turni[id] = { id, lid: 'lt', data: '2026-12-07', tipo: 'infortunio', da: '', a: '', pausa: '', ore: '', nota: 'testo vecchio', updatedAt: 1 };
-      const m = uid(); D().turni[m] = { id: m, lid: 'lt', data: '2026-12-08', tipo: 'maternita', da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; changed(); });
+      const m = uid(); D().turni[m] = { id: m, lid: 'lt', data: '2026-12-08', tipo: 'maternita', da: '', a: '', pausa: '', ore: '', nota: 'nota vecchia', updatedAt: 1 };
+      const c = uid(); D().turni[c] = { id: c, lid: 'lt', data: '2026-12-09', tipo: 'congedo', da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; changed(); });
     await page.click('nav [data-tab=pro]');
     for (const sel of ['details.fold:has(#gcalBody)', '#accCal']) if (await page.locator(sel).getAttribute('open') === null) await page.locator(sel + ' > summary').click();
     await page.click('#gcalOn'); await page.click('#gcSi');
     await expect(page.locator('#toast')).toContainText(/Google Calendar attivo/);
     const eventi = d => Object.values(calendar.cal).flatMap(c => Object.values(c.ev)).filter(e => (e.start.date || e.start.dateTime || '').startsWith(d));
     expect(eventi('2026-12-07').map(e => [e.summary, e.description])).toEqual([['Assenza · Lavoro Esempio', '']]);
-    expect(JSON.stringify(Object.values(calendar.cal))).not.toMatch(/Infortunio|testo vecchio/);
+    expect(eventi('2026-12-08').map(e => [e.summary, e.description])).toEqual([['Assenza · Lavoro Esempio', '']]);
+    expect(eventi('2026-12-09').map(e => e.summary)).toEqual(['Congedo parentale · Lavoro Esempio']);
+    expect(JSON.stringify(Object.values(calendar.cal))).not.toMatch(/Infortunio|Maternità|testo vecchio|nota vecchia/);
     await expect(page.locator('label.check', { has: page.locator('#gcalMal') })).toHaveText('Scrivi “Malattia” e “Infortunio” nel calendario Google');
     await page.locator('#gcalMal').click(); await page.getByRole('button', { name: 'Scrivi “Malattia”' }).click();
     await expect(page.locator('#toast')).toContainText('Calendario aggiornato');
     expect(eventi('2026-12-07')[0].summary).toBe('Infortunio · Lavoro Esempio');
+    expect(eventi('2026-12-08')[0].summary).toBe('Maternità · Lavoro Esempio');
     expect(await page.evaluate(() => typeof Notification === 'undefined' ? 'nessuna' : Notification.permission)).not.toBe('granted');
     expect(errori).toEqual([]);
   });
   test('informativa: assenze, Google Calendar, data e versione', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b> o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia e di infortunio sono dati sulla salute: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
-    expect(t).toContain('i giorni di <b>malattia</b> e di <b>infortunio</b> compaiono solo come “Assenza”, a meno che tu non scelga in Impostazioni → Account → Google Calendar di copiarli per esteso. Il tipo di rapporto non viene copiato. Importi,');
+    expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia, infortunio e maternità sono dati sulla salute: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
+    expect(t).toContain('i giorni di <b>malattia</b>, <b>infortunio</b> e <b>maternità</b> compaiono solo come “Assenza”, a meno che tu non scelga in Impostazioni → Account → Google Calendar di copiarli per esteso. Il tipo di rapporto non viene copiato. Importi,');
     expect(t).toContain('<i>Aggiornata il 4 dicembre 2026 (versione 24c.37)</i>');
     expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.37');
   });

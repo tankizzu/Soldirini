@@ -63,8 +63,8 @@ function desiderati(){
       G.voci.forEach((v,i)=>{if(v.cat==='riposo'||v.sottoChiuso)return; // 24c.26 (D-209): niente evento per il turno sotto il lavoro chiuso
         // v23 (D-045, privacy prima di tutto): la malattia è un dato sulla salute; di base va su Google Calendar
         // come "Assenza", senza icona e senza note. Per esteso solo se l'utente lo sceglie in Impostazioni.
-        // 24c.37 (03 t81 P5): l'infortunio come la malattia, con la stessa scelta
-        const nascondi=(v.cat==='malattia'||v.cat==='infortunio')&&!c.malattiaEstesa;
+        // 24c.37 (03 t81 P5; maternità decisa da 00): infortunio e maternità come la malattia, con la stessa scelta
+        const nascondi=(v.cat==='malattia'||v.cat==='infortunio'||v.cat==='maternita')&&!c.malattiaEstesa;
         const dopo=(l.modo==='turni'||lavori().length>1?' · '+l.nome:'');
         // 24c.24 (D-203): il lavoro chiuso va come le assenze, «Assenza · <lavoro>», con il nome del lavoro sempre
         const nome=v.implicito?l.nome:v.cat==='chiuso'?'Assenza · '+l.nome:nascondi?'Assenza'+dopo:((v.tipo?.icona?v.tipo.icona+' ':'')+v.nome+dopo);

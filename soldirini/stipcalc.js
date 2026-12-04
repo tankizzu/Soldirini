@@ -61,6 +61,8 @@
   // Tipi unici con id fisso (come il lavoro chiuso): nessun lavoro salvato cambia. Sigle In/Mt/Cp, fondo della malattia, niente icona.
   // Un tipo con un id sconosciuto (per esempio da una versione più nuova, via Drive) resta com'è: tipoDi dà null e il giorno vale un turno
   const ENTE=['infortunio','maternita','congedo'];
+  // dati sulla salute (03 t81 P6; maternità decisa da 00): nessuna nota libera. I tipi hanno id fissi, quindi id = categoria
+  const SENZA_NOTA=Object.freeze(['infortunio','maternita']);
   const TIPI_ENTE=Object.freeze([['infortunio','Infortunio','In'],['maternita','Maternità','Mt'],['congedo','Congedo parentale','Cp']]
     .map(([id,nome,sigla])=>Object.freeze({id,nome,sigla,icona:'',cat:id,colore:'#c92a2a',da:'',a:'',pausa:'',ore:''})));
   // 24c.24 (D-202): «Assenze pagate dal datore di lavoro» nel lavoro, una scelta per tipo. Vale «No» solo con false scritto;
@@ -744,6 +746,6 @@
       aff:{fonte:'sport',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:false,regole:y,mesiMedia:bm.mesi||0}};}
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
-  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
+  g.StipCalc={pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine};
 })(typeof window!=='undefined'?window:globalThis);

@@ -421,7 +421,7 @@ window.testoAssenza=testoAssenza;window.serveOre=serveOre; // usati anche da Nuo
 function renderTuTipi(){const l=lav(tu.lid);
   $('tuTipi').innerHTML=tipiCon(l).map(t=>`<button type="button" class="chip ${tu.tipo===t.id?'on':''}" style="--c:${colOk(t.colore||l.colore)}" data-tut="${esc(t.id)}">${esc((t.icona?t.icona+' ':'')+t.nome)}</button>`).join('')+`<button type="button" class="chip ${tu.tipo===null?'on':''}" data-tut="">Orario diverso</button>`;
   const t=C.tipoDi(l,tu.tipo);
-  $('tuNotaL').hidden=t?.cat==='infortunio'; // 24c.37 (03 t81 P6): nessuna nota libera sull'infortunio
+  $('tuNotaL').hidden=C.SENZA_NOTA.includes(t?.cat); // 24c.37 (03 t81 P6; maternità decisa da 00): nessuna nota libera su infortunio e maternità
   // D-203: «Lavoro chiuso» vale il giorno intero; da un giorno solo (non in modifica) si scelgono «Dal» e «Al»
   const per=t?.cat==='chiuso'&&!tu.id&&tu.dates.length===1;$('tuPeriodo').hidden=!per;
   $('tuChiusoNota').hidden=true;
@@ -435,7 +435,7 @@ function renderTuTipi(){const l=lav(tu.lid);
 }
 async function salvaTurno(){
   const extra={da:$('tuDa').value,a:$('tuA').value,pausa:$('tuPausa').value.trim(),ore:$('tuOre').value.trim(),nota:$('tuNota').value.trim()};
-  const l=lav(tu.lid),t=C.tipoDi(l,tu.tipo);if(t?.cat==='infortunio')extra.nota=''; // 24c.37 (P6)
+  const l=lav(tu.lid),t=C.tipoDi(l,tu.tipo);if(C.SENZA_NOTA.includes(t?.cat))extra.nota=''; // 24c.37 (P6)
   if(t?.cat==='chiuso'){Object.assign(extra,{da:'',a:'',pausa:'',ore:''}); // D-203: giorno intero, senza ore
     if(!tu.id){const dates=tu.dates.length===1?periodoChiuso($('tuDal').value,$('tuAl').value):tu.dates;if(!erroriPeriodo(dates))return;
       if(!await chiediChiuso(tu.lid,dates))return; // «Annulla»: resta tutto com'era
