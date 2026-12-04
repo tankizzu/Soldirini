@@ -4,7 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio, ferma } = require('./helpers/app');
 const { serviTesseract, mancanti } = require('./helpers/tesseract');
 const DIR = path.join(__dirname, 'dati', 'scontrini');
 const ATTESI = JSON.parse(fs.readFileSync(path.join(DIR, 'scontrini.json'), 'utf8'));
@@ -63,6 +63,7 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
     await expect(page.locator('#scoNome')).toHaveValue('Supermercato Esempio');
     await expect(page.locator('#scoCat')).toHaveValue('spesa'); await expect(page.locator('#scoCatNota')).toHaveText('Categoria proposta dal nome. Puoi cambiarla.');
     await expect(page.locator('#scoOk')).toHaveText('Segna la spesa'); await expect(page.locator('#scoOk')).toBeDisabled();
+    await ferma(page); // prove-data-3: la finestra si apre con un'animazione; il clic forzato non aspetta e sotto carico il pulsante era ancora fuori dallo schermo
     await page.locator('#scoOk').click({ force: true }); expect(await speseSalvate(page)).toEqual([]); // spento: niente si salva
     await page.fill('#scoData', '2026-11-27');
     await expect(page.locator('#scoDataW')).toBeHidden(); await expect(page.locator('#scoOk')).toBeEnabled();
