@@ -203,6 +203,8 @@ async function logout(){
   try{if(TOK?.access&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(TOK.access,()=>{});}catch(e){}
   if(!await confermaFileInAttesa())return;
   TOK=null;localStorage.removeItem('soldirini-tok');
+  // 03 t86 (3a): la spesa veloce in attesa e una condivisione rimasta a metà non passano a chi entra dopo
+  try{sessionStorage.removeItem('soldirini-spesa-attesa');}catch(e){}try{if(window.caches)await caches.delete('condividi-soldirini');}catch(e){}
   // v24b (R3.4, R3.6, D-087 1b): dati in IndexedDB, vecchia copia soldirini-v1, token e soldirini-file; le altre app non si toccano
   const segno=DB.meta.archivio;if(ARCH)ARCH.blocca(); // v24c (V10): niente unione con un'altra scheda fino alla scrittura con l'epoca nuova
   DB={data:emptyData(),meta:{dataId:null,seq:0,synced:0,lastSync:0,queue:{},account:null,skipWelcome:true,archivio:segno}};persist();

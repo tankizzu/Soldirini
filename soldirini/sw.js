@@ -14,9 +14,11 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('soldirini-') && k !== VERSIONE) || k === 'font-soldirini').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // 24c.43 (D-188 n. 14, 03 t36 S1-S3): «Condividi verso Soldirini» (share_target nel manifesto). Il browser manda un POST a
-// ./condividi: qui si prende solo una foto (image/*) o un testo, fino a 10 MB, si mette in una cache a parte e si porta l'app a
+// ./condividi: qui si prende solo una foto (jpeg, png, webp, heic) o un testo, fino a 10 MB, si mette in una cache a parte e si porta l'app a
 // ./?condividi=1, che legge e cancella subito (veloce.js). Nient'altro accetta un POST; niente va in rete.
+// 03 t86 (1b, 1c): solo i tipi di foto di uno scontrino (niente SVG); se qualcosa va storto la pagina mostra il messaggio.
 const CONDIVIDI = 'condividi-soldirini', MAX_CONDIVISO = 10 * 1024 * 1024;
+const TIPI_FOTO = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 async function riceviCondivisione(req) {
   try {
     await caches.delete(CONDIVIDI); const c = await caches.open(CONDIVIDI);
@@ -24,11 +26,11 @@ async function riceviCondivisione(req) {
     const testo = ['title', 'text', 'url'].map(k => fd.get(k)).filter(v => typeof v === 'string' && v.trim()).join('\n').slice(0, 2000);
     if (f) {
       const tipo = String(f.type || '').toLowerCase();
-      if (f.size > MAX_CONDIVISO || !(/^image\//.test(tipo) || tipo === 'text/plain')) await c.put('rifiutato', new Response('1'));
+      if (f.size > MAX_CONDIVISO || !(TIPI_FOTO.includes(tipo) || tipo === 'text/plain')) await c.put('rifiutato', new Response('1'));
       else if (tipo === 'text/plain') await c.put('testo', new Response((await f.text()).slice(0, 2000)));
       else await c.put('file', new Response(f, { headers: { 'Content-Type': tipo } }));
     } else if (testo) await c.put('testo', new Response(testo));
-  } catch (e) { }
+  } catch (e) { try { await (await caches.open(CONDIVIDI)).put('rifiutato', new Response('1')); } catch (e2) { } }
   return Response.redirect(new URL('./?condividi=1', self.registration.scope).href, 303);
 }
 // Prima la rete (così prendi sempre l'ultima versione), se non c'è rete la copia salvata

@@ -110,9 +110,9 @@ function fraseRimasti(ym){const S=inizioGiro(ym),E=mesePrima(ym),scelto=contiDa(
     :`Somma dei mesi da ${mn(S)} a ${mn(E)}${scelto?', come scelto in Impostazioni → Aspetto':''}.`;
   return `${prima} Il numero grande in alto resta solo di ${solo}.`;}
 window.rimastiPrima=rimastiPrima;
-// 24c.43 (04 t85 SS-12): «N mesi contati con la stima»; il tocco porta al primo di quei mesi (testo di 04, da rivedere con 02)
+// 24c.43 (04 t85 SS-12, testo di 02 t86 A9): «Per N mesi conta la stima delle spese.»; il tocco porta al primo di quei mesi
 function rigaStimaCatena(ym){const M=mesiConStima(ym);if(!M.length)return '';
-  return `<button type="button" class="btn link stcatena" data-stvai="${M[0]}">${M.length===1?'1 mese contato con la stima':M.length+' mesi contati con la stima'}</button>`;}
+  return `<button type="button" class="btn link stcatena" data-stvai="${M[0]}">${M.length===1?'Per 1 mese conta la stima delle spese.':`Per ${M.length} mesi conta la stima delle spese.`}</button>`;}
 
 // ---------- riepilogo: in alto i soldi rimanenti, poi lavoro dipendente, rimborsi, ritenuta, pagamenti fissi ----------
 // 24.2 (D-085): riquadro riducibile. Chiuso: soldi rimanenti, "Entrate · Uscite". Aperto: le caselle.
@@ -224,11 +224,12 @@ renderRiepilogo=function(){_renderRie18();
 
 // ---------- pagamenti fissi: impostazioni ----------
 // 24c.42 · D-188 n. 16 (domanda 42 A, R-D10): le uscite con un dato rovinato stanno in cima, nel gruppo «Da controllare»
-const difettoFisso=f=>senzaInizio(f)?'⚠ Controlla: manca il mese di inizio. Per ora non conta.':!importoUscita(f.importo)?'⚠ Controlla l’importo':'';
+const difettoFisso=f=>senzaInizio(f)?'⚠ Controlla: manca il mese di inizio, per ora non conta. Apri l’uscita e scegli il mese.':!importoUscita(f.importo)?'⚠ Controlla l’importo':'';
 function renderFissi(){const L=fissi();$('foldFixSum').textContent=L.length?eur(r2(L.filter(f=>attivoNel(f,today().slice(0,7))).reduce((a,f)=>a+importoUscita(f.importo),0)))+'/mese':'';
   const riga=f=>{const c=fcat(f.cat,f);const fine=fineFisso(f),dif=difettoFisso(f);return `<button class="card prow fxr" data-fx="${esc(f.id)}"><span>${c[1]}</span><span class="tx"><b>${esc(f.nome)}</b><small>${importoUscita(f.importo)?eur(importoUscita(f.importo))+' il giorno '+(+f.giorno||1):''}${fine&&!dif?' · fino a '+esc(monthName(fine)):''}</small>${dif?`<small class="warn">${dif}</small>`:''}</span><span class="chev">›</span></button>`;};
   const K=L.filter(difettoFisso),V=L.filter(f=>!difettoFisso(f));
-  $('fixList').innerHTML=(K.length?`<p class="sm warn fxck">Da controllare</p>${K.map(riga).join('')}`:'')+(V.map(riga).join('')||(K.length?'':'<p class="muted sm">Nessun pagamento fisso.</p>'));}
+  // 24c.43 (02 t86 B14): con il gruppo «Da controllare» le altre hanno il titolo «Le altre uscite fisse»
+  $('fixList').innerHTML=(K.length?`<p class="sm warn fxck">Da controllare</p>${K.map(riga).join('')}${V.length?'<p class="sm fxck fxaltre">Le altre uscite fisse</p>':''}`:'')+(V.map(riga).join('')||(K.length?'':'<p class="muted sm">Nessun pagamento fisso.</p>'));}
 let fx=null;
 function apriFisso(f){fx=f?clone(f):{id:uid(),cat:'',nome:'',importo:'',giorno:'',dal:today().slice(0,7),al:'',rate:'',nota:''};const isNew=!f;
   $('fxTit').textContent=isNew?'Nuova uscita fissa':'Uscita fissa';$('fxDel').hidden=isNew;

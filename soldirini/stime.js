@@ -90,7 +90,7 @@ function scheda(ym){const st=stimaDel(ym);if(!st)return null;const sp=speseSegna
 // riga in fondo alla scheda: la stima del mese e il pulsante per cambiarla; senza stima, l'invito a scriverla (testo mio, provvisorio)
 function rigaStima(ym){const st=stimaDel(ym);
   return `<div class="ststima">${st?`<span class="muted sm">Stima: ${eur(st)} al mese</span><button type="button" class="btn link" data-stapri>Cambia la stima</button>`:`<span class="muted sm">Non segni ogni spesa?</span><button type="button" class="btn link" data-stapri>Scrivi una stima</button>`}</div>
-    <button type="button" class="btn link stinfo" data-stinfo aria-expanded="false">ⓘ Come conta la stima</button><p class="muted sm stspiega" hidden>${SPIEGA}</p>`;}
+    <button type="button" class="btn link stinfo" data-stinfo aria-expanded="false" aria-label="Come conta la stima: apri la spiegazione">ⓘ Come conta la stima</button><p class="muted sm stspiega" hidden>${SPIEGA}</p>`;}
 // stato vuoto la prima volta (nessuna stima e nessuna spesa): 02 t85 §2.2
 // negli altri mesi senza spese e senza stima resta solo l'invito (sotto la frase «Nessuna spesa giornaliera…» della pagina)
 function vuoto(){if(haStime()||(g.spesePersonali&&spesePersonali(()=>true).length))return `<div class="ststima stsolo"><span class="muted sm">Non segni ogni spesa?</span><button type="button" class="btn link" data-stapri>Scrivi una stima</button></div>`;
@@ -107,8 +107,8 @@ function chiudi(){$s('stModal').hidden=true;if([...document.querySelectorAll('.m
 const campo=()=>{const t=$s('stImp').value.trim();return t===''?0:valore(t);};
 function errore(){const e=tocco&&campo()==null;$s('stImpE').hidden=!e;$s('stImpE').textContent=e?'Scrivi un importo, per esempio 400 o 400,50.':'';$s('stImp').classList.toggle('bad',e);}
 function salva(){const v=campo();if(v==null){tocco=true;errore();$s('stImp').focus();return;}
-  salvaStima(v);chiudi();changed();render();toast(v>0?`✓ Stima salvata: ${eur(v)} al mese.`:'Stima tolta.');}
-function togli(){salvaStima(0);chiudi();changed();render();toast('Stima tolta.');}
+  salvaStima(v);chiudi();changed();render();toast(v>0?`✓ Stima salvata: ${eur(v)} al mese.`:'✓ Stima tolta: contano solo le spese che segni.');}
+function togli(){salvaStima(0);chiudi();changed();render();toast('✓ Stima tolta: contano solo le spese che segni.');}
 function usaMedia(){const M=media();if(!M)return;$s('stImp').value=String(M.v);tocco=false;errore();
   $s('stMediaF').textContent=`Media di ${M.mesi.length} mesi completi (${M.mesi.map(m=>MESI[+m.slice(5)-1]).join(', ')}): ${eur(M.v)}.`;}
 function avvia(){if(!$s('stModal'))return;

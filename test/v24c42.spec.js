@@ -83,7 +83,7 @@ test.describe('24c.42 · D-188 n. 15', () => {
       changed(); const t = id => { const d = document.createElement('div'); d.innerHTML = id; return d.textContent; };
       return [t(Stip15.cardMese(l, '2026-12')), t(Stip15.cardMese(l, '2026-11'))];
     });
-    expect(h[0]).toMatch(/In busta ci sono [\d.,]+ € in più della stima\. Può essere la tredicesima: Soldirini non la stima\./);
+    expect(h[0]).toMatch(/In busta ci sono [\d.,]+ € in più della stima\. Questa cifra può comprendere la tredicesima: la stima non la conta\./);
     expect(h[1]).toMatch(/In busta ci sono [\d.,]+ € in più della stima\./);
     expect(h[1]).not.toContain('tredicesima');
     expect(errori).toEqual([]);
@@ -155,7 +155,8 @@ test.describe('24c.42 · D-188 n. 15', () => {
     expect(await page.evaluate(() => { const c = Object.values(D().cu)[0]; const S = stimaTasse('2026'); return [c.sport, S.altri, S.daCU]; })).toEqual([true, 0, false]);
     await page.evaluate(() => { const d = document.querySelector('#tasList details[data-fold="tas:cu"]'); d.open = true; });
     await expect(page.locator('#tasList .cuitem')).toContainText('compensi sportivi');
-    await expect(page.locator('#tasList .cuitem')).toContainText('sono già contati in Progetti');
+    await expect(page.locator('#tasList .cuitem')).toContainText('Compensi sportivi 16.000,00 €: sono già contati in Progetti, quindi Soldirini non li somma una seconda volta.'); // 02 t86 B5
+    await expect(page.locator('[data-cusport]')).toHaveText('Cambia: non sono compensi sportivi'); // 02 t86 B6
     // «Non sono i compensi sportivi»: torna lavoro dipendente e conta negli altri redditi
     await page.locator('[data-cusport]').click();
     expect(await page.evaluate(() => { const S = stimaTasse('2026'); return [Object.values(D().cu)[0].sport, S.altri, S.daCU]; })).toEqual([false, 16000, true]);
@@ -181,8 +182,8 @@ test.describe('24c.42 · D-188 n. 16', () => {
       return { dic: contiMese('2026-12').fTot, gen30: contiMese('2030-01').fTot };
     });
     expect(r).toEqual({ dic: 550, gen30: 550 }); // Affitto + Rata strana (senza fine); la rata senza inizio mai
-    await expect(page.locator('#fixList .fxck')).toHaveText('Da controllare');
-    await expect(page.locator('#fixList [data-fx="r1"]')).toContainText('⚠ Controlla: manca il mese di inizio. Per ora non conta.');
+    await expect(page.locator('#fixList .fxck')).toHaveText(['Da controllare', 'Le altre uscite fisse']); // 02 t86 B14
+    await expect(page.locator('#fixList [data-fx="r1"]')).toContainText('⚠ Controlla: manca il mese di inizio, per ora non conta. Apri l’uscita e scegli il mese.');
     await expect(page.locator('#fixList [data-fx]').first()).toHaveAttribute('data-fx', 'r1');
     await expect(page.locator('#fixList [data-fx="r2"] .warn')).toHaveCount(0);
     expect(errori).toEqual([]);
@@ -217,11 +218,11 @@ test.describe('24c.42 · D-188 n. 16', () => {
     });
     const t = await page.evaluate(lid => { const d = document.createElement('div'); d.innerHTML = Stip15.cardMese(D().lavori[lid], '2026-11'); return d.textContent; }, lid);
     expect(t).toContain('Saldi: Ferie: 20 giorni');
-    expect(t).toContain('⚠ Controlla i saldi della busta di novembre 2026: un numero non si capisce, per ora non lo uso.');
+    expect(t).toContain('⚠ Controlla i saldi della busta di novembre 2026: un numero non si legge, quindi Soldirini usa quelli della busta prima.');
     await page.evaluate(lid => Stip15.apriArchivio(lid), lid);
     await expect(page.locator('#baBody h3.bay').first()).toHaveText('Da controllare');
     await expect(page.locator('#baBody [data-bpkey="rotta"]')).toHaveCount(1);
-    await expect(page.locator('#baBody')).toContainText('⚠ Controlla: manca il mese. Per ora non conta. Apri la busta e scegli il mese.');
+    await expect(page.locator('#baBody')).toContainText('⚠ Controlla: manca il mese, per ora non conta. Apri la busta e scegli il mese.');
     // si sistema scegliendo il mese e salvando: la voce rotta sparisce, la busta conta nel mese scelto
     await page.locator('#baBody [data-bpkey="rotta"]').click();
     await expect(page.locator('#bpMese')).toHaveValue('');
@@ -253,7 +254,7 @@ test.describe('24c.42 · D-188 n. 16', () => {
     expect(await page.evaluate(lid => D().buste[`${lid}|2026-10`], lid)).toEqual({ lid, mese: '2026-10', deleted: true, updatedAt: expect.any(Number) });
     expect(drive.file.pdf10.trashed).toBeFalsy();
     await togli('2026-11', true);
-    await expect(page.locator('#toast')).toHaveText('Il PDF è nel cestino di Drive.');
+    await expect(page.locator('#toast')).toHaveText('✓ Il PDF è nel cestino di Drive.');
     expect(drive.file.pdf11.trashed).toBe(true);
     expect(Object.keys(await page.evaluate(lid => D().buste[`${lid}|2026-11`], lid)).sort()).toEqual(['deleted', 'lid', 'mese', 'updatedAt']);
     // senza il PDF su Drive: la frase di prima, nessuna casella

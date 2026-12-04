@@ -2,7 +2,7 @@
 // veloce da un link o da «Condividi» (requisiti L1-L10 e S1-S6 di 03 t36). Solo dati inventati (D-089).
 // Dati di prova di 04: entrate del mese 1.500 €, uscite fisse 600 €, stima delle spese giornaliere 400 €, salvo dove scritto.
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio, BASE } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio, confermaEsci, BASE } = require('./helpers/app');
 const B = require('./helpers/banca-finta');
 
 async function telefono(browser, { ora = '2026-12-04T10:00:00+01:00', login = true } = {}) {
@@ -204,7 +204,7 @@ test.describe('SS-12: catena dei mesi con la stima (decisione Q costruita con «
     expect(await page.evaluate(() => [contiMese('2026-09').rimanenti, contiMese('2026-10').rimanenti, rimastiPrima('2026-11')])).toEqual([580, 500, 1080]);
     await vai(page, '2026-11', 'rie');
     await expect(rimasti(page)).toHaveText('1.080,00 €');
-    await expect(page.locator('#rieRim [data-stvai]')).toHaveText('1 mese contato con la stima');
+    await expect(page.locator('#rieRim [data-stvai]')).toHaveText('Per 1 mese conta la stima delle spese.');
     await page.evaluate(() => { const d = document.querySelector('#rieRim details'); if (d) d.open = true; });
     await page.click('#rieRim [data-stvai]');
     await expect(page.locator('#v-dsp')).toBeVisible();
@@ -346,7 +346,7 @@ test.describe('Spesa da un link', () => {
     expect(await page.evaluate(() => [Veloce.data('2026-02-30', '2026-12-04'), Veloce.data('02/12/2026', '2026-12-04'), Veloce.data('', '2026-12-04'), Veloce.data('2025-12-03', '2026-12-04'), Veloce.data('2025-12-04', '2026-12-04')]))
       .toEqual([{ v: '2026-12-04', err: true }, { v: '2026-12-02' }, { v: '2026-12-04' }, { v: '2025-12-03', vecchia: true }, { v: '2025-12-04' }]);
     await apri(page, '?spesa=3&data=2025-06-01');
-    await expect(page.locator('#vlDataW')).toHaveText('La data del link è di più di un anno fa: controllala.');
+    await expect(page.locator('#vlDataW')).toHaveText('⚠ La data del link è di più di un anno fa. Controllala prima di salvare.');
     await page.click('#vlModal', { position: { x: 5, y: 5 } }); // toccare fuori = non salvare
     await expect(page.locator('#vlModal')).toBeHidden();
     expect(await page.evaluate(() => Object.keys(D().spesePers || {}).length)).toBe(0);
@@ -406,7 +406,21 @@ test.describe('Condividi verso Soldirini', () => {
     await page.click('#scoClose');
     await metti(page, 'rifiutato', '1');
     await page.goto(BASE + '?condividi=1'); await page.waitForFunction(() => window.Veloce);
-    await expect(page.locator('#toast')).toHaveText('Soldirini può ricevere solo una foto, uno screenshot o un testo, fino a 10 MB.');
+    await expect(page.locator('#toast')).toHaveText('Soldirini può ricevere solo una foto, uno screenshot o un testo, fino a 10 MB. Condividi uno di questi.');
+    expect(await vuota(page)).toBe(false);
+    expect(errori).toEqual([]);
+  });
+  test('03 t86 (1a, 3a): una condivisione rimasta a metà si cancella anche all’avvio normale; «Esci» toglie la spesa in attesa e la cache', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await metti(page, 'testo', 'Pagamento di 9,90 EUR presso BAR ESEMPIO');
+    await page.goto(BASE); await page.waitForFunction(() => window.Veloce);
+    await expect.poll(() => vuota(page)).toBe(false);
+    await expect(page.locator('#vlModal')).toBeHidden();
+    await page.goto(BASE + '?spesa=4,50&dove=Bar%20Esempio'); await page.waitForFunction(() => window.Veloce && !$('vlModal').hidden);
+    expect(await page.evaluate(() => !!sessionStorage.getItem('soldirini-spesa-attesa'))).toBe(true);
+    await metti(page, 'testo', 'resto');
+    await page.evaluate(() => { logout(); }); await confermaEsci(page);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('soldirini-spesa-attesa'))).toBe(null);
     expect(await vuota(page)).toBe(false);
     expect(errori).toEqual([]);
   });
@@ -446,5 +460,23 @@ test('senza stima: conti del mese, catena, vista Anno, casella «Spese» e sched
   await expect(page.locator('#v-dsp .testa')).toContainText('Spese giornaliere 175,50 €');
   await page.evaluate(() => { cur = '2026-12'; rieMode = 'anno'; vaiA('dsp'); });
   await expect(page.locator('#rieSpese .kv.big b')).toHaveText('977,80 €');
+  expect(errori).toEqual([]);
+});
+
+// ================= testi di 02 (tornata 86) =================
+test('02 t86: toast della stima tolta, aria-label della spiegazione, importo di Condividi, titolo «Le altre uscite fisse» solo con «Da controllare»', async ({ browser }) => {
+  const { page, errori } = await telefono(browser, { login: false });
+  await dati(page, { mesi: { '2026-12': { spese: [] } }, stime: { '2026-12': 400 } });
+  await vai(page, '2026-12');
+  await expect(page.locator('#rieSpese [data-stinfo]')).toHaveAttribute('aria-label', 'Come conta la stima: apri la spiegazione');
+  await page.click('#v-dsp [data-stapri]'); await page.click('#stTogli');
+  await expect(page.locator('#toast')).toHaveText('✓ Stima tolta: contano solo le spese che segni.');
+  await page.evaluate(async () => { const c = await caches.open('condividi-soldirini'); await c.put('testo', new Response('Pagati 3,00 € e 5,00 € presso BAR ESEMPIO')); });
+  await page.goto(BASE + '?condividi=1'); await page.waitForFunction(() => window.Veloce && !$('vlModal').hidden);
+  await expect(page.locator('#vlImpE')).toHaveText('L’importo non si legge con sicurezza: scrivilo tu.');
+  await page.click('#vlNo');
+  // uscite fisse senza voci da controllare: nessun titolo
+  await page.evaluate(() => { tab = 'pro'; render(); });
+  expect(await page.evaluate(() => $('fixList').querySelectorAll('.fxck').length)).toBe(0);
   expect(errori).toEqual([]);
 });

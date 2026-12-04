@@ -20,8 +20,8 @@ const conferma=(msg,ok='Sì',cls='')=>ask(msg,[{t:'Annulla',v:false,cls:'ghost'}
 async function confermaTogliPdf(frase,file){const pdf=!!(file&&typeof file.id==='string'&&file.id&&DB.meta.account&&navigator.onLine);
   const ok=await ask(pdf?`${esc(frase)}<label class="check dlgpdf"><input type="checkbox" id="dlgCestino"> Sposta anche il PDF nel cestino di Drive</label><small class="muted">Dal cestino di Drive si recupera per 30 giorni.</small>`:frase+' Il file su Drive resta.',[{t:'Annulla',v:false,cls:'ghost'},{t:'Togli',v:true,cls:'danger'}],pdf);
   return {ok,cestino:!!(ok&&pdf&&$('dlgCestino')?.checked)};}
-async function pdfNelCestino(file){try{await gfetch('PATCH',`${DRIVE}/files/${encodeURIComponent(file.id)}?fields=id`,{json:{trashed:true}});toast('Il PDF è nel cestino di Drive.');}
-  catch(e){toast('Il PDF è rimasto su Drive: Soldirini non è riuscita a raggiungerlo.','err');}}
+async function pdfNelCestino(file){try{await gfetch('PATCH',`${DRIVE}/files/${encodeURIComponent(file.id)}?fields=id`,{json:{trashed:true}});toast('✓ Il PDF è nel cestino di Drive.');}
+  catch(e){toast('Il PDF è rimasto su Drive: Soldirini non è riuscita a raggiungerlo. Puoi toglierlo da Drive.','err');}}
 
 // ---------- spese con foto ----------
 function speseMese(pid,ym){

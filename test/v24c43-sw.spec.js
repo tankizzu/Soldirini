@@ -42,6 +42,14 @@ test('S2-S3: testo condiviso (titolo, testo e indirizzo) al massimo 2.000 caratt
   s = sw(); fd = new FormData(); fd.append('foto', new File(['Spesa 3,20 EUR presso BAR'], 't.txt', { type: 'text/plain' })); await s.manda(post(fd));
   expect(await s.cache.get('testo').text()).toBe('Spesa 3,20 EUR presso BAR');
 });
+test('03 t86 (1b, 1c): SVG e altri tipi di immagine rifiutati; jpeg, webp e heic accettati; un errore porta il messaggio, non il silenzio', async () => {
+  for (const [tipo, k] of [['image/svg+xml', 'rifiutato'], ['image/gif', 'rifiutato'], ['image/jpeg', 'file'], ['image/webp', 'file'], ['image/heic', 'file']]) {
+    const s = sw(); const fd = new FormData(); fd.append('foto', new File([new Uint8Array([1, 2])], 'x', { type: tipo })); await s.manda(post(fd));
+    expect([tipo, ...s.cache.keys()]).toEqual([tipo, k]);
+  }
+  const s = sw(); const r = await s.manda(new Request(SCOPE + 'condividi', { method: 'POST', headers: { 'Content-Type': 'multipart/form-data; boundary=x' }, body: 'non è un modulo' }));
+  expect([r.status, r.headers.get('location'), ...s.cache.keys()]).toEqual([303, SCOPE + '?condividi=1', 'rifiutato']);
+});
 test('S1: nessun altro POST è preso dal service worker (né altri indirizzi né altri siti); i GET restano come prima', async () => {
   const { manda, cache } = sw();
   expect(await manda(post(new FormData(), SCOPE + 'altro'))).toBeUndefined();

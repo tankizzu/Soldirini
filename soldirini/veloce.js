@@ -49,9 +49,9 @@ function prepara(grezzo,da){const i=grezzo.spesa==null||String(grezzo.spesa).tri
 function mostra(){const a=A;
   $v('vlDa').textContent=a.da==='condividi'?'Arrivata da Condividi: controlla prima di salvare.':'Arrivata da un link: controlla prima di salvare.';
   $v('vlImp').value=a.imp!=null?a.imp.toFixed(2).replace('.',','):'';$v('vlDove').value=a.dove;$v('vlData').value=a.data;$v('vlData').max=oggi();
-  const E={tetto:'L’importo del link è più alto di 5.000 €: controllalo e scrivilo tu.',nonvalido:'L’importo del link non si legge con sicurezza: scrivilo tu.'};
+  const E={tetto:'L’importo del link è più alto di 5.000 €: controllalo e scrivilo tu.',nonvalido:a.da==='condividi'?'L’importo non si legge con sicurezza: scrivilo tu.':'L’importo del link non si legge con sicurezza: scrivilo tu.'}; // 02 t86
   errImp(E[a.impErr]||'');
-  const W={err:'La data del link non era valida: ora c’è quella di oggi. Cambiala se serve.',vecchia:'La data del link è di più di un anno fa: controllala.'};
+  const W={err:'La data del link non era valida: ora c’è quella di oggi. Cambiala se serve.',vecchia:'⚠ La data del link è di più di un anno fa. Controllala prima di salvare.'};
   $v('vlDataW').textContent=W[a.dataErr]||'';$v('vlDataW').hidden=!W[a.dataErr];
   const cat=a.dove&&g.Scontrino?Scontrino.categoriaDa(a.dove,g.Scelte?Scelte.elenco('spese'):[]):'';$v('vlCat').innerHTML=opzioni(cat||'altro');
   $v('vlDoppio').hidden=true;$v('vlFoot').hidden=false;
@@ -84,11 +84,12 @@ async function condivisa(){if(!g.caches)return;let file=null,testo='',no=false;
   try{const c=await caches.open(CACHE);const f=await c.match('file'),t=await c.match('testo'),r=await c.match('rifiutato');
     if(f){const b=await f.blob();file=new File([b],'condiviso',{type:b.type});}if(t)testo=(await t.text()).slice(0,2000);no=!!r;}catch(e){}
   try{await caches.delete(CACHE);}catch(e){}
-  if(no){toast('Soldirini può ricevere solo una foto, uno screenshot o un testo, fino a 10 MB.','err');return;}
+  if(no){toast('Soldirini può ricevere solo una foto, uno screenshot o un testo, fino a 10 MB. Condividi uno di questi.','err');return;}
   if(file&&/^image\//.test(file.type)&&g.Scontrino){Scontrino.apri(file);return;} // come lo scontrino fotografato di oggi
   if(testo)arriva(prepara(daTesto(testo),'condividi'));}
 function avvio(){const x=g.ARRIVO_SPESA;g.ARRIVO_SPESA=null;
   if(x&&x.condividi){condivisa();return;}
+  if(g.caches)caches.delete(CACHE).catch(()=>{}); // 03 t86 (1a): una condivisione rimasta a metà non resta sul telefono
   if(x)arriva(prepara(x,'link'));
   else{const p=leggiAttesa();if(p){A=p;mostra();}}} // pagina ricaricata con una spesa in attesa: torna la stessa finestra
 function lega(){if(!$v('vlModal'))return;

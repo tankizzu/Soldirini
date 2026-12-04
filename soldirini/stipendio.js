@@ -195,7 +195,7 @@ function leggiPct(x){const prima=x.assPct&&typeof x.assPct==='object'&&!Array.is
 // nascosto dal tipo di rapporto, resta com'era. Frasi della scadenza: testi miei (prov.), da rivedere con 02
 // 24c.42 · D-188 n. 16 (domanda 26 A, R-D8 e R-D8 bis di 03): saldo rotto in una busta, o ferie/permessi molto sotto zero
 // (sotto −30 giorni o −240 ore): il valore si mostra com'è, con il segno «⚠ Controlla». Testi provvisori, per 02
-function avvisoSaldi(sa){const out=[];if(sa.controlla)out.push(`⚠ Controlla i saldi della busta di ${esc(monthName(sa.controlla))}: un numero non si capisce, per ora non lo uso.`);
+function avvisoSaldi(sa){const out=[];if(sa.controlla)out.push(`⚠ Controlla i saldi della busta di ${esc(monthName(sa.controlla))}: un numero non si legge, quindi Soldirini usa quelli della busta prima.`);
   const giu=x=>x&&(x.unita==='ore'?x.saldo< -240:x.saldo< -30);if(giu(sa.ferie)||giu(sa.rol))out.push('⚠ Controlla: ferie o permessi molto sotto zero. Guarda l’ultima busta o le impostazioni del lavoro.');
   return out.map(t=>`<p class="sm warn">${t}</p>`).join('');}
 const BO_NOTA={mese:'Le ore di straordinario sono nella stima del mese in cui le fai.',
@@ -716,7 +716,7 @@ function cardMese(l,ym){
       <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)+rigaCassa(l,M)+righeBoMese(M)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
-    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'+(ym.slice(5)==='12'?' Può essere la tredicesima: Soldirini non la stima.':'')}</p>`:''}`:''}
+    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'+(ym.slice(5)==='12'?' Questa cifra può comprendere la tredicesima: la stima non la conta.':'')}</p>`:''}`:''}
     ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}${avvisoSaldi(saldi)}${righeBoSaldo(l,ym,M)}
     <p class="muted sm">${NOTA_STIMA[C.tipoRapportoDi(l)]||'È una stima: lo stipendio vero è quello della busta.'}</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
@@ -862,7 +862,7 @@ function renderArchivio(){
   $('baTit').textContent='Buste paga · '+l.nome;
   const anni=[...new Set(B.map(b=>b.mese.slice(0,4)))];const pend=B.filter(b=>b.daCaricare).length;
   $('baBody').innerHTML=`<div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">+ Carica busta paga</button><button class="btn ghost sm" id="baTutte">Salva tutto su Drive${pend?` (${pend})`:''}</button>${btnRileggi(l)}${l.drive?.buste?.link?`<a class="btn ghost sm" href="${esc(l.drive.buste.link)}" target="_blank" rel="noopener">Cartella su Drive ↗</a>`:''}</div>`+
-    (SM.length?`<h3 class="bay warn">Da controllare</h3>`+SM.map(([k,b])=>`<div class="bai"><span class="tx"><b>Busta senza mese</b><small class="warn">⚠ Controlla: manca il mese. Per ora non conta. Apri la busta e scegli il mese.</small></span><button class="btn ghost sm" data-bpkey="${esc(k)}">Modifica</button></div>`).join(''):'')+
+    (SM.length?`<h3 class="bay warn">Da controllare</h3>`+SM.map(([k,b])=>`<div class="bai"><span class="tx"><b>Busta senza mese</b><small class="warn">⚠ Controlla: manca il mese, per ora non conta. Apri la busta e scegli il mese.</small></span><button class="btn ghost sm" data-bpkey="${esc(k)}">Modifica</button></div>`).join(''):'')+
     (anni.map(y=>`<h3 class="bay">${y}</h3>`+rigaContributi(B,y)+B.filter(b=>b.mese.startsWith(y)).map(b=>`<div class="bai"><span class="tx"><b>${(m=>m[0].toUpperCase()+m.slice(1))(MESI[+b.mese.slice(5)-1])}</b><small>${bn(b.netto)!=null?'netto '+eur(bn(b.netto)):''}${bn(b.lordo)!=null?' · lordo '+eur(bn(b.lordo)):''}${b.daCaricare?' · ⏳ da caricare su Drive':b.file?' · su Drive':' · senza file'}</small>${statoLettura(b)}${b.daControllare?.length?' <small class="dc">da controllare</small>':''}</span>
       ${b.file?.link?`<a class="btn ghost sm" href="${esc(b.file.link)}" target="_blank" rel="noopener">Apri</a>`:''}<button class="btn ghost sm" data-bped="${esc(b.lid+'|'+b.mese)}">Modifica</button></div>`).join('')).join('')||'<p class="muted" style="margin-top:12px">Ancora nessuna busta paga.</p>');
 }
