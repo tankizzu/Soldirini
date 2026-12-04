@@ -106,6 +106,8 @@ test.describe('24c.12', () => {
       stip('10/11/2026', 1100, 'OTTOBRE 2026', 'INPS', 'Rata pensione'),                 // MB12
       stip('27/10/2026', 1500, 'NOVEMBRE 2026'),                                         // MB14: arrivato prima del mese
     ])));
+    // 24c.41 (verifica di 00): si legge la lista solo quando è disegnata tutta (setInputFiles non aspetta la lettura del file)
+    await expect(page.locator('#bcList .bcrow')).toHaveCount(6);
     const R = await righe(page);
     expect(R[0]).toEqual({ data: '02/11', scelta: 'no', scelte: ['no'], info: 'Carta: reso del 02/11 (in banca il 03/11). Soldi restituiti sulla carta: non è una spesa.', avviso: null, on: false });
     expect(R[1]).toMatchObject({ scelta: 'fx:' + id.stream, info: "Carta: acquisto del 02/11 (in banca il 04/11). Sembra l'uscita fissa «Streaming», che conta già nel mese.", on: true });
@@ -139,6 +141,8 @@ test.describe('24c.12', () => {
       await expect(page.locator('#toast')).toContainText('✓');
       expect(await page.evaluate(() => Object.keys(D().bancaImpronte || {}).length)).toBe(2);
       await page.setInputFiles('#bcFile', file(L));
+      // 24c.41 (verifica di 00): si legge la lista solo quando è disegnata tutta (setInputFiles non aspetta la lettura del file)
+      await expect(page.locator('#bcList .bcnote')).toBeVisible();
       expect((await righe(page)).every(r => r.info.startsWith('Già importato'))).toBe(true);
       await expect(page.locator('#bcList .bcnote')).toHaveText('Tutti i movimenti di questo file sono già in Soldirini: non c\'è niente di nuovo da importare.');
       await expect(page.locator('#bcAnn')).toHaveText('Chiudi'); await expect(page.locator('#bcImporta')).toBeDisabled(); await expect(page.locator('#bcTot')).toHaveText('Niente da importare');
@@ -202,6 +206,8 @@ test.describe('24c.12', () => {
     await fc3.setFiles(file(lista([carta('02/11/2026', '31/10/2026', -2, 'EDICOLA ESEMPIO'), stip('09/11/2026', 1500, 'OTTOBRE 2026'), bonUsc('10/11/2026', -100, 'Regalo'), ['11/11/2026', '11/11/2026', '"-50,00"', '', 'Giroconto', 'Giroconto da voi disposto N. 0000000000 Note: Risparmi']])));
     await expect(page.locator('#evSpP .bcerr')).toBeHidden();
     await expect(page.locator('#bcOk')).toHaveText('✓ Lettura completa: i saldi del file tornano.');
+    // 24c.41 (verifica di 00): si legge la lista solo quando è disegnata tutta (setInputFiles non aspetta la lettura del file)
+    await expect(page.locator('#bcList .bcrow')).toHaveCount(4);
     const R = await righe(page);
     expect(R.map(r => r.info)).toEqual(['Carta: acquisto del 31/10 (in banca il 02/11). Conta in ottobre.', "Stipendio di ottobre 2026: si segna «È entrato» sul lavoro, non un'entrata in più.",
       'Bonifico fatto, con la nota «Regalo».', 'Giroconto: soldi spostati su un tuo conto, non è una spesa.']);

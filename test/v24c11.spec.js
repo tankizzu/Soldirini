@@ -121,16 +121,19 @@ test.describe('24c.11', () => {
     await page.setInputFiles('#bcFile', file(lista([carta('21/10/2026', '20/10/2026', -5, 'BAR ESEMPIO'), stip('27/10/2026', 1500, 'OTTOBRE 2026'),
       carta('29/10/2026', '28/10/2026', -6, 'BAR ESEMPIO'), carta('16/11/2026', '15/11/2026', -7, 'BAR ESEMPIO'), stip('26/11/2026', 1500, 'NOVEMBRE 2026'),
       carta('01/12/2026', '30/11/2026', -8, 'BAR ESEMPIO'), carta('03/12/2026', '02/12/2026', -9, 'BAR ESEMPIO')])));
+    await expect(page.locator('#bcList .bcrow')).toHaveCount(7); // 24c.41: la lista disegnata tutta prima di leggerla
     expect((await righe(page)).map(r => [r.data, r.mese])).toEqual([['20/10', 'Conta in settembre.'], ['27/10', null], ['28/10', null],
       ['15/11', 'Conta in ottobre.'], ['26/11', null], ['30/11', 'Conta in novembre.'], ['02/12', 'Conta in novembre.']]); // 30/11: in banca l'1/12, conta nel mese dell'acquisto (02)
     await page.click('#bcAnn');
     // nessuno stipendio: niente cambia
     await page.setInputFiles('#bcFile', file(lista([carta('02/11/2026', '01/11/2026', -4.5, 'BAR ESEMPIO'), carta('12/11/2026', '11/11/2026', -30, 'SUPERMERCATO ESEMPIO')])));
+    await expect(page.locator('#bcList .bcrow')).toHaveCount(2); // 24c.41: la lista disegnata tutta prima di leggerla
     expect((await righe(page)).map(r => r.mese)).toEqual([null, null]);
     await page.click('#bcAnn');
     // stipendio di ottobre già segnato a mano (entrato il 10/11): la riga dello stipendio è "Ignora", ma il mese parte lo stesso dal 09/11
     await page.evaluate(lid => { D().entrate[`lav|${lid}|2026-10`] = { entrato: true, data: '2026-11-10', importo: 1480, updatedAt: 1 }; changed(); }, lid);
     await page.setInputFiles('#bcFile', file(lista([carta('04/11/2026', '03/11/2026', -20, 'SUPERMERCATO ESEMPIO'), stip('09/11/2026', 1500, 'OTTOBRE 2026')])));
+    await expect(page.locator('#bcList .bcrow')).toHaveCount(2); // 24c.41: la lista disegnata tutta prima di leggerla
     expect(await righe(page)).toEqual([{ data: '03/11', scelta: 'sp:spesa', mese: 'Conta in ottobre.', gia: false }, { data: '09/11', scelta: 'no', mese: null, gia: false }]);
     await expect(page.locator('#bcList .bcrow').nth(1).locator('.bcinfo').first()).toHaveText('Già segnato come entrato il 10/11.');
     await page.click('#bcImporta').then(() => page.click('#bcFatto'));
@@ -186,6 +189,7 @@ test.describe('24c.11', () => {
     expect(daCsv.length).toBe(5); expect(daCsv[3]).toContain('−1.234,56 €');
     await page.click('#bcImporta').then(() => page.click('#bcFatto'));
     await page.setInputFiles('#bcFile', xfile(XL));
+    await expect(page.locator('#bcList .bcrow.gia').first()).toBeVisible(); // 24c.41: la lista disegnata prima di leggerla
     expect((await righe(page)).every(r => r.gia)).toBe(true); // lo stesso movimento in CSV e in Excel: "Già importato"
     await page.click('#bcAnn');
     expect(await page.evaluate(() => JSON.stringify(D()))).not.toMatch(/MARIO|Intestatario|1\.734|IT00X|xxxx/);
