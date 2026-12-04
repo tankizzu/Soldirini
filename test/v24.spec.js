@@ -2,7 +2,7 @@
 // requisiti di 03 (dati non fidati, dati delle altre app non toccati) e confronti con la 24csp pubblicata (T-X1, T-X2, documenti).
 // Orologio fisso al 17/11/2026. Dati inventati.
 const { test, expect } = require('./helpers/prova');
-const { BASE, DriveFinto, nuovoDispositivo, accedi, accediEsistente, sincronizza } = require('./helpers/app');
+const { BASE, DriveFinto, nuovoDispositivo, accedi, accediEsistente, sincronizza, ferma } = require('./helpers/app');
 const { SITO } = require('./helpers/google-finto');
 const { sitoDaCommit } = require('./helpers/versione');
 
@@ -203,6 +203,7 @@ test.describe('v24 · uscite fisse', () => {
     await page.evaluate(id => Soldi18.apriFisso(D().fissi[id]), id);
     await page.locator('#fxFine').click();
     await expect(page.locator('#tmModal')).toBeVisible();
+    await ferma(page); // prove-data-2: la finestra si apre con un'animazione; sotto carico il pulsante era ancora fuori dallo schermo (24c.37, giro 2)
     if (giorno !== undefined) await page.locator('#tmData').fill(giorno);
   };
   test('finestra "Termina" con oggi: testi di 02, T-U9 e T-U8; riaprendo "Terminata" e "Cambia l\'ultimo giorno"', async ({ browser }) => {
