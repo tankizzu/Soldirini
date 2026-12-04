@@ -136,6 +136,52 @@ function stimaTasse(y){
   return {A,by,altri,daCU:!!dip.length,sportEcc,imp,irp,add,rit,saldo,mesiRest,T};
 }
 
+// ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
+// Raccoglie i redditi dell'anno già nell'app (lavori, pensione, progetti); non salva niente. null = nessuna stima: un solo reddito (P2,
+// D-117), a meno che ci sia un lavoro domestico (la famiglia non trattiene l'IRPEF, R-730 §1.1)
+function dati730(y){
+  let L={lavori:[],luglio:false,ritSport:0},Pn=null;
+  try{if(typeof window.redditiLavori730==='function')L=window.redditiLavori730(y)||L;}catch(e){}
+  try{if(typeof window.pensione730==='function')Pn=window.pensione730(y);}catch(e){}
+  const A=aggrega(y);const by={occasionale:0,sportivo:0,altro:0};
+  for(const t of Object.values(A.per))if(by[catOf(t.p)]!=null)by[catOf(t.p)]=r2(by[catOf(t.p)]+(+t.lordo||0));
+  const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
+  const prR=r2(by.occasionale+by.altro+Math.max(0,by.sportivo+sportL-soglia('sport15')));
+  const prRit=r2((+A.tot.rit||0)+(+L.ritSport||0));
+  const n=L.lavori.length+(Pn?1:0)+(prR>0?1:0);
+  if(n<2&&!L.lavori.some(l=>l.tipo==='dom'))return null;
+  const T=tasseImp(y);const add=Pn&&(String(Pn.add.reg??'').trim()||String(Pn.add.com??'').trim())?{reg:Pn.add.reg,com:Pn.add.com,unica:false}:{reg:T.add,com:null,unica:true};
+  return {dati:{y:+y,lavori:L.lavori,pensione:Pn,progetti:{R:prR,rit:prRit},add,luglio:L.luglio?'lavoro':Pn&&Pn.luglio?'pensione':null},solo:n<2};
+}
+function card730(y){
+  const D7=dati730(y);if(!D7)return '';let S;try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
+  const y1=+y+1,R=S.risultato,diffTi=r2(S.ti.ricevuto-S.ti.spetta),diffCu=r2(S.cuneo.ricevuto-S.cuneo.spetta);
+  const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
+  const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
+  let h=`<div class="card" data-fid="730" data-sum="${R>0?'+'+eur(R):R<0?'−'+eur(-R):eur(0)}"><h3>Dichiarazione dell’anno (stima)</h3>
+    <p class="muted sm" style="margin-top:0">${D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
+  h+=kv(`Redditi del ${y}`,eur(S.R))+kv('IRPEF sulla somma',eur(S.netta));
+  if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`);
+  if(S.ritProgetti)h+=kv('Ritenute già trattenute',`− ${eur(S.ritProgetti)}`);
+  if(diffTi)h+=kv(diffTi>0?'Trattamento integrativo da restituire':'Trattamento integrativo in più',diffTi>0?`+ ${eur(diffTi)}`:`− ${eur(-diffTi)}`);
+  if(diffCu)h+=kv(diffCu>0?'Taglio del cuneo da restituire':'Taglio del cuneo in più',diffCu>0?`+ ${eur(diffCu)}`:`− ${eur(-diffCu)}`);
+  const conAdd=S.senzaAdd>0;
+  if(conAdd&&S.aliquote){if(D7.dati.add.unica)h+=kv('Addizionali sui redditi senza addizionali in busta',`+ ${eur(S.calcolato.reg)}`);
+    else{if(S.calcolato.reg)h+=kv('Addizionale regionale',`+ ${eur(S.calcolato.reg)}`);if(S.calcolato.com)h+=kv('Addizionale comunale',`+ ${eur(S.calcolato.com)}`);}}
+  h+=kv(R>0?'Da pagare col 730 (stima)':R<0?'Da avere col 730 (stima)':'Col 730 (stima)',R?eur(Math.abs(R)):'niente da pagare né da avere','big');
+  // decisione H: l'acconto in una riga a parte, sotto il risultato
+  if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`);
+  const zero=[['irpef','IRPEF'],['reg',D7.dati.add.unica?'addizionali':'addizionale regionale'],['com','addizionale comunale']].filter(([k])=>S.calcolato[k]&&!S.voci[k]).map(([,t])=>t);
+  if(zero.length)h+=`<p class="muted sm">Fino a 12 € per ogni imposta il 730 non fa pagare e non rimborsa: ${zero.join(', ')} a 0.</p>`;
+  if(R>0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Si paga in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Si paga dalla pensione, in genere da agosto o settembre ${y1}.`:`Senza un datore di lavoro che fa il conguaglio, si paga con il modello F24.`}</p>`;
+  else if(R<0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Arriva in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Arriva con la pensione, in genere da agosto o settembre ${y1}.`:`Arriva dall’Agenzia delle Entrate, in genere da dicembre ${y1}.`}</p>`;
+  if(S.restituisce)h+=`<div class="note"><b>Con questo risultato la dichiarazione va presentata.</b></div>`;
+  if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
+  h+=`<p class="muted sm">È una stima con le regole generali: non comprende familiari a carico, spese da detrarre e altri redditi. Il risultato vero è quello del 730.</p></div>`;
+  return h;
+}
+window.dati730=dati730;
+
 // ---------- Certificazioni Uniche ----------
 async function leggiCU(file){
   if(!window.pdfjsLib){await loadScript('lib/pdf.min.js');}
@@ -229,6 +275,7 @@ function renderTasse(){
     ${S.by.occasionale>soglia('occ5')?`<div class="note">Hai superato ${eur(soglia('occ5'))} di prestazioni occasionali: sulla parte oltre scattano i contributi INPS (Gestione Separata), in parte a tuo carico. Non sono in questa stima.</div>`:''}
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
     <p class="muted sm">Stima indicativa con le aliquote IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Non considera detrazioni, deduzioni e contributi: verifica con il commercialista.</p></div>`;
+  h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
   const esiti=aut.map(c=>{const t=aggrega(String(c.anno)).per[c.pid];return t&&Math.abs(t.lordo-(+c.p4||0))<1&&Math.abs(t.rit-(+c.p9||0))<1;});
   h+=`<div class="card" data-fid="cu" data-sum="${cus.length?`${cus.length} CU${aut.length?` · ${esiti.filter(Boolean).length}/${aut.length} ok`:''}`:'—'}"><h3>Certificazioni Uniche</h3>

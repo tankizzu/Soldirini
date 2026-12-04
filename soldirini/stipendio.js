@@ -561,6 +561,21 @@ window.lordiLavoriSport=(y,escludi)=>{const out=[];
   for(const l of lavori()){if(l.id===escludi||C.tipoRapportoDi(l)!=='sport')continue;
     try{for(const v of C.lordiSport(l,+y,{turni:turniDi(l.id),buste:busteDi(l.id),oggi:today()}))out.push({y:String(y),ord:v.ord,lordo:v.lordo});}catch(e){}}
   return out;};
+// 24c.40 (R-730 di 04 §1.2): redditi dei lavori dell'anno y per la stima del 730 (tasse.js). Per ogni mese: la busta caricata (lordo −
+// contributi) oppure la stima che si vede nella pagina del lavoro (imponibile del mese + mensilità). Niente TFR (tassazione separata,
+// P10). Gli Sportivi dilettanti restano fuori: contano come compensi sportivi (lordiLavoriSport). Nessun dato salvato.
+window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
+  for(const l of lavori()){const TR=C.tipoRapportoDi(l);
+    if(TR==='sport'){try{for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const S=stimaVisibile(l,ym);if(S&&S.irpef>0)ritSport+=S.irpef;}}catch(e){}continue;}
+    try{if(TR!=='dom'&&C.SP.inContratto(l,`${y+1}-07`))luglio=true;
+      const B=busteDi(l.id);let R=0,mesi=0;
+      for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const b=B[`${l.id}|${ym}`];
+        const L=b?bn(b.lordo):null;
+        if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:TR==='dom'||TR==='stag'?0:L*0.0919);mesi++;continue;}
+        const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))continue;
+        R+=S.imponibile+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);mesi++;}
+      if(mesi&&R>0)out.push({tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome});}catch(e){}}
+  return {lavori:out,luglio,ritSport:C.r2(ritSport)};};
 function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
   return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
 window.datiMeseLavoro=datiMese;

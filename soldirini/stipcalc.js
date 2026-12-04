@@ -849,8 +849,75 @@
     return {ym,base:bm.base,lordo:L,contributi,imponibile:L,irpefLorda:0,irpef:rit,cuneo:0,ti:0,resto:0,netto,mensilita:[],tfr:null,totale:netto,conguaglio:null,M:bm.M,tipoRapporto:'sport',
       sport:{prima,dopo:rs(prima+L),soglia:sT,sogliaContrib:sC,ritenuta:rit},
       aff:{fonte:'sport',buste:0,scartate:0,base:bm.base,senzaBuste:false,mensilita:false,regole:y,mesiMedia:bm.mesi||0}};}
+  // ===== 24c.40 · stima del 730 con più redditi (D-222 parte 5; R-730 di consegne/04-regole-stima-730.md v2, casi P1-P13) =====
+  // Funzione pura: riceve i redditi dell'anno già raccolti dall'app e non salva niente (la stima si calcola, D-117, decisione I).
+  // dati = {y, lavori:[{tipo, R, dal, al}], pensione:{R, dal, al, senzaDetrazione}|null, progetti:{R, rit}, add:{reg, com}|null}
+  // lavori: imponibile fiscale dell'anno (lordo − contributi) di ogni lavoro con il suo tipo di rapporto (non «sport»); dal/al = periodo
+  // nell'anno ('AAAA-MM-GG'). progetti: occasionali, «altro» e compensi sportivi oltre la soglia, con le ritenute già fatte.
+  // Detrazione della pensione (art. 13 c. 3 e 3-bis TUIR) con il rapporto troncato a 4 decimali (art. 13 c. 6), come nei casi di 04 (P3).
+  function detrPens730(R,g,y){const v=PC().valori(y).detr,ga=giorniAnno(y),f=Math.max(0,Math.min(ga,g))/ga;let d;
+    if(R<=v.s1){d=v.base*f;if(g>0)d=Math.max(d,v.minimo);}
+    else if(R<=v.s2)d=(v.fissa+v.var*tronca4((v.s2-R)/(v.s2-v.s1)))*f;
+    else if(R<=v.s3)d=v.fissa*tronca4((v.s3-R)/(v.s3-v.s2))*f;else d=0;
+    if(R>v.extraDa&&R<=v.extraA&&g>0)d+=v.extra;return rs(d);}
+  // art. 13 c. 5 TUIR: solo prestazioni occasionali (né lavoro né pensione), non rapportata ai giorni
+  function detrOcc730(R){if(R<=5500)return 1265;if(R<=28000)return rs(500+765*tronca4((28000-R)/22500));if(R<=50000)return rs(500*tronca4((50000-R)/22000));return 0;}
+  // regole del 730 per tipo di rapporto: c1 = detrazione art. 13 c. 1, ult = ulteriore (L. 207/2024 c. 6), cuneo = somma (c. 4),
+  // ti = trattamento integrativo. Il lavoro domestico ha tutto nel 730 (la famiglia non dà niente in busta; cuneo dei domestici ⚠ di 04, P7)
+  const REG730={dip:{ult:1,cuneo:1,ti:1},appr:{ult:1,cuneo:1,ti:1},dom:{ult:1,cuneo:1,ti:1},cococo:{ult:0,cuneo:0,ti:1},stag:{ult:0,cuneo:0,ti:0}};
+  // acconto dell'anno dopo (R-730 §1.7): fino a 51,65 € niente; fino a 257,52 € una rata a novembre; oltre, 40% con il saldo e 60% a novembre
+  function acconto730(base){base=rs(base);if(base>257.52){const primo=rs(base*0.4);return {base,primo,secondo:rs(base-primo)};}
+    if(base>51.65)return {base,primo:0,secondo:base};return null;}
+  const SOGLIA730=12; // istruzioni 730/2026 p. 8: fino a 12 € per ogni imposta non si paga e non si rimborsa
+  function stima730(dati){
+    const y=+dati.y,ga=giorniAnno(y),i0=msG(`${y}-01-01`);
+    const giorno=s=>Math.round((msG(s)-i0)/864e5);
+    const periodo=(dal,al)=>{const a=dataOk(dal)&&dal.slice(0,4)==y?dal:`${y}-01-01`,b=dataOk(al)&&al.slice(0,4)==y?al:`${y}-12-31`;return [giorno(a),giorno(b)];};
+    const unione=L=>{const s=new Set();for(const [a,b] of L)for(let d=Math.max(0,a);d<=Math.min(ga-1,b);d++)s.add(d);return s;};
+    const lav=(dati.lavori||[]).filter(l=>l&&REG730[l.tipo]&&+l.R>0).map(l=>{const p=periodo(l.dal,l.al);return Object.assign({},l,{R:rs(+l.R),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
+    const pen=dati.pensione&&+dati.pensione.R>0?Object.assign({},dati.pensione,{R:rs(+dati.pensione.R),p:periodo(dati.pensione.dal,dati.pensione.al)}):null;
+    const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
+    // 1 · quello che ha fatto ogni datore di lavoro (o l'INPS) da solo, con il conguaglio di fine anno sul suo reddito
+    const buste=lav.map(l=>{const r=REG730[l.tipo];
+      if(l.tipo==='dom')return {tipo:l.tipo,R:l.R,g:l.g,irpef:0,cuneo:0,ti:0};
+      const lorda=irpefGrezza(l.R,y);const detr=(detrArt13(l.R)+(r.ult?ulteriore(l.R):0))*l.g/ga;
+      return {tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,0):0};});
+    let penB=null;if(pen){const g=Math.max(0,pen.p[1]-pen.p[0]+1);penB={R:pen.R,g,irpef:rs(Math.max(0,irpefGrezza(pen.R,y)-(pen.senzaDetrazione?0:detrPens730(pen.R,g,y))))};}
+    // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
+    const R=rs(lav.reduce((a,l)=>a+l.R,0)+(pen?pen.R:0)+pr.R);
+    const gg=f=>unione(lav.filter(f).map(l=>l.p));
+    const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
+    const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
+    let gPen=0;if(pen)for(let d=Math.max(0,pen.p[0]);d<=Math.min(ga-1,pen.p[1]);d++)if(!dLav.has(d))gPen++;
+    const lorda=rs(irpefGrezza(R,y));
+    const c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
+    const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
+    const netta=rs(Math.max(0,lorda-c1-c3-ult-c5));
+    const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.R,0));
+    const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
+    const ti=gTi?tiGiusto(R,gTi,ga,lorda,0):0;
+    // 3 · differenze
+    const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
+    const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic));
+    // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
+    const senzaAdd=rs(pr.R+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.R,0));const A=dati.add||{};
+    const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
+    const reg=aliq(A.reg),com=aliq(A.com);
+    const regCalc=reg!=null?rs(senzaAdd*reg/100):0,comCalc=com!=null?rs(senzaAdd*com/100):0;
+    const soglia=v=>Math.abs(v)<=SOGLIA730?0:v;
+    const voci={irpef:soglia(irpefCalc),reg:soglia(regCalc),com:soglia(comCalc)};
+    const risultato=rs(voci.irpef+voci.reg+voci.com);
+    // acconto per l'anno dopo (R-730 §1.7, decisione H): base = IRPEF netta − IRPEF trattenuta − ritenute, senza cuneo e integrativo
+    const acconto=acconto730(rs(netta-irpefTratt-pr.rit));
+    // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
+    // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
+    const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
+    return {y,R,lorda,detrazioni:{c1,c3,ult,c5},giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+      cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
+      calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
+      restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730};
 })(typeof window!=='undefined'?window:globalThis);

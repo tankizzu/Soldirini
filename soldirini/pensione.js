@@ -39,6 +39,14 @@ function pensioneMese(ym){const p=profilo();const c=cedDi(ym);
   if(!p||!nelPeriodo(p,ym))return {v:0,stima:false};
   const s=P.stimaMese(p,ym);return {v:s||0,stima:true};}
 window.pensioneMese=pensioneMese;
+// 24c.40 (R-730 di 04 §1.2): pensione dell'anno y per la stima del 730 (tasse.js). Con i cedolini di tutti i mesi dell'anno, la somma
+// della pensione lorda dei cedolini; altrimenti la stima di pencalc.js (12 mensilità + tredicesima, senza la quattordicesima esente)
+window.pensione730=y=>{y=+y;const p=profilo();if(!p)return null;const per=P.periodo(p,y);if(!per.mesi)return null;
+  const mesi=[];for(let m=per.primoMese;m<=12;m++)mesi.push(ymDi(y,m));const C=mesi.map(cedDi);
+  const R=C.every(c=>c&&n(c.pensioneLorda)!=null)?r2(C.reduce((a,c)=>a+z(c.pensioneLorda),0)):P.stimaAnno(p,y).pensione;
+  const dopo=P.periodo(p,y+1);
+  return {R,dal:`${y}-${pad(per.primoMese)}-01`,al:`${y}-12-31`,senzaDetrazione:p.detrazione==='lavoro'&&per.mesi<12,
+    luglio:dopo.mesi>0&&dopo.primoMese<=7,add:{reg:p.addReg,com:p.addCom}};};
 
 // ================= pagina Pensione =================
 let penAnno=+today().slice(0,4),aperte=new Set(),tabPrima='';
