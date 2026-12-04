@@ -117,7 +117,7 @@ test.describe('24c.26 · finestra del lavoro', () => {
     const box = page.locator('#lvApBox'); await expect(box.locator('summary')).toHaveText('🏢 Quando non lavori, ti pagano?');
     await expect(box.locator('summary [aria-hidden="true"]')).toHaveText('🏢');
     await box.locator('summary').click();
-    await expect(box.locator('.lvap label')).toHaveText([/^Ferie/, /^Permessi/, /^Malattia/, /^Lavoro chiuso/]);
+    await expect(box.locator('.lvap label:not(.lvpct label)')).toHaveText([/^Ferie/, /^Permessi/, /^Malattia/, /^Lavoro chiuso/]);
     await expect(page.locator('#lvAp-altre')).toHaveCount(0);
     expect(await page.locator('#lvAp-ferie option').allTextContents()).toEqual(['Pagate', 'Non pagate']);
     expect(await page.locator('#lvAp-chiuso option').allTextContents()).toEqual(['Pagato', 'Non pagato']);
