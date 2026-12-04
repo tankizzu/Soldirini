@@ -54,6 +54,7 @@ function stipendiEntrati(){const E=D().entrate||{},oggi=today();if(stipCache&&st
 // 24c.13 (nota della verifica della 24c.12): la lista si rifà dopo ogni modifica (changed) e quando i dati cambiano oggetto
 // (sincronizzazione, "Sostituisci tutto"): prima si svuotava con setTimeout(0) e un conto fatto nello stesso giro vedeva la lista vecchia
 {const _changed=changed;changed=function(){stipCache=null;return _changed.apply(this,arguments);};}
+window.svuotaStipendiEntrati=()=>{stipCache=null;}; // 24c.41: per il «prima → dopo» di «Elimina i dati di un mese» (conti senza changed)
 window.meseSpesa=s=>{if(s.origine==='banca'&&s.meseConto===undefined){const m=s.data.slice(0,7);
     return stipendiEntrati().some(d=>d.slice(0,7)===m&&d>s.data)?mesePrima(m):m;}
   return meseContoDi(s.data,s.meseConto);};

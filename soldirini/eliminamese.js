@@ -71,13 +71,27 @@ function parti(){const R=S.R,s=new Set(scelte());const b=s.has('bu')?R.buste.len
   return [s.has('sp')&&pl(R.spese.length,'spesa','spese'),s.has('en')&&pl(R.entrate.length,'entrata','entrate'),s.has('tu')&&pl(R.turni.length,'turno','turni'),a&&pl(a,'attività','attività'),b&&pl(b,'busta paga','buste paga'),c&&pl(c,'cedolino','cedolini')].filter(Boolean).join(', ');}
 const pdfDi=R=>[...R.buste,...R.ced].filter(x=>x.b.file&&x.b.file.id);
 const copiaOk=()=>(DB.meta.copia||{}).ultima===today();
+// 24c.41 · D-188 n. 23 (consiglio A): «Soldi rimanenti di {mese}: prima → dopo», con i conti rifatti senza le voci scelte.
+// I segni si mettono nei dati solo per il conto e si tolgono subito (niente changed, niente invio a Drive).
+// Mesi dopo: quanto cambia «Rimasti dai mesi prima» del mese dopo (solo se quel mese è già iniziato).
+const segnoEur=d=>`${d>0?'+':'−'} ${eur(Math.abs(d))}`;
+function primaDopo(){if(typeof contiMese!=='function')return null;
+  const ym=S.ym,y=+ym.slice(0,4),m=+ym.slice(5),dopoYm=m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`,ora=today().slice(0,7);
+  const conti=()=>{window.svuotaStipendiEntrati&&svuotaStipendiEntrati();
+    return {m:contiMese(ym).rimanenti,r:dopoYm<=ora&&window.rimastiPrima?(rimastiPrima(dopoYm)||0):null};};
+  const a=conti();let b=null,f=null;
+  try{f=segna(S.R,new Set(scelte()),Date.now()).fatto;b=conti();}catch(e){console.warn(e);}finally{if(f)rimetti(f);window.svuotaStipendiEntrati&&svuotaStipendiEntrati();}
+  if(!b)return null;return {prima:a.m,dopo:b.m,mesiDopo:a.r==null?0:r2(b.r-a.r)};}
+function rigaPrimaDopo(){const x=primaDopo();if(!x)return '';const M=MESI[+S.ym.slice(5)-1];
+  return `<div class="kv empd"><span>Soldi rimanenti di ${esc(M)}</span><b>${eur(x.prima)} → ${eur(x.dopo)}</b></div>`+
+    (x.mesiDopo?`<p class="muted sm empd2">I mesi dopo cambiano di <b class="mnt">${segnoEur(x.mesiDopo)}</b>.</p>`:'');}
 function passo2(){const R=S.R,M=monthName(S.ym),N=totale(),s=new Set(scelte());
   $('emTit').textContent=N===1?`Eliminare 1 voce di ${M}?`:`Eliminare ${N} voci di ${M}?`;
   // seconda riga dell'avviso (02, PROVVISORIA per 04): solo con le entrate e senza le spese, se c'è uno stipendio o una pensione «È entrato»
   const st=s.has('en')&&!s.has('sp')?R.entrate.find(x=>x.col==='entrate'):null;
   const riga2=st?`<br>Togli ${st.pen?'la pensione':'lo stipendio'} di ${MESI[+st.ym.slice(5)-1]} ${st.pen?'segnata entrata':'segnato entrato'}: le spese importate dalla banca prima del suo arrivo tornano a contare nel mese della loro data.`:'';
   // 24c.20: righe dell'avviso di 02 (tornata 60 §2), una .sm per caso, nell'ordine: 1 (attività già incassate) e 4 (torna «in arrivo»).
-  // Le righe 2, 3, 5-8 hanno bisogno dei conti rifatti senza le voci (come il «prima → dopo», 23 A): nella 24c.21.
+  // Le righe 2, 3, 5-8 hanno bisogno dei conti rifatti senza le voci: il «prima → dopo» (23 A) c'è dalla 24c.41 (rigaPrimaDopo), le righe ancora no.
   const righe=[];
   if(s.has('inc')&&R.incassate.ev.length){const a=[...R.incassate.anni].sort().join(' e '),uno=R.incassate.ev.length===1;
     righe.push(uno?`L'attività già incassata conta nelle tasse ${a} e nella CU. La ricevuta che hai già consegnato resta com'era, ma l'app non la conterà più.`
@@ -103,6 +117,7 @@ function passo2(){const R=S.R,M=monthName(S.ym),N=totale(),s=new Set(scelte());
       <label class="check"><input type="checkbox" id="emSenza" ${S.senzaCopia?'checked':''}> Continuo senza salvare una copia</label></div>`;
   $('emBody').innerHTML=`<p>Spariscono <b>${pl(N,'voce','voci')}</b> di ${M}: ${parti()}.</p>
     ${conDrive()?'<p class="muted sm">Spariscono anche dagli altri telefoni collegati e da Google Drive.</p>':''}
+    ${rigaPrimaDopo()}
     <div class="vcavv" role="status"><b>⚠ Anche altri conti possono cambiare.</b><br>Tasse, CU e «Rimasti dai mesi prima» dei mesi dopo si ricalcolano senza queste voci.${righeAvv}${riga2}</div>
     ${imp?`<p class="muted sm emimp">${imp===1?'1 spesa importata dalla banca resta «Già importato». Se reimporti la lista, non torna: aggiungila a mano.':`${imp} spese importate dalla banca restano «Già importato». Se reimporti la lista, non tornano: aggiungile a mano.`}</p>`:''}
     ${pdf.length?`<fieldset class="empdf"><legend>${dom}</legend>
@@ -124,10 +139,12 @@ function cambiaMese(ym){if(!RE_YM.test(ym||''))return;S.ym=ym;S.R=raccogli(ym);f
 // ---------- l'eliminazione ----------
 // segno di cancellazione (03, C1 e C2; domanda 90 A): solo id, data o mese, collegamento, deleted, updatedAt.
 // Entrate e pagamenti: entrato:false / pagato:false, perché i telefoni con una versione vecchia non leggono deleted.
-function elimina(){const R=S.R,s=new Set(scelte()),now=Date.now(),fatto=[],ev=[],attesa=[];
+// segna: mette i segni nei dati (senza changed); rimetti: torna com'era. Le usano l'eliminazione e il «prima → dopo» (24c.41)
+function segna(R,s,now){const fatto=[],ev=[],attesa=[];
   // il segno è sempre più recente della voce che toglie, anche se l'orologio di questo telefono è indietro rispetto a quello
   // dell'altro telefono che l'ha scritta: così all'unione vince sempre la cancellazione (mergeMap: vince updatedAt più grande)
-  const metti=(col,k,v)=>{const C=D()[col]||(D()[col]={}),cera=Object.prototype.hasOwnProperty.call(C,k),prima=C[k];
+  const metti=(col,k,v)=>{if(!obj(D()[col]))fatto.push([col,null,obj(D()[col]),D()[col]]); // 24c.41: raccolta creata qui (rimetti la toglie)
+    const C=obj(D()[col])?D()[col]:(D()[col]={}),cera=Object.prototype.hasOwnProperty.call(C,k),prima=C[k];
     const u=obj(prima)&&Number.isFinite(+prima.updatedAt)?+prima.updatedAt+1:0;if(u>v.updatedAt)v.updatedAt=u;
     C[k]=v;fatto.push([col,k,cera,prima]);};
   try{
@@ -143,9 +160,12 @@ function elimina(){const R=S.R,s=new Set(scelte()),now=Date.now(),fatto=[],ev=[]
       for(const k of g.pag)metti('pagamenti',k,{pagato:false,deleted:true,updatedAt:now});}
     if(s.has('bu')){for(const {k,b} of R.buste){metti('buste',k,{lid:b.lid,mese:b.mese,deleted:true,updatedAt:now});attesa.push(k);}
       for(const {k} of R.ced){metti('cedolini',k,{mese:k,deleted:true,updatedAt:now});attesa.push('ced|'+k);}}
-  }catch(e){// niente è cambiato: si rimette tutto com'era
-    for(const [col,k,cera,v] of fatto.reverse()){try{const C=D()[col];if(cera)C[k]=v;else delete C[k];}catch(x){console.warn(x);}}
-    console.warn(e);return null;}
+  }catch(e){rimetti(fatto);throw e;} // niente è cambiato: si rimette tutto com'era
+  return {fatto,ev,attesa};}
+function rimetti(fatto){for(const [col,k,cera,v] of fatto.slice().reverse()){try{
+  if(k===null){if(v===undefined)delete D()[col];else D()[col]=v;continue;}const C=D()[col];if(cera)C[k]=v;else delete C[k];}catch(x){console.warn(x);}}}
+function elimina(){const R=S.R,s=new Set(scelte()),now=Date.now();let fatto=[],ev=[],attesa=[];
+  try{({fatto,ev,attesa}=segna(R,s,now));}catch(e){console.warn(e);return null;}
   for(const e of ev)markExport(exportKeysOf(e)); // i fogli Excel dei progetti si riscrivono
   for(const k of attesa)if(window.soldiriniFile)soldiriniFile.fset(k,undefined); // file delle buste ancora in attesa di Drive
   logStorico('Eliminazione',`${pl(totale(),'voce','voci')} di ${monthName(S.ym)} eliminate`);

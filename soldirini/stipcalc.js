@@ -4,7 +4,8 @@
 // Idee e parte del codice riprese da Strafobico (festività, straordinario oltre le ore del mese, netto dalle buste).
 (function(g){
   const pad=n=>String(n).padStart(2,'0');
-  const r2=v=>Math.round((+v||0)*100)/100;
+  // R-ARR2 (D-188 n. 13): un solo arrotondamento al centesimo, come Excel (anche per i negativi)
+  const r2=v=>{const x=+v||0;return Math.sign(x)*Math.round(+(Math.abs(x)*100).toPrecision(12))/100;};
   // 24c.6 (numeri.js): le impostazioni del lavoro e dei turni vengono da campi type="number" (o le scrive l'app): punto decimale,
   // come prima ("8.125" = 8,125). I numeri della busta sono scritti a mano all'italiana (P2): "1.260,00" = 1260, "1.680" ambiguo.
   const num=v=>g.leggiNumeroPunto(v);
@@ -253,6 +254,10 @@
     const lordo=rs(alMax?maxR:l80),netto=alMax?rs(V.netto*ore/oc):rs(lordo*(1-V.rid/100));
     return {ore:r2(ore),lordo,netto,alMax,piena:rs(ore*h),tolto:rs(ore*h-netto),oreContratto:r2(oc)};}
   // calcolo di un mese. turni = tutti i turni del lavoro (non eliminati)
+  // 24c.41 · D-188 n. 4: le parti di [s,e] non coperte dagli intervalli già contati nello stesso giorno
+  function scoperti(s,e,cop){let U=[[s,e]];
+    for(const [a,b] of cop){const N=[];for(const [x,y] of U){if(b<=x||a>=y){N.push([x,y]);continue;}if(a>x)N.push([x,a]);if(b<y)N.push([b,y]);}U=N;}
+    return U;}
   function calcolaMese0(lv,turni,ym){
     const h=oraria(lv),P=lv.magg||{};const pS=pct(P.stra),pN=pct(P.nott),pF=pct(P.fest),pD=pct(P.dom);
     const pSN=pct(P.straNott),pSF=pct(P.straFest);const speciali=pSN!=null||pSF!=null; // 24c.3 · D-120, R-MAGG-1 (04, tornata 33 §3)
@@ -269,13 +274,18 @@
       // 24c.35 · D-229 (MAL-8): a giornata con orario fisso, un giorno di malattia senza orario non vale una giornata, né con «Sì» né con «Solo la parte INPS» (R-MAL-3)
       const malSenzaOrario=tipoPaga==='giornaliera'&&lv.modo==='fisso'&&!G.previsto;
       const assParz=G.voci.filter(v=>v.ass&&v.ass.punto<=4).reduce((a,v)=>a+v.ass.ore*60,0);
+      const coperti=[]; // 24c.41: intervalli del giorno già contati (D-188 n. 4)
       const pezzi=[]; // 24c.3 (R-MAGG-1 punto 3): pezzi di lavoro del giorno, per sapere quali minuti sono straordinario e se sono di notte
       for(const v of G.voci){
-        if(v.implicito){const m=Math.max(0,pvMin-assParz);N+=Math.min(m,minNotte(lv,v.da,v.a));v.min=m;W+=m;pezzi.push({s:v.da,e:v.a,min:m,fuori:false});continue;}
+        if(v.implicito){const m=Math.max(0,pvMin-assParz);N+=Math.min(m,minNotte(lv,v.da,v.a));v.min=m;W+=m;pezzi.push({s:v.da,e:v.a,min:m,fuori:false});coperti.push([v.da,v.a]);continue;}
         if(LAVORO.includes(v.cat)){
           if(G.annulla){v.min=0;v.annullato=true;continue;} // D-110: c'è un'assenza della giornata intera
           let m=0;
-          if(v.da!=null&&v.a!=null){let e=v.a;if(e<=v.da)e+=1440;m=Math.max(0,e-v.da-(v.pausa||0));N+=Math.min(m,minNotte(lv,v.da,e));pezzi.push(...pezziTurno(v.da,e,v.pausa||0,lv.modo==='fisso'?G.previsto:null));}
+          if(v.da!=null&&v.a!=null){let e=v.a;if(e<=v.da)e+=1440;const U=scoperti(v.da,e,coperti);coperti.push([v.da,e]);
+            if(U.length===1&&U[0][0]===v.da&&U[0][1]===e){m=Math.max(0,e-v.da-(v.pausa||0));N+=Math.min(m,minNotte(lv,v.da,e));pezzi.push(...pezziTurno(v.da,e,v.pausa||0,lv.modo==='fisso'?G.previsto:null));}
+            else{ // D-188 n. 4 (domanda 102): le ore in comune con un turno già contato nello stesso giorno contano una volta
+              let p=v.pausa||0;for(const [a,b] of U){const t=Math.min(p,b-a);p-=t;const mm=b-a-t;m+=mm;N+=Math.min(mm,minNotte(lv,a,b));pezzi.push(...pezziTurno(a,b,t,lv.modo==='fisso'?G.previsto:null));}
+              v.comune=true;}}
           else if(v.ore!=null){m=v.ore*60;pezzi.push({s:null,e:null,min:m,fuori:lv.modo==='fisso'&&!!v.aggiunta});}
           if(v.cat==='variabile')T.variab+=m/60;
           v.min=m;W+=m;

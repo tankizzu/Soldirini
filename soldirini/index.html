@@ -385,7 +385,7 @@ body.nascondi :is(.hero b,.hero .rim b,.kv b,details.fold>summary .sum,#daySum b
 .emck .n{padding-top:10px;font-variant-numeric:tabular-nums}.emck{font-size:15px;color:var(--ink)}.emck.zero{opacity:.6;cursor:default}.emck.eminc{padding-left:20px}
 .emfisse{margin-top:10px}.emvuoto{margin:18px 0 6px}.emfoot .emriep{font-size:13px;color:var(--mut);margin:0 0 8px}.emfoot .emriep b{color:var(--ink)}
 .emfoot .pls{display:flex;gap:8px;width:100%}.emfoot .pls .btn{flex:1}.emfoot .pls .btn.danger{flex:1.6}.emfoot{flex-direction:column;align-items:stretch}.emindietro{text-align:center;margin-top:4px}.emindietro .btn.link{min-height:44px}
-#emBody .vcavv{font-size:13.5px}#emBody .vcavv .emriga{display:block;margin-top:4px} /* 24c.20: righe dell'avviso (02, tornata 60 §2) */.emimp{margin:6px 0 0}.emok{color:var(--ok);margin:12px 0 0}
+#xeModal .xepgnota{margin:4px 0 0}#emBody .empd{margin:8px 0 0}#emBody .empd b{font-variant-numeric:tabular-nums;white-space:nowrap}#emBody .empd2{margin:2px 0 0}#emBody .empd2 b{font-weight:600;font-variant-numeric:tabular-nums} /* 24c.41: prima → dopo (D-188 n. 23) */#emBody .vcavv{font-size:13.5px}#emBody .vcavv .emriga{display:block;margin-top:4px} /* 24c.20: righe dell'avviso (02, tornata 60 §2) */.emimp{margin:6px 0 0}.emok{color:var(--ok);margin:12px 0 0}
 .empdf{border:0;padding:0;margin:14px 0 0}.empdf legend{font-weight:650;padding:0}.empdf .radio{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 0;margin:0}.empdf .radio input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--pri)}.empdf small{display:block;font-size:13px}
 .emcopia{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:var(--r);padding:10px 12px;font-size:13.5px;margin-top:12px}.emcopia .btn{width:100%;margin-top:8px}.emcopia .check{margin:8px 0 0;font-size:14px;font-weight:400;min-height:44px}
 .dcnote{display:flex;align-items:center;gap:12px;margin:10px 0}.dcnote span{flex:1;min-width:0}.dcnote .btn{flex:none;width:auto;margin:0}
@@ -1251,6 +1251,7 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
     <p class="muted sm" id="xePgVuoto" hidden>Nessun progetto ha attività da collegare. Scegli «Entrata extra», oppure segna prima le attività in Progetti.</p>
     <div id="xePgCampi"><label>A cosa si riferisce<select id="xePg"></select></label>
       <div class="g2"><label>Quando sono entrati<input id="xePgData" type="date"></label><label>Importo €<input id="xePgImp" inputmode="decimal" autocomplete="off"></label></div>
+      <p class="muted sm xepgnota" id="xePgAnno" hidden></p><p class="muted sm xepgnota" id="xePgDiff" hidden></p>
       <p class="vcavv" id="xePgGia" hidden></p></div></div>
   <p class="muted sm" id="xePNo" hidden>Si toglie dall’elenco e non conta nei soldi. Se importi di nuovo la stessa lista, non ricompare.</p>
   <p class="sm err" id="xeErr" role="alert" hidden></p>

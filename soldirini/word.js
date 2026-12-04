@@ -59,8 +59,7 @@ function periodoTesto(yms){
 function valoriWord(pid,yms,dataDoc){
   const p=prog(pid);const T=p.docTpl||{};const pr=D().profilo;
   const ev=eventi().filter(e=>e.pid===pid&&e.ore&&yms.includes(e.data.slice(0,7)));
-  let ore=0,lordo=0,rit=0;for(const e of ev){const s=soldiOre(e);ore+=s.ore;lordo+=s.lordo;rit+=s.rit;}
-  lordo=r2(lordo);rit=r2(rit);
+  let {ore,lordo,rit}=contiAttivita(ev);
   // contributo INPS a carico (solo sulla parte oltre la soglia annua delle prestazioni occasionali)
   let inps=0;const pct=+T.inpsPct||0;
   if(pct&&catOf(p)==='occasionale'){

@@ -4,7 +4,8 @@
 // pensionato dal lordo al netto (P-1…P-7), controlli del cedolino (K-1…K-8) e confronto con la stima.
 // Solo calcoli, nessuna schermata: le schermate sono in pensione.js. Ogni risultato è una STIMA.
 (function(){
-const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+// R-ARR2 (D-188 n. 13): un solo arrotondamento al centesimo, come Excel (anche per i negativi)
+const r2=v=>{const x=+v||0;return Math.sign(x)*Math.round(+(Math.abs(x)*100).toPrecision(12))/100;};
 // 24c.6 (P2): lettura comune dei numeri (numeri.js), rigida come prima: "2.000,00" vale 2000, un testo non numerico vale vuoto
 const n=v=>leggiNumero(v,true);
 const z=v=>n(v)||0;

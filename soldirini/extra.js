@@ -98,10 +98,18 @@ function aggiorna(){if(!F)return;const s=F.scelta;
   $('xePExtra').hidden=s!=='extra';$('xePProg').hidden=s!=='prog';$('xePNo').hidden=s!=='no';
   chips();$('xeVendita').hidden=F.tipo!=='vendita';contaIn();
   const k=$('xePg').value,d=pagabili().find(x=>x.key===k);
+  notePg(s,d);
   $('xePgGia').hidden=!(s==='prog'&&d&&d.pag);if(d&&d.pag)$('xePgGia').textContent=`⚠ Già segnati come entrati il ${gmA(d.pag.data)}. Salvando, li sostituisci con questi.`;
   const b=$('xeOk');b.disabled=!s||(s==='prog'&&!pagabili().length);
   b.textContent=F.modo==='ex'?'Salva':s==='prog'?'Segna come entrati':s==='no'?'Togli dall’elenco':s==='extra'?'Salva l’entrata extra':'Salva';
   b.classList.toggle('danger',s==='no');}
+// 24c.41 · D-188 n. 9 (consiglio A, domande 95 e 96; testi del report 04 t53): solo per i compensi (i rimborsi non sono tasse).
+// (a) la data del bonifico è in un altro anno del mese delle attività → le tasse seguono l'anno in cui ti pagano;
+// (b) il bonifico è diverso di oltre 1,00 € da quanto aspetta il progetto → per le tasse conta tutto il mese come pagato.
+function notePg(s,d){const a=$('xePgAnno'),b=$('xePgDiff');a.hidden=b.hidden=true;if(s!=='prog'||!d||d.t!=='o')return;
+  const data=$('xePgData').value,imp=leggiNumero($('xePgImp').value,true);
+  if(dOk(data)&&data.slice(0,4)!==d.ym.slice(0,4)){a.textContent=`Contano nelle tasse del ${data.slice(0,4)}: conta l’anno in cui ti pagano.`;a.hidden=false;}
+  if(imp>0&&Math.abs(r2(imp-d.imp))>1){b.textContent=`Il progetto aspetta ${eur(d.imp)}: per le tasse conta tutto il mese come pagato.`;b.hidden=false;}}
 // "Conta in {mese}." sotto Giorno, quando il mese in cui conta è diverso da quello del giorno (§13 delle regole)
 function contaIn(){if(!F)return;const d=$('xeData').value,el=$('xeConta');if(!dOk(d)){el.hidden=true;return;}
   const m=meseContoDi(d,mc(F.voce,d).meseConto);el.hidden=m===d.slice(0,7);if(!el.hidden)el.textContent=`Conta in ${MESI[+m.slice(5)-1]}.`;}
@@ -172,7 +180,7 @@ function bind(){
     const c=t.closest('[data-xt]');if(c&&F){F.tipo=c.dataset.xt;aggiorna();return;}
     const d=t.closest('[data-ext]');if(d){exTipo=d.dataset.ext;exChips();}});
   $('xeScelte').addEventListener('change',e=>{if(e.target.name==='xeS'&&F){F.scelta=e.target.value;aggiorna();}});
-  $('xePg').addEventListener('change',aggiorna);$('xeData').addEventListener('input',contaIn);
+  $('xePg').addEventListener('change',aggiorna);$('xePgData').addEventListener('input',aggiorna);$('xePgImp').addEventListener('input',aggiorna);$('xeData').addEventListener('input',contaIn);
   $('xeClose').onclick=chiudi;$('xeAnn').onclick=chiudi;$('xeOk').onclick=salva;$('xeDel').onclick=elimina;
   $('xeModal').addEventListener('click',e=>{if(e.target.id==='xeModal')chiudi();});
   $('evExImp').addEventListener('input',exSum);}

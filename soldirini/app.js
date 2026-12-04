@@ -37,7 +37,8 @@ const dataAttr=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
 const imgOk=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v)?v:'';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>Date.now().toString(36).slice(-4)+Math.random().toString(36).slice(2,8);
-const r2=n=>Math.round((+n||0)*100)/100;
+// R-ARR2 (D-188 n. 13): un solo arrotondamento al centesimo, come Excel (77,475 → 77,48; 1,005 → 1,01; −1,005 → −1,01)
+const r2=n=>{const x=+n||0;return Math.sign(x)*Math.round(+(Math.abs(x)*100).toPrecision(12))/100;};
 const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const GIORNI=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
 const monthName=ym=>{const [y,m]=ym.split('-').map(Number);return `${MESI[m-1]} ${y}`;};
@@ -93,7 +94,8 @@ function nuovoProgetto(o={}){
 }
 
 // ---------------- calcoli ----------------
-const oreFasce=f=>r2((f||[]).reduce((s,x)=>{const a=min(x.da),b=min(x.a);return s+(a!=null&&b!=null&&b>a?(b-a)/60:0);},0));
+// D-188 n. 13: una fascia che finisce prima di iniziare va oltre la mezzanotte (22:00-02:00 = 4 ore)
+const oreFasce=f=>r2((f||[]).reduce((s,x)=>{const a=min(x.da),b=min(x.a);return s+(a!=null&&b!=null&&b!==a?((b-a+1440)%1440)/60:0);},0));
 const oreOf=e=>e.oreMan!=null&&e.oreMan!==''?+e.oreMan:oreFasce(e.fasce);
 const isFisso=e=>e.fisso!=null&&e.fisso!=='';
 function soldiOre(e){
@@ -103,6 +105,15 @@ function soldiOre(e){
   const lordo=isFisso(e)?r2(e.fisso):r2(ore*tar);
   const rit=r2(lordo*rp/100);
   return {ore,lordo,rit,netto:r2(lordo-rit),tar,rp};
+}
+// D-188 n. 13 (R-ARR): la ritenuta si calcola sul totale della ricevuta (stesso progetto, mese e percentuale), non attività per attività.
+// Compensi sportivi (pct): la ritenuta resta quella della soglia, attività per attività.
+function contiAttivita(evs){
+  const t={ore:0,lordo:0,rit:0,netto:0},g={};let ritS=0;
+  for(const e of evs||[]){if(!e||!e.ore)continue;const s=soldiOre(e);t.ore+=s.ore;t.lordo+=s.lordo;
+    if('pct' in s)ritS+=s.rit;else{const k=`${e.pid}|${String(e.data).slice(0,7)}|${s.rp}`;const x=g[k]||(g[k]={lordo:0,rp:+s.rp||0});x.lordo+=s.lordo;}}
+  t.rit=ritS;for(const x of Object.values(g))t.rit+=r2(r2(x.lordo)*x.rp/100);
+  t.ore=r2(t.ore);t.lordo=r2(t.lordo);t.rit=r2(t.rit);t.netto=r2(t.lordo-t.rit);return t;
 }
 const kmOf=e=>e.rimborso?(+e.km||0):0;
 function motivo(e){
@@ -120,9 +131,11 @@ function riepilogo(prefix){ // prefix: 'YYYY-MM' o 'YYYY'
   const per={};const tot={km:0,rimb:0,ore:0,lordo:0,rit:0,netto:0,n:0};
   for(const p of progetti())per[p.id]={p,km:0,rimb:0,ore:0,lordo:0,rit:0,netto:0,n:0};
   const mesi=new Set();
+  const evP={};
   for(const e of eventi()){if(!e.data.startsWith(prefix)||!per[e.pid])continue;const t=per[e.pid];t.n++;
-    const s=soldiOre(e);t.ore+=s.ore;t.lordo+=s.lordo;t.rit+=s.rit;t.netto+=s.netto;
+    (evP[e.pid]||(evP[e.pid]=[])).push(e);
     if(e.rimborso&&kmOf(e)>0)t.km+=kmOf(e);if((e.rimborso&&kmOf(e)>0)||(e.spese||[]).length)mesi.add(e.pid+'|'+e.data.slice(0,7));}
+  for(const pid in evP){const c=contiAttivita(evP[pid]),t=per[pid];t.ore=c.ore;t.lordo=c.lordo;t.rit=c.rit;t.netto=c.netto;}
   for(const k of mesi){const [pid,ym]=k.split('|');per[pid].rimb+=docData(pid,ym).tot;}
   for(const t of Object.values(per)){for(const k of ['km','rimb','ore','lordo','rit','netto']){t[k]=r2(t[k]);tot[k]=r2(tot[k]+t[k]);}tot.n+=t.n;}
   return {per,tot};
@@ -487,7 +500,7 @@ function oreMesi(year){
   return yms.map(ym=>{
     const ev=eventiDel(e=>e.ore&&e.data.startsWith(ym)&&prog(e.pid)&&!prog(e.pid).deleted);
     const righe=ev.map(e=>{const s=soldiOre(e);return {data:e.data,progetto:prog(e.pid).nome,attivita:etichetta(e),fasce:isFisso(e)?[]:(e.fasce||[]),ore:s.ore,tariffa:s.tar,lordo:s.lordo,fisso:isFisso(e),rit:s.rp};});
-    const per={};for(const e of ev){const n=prog(e.pid).nome,s=soldiOre(e),t=per[n]||(per[n]={nome:n,ore:0,lordo:0,rit:0,netto:0});t.ore=r2(t.ore+s.ore);t.lordo=r2(t.lordo+s.lordo);t.rit=r2(t.rit+s.rit);t.netto=r2(t.netto+s.netto);}
+    const per={},evN={};for(const e of ev){const n=prog(e.pid).nome;(evN[n]||(evN[n]=[])).push(e);}for(const n in evN)per[n]=Object.assign({nome:n},contiAttivita(evN[n]));
     return {ym,righe,progetti:Object.values(per)};
   });
 }

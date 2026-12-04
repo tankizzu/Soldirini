@@ -163,7 +163,7 @@ function dovuti(prefix){
   for(const e of eventi()){const p=prog(e.pid);if(!p||p.deleted)continue;const ym=e.data.slice(0,7);if(prefix&&!ym.startsWith(prefix))continue;
     if(e.rimborso||(e.spese||[]).length)seen.add(`${e.pid}|${ym}|r`);if(e.ore)seen.add(`${e.pid}|${ym}|o`);}
   for(const k of seen){const [pid,ym,t]=k.split('|');const p=prog(pid);
-    const imp=t==='r'?docData(pid,ym).tot:r2(eventi().filter(e=>e.pid===pid&&e.ore&&e.data.startsWith(ym)).reduce((a,e)=>a+soldiOre(e).netto,0));
+    const imp=t==='r'?docData(pid,ym).tot:contiAttivita(eventi().filter(e=>e.pid===pid&&e.ore&&e.data.startsWith(ym))).netto;
     if(imp>0)out.push({key:k,pid,ym,t,p,imp,pag:pagOk(pagamenti()[k])?pagamenti()[k]:null});}
   return out.sort((a,b)=>a.ym.localeCompare(b.ym)||a.p.nome.localeCompare(b.p.nome));
 }
@@ -338,8 +338,7 @@ async function pdfOreProj(ym,pid,invia){
   const p=prog(pid);const pages=pagineOre(ym,pid);if(!pages.length){toast('Nessuna ora segnata.','err');return;}
   busy(true,'Preparo il PDF…');
   try{const [y,m]=ym.split('-');const f={bytes:await pagesToPdf(pages),name:`Prospetto ore ${p.nome} ${m}-${y}.pdf`};busy(false);
-    const net=r2(eventi().filter(e=>e.pid===pid&&e.ore&&e.data.startsWith(ym)).reduce((a,e)=>a+soldiOre(e).netto,0));
-    const lor=r2(eventi().filter(e=>e.pid===pid&&e.ore&&e.data.startsWith(ym)).reduce((a,e)=>a+soldiOre(e).lordo,0));
+    const {netto:net,lordo:lor}=contiAttivita(eventi().filter(e=>e.pid===pid&&e.ore&&e.data.startsWith(ym)));
     if(invia)await inviaPdf(f,p,`Prospetto ore ${monthName(ym)} – ${[D().profilo.nome,D().profilo.cognome].filter(Boolean).join(' ')}`,`Buongiorno,\nin allegato il prospetto delle ore di ${monthName(ym)}: lordo ${eur(lor)}, netto ${eur(net)} dopo la ritenuta d'acconto.\n\nGrazie,\n${[D().profilo.nome,D().profilo.cognome].filter(Boolean).join(' ')}`);
     else{download(f.bytes,f.name,'application/pdf');toast('PDF scaricato');}
   }catch(e){toast(errMsg(e),'err');}finally{busy(false);}
@@ -394,8 +393,7 @@ function tapCella(ref){
 function valoriCustom(pid,ym){
   const p=prog(pid),pr=D().profilo,d=docData(pid,ym);
   const ev=eventiDel(e=>e.pid===pid&&e.data.startsWith(ym));
-  const so=ev.reduce((a,e)=>{const s=soldiOre(e);a.ore+=s.ore;a.lordo+=s.lordo;a.rit+=s.rit;a.netto+=s.netto;return a;},{ore:0,lordo:0,rit:0,netto:0});
-  for(const k in so)so[k]=r2(so[k]);
+  const so=contiAttivita(ev);
   const v={nome_completo:[pr.nome,pr.cognome].filter(Boolean).join(' '),cognome:pr.cognome,cf:pr.cf,residenza:[pr.via,pr.residenza].filter(Boolean).join(', '),progetto:p.nome,mese:monthName(ym),dal:{d:d.from},al:{d:d.to},
     km:d.km,tariffa:d.rate,rimb_km:d.kmEur,spese:r2(d.tot-d.kmEur),tot_rimb:d.tot,ore:so.ore,lordo:so.lordo,rit:so.rit,netto:so.netto,tot:r2(d.tot+so.netto),data_firma:{d:d.dataFirma}};
   const righe=ev.map(e=>{const s=soldiOre(e);const km=kmOf(e);return {t_data:{d:e.data},t_desc:motivo(e),t_itin:km?(p.rimborso.origine?`${p.rimborso.origine} - ${e.luogo} - ${p.rimborso.origine}`:e.luogo):'',t_km:km||null,t_ore:s.ore||null,t_imp:r2(km*d.rate+s.lordo+(e.spese||[]).reduce((a,x)=>a+(+x.importo||0),0))};});
@@ -492,7 +490,7 @@ renderDoc=function(){
         <p class="muted sm">Il PDF contiene ricevuta${D().profilo.firma?' firmata':''}, nota km${sp.foto.length?' e le foto degli scontrini':''}.${D().profilo.firma?'':' Aggiungi la tua firma in Impostazioni → Account → La tua firma.'}</p></div>`;
     }
     if(p.ore.attivo){
-      const ev=eventi().filter(e=>e.pid===p.id&&e.ore&&e.data.startsWith(cur));const S=ev.reduce((a,e)=>{const s=soldiOre(e);a.ore+=s.ore;a.lordo+=s.lordo;a.rit+=s.rit;a.netto+=s.netto;return a;},{ore:0,lordo:0,rit:0,netto:0});
+      const ev=eventi().filter(e=>e.pid===p.id&&e.ore&&e.data.startsWith(cur));const S=contiAttivita(ev);
       const key=`${p.id}|${cur}|o`;
       h+=`<div class="card pc" style="--c:${colOk(p.colore)}"><h3><i></i>${esc(p.nome)} · ore e ritenuta</h3>
         <div class="kv"><span>Attività</span><b>${ev.length} · ${nf(S.ore)} h</b></div><div class="kv"><span>Lordo</span><b>${eur(S.lordo)}</b></div><div class="kv"><span>Ritenuta</span><b>− ${eur(S.rit)}</b></div><div class="kv big"><span>Netto</span><b>${eur(S.netto)}</b></div>

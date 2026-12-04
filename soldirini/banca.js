@@ -134,11 +134,15 @@ const tra=(s,re)=>{const m=re.exec(s);return m?pulisci(m[1]):'';};
 const PAROLE_VUOTE=new Set(['spa','srl','srls','snc','sas','coop','societa','italia','servizi','the','and','per','del','della','dei','con']);
 const parole=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!PAROLE_VUOTE.has(w));
 const nomeComune=(a,b)=>{const B=parole(b);return parole(a).some(w=>B.includes(w));};
-function catDaNome(n){const s=n.toLowerCase();
-  if(/\b(bar|caff|cafe|ristor|pizz|trattor|osteria|pub|gelat|pasticc|mcdonald|burger)/.test(s))return 'bar';
+// 24c.41 · DM-7 (D-199 punto 7, libro dei casi di 04): le parole corte valgono solo come parola intera, anche in fondo al nome
+// («NEGOZIO ESEMPIO BARI» non è un bar, «DISTRIBUTORE ENI» è benzina); le parole lunghe come prima. Le spese già salvate non cambiano.
+const intera=L=>new RegExp(`(^|[^a-z0-9])(${L})(?![a-z0-9])`);
+const CORTE={bar:intera('bar|pub'),spesa:intera('coop|pam|md|aldi'),trasporti:intera('esso|eni|ip|q8|atm')};
+function catDaNome(n){const s=String(n||'').toLowerCase();
+  if(CORTE.bar.test(s)||/\b(caff|cafe|ristor|pizz|trattor|osteria|gelat|pasticc|mcdonald|burger)/.test(s))return 'bar';
   if(/(paypal|amazon|stream|netflix|spotify|ebay|zalando|apple\.com|google)/.test(s))return 'online';
-  if(/(conad|coop|esselunga|lidl|carrefour|eurospin|penny|pam |famila|despar|supermerc|ipercoop|aldi|md )/.test(s))return 'spesa';
-  if(/(esso|eni |enilive|q8|tamoil|ip |benzin|carbur|trenitalia|italo|autostrad|telepass|atm |atac|taxi|parcheg)/.test(s))return 'trasporti';
+  if(CORTE.spesa.test(s)||/(conad|esselunga|lidl|carrefour|eurospin|penny|famila|despar|supermerc|ipercoop)/.test(s))return 'spesa';
+  if(CORTE.trasporti.test(s)||/(enilive|tamoil|benzin|carbur|trenitalia|italo|autostrad|telepass|atac|taxi|parcheg)/.test(s))return 'trasporti';
   return 'negozio';}
 const MESE_N=s=>MESI.indexOf(String(s||'').toLowerCase())+1;
 
@@ -148,18 +152,27 @@ const fissiNel=ym=>(window.fissiDel?fissiDel(ym):[]).map(x=>x.f);
 // uguale al centesimo, senza parole in comune
 function fissoSimile(ym,nome,imp,stessoImporto){const a=Math.abs(imp),F=fissiNel(ym),fi=f=>leggiNumero(f.importo)??0;
   return F.find(f=>fi(f)>0&&Math.abs(a-fi(f))<=fi(f)*0.10+0.005&&nomeComune(f.nome,nome))
-    ||(stessoImporto?F.find(f=>fi(f)>0&&cent(fi(f))===cent(a)):null)||null;}
+    ||(stessoImporto?F.find(f=>fi(f)>0&&cent(fi(f))===cent(a)):null)
+    ||F.find(f=>fi(f)>0&&uguale(f.nome,nome))||null;} // 24c.41 · D-188 n. 10 b: nome uguale, anche oltre il 10% (con «La banca dice»)
+const uguale=(a,b)=>{const x=parole(a).join(' ');return !!x&&x===parole(b).join(' ');};
+// 24c.41 · D-188 n. 10 b (consiglio A, domanda 73): collegata a un'uscita fissa con un altro importo, conta l'uscita fissa e la riga lo dice
+const bancaDice=(f,v)=>{const fi=leggiNumero(f.importo)??0;return cent(fi)===cent(Math.abs(v))?'':` La banca dice ${eur(Math.abs(v))}, l'uscita fissa conta ${eur(fi)}.`;};
 function vociStipendio(ym){const out=[];
   for(const l of lavori())out.push({val:`en:lav|${l.id}|${ym}`,txt:`È entrato · stipendio di ${monthName(ym)} (${l.nome||'Lavoro'})`,nome:l.nome||''});
   const P=window.Pensione;if(P&&P.profilo&&P.profilo())out.push({val:`en:pen|${ym}`,txt:`È entrata · pensione di ${monthName(ym)}`,nome:'pensione'});
   return out;}
 function vociProgetti(ym){if(!window.Entrate)return [];
   return Entrate.voci(ym).filter(v=>v.tipo==='prog'&&!v.ent).map(v=>{const m=v.key.split('|')[2]||'';const mese=MESI[+m.slice(5)-1]||'';
-    return {val:'pg:'+v.key.slice(5),txt:`Entrati · ${v.t==='r'?'rimborsi':'compensi'} di ${mese} (${v.fonteNome})`,imp:v.pr.imp,t:v.t,nome:v.fonteNome,mese};});}
+    return {val:'pg:'+v.key.slice(5),txt:`Entrati · ${v.t==='r'?'rimborsi':'compensi'} di ${mese} (${v.fonteNome})`,imp:v.pr.imp,t:v.t,nome:v.fonteNome,mese,ym:m};});}
+// 24c.41 · D-188 n. 9 (consiglio A): le stesse due frasi della finestra «Entrata da confermare», per la scelta dei compensi
+function notePg(r){const x=r.val.startsWith('pg:')?r.scelte.find(s=>s.val===r.val):null;if(!x||x.t!=='o')return [];const out=[];
+  if(/^\d{4}-\d{2}$/.test(x.ym||'')&&r.data.slice(0,4)!==x.ym.slice(0,4))out.push(`Contano nelle tasse del ${r.data.slice(0,4)}: conta l’anno in cui ti pagano.`);
+  if(x.imp!=null&&Math.abs(r2(r.v-x.imp))>1)out.push(`Il progetto aspetta ${eur(x.imp)}: per le tasse conta tutto il mese come pagato.`);
+  return out;}
 
 // una proposta per ogni movimento: {nome, info, avviso, scelte:[{val,txt}], val, data, contaIn}
 // 24c.12: testi definitivi di 02 (tornata 49, tabella del mockup); "Non importare" al posto di "Ignora"
-function proponi(m){const c=m.caus.toLowerCase(),d=m.desc;const ym=m.dv.slice(0,7);let nome='',info='',avviso='',data=m.dv,val='no',contaIn=null,chi='',fonte='';const scelte=[];
+function proponi(m){const c=m.caus.toLowerCase(),d=m.desc;const ym=m.dv.slice(0,7);let nome='',info='',avviso='',data=m.dv,val='no',contaIn=null,chi='',fonte='',ora='',carta=false;const scelte=[];
   const spese=cat=>CATS.map(k=>({val:'sp:'+k[0],txt:`Spesa · ${k[1]} ${k[2]}`})).sort((a,b)=>(b.val==='sp:'+cat)-(a.val==='sp:'+cat));
   const ignora=(t='Non importare')=>({val:'no',txt:t});
   const daConf={val:'dc:',txt:'Entrata da confermare · scegli dopo cos’è'}; // 24c.13 (D-165)
@@ -175,11 +188,12 @@ function proponi(m){const c=m.caus.toLowerCase(),d=m.desc;const ym=m.dv.slice(0,
       info=`Carta: acquisto del ${gm(data)}${div&&div!=='EUR'?' in '+div:''} (in banca il ${gm(m.dc)}).`;
       const f=fissoSimile(data.slice(0,7),nome,m.v);const cat=catDaNome(nome); // MB6 (04): abbonamento pagato con la carta
       scelte.push(...fissiNel(data.slice(0,7)).map(x=>({val:'fx:'+x.id,txt:`Uscita fissa «${x.nome}» · già contata`})),...spese(cat),ignora());
-      val=f?'fx:'+f.id:'sp:'+cat;if(f)info+=` Sembra l'uscita fissa «${f.nome}», che conta già nel mese.`;}}
+      val=f?'fx:'+f.id:'sp:'+cat;if(f)info+=` Sembra l'uscita fissa «${f.nome}», che conta già nel mese.`+bancaDice(f,m.v);
+      ora=tra(d,/ alle ore (\d{2}:\d{2})/);carta=true;}}
   else if(c==='addebito diretto'){
     nome=tra(d,/Creditor id\. \S+ (.+?) Id Mandato/)||'Addebito diretto';
     const f=fissoSimile(ym,nome,m.v,true);
-    info=f?`Addebito diretto: sembra l'uscita fissa «${f.nome}», che conta già nel mese.`:'Addebito diretto: nessuna uscita fissa simile.';
+    info=f?`Addebito diretto: sembra l'uscita fissa «${f.nome}», che conta già nel mese.`+bancaDice(f,m.v):'Addebito diretto: nessuna uscita fissa simile.';
     scelte.push(...fissi(),...spese('casa'),ignora());val=f?'fx:'+f.id:'sp:casa';}
   else if(c==='accredito stipendio/pensione'){
     nome=tra(d,/Anagrafica Ordinante (.+?)(?: Note:|$)/)||'Stipendio o pensione';const note=tra(d,/ Note: (.*)$/);
@@ -206,12 +220,36 @@ function proponi(m){const c=m.caus.toLowerCase(),d=m.desc;const ym=m.dv.slice(0,
   else if(c==='bonifico in uscita'){
     const note=tra(d,/ Note: (.*)$/);nome=note||'Bonifico'; // 03, decisione 1: niente nomi delle persone, si propone la nota
     info=note?`Bonifico fatto, con la nota «${note}».`:'Bonifico fatto, senza nota.';
-    const f=fissoSimile(ym,nome,m.v);const cat=/(affitt|mutuo|condomin|bollett)/i.test(note)?'casa':'altro';
+    const f=fissoSimile(ym,nome,m.v);const cat=/(affitt|mutuo|condomin|bollett)/i.test(note)?'casa':'altro';if(f)info+=` Sembra l'uscita fissa «${f.nome}», che conta già nel mese.`+bancaDice(f,m.v);
     scelte.push(...fissi(),...spese(cat),ignora());val=f?'fx:'+f.id:'sp:'+cat;}
   else if(c==='giroconto'){nome='Giroconto';info='Giroconto: soldi spostati su un tuo conto, non è una spesa.';
     scelte.push(ignora('Non importare (soldi tuoi)'));if(m.v<0)scelte.push(...spese('altro'));val='no';}
   else{nome=m.caus;info=m.caus;if(m.v<0){scelte.push(...spese('altro'),ignora());val='sp:altro';}else{scelte.push(daConf,ignora());val='dc:';fonte='accredito';info='Soldi arrivati sul conto, ma Soldirini non sa cosa sono. Vanno tra le «Entrate da confermare», dove scegli cos’è. Finché non scegli, non contano.';}} // 24c.13 (D-165): entrata sconosciuta; 24c.14 testo di 02
-  return {nome:nome.slice(0,60),chi:chi.slice(0,60),fonte,info,avviso,scelte,val,data,contaIn};}
+  return {nome:nome.slice(0,60),chi:chi.slice(0,60),fonte,info,avviso,scelte,val,data,contaIn,ora,carta};}
+
+// 24c.41 · controlli sulle righe insieme (uno a uno), dopo le proposte. Solo in memoria: niente si salva.
+// DM-6 (D-199 punto 6): pagamento con la carta con una spesa della mail confermata (origine «mail») dello stesso giorno, importo
+// diverso e almeno una parola del nome in comune → «Non importare» con la frase di 02. Una spesa della mail spiega una riga sola,
+// la prima per ora. Le spese della mail con lo stesso importo di una riga (doppione «Già segnata dalla mail», DM-2) restano fuori.
+// D-188 n. 10 c (consiglio A, domanda 74): riga proposta come spesa con una spesa scritta a mano dello stesso importo, data uguale o
+// di un giorno prima o dopo → parte spenta (si può riaccendere) con «Forse l'hai già scritta». Anche qui una spesa per riga.
+const corto=t=>{t=String(t||'');return t.length>24?t.slice(0,24)+'…':t;};
+const giorniTra=(a,b)=>Math.round((Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8,10))-Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8,10)))/864e5);
+const RE_DATA=/^\d{4}-\d{2}-\d{2}$/;
+function controlliRighe(L){
+  const vive=Object.values(SP()).filter(s=>s&&typeof s==='object'&&!s.deleted&&typeof s.data==='string'&&RE_DATA.test(s.data)&&(leggiNumero(s.importo)??0)>0);
+  const mail=vive.filter(s=>s.origine==='mail'),mano=vive.filter(s=>!s.origine);
+  const righe=L.map((r,i)=>({r,i})).filter(x=>!x.r.gia&&x.r.carta&&x.r.v<0).sort((a,b)=>(a.r.data+a.r.ora).localeCompare(b.r.data+b.r.ora)||a.i-b.i);
+  const chiave=(d,c)=>d+'|'+c,usate=new Set();
+  const chiaviRighe=new Set(righe.map(x=>chiave(x.r.data,-cent(x.r.v))));
+  const libere=mail.filter(s=>!chiaviRighe.has(chiave(s.data,cent(leggiNumero(s.importo)))));
+  for(const {r} of righe){if(mail.some(s=>chiave(s.data,cent(leggiNumero(s.importo)))===chiave(r.data,-cent(r.v))))continue; // DM-2: non qui
+    const s=libere.find(s=>!usate.has(s)&&s.data===r.data&&nomeComune(s.nota,r.nome));if(!s)continue;usate.add(s);
+    r.val='no';r.on=false;r.forse=`Forse è la spesa «${corto(s.nota)}» segnata dalla mail con un altro importo (${eur(leggiNumero(s.importo))}). Se è la stessa, lascia «Non importare» e correggi l'importo di quella spesa.`;}
+  const prese=new Set();
+  for(const r of L){if(r.gia||r.forse||!r.val.startsWith('sp:')||!(r.v<0))continue;
+    const s=mano.find(s=>!prese.has(s)&&cent(leggiNumero(s.importo))===-cent(r.v)&&Math.abs(giorniTra(s.data,r.data))<=1);if(!s)continue;prese.add(s);
+    r.on=false;r.forse=`Forse l'hai già scritta: ${corto(s.nota||'Spesa')} ${eur(leggiNumero(s.importo))} del ${gm(s.data)}.`;}}
 
 // 24c.11 (D-152): il mese parte dallo stipendio. Nella lista si cercano gli accrediti di stipendio o pensione (data valuta).
 // Ogni movimento conta nei soldi del mese dell'ultimo stipendio arrivato prima di lui o nello stesso giorno; quelli prima del primo
@@ -262,7 +300,7 @@ async function apriFile(file){
   const vista=h=>!!imp[h]&&!imp[h].deleted;
   L=await Promise.all(A.mov.map(async m=>{const p=proponi(m);const h=await impronta(m.pulito);const gia=vista(h)||(m.grezzo!==m.pulito&&vista(await impronta(m.grezzo)));
     return {...p,v:m.v,h,gia,on:!gia&&p.val!=='no'};}));
-  meseDaStipendio(A.mov);
+  meseDaStipendio(A.mov);controlliRighe(L);
   $('bcSub').textContent=`Lista movimenti ING · dal ${gm(A.dal)}/${A.dal.slice(0,4)} al ${gm(A.al)}/${A.al.slice(0,4)} · ${L.length===1?'1 movimento':L.length+' movimenti'}`;
   $('bcAvviso').hidden=A.saldoOk;$('bcOk').hidden=!A.saldoOk;
   disegna();$('bcModal').hidden=false;$('bcModal').querySelector('.sheet').scrollTop=0;document.body.classList.add('noscroll');}
@@ -273,6 +311,8 @@ function riga(r,i){
       <span class="bcd">${gm(r.data)}</span><span class="bcn">${esc(r.nome)}</span><b class="bci ${r.v<0?'usc':'ent'}">${segno(r.v)}</b></label>
     <small class="muted bcinfo">${r.gia?'<span class="bctag">Già importato</span> Questo movimento è già in Soldirini.':esc(r.info)+(contaIn(r)?`<span class="bcmese"> Conta in ${esc(nomeMese(contaIn(r),r.data))}.</span>`:'')}</small>
     ${!r.gia&&r.avviso?`<small class="bcinfo bcavv">${esc(r.avviso)}</small>`:''}
+    ${!r.gia&&r.forse?`<small class="muted bcinfo bcforse">${esc(r.forse)}</small>`:''}
+    ${r.gia?'':notePg(r).map(t=>`<small class="muted bcinfo bcpg">${esc(t)}</small>`).join('')}
     ${r.gia?'':`<select data-bcs="${i}" aria-label="Cosa fare con il movimento del ${gm(r.data)}">${r.scelte.map(s=>`<option value="${esc(s.val)}" ${s.val===r.val?'selected':''}>${esc(s.txt)}</option>`).join('')}</select>
     ${nomeVisibile?`<label class="bccampo"><span class="muted sm">Nome della spesa</span><input data-bcnome="${i}" value="${esc(r.nome)}" maxlength="60" autocomplete="off"></label>`:''}
     ${r.val==='dc:'&&r.fonte==='bonifico'?`<label class="bccampo"><span class="muted sm">Nome di chi manda (puoi cambiarlo o cancellarlo)</span><input data-bcchi="${i}" value="${esc(r.chi)}" maxlength="60" autocomplete="off"></label>`:''}`}

@@ -92,13 +92,13 @@ const MODELLI=(()=>{
         s.placeRow(R,k,c);k++;
       }
       const a=4,b=k-1;
-      s.placeRow(T,k,b>=a?{A:'Totale',H:{f:`SUM(H${a}:H${b})`},J:{f:`SUM(J${a}:J${b})`},K:{f:`SUM(K${a}:K${b})`},L:{f:`SUM(L${a}:L${b})`}}:{A:'Totale',H:0,J:0,K:0,L:0});
+      s.placeRow(T,k,b>=a?{A:'Totale',H:{f:`SUM(H${a}:H${b})`},J:{f:`SUM(J${a}:J${b})`},K:r2(m.progetti.reduce((x,p)=>x+p.rit,0)),L:{f:`J${k}-K${k}`}}:{A:'Totale',H:0,J:0,K:0,L:0});
       k+=2;
       s.placeRow(H,k,{A:'Per progetto',H:'Ore',J:'Lordo',K:'Ritenuta',L:'Netto'});k++;
       const p0=k;
       for(const p of m.progetti){
         const q=JSON.stringify(p.nome);
-        s.placeRow(P,k,{A:p.nome,H:{f:`SUMIF(B$${a}:B$${b},${q},H$${a}:H$${b})`},J:{f:`SUMIF(B$${a}:B$${b},${q},J$${a}:J$${b})`},K:{f:`SUMIF(B$${a}:B$${b},${q},K$${a}:K$${b})`},L:{f:`SUMIF(B$${a}:B$${b},${q},L$${a}:L$${b})`}});k++;
+        s.placeRow(P,k,{A:p.nome,H:{f:`SUMIF(B$${a}:B$${b},${q},H$${a}:H$${b})`},J:{f:`SUMIF(B$${a}:B$${b},${q},J$${a}:J$${b})`},K:p.rit,L:{f:`J${k}-K${k}`}});k++; // D-188 n. 13: ritenuta sul totale della ricevuta; le righe sopra restano attività per attività
       }
       s.placeRow(PT,k,{A:'Totale',H:{f:`SUM(H${p0}:H${k-1})`},J:{f:`SUM(J${p0}:J${k-1})`},K:{f:`SUM(K${p0}:K${k-1})`},L:{f:`SUM(L${p0}:L${k-1})`}});
       out.push({name:meseNome(m.ym),src:0,sheet:s});

@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='24c.40';
+const APP_VERSIONE='24c.41';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -103,7 +103,7 @@ function apriGiorno(d){
   selDay=d;renderCal();renderDay();
   const es=eventiDel(e=>e.data===d,true);
   let km=0,ore=0,netto=0,rimb=0;
-  for(const e of es){if(e.stato==='previsto')continue;km+=kmOf(e);const s=soldiOre(e);ore+=s.ore;netto+=s.netto;rimb+=(e.spese||[]).reduce((a,x)=>a+(+x.importo||0),0);}
+  const fatti=es.filter(e=>e.stato!=='previsto');for(const e of fatti){km+=kmOf(e);rimb+=(e.spese||[]).reduce((a,x)=>a+(+x.importo||0),0);}({ore,netto}=contiAttivita(fatti));
   const bits=[`<span><b>${es.length}</b> ${es.length===1?'attività':'attività'}</span>`];
   if(km)bits.push(`<span><b>${nf(km,1)}</b> km</span>`);if(ore)bits.push(`<span><b>${nf(ore)}</b> ore</span>`);
   if(netto)bits.push(`<span><b>${eur(r2(netto))}</b> netti</span>`);if(rimb)bits.push(`<span><b>${eur(r2(rimb))}</b> di spese</span>`);

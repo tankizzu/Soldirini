@@ -89,7 +89,9 @@ test.describe('24c.33 · programma settimanale più semplice', () => {
     const c2 = await conti(page, '2026-10');
     const mano = { netto: c1.netto - c0.netto, km: c1.km - c0.km };
     expect(mano.km).toBeCloseTo(23.7, 2); expect(mano.netto).toBeGreaterThan(0);
-    expect(c2.km - c1.km).toBeCloseTo(4 * mano.km, 2); expect(c2.netto - c1.netto).toBeCloseTo(4 * mano.netto, 2);
+    expect(c2.km - c1.km).toBeCloseTo(4 * mano.km, 2);
+    // 24c.41 (D-188 n. 13): la ritenuta si calcola sul totale del mese, non attività per attività: al massimo 1 centesimo di differenza
+    expect(Math.abs(c2.netto - c1.netto - 4 * mano.netto)).toBeLessThanOrEqual(0.0101);
     const r = await page.evaluate(id => { const ev = Object.values(D().eventi).filter(e => e.pid === id && !e.deleted);
       const man = ev.find(e => e.data === '2026-10-06'), gen = ev.find(e => e.data === '2026-10-07');
       return { m: [soldiOre(man), kmOf(man)], g: [soldiOre(gen), kmOf(gen)], previste: ev.filter(e => e.stato === 'previsto').length, dc: daConfermare().length }; }, id);
