@@ -910,12 +910,19 @@ function renderProposta(){
   $('ftOreBox').hidden=!varT;if(varT){$('ftOreBox').firstChild.nodeValue='Ore per ogni «'+varT.nome+'»';if(!$('ftOre').value)$('ftOre').value=varT.ore||4;}
   $('ftLegenda').innerHTML=l.tipi.map(t=>`${esc(t.icona||t.sigla||'')} = ${esc(t.nome)}`).join(' · ');
 }
+// 24c.42 · D-188 n. 7 (domanda 105 A): la foto sostituisce solo i turni di lavoro; le assenze già scritte restano;
+// un giorno senza niente nella foto (cella grigia o vuota) non tocca il giorno; un'assenza già scritta non si aggiunge due volte
+function applicaProposta(l,proposta,oreV,now){let n=0;
+  const catDi=x=>{const t=l.tipi.find(y=>y.id===x.tipo);return t?t.cat:x.tipo?'':'lavoro';};
+  for(const [d,ids] of Object.entries(proposta)){if(!ids.length)continue;
+    const delGiorno=turniDi(l.id).filter(x=>x.data===d);
+    for(const x of delGiorno)if(['lavoro','variabile'].includes(catDi(x))){x.deleted=true;x.updatedAt=now;}
+    for(const id of ids){if(delGiorno.some(x=>!x.deleted&&x.tipo===id))continue;const t=l.tipi.find(x=>x.id===id);const tid=uid();D().turni[tid]={id:tid,lid:l.id,data:d,tipo:id,da:'',a:'',pausa:'',ore:t&&t.cat==='variabile'&&!(t.da&&t.a)?oreV:'',nota:'',updatedAt:now};n++;}}
+  return n;}
 function confermaFoto(){
-  const l=lav0(ft.lid);if(!l||!ft.proposta)return;const now=Date.now();let n=0;const oreV=$('ftOre').value.trim();
+  const l=lav0(ft.lid);if(!l||!ft.proposta)return;const now=Date.now();const oreV=$('ftOre').value.trim();
   if(ft.nome&&l.nomeTab!==ft.nome){l.nomeTab=ft.nome;l.updatedAt=now;}
-  for(const [d,ids] of Object.entries(ft.proposta)){
-    for(const x of turniDi(l.id).filter(x=>x.data===d)){x.deleted=true;x.updatedAt=now;}
-    for(const id of ids){const t=l.tipi.find(x=>x.id===id);const tid=uid();D().turni[tid]={id:tid,lid:l.id,data:d,tipo:id,da:'',a:'',pausa:'',ore:t&&t.cat==='variabile'&&!(t.da&&t.a)?oreV:'',nota:'',updatedAt:now};n++;}}
+  const n=applicaProposta(l,ft.proposta,oreV,now);
   changed();chiudiFoto();cur=ft.ym;render();toast(`Turni salvati: ${n} in ${Object.keys(ft.proposta).length} giorni.`);
 }
 document.addEventListener('click',e=>{
@@ -931,5 +938,5 @@ function bind(){
   $('ftModal').addEventListener('click',e=>{if(e.target.id==='ftModal')chiudiFoto();});
 }
 bind();
-window.FotoTurni={apriFoto,leggiTabella,codiceTurno,decidiCelle};
+window.FotoTurni={apriFoto,leggiTabella,codiceTurno,decidiCelle,applicaProposta};
 })();

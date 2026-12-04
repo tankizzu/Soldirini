@@ -31,8 +31,12 @@ function toccaFisso(b,attr,m){const scmod=b.closest('[data-scmod]'),sctogli=b.cl
 const addMese=(ym,n)=>{const d=new Date(+ym.slice(0,4),+ym.slice(5)-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
 // 24.1: "dal" e "al" arrivano anche da Drive: valgono solo se sono AAAA-MM validi (altrimenti come se mancassero)
 const ymOk=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v);
-const fineFisso=f=>ymOk(f.al)?f.al:(+f.rate>0&&ymOk(f.dal)?addMese(f.dal,+f.rate-1):'');
-const attivoNel=(f,ym)=>(!ymOk(f.dal)||ym>=f.dal)&&(!fineFisso(f)||ym<=fineFisso(f));
+// 24c.42 · D-188 n. 16 (domanda 42 A, R-D2 di 03): rate valide solo se intere da 1 a 600 (altrimenti come senza rate); con le rate e
+// senza un mese di inizio valido (file su Drive rovinato) l'uscita non conta in nessun mese e va in «Da controllare». Drive non cambia
+const rateOk=f=>{const n=+f.rate;return Number.isInteger(n)&&n>=1&&n<=600;};
+const senzaInizio=f=>rateOk(f)&&!ymOk(f.dal);
+const fineFisso=f=>ymOk(f.al)?f.al:(rateOk(f)&&ymOk(f.dal)?addMese(f.dal,+f.rate-1):'');
+const attivoNel=(f,ym)=>!senzaInizio(f)&&(!ymOk(f.dal)||ym>=f.dal)&&(!fineFisso(f)||ym<=fineFisso(f));
 const giornoNel=(f,ym)=>{const n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();return `${ym}-${pad(Math.min(n,Math.max(1,+f.giorno||1)))}`;};
 window.fissiDel=ym=>fissi().filter(f=>attivoNel(f,ym)).map(f=>({f,data:giornoNel(f,ym)}));
 
@@ -40,7 +44,7 @@ window.fissiDel=ym=>fissi().filter(f=>attivoNel(f,ym)).map(f=>({f,data:giornoNel
 // v24 (D-009, E-2): entrano solo le voci segnate "Entrato", nel mese della data di entrata (entrate.js).
 // v24 (D-066, E-11): le uscite fisse del mese contano tutte dal primo giorno del mese (fTot); fAdd resta solo per "addebitata".
 // D-067 (E-12): ogni mese è calcolato da solo, nessun saldo portato dai mesi prima.
-const fissiMese=ym=>{const F=fissiDel(ym);const t=today();return {F,fTot:r2(F.reduce((a,x)=>a+num(x.f.importo),0)),fAdd:r2(F.filter(x=>x.data<=t).reduce((a,x)=>a+num(x.f.importo),0))};};
+const fissiMese=ym=>{const F=fissiDel(ym);const t=today();return {F,fTot:r2(F.reduce((a,x)=>a+importoUscita(x.f.importo),0)),fAdd:r2(F.filter(x=>x.data<=t).reduce((a,x)=>a+importoUscita(x.f.importo),0))};};
 // 24c.14 (D-169): con "I soldi messi da parte si tolgono dai soldi del mese" (impost().salvaToglie === true) ogni "Metti da parte"
 // conta come uscita e ogni "Prelevo dai risparmi" come entrata, nel mese della sua data. Spenta o assente: tutto come prima.
 // Movimenti con data non valida o importo non numero sono ignorati (dati da Drive). Tasse, CU e soglie non usano contiMese.
@@ -54,7 +58,7 @@ function contiMese(ym,IDX){
   const I=(IDX||(window.Entrate?Entrate.indice():{}))[ym]||{lav:0,pen:0,prog:0}; // all'avvio entrate.js può non essere ancora caricato
   const {fAdd,fTot}=fissiMese(ym);
   const sp=r2((window.spesePersonali?spesePersonali(s=>meseSpesa(s)===ym):[]) // 24c.11 (D-152): mese in cui conta
-    .reduce((a,s)=>a+num(s.importo),0));
+    .reduce((a,s)=>a+importoUscita(s.importo),0)); // 24c.42 (R-D4): importo rovinato = 0
   const prog=r2(I.prog),lav={v:r2(I.lav),stima:false},pen={v:r2(I.pen),stima:false};
   const ext=r2(I.ext||0); // 24c.13 (D-074): entrate extra del mese (extra.js); mai nei conti fiscali
   const R=risMese(ym); // 24c.14 (D-169)
@@ -182,7 +186,7 @@ renderRiepilogo=function(){_renderRie18();
     (anno&&C.fResto?cella('Uscite fisse ancora da addebitare entro dicembre',eur(C.fResto),'lungo','Non contate nei soldi rimanenti: dicembre non è ancora iniziato.','dfx').h():'');
   // D-092: anche nella vista Anno il titolo è "Soldi rimanenti"; sotto zero il segno è "−" (02)
   const imp=eur(C.rimanenti).replace(/^-/,'−');
-  hero.innerHTML=`<button type="button" class="rim${C.rimanenti<0?' neg':''}" aria-controls="heroDet"><small class="tit">Soldi rimanenti</small>${sotto?`<small class="dm">${sotto}</small>`:''}<b>${imp}</b><small class="det">Entrate ${eur(C.entrate)} · Uscite ${eur(C.usciti)}</small><span class="vh">, dettagli</span></button><div id="heroDet" class="heroDet">${det}</div>`;
+  hero.innerHTML=`<button type="button" class="rim${C.rimanenti<0?' neg':''}" aria-controls="heroDet"><small class="tit">Soldi rimanenti</small>${sotto?`<small class="dm">${sotto}</small>`:''}<b>${imp}</b><small class="det">Entrate ${eur(r2(C.entrate-C.risPreso))} · Uscite ${eur(r2(C.usciti-C.risPreso))}</small><span class="vh">, dettagli</span></button><div id="heroDet" class="heroDet">${det}</div>`;
   heroStato(hero);
   // 24c.11 (D-151): sezione "Rimasti dai mesi prima", solo nella vista Mese, sotto il riquadro e chiusa a ogni apertura (D-010).
   // Il numero grande resta solo del mese (D-067); qui si somma a catena quello che è rimasto nei mesi prima.
@@ -200,13 +204,17 @@ renderRiepilogo=function(){_renderRie18();
   const t=today();
   box.innerHTML=anno?`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse ${y}</h3>${Array.from({length:12},(_,i)=>{const ym=`${y}-${pad(i+1)}`;const v=fissiMese(ym).fTot;
         return v?`<div class="kv"><span>${esc(monthName(ym))}${i+1>C.mesi?' <small class="muted">· non ancora contato</small>':''}</span><b>${eur(v)}</b></div>`:'';}).join('')}<div class="kv big"><span>${C.mesi===12?'Totale':C.mesi?'Totale fino a '+MESI[C.mesi-1]:'Totale'}</span><b>${eur(C.fTot)}</b></div></div>`
-    :`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse</h3>${F.map(x=>{const c=fcat(x.f.cat,x.f);const ok=x.data<=t;return `<div class="kv"><span>${c[1]} ${esc(x.f.nome)} <small class="muted">· ${ok?'addebitata':'addebito'} il ${+x.data.slice(8)}</small></span><b>${eur(num(x.f.importo))}</b></div>`;}).join('')}<div class="kv big"><span>Totale del mese</span><b>${eur(C.fTot)}</b></div></div>`;
+    :`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse</h3>${F.map(x=>{const c=fcat(x.f.cat,x.f);const ok=x.data<=t;return `<div class="kv"><span>${c[1]} ${esc(x.f.nome)} <small class="muted">· ${ok?'addebitata':'addebito'} il ${+x.data.slice(8)}</small></span>${importoUscita(x.f.importo)?`<b>${eur(importoUscita(x.f.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}</div>`;}).join('')}<div class="kv big"><span>Totale del mese</span><b>${eur(C.fTot)}</b></div></div>`;
   foldify(box,'fissi');
 };
 
 // ---------- pagamenti fissi: impostazioni ----------
-function renderFissi(){const L=fissi();$('foldFixSum').textContent=L.length?eur(r2(L.filter(f=>attivoNel(f,today().slice(0,7))).reduce((a,f)=>a+num(f.importo),0)))+'/mese':'';
-  $('fixList').innerHTML=L.map(f=>{const c=fcat(f.cat,f);const fine=fineFisso(f);return `<button class="card prow fxr" data-fx="${esc(f.id)}"><span>${c[1]}</span><span class="tx"><b>${esc(f.nome)}</b><small>${eur(num(f.importo))} il giorno ${+f.giorno||1}${fine?' · fino a '+esc(monthName(fine)):''}</small></span><span class="chev">›</span></button>`;}).join('')||'<p class="muted sm">Nessun pagamento fisso.</p>';}
+// 24c.42 · D-188 n. 16 (domanda 42 A, R-D10): le uscite con un dato rovinato stanno in cima, nel gruppo «Da controllare»
+const difettoFisso=f=>senzaInizio(f)?'⚠ Controlla: manca il mese di inizio. Per ora non conta.':!importoUscita(f.importo)?'⚠ Controlla l’importo':'';
+function renderFissi(){const L=fissi();$('foldFixSum').textContent=L.length?eur(r2(L.filter(f=>attivoNel(f,today().slice(0,7))).reduce((a,f)=>a+importoUscita(f.importo),0)))+'/mese':'';
+  const riga=f=>{const c=fcat(f.cat,f);const fine=fineFisso(f),dif=difettoFisso(f);return `<button class="card prow fxr" data-fx="${esc(f.id)}"><span>${c[1]}</span><span class="tx"><b>${esc(f.nome)}</b><small>${importoUscita(f.importo)?eur(importoUscita(f.importo))+' il giorno '+(+f.giorno||1):''}${fine&&!dif?' · fino a '+esc(monthName(fine)):''}</small>${dif?`<small class="warn">${dif}</small>`:''}</span><span class="chev">›</span></button>`;};
+  const K=L.filter(difettoFisso),V=L.filter(f=>!difettoFisso(f));
+  $('fixList').innerHTML=(K.length?`<p class="sm warn fxck">Da controllare</p>${K.map(riga).join('')}`:'')+(V.map(riga).join('')||(K.length?'':'<p class="muted sm">Nessun pagamento fisso.</p>'));}
 let fx=null;
 function apriFisso(f){fx=f?clone(f):{id:uid(),cat:'',nome:'',importo:'',giorno:'',dal:today().slice(0,7),al:'',rate:'',nota:''};const isNew=!f;
   $('fxTit').textContent=isNew?'Nuova uscita fissa':'Uscita fissa';$('fxDel').hidden=isNew;

@@ -74,54 +74,22 @@ test('anti-riquadro: dentro un iframe di un altro sito l\'app non compare; apert
   await expect(f.locator('nav.tabs')).toBeHidden();
 });
 
-test.describe('CSP · diagnostica in Impostazioni → Account', () => {
-  test('senza blocchi non compare', async ({ browser }) => {
-    const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
-    await accedi(page);
-    await page.click('nav [data-tab=pro]');
-    if (await page.evaluate(() => document.querySelector('#cspBox').closest('details')?.open === false)) await page.locator('details:has(#cspBox) > summary').click();
-    await expect(page.locator('#accBox')).toBeVisible();
-    await expect(page.locator('#cspBox')).toBeHidden();
-  });
-
-  test('con un blocco compare: solo il nome del sito, dettagli chiusi, "Copia i dettagli" senza dati personali', async ({ browser }) => {
+// 24c.42 · D-188 n. 16 (D-137): il riquadro «Soldirini ha bloccato qualcosa» non è più nella vista. La CSP blocca come prima e i
+// blocchi restano solo in memoria (ora, direttiva, nome del sito), per queste prove.
+test.describe('CSP · niente riquadro nella vista, blocchi solo in memoria', () => {
+  test('con un blocco: nessun riquadro in Impostazioni → Account; in memoria solo il nome del sito, niente nel telefono né nei dati', async ({ browser }) => {
     consentiBlocchiCsp();
     const { page } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
     await accedi(page);
-    // un collegamento a un sito non ammesso, con dati nell'indirizzo (che non devono finire da nessuna parte)
     await page.evaluate(() => { setTimeout(() => { fetch('https://sito-estraneo.test/percorso/privato?token=SEGRETO123&cf=RSSMRA90E12H501X').catch(() => {}); }, 0); });
+    await page.waitForFunction(() => CSP_BLOCCHI.length === 1);
     await page.click('nav [data-tab=pro]');
-    const box = page.locator('#cspBox');
-    // la scheda Account è una sezione che parte chiusa (v23, D-010): la apro come farebbe l'utente
-    if (await page.evaluate(() => document.querySelector('#cspBox').closest('details')?.open === false)) await page.locator('details:has(#cspBox) > summary').click();
-    await expect(box).toBeVisible();
-    await expect(box).toHaveAttribute('role', 'region');
-    await expect(box).toContainText('Soldirini ha bloccato qualcosa');
-    await expect(box).toContainText('ha impedito un caricamento che non riconosce');
-    await expect(box.locator('details')).not.toHaveAttribute('open', '');
-    await box.locator('summary').click();
-    await expect(box.locator('tbody tr')).toHaveCount(1);
-    await expect(box.locator('tbody tr td').nth(1)).toHaveText('un collegamento a un sito');
-    await expect(box.locator('tbody tr td').nth(2)).toHaveText('sito-estraneo.test');
-    expect((await box.locator('#cspCopia').boundingBox()).height).toBeGreaterThanOrEqual(44);
-    // un secondo blocco (codice in linea): il conteggio sale e la sezione aperta resta aperta
-    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<img src="x-non-esiste" onerror="1">'));
-    await expect(box).toContainText('ha impedito 2 caricamenti');
-    await expect(box.locator('details')).toHaveAttribute('open', '');
-    await expect(box.locator('tbody tr td').nth(2)).toHaveText('in linea');
-    // Copia i dettagli
-    await page.evaluate(() => { window.__copiato = null; navigator.clipboard.writeText = async t => { window.__copiato = t; }; });
-    await box.locator('#cspCopia').click();
-    await expect(page.locator('#toast')).toHaveText('Dettagli copiati.');
-    const testo = await page.evaluate(() => window.__copiato);
-    const righe = testo.split('\n');
-    expect(righe[0]).toBe(`Soldirini ${await page.evaluate(() => APP_VERSIONE)} – blocchi di sicurezza`);
-    expect(righe[1]).toMatch(/^\d\d:\d\d · script-src-attr · in linea$/);
-    expect(righe[2]).toMatch(/^\d\d:\d\d · connect-src · sito-estraneo\.test$/);
-    expect(righe[3]).toMatch(/^Telefono: Chrome \d+ · (Android \d+|Linux|Windows|macOS)$/);
-    expect(righe).toHaveLength(4);
-    expect(testo).not.toMatch(/SEGRETO|RSSMRA|percorso|token|Mozilla|AppleWebKit|https?:/); // niente indirizzi completi né user agent intero
-    // solo in memoria: niente nel telefono e niente nei dati
+    await page.evaluate(() => { const d = $('accBox').closest('details'); if (d) d.open = true; });
+    await expect(page.locator('#accBox')).toBeVisible();
+    await expect(page.locator('#cspBox')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('Soldirini ha bloccato qualcosa');
+    expect(await page.evaluate(() => CSP_BLOCCHI.map(b => [b.dir, b.da]))).toEqual([['connect-src', 'sito-estraneo.test']]);
+    expect(await page.evaluate(() => JSON.stringify(CSP_BLOCCHI))).not.toMatch(/SEGRETO|RSSMRA|percorso|token/);
     expect(await page.evaluate(() => JSON.stringify(localStorage).includes('sito-estraneo') || JSON.stringify(DB).includes('sito-estraneo'))).toBe(false);
   });
 });

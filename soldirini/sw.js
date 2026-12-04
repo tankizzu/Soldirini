@@ -1,6 +1,6 @@
 // Soldirini funziona anche senza rete.
 // Quando cambi i file su GitHub, aumenta il numero di versione qui sotto.
-const VERSIONE = 'soldirini-24c.41';
+const VERSIONE = 'soldirini-24c.42';
 const FILE = ['./', 'index.html', 'archivio.js', 'numeri.js', 'app.js', 'plus.js', 'tasse.js', 'ui.js', 'word.js', 'pdfdoc.js', 'stipcalc.js', 'pencalc.js', 'buste.js', 'stipendio.js', 'scelte.js', 'attivita.js', 'programma.js', 'fototurni.js', 'scontrino.js', 'gcal.js', 'soldi.js', 'risparmi.js', 'pensione.js', 'entrate.js', 'extra.js', 'banca.js', 'copia.js', 'eliminamese.js', 'animazioni.js', 'xlsx.js', 'modelli.js', 'docs.js', 'fonts.css', 'nunito.woff2', 'manifest.json', 'privacy.html', 'termini.html',
   'licenze/', 'licenze/index.html', 'licenze/OFL-Nunito.txt', 'licenze/OFL-Carlito.txt', 'licenze/LICENSE-Liberation.txt', 'licenze/GUST-FONT-LICENSE.txt', 'licenze/LPPL-1.3c.txt',
   'licenze/LICENSE-jszip.txt', 'licenze/MIT-pako.txt', 'licenze/MIT-jspdf.txt', 'licenze/MIT-html2canvas.txt', 'licenze/MIT-pdf-lib.txt', 'licenze/Apache-2.0.txt',
@@ -20,7 +20,8 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     // chiedo sempre al sito se il file è cambiato (evita di mescolare file vecchi e nuovi)
     fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSIONE).then(c => c.put(req, copy)); }
+      // 24c.42 · D-188 n. 16 (03 t36 L8): la copia si salva sotto l'indirizzo senza parametri (?tab=, ?nuovo=…), mai quello completo
+      if (res.ok) { const copy = res.clone(), u = new URL(req.url); u.search = ''; u.hash = ''; caches.open(VERSIONE).then(c => c.put(u.href, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
   );

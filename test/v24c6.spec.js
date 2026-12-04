@@ -99,8 +99,8 @@ test.describe('24c.6 · saldi di ferie e permessi (FC-2)', () => {
     expect(C.saldi(LF({ ferie: { unita: 'ore', anno: '208' } }), due, {}, '2026-11').ferie.saldo).toBe(200);
     expect(C.saldi(LF({ ferie: { unita: 'giorni', anno: '26' } }), due, {}, '2026-11').ferie.saldo).toBe(25);
     expect(C.calcolaMese(LF(), due, '2026-11').T).toMatchObject({ ferie: 1, ferieOre: 8 });
-    // una ferie sola: come prima (anche il sabato senza orario, FS19b, che aspetta la decisione 3)
-    expect(C.saldi(LF({ ferie: { unita: 'giorni', anno: '26' } }), [turno('2026-11-07', 'F')], {}, '2026-11').ferie.saldo).toBe(25);
+    // 24c.42 · D-188 n. 15 (domanda 44 A): il sabato senza orario (FS19b) le ferie senza ore non scalano il saldo (prima 25)
+    expect(C.saldi(LF({ ferie: { unita: 'giorni', anno: '26' } }), [turno('2026-11-07', 'F')], {}, '2026-11').ferie.saldo).toBe(26);
   });
 
   test('FS34 (R-D9): un turno con la data non di testo si salta, senza errori, in saldi e calcoli', () => {

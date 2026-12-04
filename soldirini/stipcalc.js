@@ -151,6 +151,9 @@
     const parziale=v=>pv&&v.ass&&v.ass.punto<=4&&v.ass.ore*60<pv.min;
     const sostituisce=voci.some(v=>!v.aggiunta&&!parziale(v));
     if(pv&&!sostituisce)voci.unshift({id:null,implicito:true,nome:'Orario',sigla:'',colore:lv.colore,cat:'lavoro',da:pv.da,a:pv.a,daS:(lv.settimana[giornoSett(iso)]||{}).da,aS:(lv.settimana[giornoSett(iso)]||{}).a,pausa:pv.pausa,ore:null});
+    // 24c.42 · D-188 n. 15 (domande 9 e 45 A): a orario fisso le ferie senza ore scritte in un giorno di festa o senza orario
+    // (sabato, domenica) valgono 0: non scalano il saldo e non si pagano (la festa resta pagata come festa)
+    if(lv.modo!=='turni'&&!pv)for(const v of voci)if(v.cat==='ferie'&&v.ass&&v.ass.punto===5)v.ass=Object.assign({},v.ass,{ore:0,zero:true,senzaLavoro:true});
     // D-110 punto 2 (lavoro a turni): un'assenza senza ore scritte vale la giornata intera e i turni di lavoro di quel giorno non contano
     const senza=lv.modo==='turni'?voci.filter(v=>v.ass&&v.ass.punto>=6):[];
     // 24c.26 (D-209): «Lavoro chiuso» va sopra i turni del giorno (non li cancella più): i turni di lavoro sotto non contano, a turni e a orario fisso
@@ -450,22 +453,31 @@
   function saldi(lv,turni,buste,fino){
     // 24c.1: stessa regola di calcolaMese (R-TURNI-1, D-110, D-114): le ore di ogni assenza si calcolano giorno per giorno
     const usate=(cat,daYm,aYm,ore)=>{const perData={};for(const t of turni){if(!t||t.deleted||!dataOk(t.data))continue;const ym=t.data.slice(0,7);if(ym<=daYm||ym>aYm)continue;(perData[t.data]=perData[t.data]||[]).push(t);}
-      let n=0;for(const [iso,L] of Object.entries(perData))for(const v of vociGiorno(lv,L,iso).voci){if(!v.ass||!v.tipo||v.cat!==cat)continue;if(ore)n+=v.ass.ore;else if(!v.ass.zero)n+=1;}
+      // 24c.42 · D-188 n. 15 (domanda 43 A): in giorni, un'assenza con le ore scritte conta la parte della giornata (4 ore su 8 = 0,5)
+      const giornata=iso=>{const p=previsto(lv,iso);if(p&&p.min>0)return p.min/60;const g=num(lv.oreGiorno);return g!=null&&g>0?g:null;};
+      let n=0;for(const [iso,L] of Object.entries(perData))for(const v of vociGiorno(lv,L,iso).voci){if(!v.ass||!v.tipo||v.cat!==cat)continue;if(ore)n+=v.ass.ore;else if(!v.ass.zero){const g=v.ass.punto<=4?giornata(iso):null;n+=g?Math.min(1,v.ass.ore/g):1;}}
       return Math.round(n*100)/100;};
     const B=Object.values(buste||{}).filter(b=>!b.deleted&&b.mese<=fino).sort((a,c)=>c.mese.localeCompare(a.mese));
     const out={};const y=fino.slice(0,4);
     // 24c.6 (T4 di 04, R-D7): ferie e permessi presi dalla busta restano nell'unità della busta (es. busta in ore, lavoro in giorni)
     // e le assenze dopo si tolgono nella stessa unità; un'unità non valida vale quella del lavoro
     const F=lv.ferie||{};const fOre=F.unita==='ore';
-    const bf=B.find(b=>numB(b.ferie)!=null);
-    if(bf){const u=unitaOk(bf.unitaFerie)||(fOre?'ore':'giorni');out.ferie={saldo:r2(numB(bf.ferie)-usate('ferie',bf.mese,fino,u==='ore')),unita:u,fonte:'busta',mese:bf.mese};}
+    // 24c.42 · D-188 n. 16 (domanda 26 A, R-D8 di 03): un saldo della busta vale solo se è un numero da −999 a 9.999 con al massimo
+    // 2 decimali; altrimenti (file su Drive rovinato) si usa la busta prima o le impostazioni, e la busta più recente col saldo rotto
+    // finisce in «controlla» (mese) per il segno «⚠ Controlla i saldi di questa busta». Drive non cambia (R-D6)
+    const saldoB=v=>{const n=numB(v);return n!=null&&n>=-999&&n<=9999&&Math.abs(n*100-Math.round(n*100))<1e-6?n:null;};
+    const rotto=v=>v!=null&&v!==''&&saldoB(v)==null;
+    const rottaDopo=(k,ok)=>{const x=B.find(b=>rotto(b[k]));return x&&(!ok||x.mese>ok.mese)?x.mese:null;};
+    const bf=B.find(b=>saldoB(b.ferie)!=null);
+    if(bf){const u=unitaOk(bf.unitaFerie)||(fOre?'ore':'giorni');out.ferie={saldo:r2(saldoB(bf.ferie)-usate('ferie',bf.mese,fino,u==='ore')),unita:u,fonte:'busta',mese:bf.mese};}
     else if(num(F.anno)!=null)out.ferie={saldo:r2((num(F.anno)||0)+(num(F.residuo)||0)-usate('ferie',`${y-1}-12`,fino,fOre)),unita:fOre?'ore':'giorni',fonte:'impostazioni'};
     const R=lv.perm||{};const rOre=R.unita!=='giorni';
-    const br=B.find(b=>numB(b.rol)!=null);
-    if(br){const u=unitaOk(br.unitaPerm)||(rOre?'ore':'giorni');out.rol={saldo:r2(numB(br.rol)-usate('permesso',br.mese,fino,u==='ore')),unita:u,fonte:'busta',mese:br.mese};}
+    const br=B.find(b=>saldoB(b.rol)!=null);
+    if(br){const u=unitaOk(br.unitaPerm)||(rOre?'ore':'giorni');out.rol={saldo:r2(saldoB(br.rol)-usate('permesso',br.mese,fino,u==='ore')),unita:u,fonte:'busta',mese:br.mese};}
     else if(num(R.anno)!=null)out.rol={saldo:r2((num(R.anno)||0)-usate('permesso',`${y-1}-12`,fino,rOre)),unita:rOre?'ore':'giorni',fonte:'impostazioni'};
-    const bx=B.find(b=>numB(b.exfest)!=null);
-    if(bx)out.exfest={saldo:numB(bx.exfest),unita:unitaOk(bx.unitaPerm)||(rOre?'ore':'giorni'),fonte:'busta',mese:bx.mese};
+    const bx=B.find(b=>saldoB(b.exfest)!=null);
+    if(bx)out.exfest={saldo:saldoB(bx.exfest),unita:unitaOk(bx.unitaPerm)||(rOre?'ore':'giorni'),fonte:'busta',mese:bx.mese};
+    const rc=[rottaDopo('ferie',bf),rottaDopo('rol',br),rottaDopo('exfest',bx)].filter(Boolean).sort().pop();if(rc)out.controlla=rc;
     return out;
   }
 
@@ -929,5 +941,5 @@
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730};
 })(typeof window!=='undefined'?window:globalThis);

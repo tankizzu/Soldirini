@@ -224,7 +224,7 @@ nav.tabs button{padding:9px 4px}
 .hero.small{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:2px 0 10px}.hero.small div:first-child b{font-size:20px}
 .cmp{display:grid;grid-template-columns:1fr 92px 92px 74px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
 .cmp b{text-align:right;font-variant-numeric:tabular-nums}.cmp em{font-style:normal;text-align:right;font-weight:700;font-size:13px}
-.cmp.ok em{color:var(--ok)}.cmp.ko em{color:var(--err)}.cmp.head{border-bottom:1.5px solid var(--line);color:var(--mut)}.cmp.head b{font-size:12px}
+.cmp.ok em{color:var(--ok)}.cmp.ko em{color:var(--err)}.cmp.sp em{color:var(--mut);font-size:12px;font-weight:600}.cmp.wa em,.cmpn.wa{color:var(--warn)}.cmp.head{border-bottom:1.5px solid var(--line);color:var(--mut)}.cmp.head b{font-size:12px}
 .cmpn{margin:2px 0 4px}
 .cuitem{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}.cuh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:6px}.cuh b{font-size:15px}.cuh .muted{flex:1}
 .storbox{max-height:340px;overflow:auto}.stor{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px}
@@ -370,7 +370,7 @@ body.nascondi :is(.hero b,.hero .rim b,.kv b,details.fold>summary .sum,#daySum b
 .vcacts{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:6px}.vcacts .btn{min-height:44px}
 .btn.link{background:transparent;border:0;color:var(--mut);text-decoration:underline;font-weight:600;padding:0 10px}
 .toast.azione{pointer-events:auto;display:flex;align-items:center;gap:12px}.toast .tbtn{background:transparent;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;min-height:44px;padding:0 4px;cursor:pointer}
-.dlg .dlgt{display:block;font-size:16.5px;margin-bottom:6px}.dlg .dlgp{display:block;margin-top:6px}
+.dlg .dlgt{display:block;font-size:16.5px;margin-bottom:6px}.dlg .dlgpdf{display:flex;margin:10px 0 2px;font-size:15px}.dlg .dlgp{display:block;margin-top:6px}
 .fascia{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--warn) 16%,var(--card));border-bottom:1px solid color-mix(in srgb,var(--warn) 45%,var(--card));color:var(--ink);padding:10px 14px;font-size:14px}.fascia b,.fascia span{display:block}.fascia span{margin-top:3px}
 .vcsumt{font-size:12.5px;font-weight:750;color:var(--mut);margin:12px 0 -4px}
 .vcriga{padding-top:8px;border-top:1px dashed var(--line)}.vcrt{font-size:14px}.vcrt small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}.vcriga .btn{min-height:44px;flex:none}
@@ -539,9 +539,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--sez)}
 nav.tabs button.on{color:color-mix(in srgb,var(--sez) var(--tabmix),var(--ink))}
 .sechead .badge{color:color-mix(in srgb,var(--sez) var(--sezink),var(--ink))}
 /* v24csp: diagnostica dei blocchi di sicurezza (testi di 02) */
-.cspbox{margin-top:12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--warn) 12%,var(--card))}
-.cspbox .csptit{margin:0 0 4px;font-weight:750}.cspbox .csptit span{color:var(--warn)}.cspbox p.sm{margin:4px 0}
-.csptab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.csptab th,.csptab td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}.csptab td:first-child{white-space:nowrap}.csptab td:last-child{overflow-wrap:anywhere}
 /* v24 (D-009): voci "In arrivo", righe di stato "In attesa / ✓ Entrato", finestra "È entrato" */
 .hero .rim small.dm{display:block;font-size:11.5px;margin-top:-2px}.hero .rim small.hl{display:block;opacity:.85;border-top:1px solid rgba(255,255,255,.18);margin-top:6px;padding-top:6px}.hero .rim small.hl+small.hl{border:0;margin-top:0;padding-top:2px}
 /* 24c.1 (02, tornata 27 §2-3): "In arrivo" con la nota piccola accanto al titolo; compensi con la testa dei pulsanti Tasse e Risparmi
@@ -759,7 +756,7 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
           <div id="fixList"></div><div class="acts"><button class="btn sm" id="fixNew">+ Nuova uscita fissa</button></div></div></details>
       </div>
       <div class="stack">
-        <div class="card"><h3>Account</h3><div id="accBox"></div><div id="cspBox" class="cspbox" role="region" aria-label="Soldirini ha bloccato qualcosa" hidden></div>
+        <div class="card"><h3>Account</h3><div id="accBox"></div>
         <details class="subfold" id="accDati"><summary>🪪 I tuoi dati (per le ricevute)</summary>
           <div class="g2">
             <label>Cognome<input id="pf-cognome" autocomplete="family-name"></label><label>Nome<input id="pf-nome" autocomplete="given-name"></label>
@@ -953,7 +950,7 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
       <label class="s2" id="lvDivBox">Ore al mese per la paga oraria (divisore del contratto)<input id="lvDiv" type="number" inputmode="numeric" placeholder="168"></label></div>
       <p class="muted sm">Lo trovi in busta paga o nel contratto. Se lo lasci vuoto, Soldirini conta solo le ore.</p></div></details>
     <details class="card fold" id="lvFissoBox"><summary><span class="st">🗓️ Orario settimanale</span></summary><div class="fbody"><p class="muted sm" style="margin-top:0">Il mese si riempie da solo con questo orario: nel calendario segni solo le eccezioni.</p>
-      <div id="lvSett"></div><div class="acts"><button type="button" class="btn ghost sm" id="lvCopia">Copia il lunedì su mar–ven</button></div>
+      <div id="lvSett"></div><p class="muted sm lvpausa" id="lvPausaN">Pausa in minuti: scrivi solo la pausa non pagata. Se è pagata, lascia 0.</p><div class="acts"><button type="button" class="btn ghost sm" id="lvCopia">Copia il lunedì su mar–ven</button></div>
       <fieldset class="lvcal"><legend>Nel calendario mostra</legend><label class="check"><input type="radio" name="lvCalMostra" value="diversi"> Solo i giorni diversi dal solito</label><label class="check"><input type="radio" name="lvCalMostra" value="tutti"> Tutti i giorni di lavoro</label><p class="muted sm">I giorni diversi sono ferie, permessi, malattia, straordinari e orari cambiati.</p></fieldset>
       <div class="g2"><label>Dal giorno (inizio)<input type="date" id="lvDal"></label><label>Fino al (fine contratto)<input type="date" id="lvAl"></label></div></div></details>
     <details class="card fold" id="lvTurniBox"><summary><span class="st">⏱️ Straordinario</span></summary><div class="fbody"><label>Ore al mese oltre le quali è straordinario<input id="lvOreMese" type="number" inputmode="decimal" placeholder="vuoto = nessuno straordinario automatico"></label></div></details>
@@ -1031,7 +1028,7 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
   <div class="tuchips" id="tuTipi"></div>
   <p class="muted sm" id="tuHint"></p>
   <div id="tuPeriodo" class="g2" hidden><label>Dal<input type="date" id="tuDal" aria-describedby="tuDalErr"><span class="sm err" id="tuDalErr" role="alert" hidden></span></label><label>Al<input type="date" id="tuAl" aria-describedby="tuAlErr"><span class="sm err" id="tuAlErr" role="alert" hidden></span></label></div>
-  <div id="tuOrari" class="g2"><label>Dalle<input type="time" id="tuDa"></label><label>Alle<input type="time" id="tuA"></label><label>Pausa (minuti)<input type="number" inputmode="numeric" id="tuPausa"></label><label>Ore<input type="number" inputmode="decimal" step="0.25" id="tuOre"></label></div>
+  <div id="tuOrari" class="g2"><label>Dalle<input type="time" id="tuDa"></label><label>Alle<input type="time" id="tuA"></label><label>Pausa (minuti)<input type="number" inputmode="numeric" id="tuPausa" aria-describedby="tuPausaN"></label><label>Ore<input type="number" inputmode="decimal" step="0.25" id="tuOre"></label><p class="muted sm s2" id="tuPausaN">Scrivi solo la pausa non pagata. Se è pagata, lascia 0.</p></div>
   <!-- 24c.38 (02 t82 B1): ore della cassa integrazione, solo per un giorno; con più giorni valgono le ore del loro orario -->
   <div id="tuCassa" hidden><label for="tuCassaOre" id="tuCassaLb">Ore in cassa integrazione</label><input id="tuCassaOre" type="text" inputmode="decimal" autocomplete="off" aria-describedby="tuCassaN tuCassaE"><p class="muted sm" id="tuCassaN">Se quel giorno hai lavorato in parte, scrivi solo le ore in cassa.</p><p class="err sm" id="tuCassaE" role="alert" hidden></p></div>
   <p class="muted sm" id="tuChiusoNota" hidden>Questo giorno è in «Lavoro chiuso»: il turno resta segnato ma non conta come lavoro.</p>

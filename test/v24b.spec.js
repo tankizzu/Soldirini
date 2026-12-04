@@ -94,7 +94,7 @@ test.describe('v24b · spostamento in IndexedDB (R1)', () => {
       await page.evaluate(() => { tab = 'pro'; render(); const d = $('accBox').closest('details'); if (d) d.open = true; });
       await expect(page.locator('#ridBox .kv')).toHaveText('Salvataggio sul telefonoRidotto');
       await expect(page.locator('#ridBox p')).toHaveText('Il navigatore non lascia usare a Soldirini il suo archivio dei dati (succede per esempio nelle finestre private). I dati sono in uno spazio più piccolo: foto e documenti grandi potrebbero non essere salvati.');
-      expect(await page.evaluate(() => cspTesto().split('\n').filter(r => r.startsWith('Archivio')))).toEqual([`Archivio: ridotto (${motivo})`]);
+      // 24c.42 (D-137): «Copia i dettagli» non c'è più (via il riquadro dei blocchi), resta la riga «Ridotto» qui sopra
       expect(errori).toEqual([]);
     }
   });

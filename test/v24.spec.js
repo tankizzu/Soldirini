@@ -333,8 +333,9 @@ test.describe('v24 · uscite fisse', () => {
         D().fissi[id] = { id, nome: id, cat: 'altro', importo: '10', giorno: '5', dal, al, rate: '', updatedAt: 1 };
       D().fissi.e = { id: 'e', nome: 'e', cat: 'altro', importo: '10', giorno: '5', dal: 'xx', al: '', rate: '3', updatedAt: 1 };
       changed(); return [contiMese('2026-09').fTot, contiMese('2026-10').fTot, contiMese('2027-05').fTot]; });
-    // settembre: c ed e (dal non valido = senza inizio); ottobre: tutte; maggio 2027: a, b, c, e (d finita a ottobre; e senza fine: le rate non si contano senza un "dal" valido)
-    expect(r).toEqual([20, 50, 40]);
+    // settembre: c (dal non valido = senza inizio); ottobre: a, b, c, d; maggio 2027: a, b, c (d finita a ottobre).
+    // 24c.42 · D-188 n. 16 (domanda 42 A): e ha le rate e nessun "dal" valido, quindi non conta in nessun mese (prima contava sempre)
+    expect(r).toEqual([10, 40, 30]);
     await page.evaluate(() => { tab = 'pro'; render(); });
     expect(errori).toEqual([]);
   });

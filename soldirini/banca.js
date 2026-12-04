@@ -360,8 +360,8 @@ function disegnaDopo(){const d=dopoImp;if(!d)return;modo(true);$('bcTit').textCo
     ${d.err?`<p class="sm err bcarcerr" role="alert">${MSG_ARCH[d.err]}</p>`:''}
     <p class="muted sm bcsolo">Si sceglie solo adesso: chiudendo la finestra, Soldirini non tiene il file.</p>`;
   else if(st==='nocons')h+=`<p class="ok bcesito"><b>✓ Soldirini non ha tenuto il file.</b></p><p class="sm">Il file che hai scaricato è ancora nel telefono. Soldirini non può cancellarlo da sola: se vuoi, toglilo così.</p>${passi()}`;
-  // dopo «Archivia» niente passi finché l'utente non risponde alla domanda 93
-  else if(st==='archiviato')h+=`<p class="ok bcesito"><b>✓ File archiviato su Drive,</b> nella cartella «Soldirini/Movimenti banca».</p>`;
+  // 24c.42 · D-188 n. 2 (domanda 93 A): anche dopo «Archivia» i passi per togliere il file scaricato dal telefono
+  else if(st==='archiviato')h+=`<p class="ok bcesito"><b>✓ File archiviato su Drive,</b> nella cartella «Soldirini/Movimenti banca».</p><p class="sm">Il file che hai scaricato è ancora nel telefono, con il tuo IBAN e il tuo nome. Soldirini non può cancellarlo da sola: se vuoi, toglilo così.</p>${passi()}`;
   else h+=`<p class="muted sm">Soldirini non ha tenuto il file. Quello che hai scaricato è ancora nel telefono: se vuoi, toglilo così.</p>${passi()}`; // senza Drive
   $('bcDopo').innerHTML=h;}
 // nome della copia: solo la banca e le date della lista, mai il nome originale del file (03, condizione 1)

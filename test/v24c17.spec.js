@@ -187,8 +187,8 @@ test.describe('24c.17 · D-160 file della banca dopo «Importa»', () => {
     await page.evaluate(() => $('bcArch').click());
     await expect(page.locator('#bcDopo .bcesito')).toHaveText('✓ File archiviato su Drive, nella cartella «Soldirini/Movimenti banca».');
     expect(drive.registro.slice(prima).filter(v => v === 'POST /upload/drive/v3/files')).toHaveLength(1); drive.ritardo = null;
-    // niente passi dopo «Archivia» finché l'utente non risponde alla domanda 93
-    await expect(page.locator('#bcDopo .passi')).toHaveCount(0);
+    // 24c.42 · D-188 n. 2 (domanda 93 A): anche dopo «Archivia» i passi per togliere il file dal telefono
+    await expect(page.locator('#bcDopo .passi')).toHaveCount(2);
     // il file su Drive: stessi byte, testo CSV (niente Foglio Google), nome solo con banca e date, proprietà solo soldirini:'banca'
     const A = archiviati(drive); expect(A).toHaveLength(1);
     expect(A[0].name).toBe('Movimenti ING 2026-11-03 – 2026-11-12.csv');

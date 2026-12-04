@@ -52,7 +52,7 @@ window.pensione730=y=>{y=+y;const p=profilo();if(!p)return null;const per=P.peri
 let penAnno=+today().slice(0,4),aperte=new Set(),tabPrima='';
 const sez=(id,tit,sum,corpo)=>`<details class="card fold pensez" data-sez="${id}"${aperte.has(id)?' open':''}><summary><span class="st">${tit}</span><span class="sum">${sum||''}</span></summary><div class="fbody">${corpo}</div></details>`;
 const kv=(a,b,cls='')=>`<div class="kv ${cls}"><span>${a}</span><b>${b}</b></div>`;
-function contribBuste(){return Object.values(D().buste||{}).filter(b=>b&&!b.deleted&&b.mese&&(b.lid?!D().lavori?.[b.lid]?.deleted:true));}
+function contribBuste(){return Object.values(D().buste||{}).filter(b=>b&&!b.deleted&&typeof b.mese==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b.mese)&&(b.lid?!D().lavori?.[b.lid]?.deleted:true));}
 
 function secMia(p,y){const S=P.stimaAnno(p,y);const mesi=mesiPensione(p,y).reverse();
   const righe=mesi.map(ym=>{const c=cedDi(ym);const m=+ym.slice(5);
@@ -282,8 +282,10 @@ async function salvaCedolino(){const c=leggiCed();
   CED()[c.mese]=x;changed();chiudi('cdModal');render();if(!$('cdArch').hidden)renderArchivio();
   if(x.daCaricare&&DB.meta.account&&navigator.onLine){busy(true,'Salvo il cedolino su Drive…');try{await caricaSuDrive(c.mese);toast('Cedolino salvato e archiviato su Drive.');}catch(e){toast('Cedolino salvato nell’app. Su Drive lo carico appena possibile ('+errMsg(e)+').','err');}finally{busy(false);render();}}
   else toast(x.daCaricare?'Cedolino salvato. Lo carico su Drive appena ti colleghi.':'Cedolino salvato.');}
-async function togliCedolino(){const c=CED()[cd.key];if(!c)return;if(!await conferma(`Togliere il cedolino di ${monthName(cd.key)} dall’app? Il file su Drive resta.`,'Togli','danger'))return;
-  c.deleted=true;c.updatedAt=Date.now();await soldiriniFile.fset('ced|'+cd.key,undefined);changed();chiudi('cdModal');render();if(!$('cdArch').hidden)renderArchivio();}
+// 24c.42 · D-188 n. 16 (domande 48 A e 49 A): resta solo il segno; il PDF va nel cestino di Drive solo con la casella accesa
+async function togliCedolino(){const c=CED()[cd.key];if(!c)return;const r=await confermaTogliPdf(`Togliere il cedolino di ${monthName(cd.key)} dall’app?`,c.file);if(!r.ok)return;
+  CED()[cd.key]={mese:cd.key,deleted:true,updatedAt:Date.now()};await soldiriniFile.fset('ced|'+cd.key,undefined);changed();chiudi('cdModal');render();if(!$('cdArch').hidden)renderArchivio();
+  if(r.cestino)await pdfNelCestino(c.file);}
 // più cedolini insieme, come per le buste: il mese si legge dal cedolino; se manca lo chiedo
 let senzaMese=[];
 async function leggiMolti(files){$('cdStep1').hidden=true;$('cdStep2').hidden=true;$('cdProg').hidden=false;$('cdErr').hidden=true;$('cdRis').hidden=true;senzaMese=[];const righe=[];

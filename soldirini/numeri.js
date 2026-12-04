@@ -53,6 +53,9 @@
     const n=segno*r;return Number.isFinite(n)?{stato:'ok',n}:NO;}
   const leggiNumero=(v,rigido)=>capisciNumero(v,rigido).n;
   const leggiNumeroPunto=v=>{if(v===''||v==null)return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n;};
+  // 24c.42 · D-188 n. 16 (domanda 26 A, R-D4 di 03): importo di una spesa o di un'uscita fissa letto da Drive. Conta solo se è
+  // più di 0 e al massimo 1.000.000 €; altrimenti (file rovinato) conta 0 e la voce mostra «⚠ Controlla l'importo». Drive non cambia (R-D6)
+  const importoUscita=v=>{const n=leggiNumero(v);return n!=null&&n>0&&n<=1e6?n:0;};
   // sia sull'oggetto globale sia su window (nelle prove in Node window può essere un oggetto a parte)
-  for(const o of [g,typeof window!=='undefined'?window:null])if(o){o.capisciNumero=capisciNumero;o.leggiNumero=leggiNumero;o.leggiNumeroPunto=leggiNumeroPunto;}
+  for(const o of [g,typeof window!=='undefined'?window:null])if(o){o.capisciNumero=capisciNumero;o.leggiNumero=leggiNumero;o.leggiNumeroPunto=leggiNumeroPunto;o.importoUscita=importoUscita;}
 })(globalThis);

@@ -13,7 +13,11 @@ const lav=id=>LAV()[id];
 const opzLettura=lid=>{const l=lav(lid);const p=l&&l.paga&&l.paga.tipo==='mensile'?C.num(l.paga.importo):null;return p>0?{pagaMese:p}:{};};
 // 24c.6 (R-D9): un turno senza data valida (file su Drive rovinato) si salta in silenzio in calendario, ore, paga e saldi
 const turniDi=lid=>Object.values(TUR()).filter(t=>t&&t.lid===lid&&!t.deleted&&C.dataOk(t.data));
-const busteDi=lid=>{const o={};for(const [k,b] of Object.entries(BUS()))if(b.lid===lid&&!b.deleted)o[k]=b;return o;};
+// 24c.42 · D-188 n. 16 (domanda 26 A, R-D5 e R-D10 di 03): una busta senza un mese AAAA-MM valido (file su Drive rovinato) non conta
+// da nessuna parte; resta visibile nell'archivio, nel gruppo «Da controllare», finché l'utente sceglie il mese e salva (R-D6)
+const meseBustaOk=b=>typeof b.mese==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b.mese);
+const busteDi=lid=>{const o={};for(const [k,b] of Object.entries(BUS()))if(b&&typeof b==='object'&&b.lid===lid&&!b.deleted&&meseBustaOk(b))o[k]=b;return o;};
+const busteSenzaMese=lid=>Object.entries(BUS()).filter(([,b])=>b&&typeof b==='object'&&b.lid===lid&&!b.deleted&&!meseBustaOk(b));
 const nOre=h=>nf(h,h%1?2:0);
 const SETT=['','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 window.lavori=lavori;window.turniDi=turniDi;
@@ -189,6 +193,11 @@ function leggiPct(x){const prima=x.assPct&&typeof x.assPct==='object'&&!Array.is
 // ================= 24c.39 · Banca ore nel lavoro (02 t83 §1.1, §1.3, §1.4; decisione O dell'utente; 03 t83 B1-B2) =================
 // x.bo = {modo, scad, mesi, iniz, inizMese, pag} con codici fissi (StipCalc.boDi). Un lavoro mai toccato resta senza campo (D-117);
 // nascosto dal tipo di rapporto, resta com'era. Frasi della scadenza: testi miei (prov.), da rivedere con 02
+// 24c.42 · D-188 n. 16 (domanda 26 A, R-D8 e R-D8 bis di 03): saldo rotto in una busta, o ferie/permessi molto sotto zero
+// (sotto −30 giorni o −240 ore): il valore si mostra com'è, con il segno «⚠ Controlla». Testi provvisori, per 02
+function avvisoSaldi(sa){const out=[];if(sa.controlla)out.push(`⚠ Controlla i saldi della busta di ${esc(monthName(sa.controlla))}: un numero non si capisce, per ora non lo uso.`);
+  const giu=x=>x&&(x.unita==='ore'?x.saldo< -240:x.saldo< -30);if(giu(sa.ferie)||giu(sa.rol))out.push('⚠ Controlla: ferie o permessi molto sotto zero. Guarda l’ultima busta o le impostazioni del lavoro.');
+  return out.map(t=>`<p class="sm warn">${t}</p>`).join('');}
 const BO_NOTA={mese:'Le ore di straordinario sono nella stima del mese in cui le fai.',
   banca:'Le ore di straordinario non sono pagate subito: vanno nel tuo saldo della banca ore. Le usi come permesso o te le pagano più avanti.',
   magg:'Le ore vanno nella banca ore; nella stima del mese c’è solo la maggiorazione. Scegli questa voce se la tua busta la paga a parte.'};
@@ -707,8 +716,8 @@ function cardMese(l,ym){
       <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)+rigaCassa(l,M)+righeBoMese(M)}
       ${mg('stra','Straordinario')}${mg('nott','Notturno')}${mg('fest','Festivi')}${mg('dom','Domeniche')}`
     :'<p class="muted sm">Imposta la paga nel lavoro (Impostazioni) per vedere la stima dello stipendio.</p>'}
-    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'}</p>`:''}`:''}
-    ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}${righeBoSaldo(l,ym,M)}
+    ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>${C.SP.bustaConTfr(busta)?'<p class="muted sm">Il TFR di fine contratto è in questa busta.</p>':''}${diff!=null&&Math.abs(diff)>=1?`<p class="sm ${diff<0?'warn':'muted'}">${diff<0?'In busta ci sono '+eur(-diff)+' in meno della stima: controlla straordinari e ore.':'In busta ci sono '+eur(diff)+' in più della stima.'+(ym.slice(5)==='12'?' Può essere la tredicesima: Soldirini non la stima.':'')}</p>`:''}`:''}
+    ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}${avvisoSaldi(saldi)}${righeBoSaldo(l,ym,M)}
     <p class="muted sm">${NOTA_STIMA[C.tipoRapportoDi(l)]||'È una stima: lo stipendio vero è quello della busta.'}</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
     <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':BTN_BUSTA[C.tipoRapportoDi(l)]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
@@ -778,7 +787,7 @@ async function caricaContratto(lid){
 }
 async function caricaPendenti(silenzioso){
   for(const l of lavori())if(l.contrattoFile?.daCaricare&&DB.meta.account&&navigator.onLine){try{await caricaContratto(l.id);}catch(e){console.warn(e);}}
-  const keys=Object.keys(BUS()).filter(k=>BUS()[k].daCaricare&&!BUS()[k].deleted);if(!keys.length){if(!silenzioso)toast('Tutte le buste sono già su Drive.');return 0;}
+  const keys=Object.keys(BUS()).filter(k=>BUS()[k]&&BUS()[k].daCaricare&&!BUS()[k].deleted&&meseBustaOk(BUS()[k]));if(!keys.length){if(!silenzioso)toast('Tutte le buste sono già su Drive.');return 0;}
   if(!DB.meta.account||!navigator.onLine){if(!silenzioso)toast('Serve la connessione e l’accesso con Google.','err');return 0;}
   let n=0;if(!silenzioso)busy(true,'Salvo le buste su Drive…');
   try{for(const k of keys){try{if(await caricaSuDrive(k))n++;}catch(e){if(!silenzioso)throw e;console.warn(e);}}}
@@ -789,8 +798,8 @@ const _processQueue15=processQueue;
 processQueue=async function(){const r=await _processQueue15();await codaPasso('buste',()=>caricaPendenti(true));return r;};
 
 let bp=null;
-function apriBusta(lid,mese,esistente){
-  bp={lid,file:null,key:esistente?`${lid}|${mese}`:null};$('bpRis').hidden=true;
+function apriBusta(lid,mese,esistente,chiave){
+  bp={lid,file:null,key:esistente?chiave||`${lid}|${mese}`:null};$('bpRis').hidden=true;
   $('bpTit').textContent='Busta paga · '+lav(lid).nome;$('bpStep1').hidden=!!esistente;$('bpStep2').hidden=!esistente;$('bpProg').hidden=true;$('bpErr').hidden=true;
   const b=esistente?BUS()[bp.key]:{};
   $('bpMese').value=mese||cur;document.querySelectorAll('#bpModal .manca').forEach(e=>e.classList.remove('manca'));for(const k of ['lordo','trattenute','netto','ferie','rol','exfest'])$('bp-'+k).value=b?.[k]??'';
@@ -849,15 +858,18 @@ async function salvaBusta(){
 let archLid=null;
 function apriArchivio(lid){archLid=lid;renderArchivio();apri('bpArch');}
 function renderArchivio(){
-  const l=lav(archLid);const B=Object.values(busteDi(archLid)).sort((a,b)=>b.mese.localeCompare(a.mese));
+  const l=lav(archLid);const B=Object.values(busteDi(archLid)).sort((a,b)=>b.mese.localeCompare(a.mese));const SM=busteSenzaMese(archLid);
   $('baTit').textContent='Buste paga · '+l.nome;
   const anni=[...new Set(B.map(b=>b.mese.slice(0,4)))];const pend=B.filter(b=>b.daCaricare).length;
   $('baBody').innerHTML=`<div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">+ Carica busta paga</button><button class="btn ghost sm" id="baTutte">Salva tutto su Drive${pend?` (${pend})`:''}</button>${btnRileggi(l)}${l.drive?.buste?.link?`<a class="btn ghost sm" href="${esc(l.drive.buste.link)}" target="_blank" rel="noopener">Cartella su Drive ↗</a>`:''}</div>`+
+    (SM.length?`<h3 class="bay warn">Da controllare</h3>`+SM.map(([k,b])=>`<div class="bai"><span class="tx"><b>Busta senza mese</b><small class="warn">⚠ Controlla: manca il mese. Per ora non conta. Apri la busta e scegli il mese.</small></span><button class="btn ghost sm" data-bpkey="${esc(k)}">Modifica</button></div>`).join(''):'')+
     (anni.map(y=>`<h3 class="bay">${y}</h3>`+rigaContributi(B,y)+B.filter(b=>b.mese.startsWith(y)).map(b=>`<div class="bai"><span class="tx"><b>${(m=>m[0].toUpperCase()+m.slice(1))(MESI[+b.mese.slice(5)-1])}</b><small>${bn(b.netto)!=null?'netto '+eur(bn(b.netto)):''}${bn(b.lordo)!=null?' · lordo '+eur(bn(b.lordo)):''}${b.daCaricare?' · ⏳ da caricare su Drive':b.file?' · su Drive':' · senza file'}</small>${statoLettura(b)}${b.daControllare?.length?' <small class="dc">da controllare</small>':''}</span>
       ${b.file?.link?`<a class="btn ghost sm" href="${esc(b.file.link)}" target="_blank" rel="noopener">Apri</a>`:''}<button class="btn ghost sm" data-bped="${esc(b.lid+'|'+b.mese)}">Modifica</button></div>`).join('')).join('')||'<p class="muted" style="margin-top:12px">Ancora nessuna busta paga.</p>');
 }
-async function eliminaBusta(){const b=BUS()[bp.key];if(!b)return;if(!await conferma(`Togliere la busta di ${monthName(b.mese)} dall’app? Il file su Drive resta.`,'Togli','danger'))return;
-  b.deleted=true;b.updatedAt=Date.now();await fset(bp.key,undefined);changed();chiudi('bpModal');render();if(!$('bpArch').hidden)renderArchivio();}
+// 24c.42 · D-188 n. 16 (domanda 48 A): su Drive resta solo il segno (lavoro, mese, ora), come in «Elimina i dati di un mese»
+async function eliminaBusta(){const b=BUS()[bp.key];if(!b)return;const r=await confermaTogliPdf(`Togliere la busta di ${monthName(b.mese)} dall’app?`,b.file);if(!r.ok)return;
+  BUS()[bp.key]={lid:b.lid,mese:b.mese,deleted:true,updatedAt:Date.now()};await fset(bp.key,undefined);changed();chiudi('bpModal');render();if(!$('bpArch').hidden)renderArchivio();
+  if(r.cestino)await pdfNelCestino(b.file);}
 
 // ---------- v17: cosa è stato letto, più buste insieme ----------
 const VOCI_B=[['mese','mese'],['lordo','lordo'],['trattenute','trattenute'],['netto','netto'],['ferie','ferie'],['rol','permessi'],['exfest','ex festività'],['imponibilePrev','imponibile previdenziale'],['contribLav','contributi']];
@@ -1134,6 +1146,7 @@ function bind15(){
     const bp=e.target.closest('[data-bopag]');if(bp){apriBoPag(bp.dataset.bopag);return;} // 24c.39
     const ril=e.target.closest('[data-bpril]');if(ril){rileggiBuste(ril.dataset.bpril);return;} // 24c.27 (D-213)
     const ed=e.target.closest('[data-bped]');if(ed){const [lid,m]=ed.dataset.bped.split('|');apriBusta(lid,m,true);$('bpDel').hidden=false;return;}
+    const ek=e.target.closest('[data-bpkey]');if(ek){const k=ek.dataset.bpkey,b=BUS()[k];if(!b)return;apriBusta(b.lid,'',true,k);$('bpMese').value='';$('bpDel').hidden=false;return;}
     if(e.target.id==='baTutte')caricaPendenti(false).then(()=>renderArchivio());});
   $('bpAnnulla').onclick=()=>{rilStop=true;$('bpAnnulla').disabled=true;$('bpFase').textContent='Finisco la busta in corso e mi fermo…';}; // 24c.27: si ferma dopo la busta in corso
   $('bpFile').onchange=e=>{const F=[...e.target.files];e.target.value='';if(F.length>1)leggiMolte(F);else if(F[0])leggiBusta(F[0]);};
@@ -1149,7 +1162,7 @@ function bind15(){
 // la barra dei più giorni mostra "Turno" solo se c'è un lavoro
 const _renderCal15b=renderCal;
 renderCal=function(){_renderCal15b();const b=$('multiTurno');if(b){b.hidden=!lavori().length;b.disabled=!selected.size;}};
-const _apriBusta=apriBusta;apriBusta=function(lid,mese,es){_apriBusta(lid,mese,es);$('bpDel').hidden=!es;};
+const _apriBusta=apriBusta;apriBusta=function(lid,mese,es,chiave){_apriBusta(lid,mese,es,chiave);$('bpDel').hidden=!es;};
 
 bind15();
 render();

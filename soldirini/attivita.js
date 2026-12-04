@@ -122,8 +122,9 @@ function vociGia(d){
       lab:`Modifica l’entrata extra di ${eur(x.importo)} del ${d.slice(8)}/${d.slice(5,7)}/${d.slice(0,4)}`});}
   // spese giornaliere (anche quelle importate dalla banca)
   for(const x of speseDel(s=>s.data===d)){const c=catDi(x.cat,x),nome=x.nota||c[2];
-    out.push({k:'sp',em:'🛒',t1:esc(nome),t2:`<span class="am">−${eur(num(x.importo))}</span>${x.nota?' · '+esc(c[2]):''}`,att:`data-giasp="${esc(x.id)}"`,
-      lab:`Modifica la spesa ${nome} di ${eur(num(x.importo))}`});}
+    const ko=!importoUscita(x.importo); // 24c.42 · D-188 n. 16 (R-D4): importo rovinato → conta 0 con «⚠ Controlla l'importo»
+    out.push({k:'sp',em:'🛒',t1:esc(nome),t2:`${ko?'<span class="am warn">⚠ Controlla l’importo</span>':`<span class="am">−${eur(importoUscita(x.importo))}</span>`}${x.nota?' · '+esc(c[2]):''}`,att:`data-giasp="${esc(x.id)}"`,
+      lab:ko?`Modifica la spesa ${nome}: controlla l’importo`:`Modifica la spesa ${nome} di ${eur(importoUscita(x.importo))}`});}
   return out;
 }
 function renderGia(){
@@ -307,19 +308,19 @@ const _apriGiorno16=apriGiorno;
 apriGiorno=function(d){_apriGiorno16(d);renderSpeseGiorno(d);};
 function renderSpeseGiorno(d){
   let box=$('daySpese');if(!box){box=document.createElement('div');box.id='daySpese';$('dayBox').appendChild(box);}
-  const L=speseDel(s=>s.data===d);const tot=L.reduce((a,s)=>a+num(s.importo),0);
-  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span><b>${eur(num(s.importo))}</b><button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
+  const L=speseDel(s=>s.data===d);const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);
+  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
   if(tot){const ds=$('daySum');if(ds&&!ds.querySelector('[data-sptot]'))ds.insertAdjacentHTML('beforeend',`<span data-sptot><b>${eur(r2(tot))}</b> spesi</span>`);}
 }
 const _renderCal16=renderCal;
-renderCal=function(){_renderCal16();const per={};for(const s of speseDel(s=>s.data.startsWith(cur)))per[s.data]=(per[s.data]||0)+num(s.importo);
+renderCal=function(){_renderCal16();const per={};for(const s of speseDel(s=>s.data.startsWith(cur)))per[s.data]=(per[s.data]||0)+importoUscita(s.importo);
   document.querySelectorAll('#grid [data-day]').forEach(b=>{const v=per[b.dataset.day];if(v)b.querySelector('.evs').insertAdjacentHTML('beforeend',`<span class="ev sp" style="--c:#8a8f98">🛒 ${nf(v,v%1?2:0)} €</span>`);});};
 const _renderRie16=renderRiepilogo;
 renderRiepilogo=function(){_renderRie16();$('rieSpese').innerHTML='';
   const y=cur.slice(0,4);const anno=rieMode==='anno';const L=speseDel(s=>anno?meseSpesa(s).startsWith(y):meseSpesa(s)===cur);if(!L.length)return; // 24c.11 (D-152): il mese in cui conta
-  const tot=L.reduce((a,s)=>a+num(s.importo),0);const per={},voce={};for(const s of L){per[s.cat]=(per[s.cat]||0)+num(s.importo);voce[s.cat]=voce[s.cat]||s;}
+  const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);const per={},voce={};for(const s of L){per[s.cat]=(per[s.cat]||0)+importoUscita(s.importo);voce[s.cat]=voce[s.cat]||s;}
   const righe=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const c=catDi(k,voce[k]);return `<div class="kv"><span>${c[1]} ${esc(c[2])}</span><b>${eur(r2(v))}</b></div>`;}).join('');
-  let mesi='';if(anno){const pm={};for(const s of L){const m=meseSpesa(s);pm[m]=(pm[m]||0)+num(s.importo);}mesi='<p class="muted sm">Per mese</p>'+Object.keys(pm).sort().map(m=>`<div class="kv"><span>${esc(monthName(m))}</span><b>${eur(r2(pm[m]))}</b></div>`).join('');}
+  let mesi='';if(anno){const pm={};for(const s of L){const m=meseSpesa(s);pm[m]=(pm[m]||0)+importoUscita(s.importo);}mesi='<p class="muted sm">Per mese</p>'+Object.keys(pm).sort().map(m=>`<div class="kv"><span>${esc(monthName(m))}</span><b>${eur(r2(pm[m]))}</b></div>`).join('');}
   const h=`<div class="card"><h3>🛒 Spese giornaliere${anno?' '+y:''}</h3>${righe}<div class="kv big"><span>Totale</span><b>${eur(r2(tot))}</b></div>${mesi}</div>`;
   $('rieSpese').insertAdjacentHTML('beforeend',h);}; // 24b.1 (D-098): nella pagina "Spese giornaliere" (mese e anno)
 

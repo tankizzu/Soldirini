@@ -71,7 +71,9 @@ test.describe('IRPEF e stima tasse', () => {
       impost().tasse = { 2026: { altri: '', add: 2.5 } };
       const p = H.progetto('Occasionale'); H.compenso(p, '2026-03-10', { fisso: '3000' }); return stimaTasse('2026');
     });
-    expect([S.irp, S.add, S.rit, S.saldo]).toEqual([690, 75, 600, 165]);
+    // 24c.42 (D-188 n. 15, domanda 7 A): senza lavoro dipendente la detrazione di base (1.265 €) azzera l'IRPEF di 690 €,
+    // quindi niente addizionali e le ritenute tornano: prima [690, 75, 600, 165]
+    expect([S.irpL, S.detr, S.irp, S.add, S.rit, S.saldo]).toEqual([690, 690, 0, 0, 600, -600]);
   });
   test('T22 conteggio per cassa: dicembre pagato a gennaio conta nell\'anno dopo', async () => {
     const r = await conDati(H => {

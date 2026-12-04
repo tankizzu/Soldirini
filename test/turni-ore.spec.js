@@ -334,10 +334,12 @@ test.describe('D-120 e D-121: maggiorazioni dello straordinario (M1-M8) e feste 
     // turni senza "Ore di una giornata" né ore al mese: 0 ore e l'avviso
     expect(C.calcolaMese(LT({ oreMese: '', festePagate: true }), [], '2026-12').T).toMatchObject({ festePag: 0, senzaOre: 2 });
   });
-  test('domanda 9 (non cambiata): ferie senza ore in una festa a orario fisso, con le feste pagate accese', () => {
+  // 24c.42 · D-188 n. 15 (domanda 9 = 44 A, correzione «d9-pronta» della tornata 35): le ferie senza ore in una festa a orario fisso
+  // valgono 0 ore e non scalano il saldo; con le feste pagate la festa si paga una volta sola (prima 1.760 e 1.920)
+  test('domanda 9: ferie senza ore in una festa a orario fisso, con le feste pagate spente e accese', () => {
     const spento = C.calcolaMese(LF(), t1('2026-12-08', 'fe'), '2026-12');
-    expect(spento.T).toMatchObject({ ferieOre: 8, festePag: 0 }); expect(spento.lordo).toBe(1760);
+    expect(spento.T).toMatchObject({ ferieOre: 0, festePag: 0 }); expect(spento.lordo).toBe(1680);
     const acceso = C.calcolaMese(LF({ festePagate: true }), t1('2026-12-08', 'fe'), '2026-12');
-    expect(acceso.T).toMatchObject({ ferieOre: 8, festePag: 16 }); expect(acceso.lordo).toBe(1920); // la festa dell'8/12 pagata due volte (ferie + festa)
+    expect(acceso.T).toMatchObject({ ferieOre: 0, festePag: 16 }); expect(acceso.lordo).toBe(1840); // la festa dell'8/12 pagata una volta
   });
 });
