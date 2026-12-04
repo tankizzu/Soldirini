@@ -549,7 +549,7 @@
     const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;
       for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
         if(b){const L=numB(b.lordo),c=numB(b.contribLav);R+=L-(c!=null?c:rs(L*a));continue;}
-        const bm=baseMese(ym);if(bm)R+=bm.lordo-rs(bm.lordo*a);}
+        const bm=baseMese(ym);if(bm){R+=bm.lordo-rs(bm.lordo*a);if(bm.M&&bm.M.cassa)R+=bm.M.cassa.netto;}} // 24c.38: la cassa (lordo − 5,84%) nel reddito dell'anno, come nel mese (R-CIG §1.3)
       for(const x of mensAnno(y))R+=x.lordo-rs(x.lordo*a);
       R=rs(R);const ga=giorniAnno(y),gg=giorniIn(lv,`${y}-01-01`,`${y}-12-31`);
       const a13=detrArt13(R),ult=REG.ult?ulteriore(R):0,a13g=gg?a13*gg/ga:0;
@@ -629,8 +629,8 @@
       // mesi dopo la busta: busta (se c'è) o stima, con i conti delle regole (IRPEF meno i familiari, precisazione T6)
       const mensY=mensAnno(y);let R=T0.p1,irpefDopo=0,cuneoDopo=0,tiDopo=0;
       for(let x=addYm(mb,1);x<C;x=addYm(x,1)){if(!inContratto(lv,x))continue;const bx=bustaDi(x);let L,c;
-        if(bx){L=numB(bx.lordo);c=numB(bx.contribLav);}else{const bm=baseMese(x);if(!bm)continue;L=bm.lordo;}
-        const k=contiMese(L,y,A,{C:c!=null?c:undefined,resto:0});R+=k.imponibile;irpefDopo+=k.irpef-pf;cuneoDopo+=k.cuneo;tiDopo+=k.ti;
+        let cx=null;if(bx){L=numB(bx.lordo);c=numB(bx.contribLav);}else{const bm=baseMese(x);if(!bm)continue;L=bm.lordo;cx=bm.M&&bm.M.cassa;} // 24c.38: con la cassa del mese
+        const k=contiMese(L,y,A,{C:c!=null?c:undefined,resto:0,cassa:cx});R+=k.imponibile;irpefDopo+=k.irpef-pf;cuneoDopo+=k.cuneo;tiDopo+=k.ti;
         for(const z of mensY.filter(z=>z.ym===x)){const kz=contiMese(z.lordo,y,A,{mensilita:true});R+=kz.imponibile;irpefDopo+=kz.irpef;cuneoDopo+=kz.cuneo;}}
       R+=K.imponibile;for(const z of mensC)R+=z.imponibile;R=rs(R);
       const ga=giorniAnno(y),g=A.giorni||ga;

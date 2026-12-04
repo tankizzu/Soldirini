@@ -106,6 +106,32 @@ test.describe('24c.38 · cassa integrazione nel mese (calcolaMese, stimaStipendi
     const K = C.calcolaMese(lavoro(), segna('chiuso', lav5(16)), '2026-03');
     expect([K.cassa, K.T.chiuso]).toEqual([null, 5]);
   });
+  // IRPEF dell'anno (richiesta di 00 sulla 24c.38): la cassa (lordo − 5,84%) entra nel reddito dell'anno e nel conguaglio come nei mesi.
+  // Busta di settembre con P1/P4/P6/P7 uguali alla somma delle stime gennaio-settembre: il conguaglio di dicembre deve tornare 0
+  const conBusta = (T, mb = '2026-09') => {
+    const st = (ym, b = []) => C.stimaStipendio(lavoro(), ym, { turni: T, buste: b, oggi: '2026-12-04' });
+    let p1 = 0, p4 = 0, p6 = 0, p7 = 0, somma = 0;
+    for (let m = 1; m <= 12; m++) { const ym = `2026-${String(m).padStart(2, '0')}`; const s = st(ym); const imp = s.imponibile + s.mensilita.reduce((a, z) => a + z.imponibile, 0); somma += imp;
+      if (ym <= mb) { p1 += imp; p4 += s.irpef + s.mensilita.reduce((a, z) => a + z.irpef, 0); p6 += s.cuneo; p7 += s.ti; } }
+    const sb = st(mb); const r = x => (Math.round(x * 100) / 100).toFixed(2);
+    const b = { id: 'L1|' + mb, lid: 'L1', mese: mb, lordo: r(sb.lordo), contribLav: r(sb.contributi), netto: r(sb.netto), p1: r(p1), p4: r(p4), p6: r(p6), p7: r(p7) };
+    return { senza: st('2026-12'), con: st('2026-12', [b]), somma };
+  };
+  const ci2 = m => [...segna('cassa', lav5(2, m).concat(lav5(9, m)).slice(0, 10)), ...segna('cassa', [lav5(16, m)[0]], { ore: '4' })];
+  test('IRPEF dell’anno: CI2 a marzo (84 ore) nel reddito dell’anno come nei mesi; conguaglio di dicembre 0 (nessun rimborso finto)', () => {
+    const T = ci2('03'); const marzo = C.calcolaMese(lavoro(), T, '2026-03').cassa;
+    expect([marzo.ore, marzo.lordo, marzo.netto]).toEqual([84, 711.85, 670.28]);
+    const { senza, con, somma } = conBusta(T);
+    expect(senza.reddito).toBeCloseTo(somma, 1);
+    expect(con.conguaglio.stato).toBe('ok'); expect(con.conguaglio.R).toBeCloseTo(somma, 1);
+    expect(con.conguaglio.valore).toBe(0);
+  });
+  test('IRPEF dell’anno: CI2 a ottobre, dopo la busta di settembre: i mesi stimati del conguaglio contano la cassa; conguaglio 0', () => {
+    const T = ci2('10'); expect(C.calcolaMese(lavoro(), T, '2026-10').cassa.ore).toBe(84);
+    const { con, somma } = conBusta(T);
+    expect(con.conguaglio.stato).toBe('ok'); expect(con.conguaglio.R).toBeCloseTo(somma, 1);
+    expect(con.conguaglio.valore).toBe(0);
+  });
   test('valori annuali: anno senza valore → l’ultimo disponibile', () => {
     expect(C.cigAnno(2027)).toEqual(C.cigAnno(2026)); expect(C.cigAnno(2020)).toEqual(C.cigAnno(2026));
   });
