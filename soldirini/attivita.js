@@ -355,7 +355,7 @@ renderRiepilogo=function(){_renderRie16();$('rieSpese').innerHTML='';
 
 // ================= impostazioni: icone colorate per ogni sezione (v17) =================
 // 24b.1 (D-098 punti 6-7): icone anche per Pensione (simbolo e colore della pagina Pensione, mockup 02 della v22) e per Uscite fisse (mockup 02 della tornata 23)
-const ICONE=[[/^lavoro dipendente/i,'💼','#1c7ed6'],[/^pensione/i,'🏛️','#5d6b7a'],[/^uscite fisse/i,'💳','#495057'],[/^progetti/i,'📁','#e8590c'],[/^partita iva/i,'🧮','#1c7ed6'], // v26: 🧮 Partita IVA (02 t92 B; colore di quelli di oggi, da confermare con 02)
+const ICONE=[[/^lavoro dipendente/i,'💼','#1c7ed6'],[/^pensione/i,'🏛️','#5d6b7a'],[/^uscite fisse/i,'💳','#495057'],[/^progetti/i,'📁','#e8590c'],[/^partita iva/i,'🧮','#7d5c52'], // v26: 🧮 Partita IVA (02 t92 B), colore di Tasse (02 t92 D2)
   [/^account/i,'👤','#0ca678'],[/^aspetto/i,'🎨','#f59f00'],[/^blocco/i,'🔒','#495057'],
   // 24c.20 (D-182, D-190): Google Calendar e Promemoria sono dentro Account, Cestino, Storico e Copia dentro «Dati e copie di sicurezza» (le loro icone sono nel titolo)
   [/^dati e copie/i,'💾','#1c7ed6']];

@@ -112,6 +112,7 @@ test.describe('v26 · chi non accende la partita IVA', () => {
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#foldPivaSum')).toHaveText('Spenta');
     await expect(page.locator('#foldPiva > summary .ic')).toHaveText('🧮'); await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('aria-hidden', 'true'); // 02 t92 B
+    await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('style', '--ic:#7d5c52'); // 02 t92 D2: colore di Tasse
     expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details.fold')].map(d => d.getBoundingClientRect().height).every((h, i, L) => h === L[0]))).toBe(true);
     await page.locator('#foldPiva summary').click();
     await expect(page.locator('#pivaBox')).toContainText('Hai la partita IVA con il regime forfettario? Soldirini stima imposta e contributi dai compensi che segni nei progetti.');
@@ -456,7 +457,8 @@ test.describe('v26 · dati: unione, copia di sicurezza, versioni prima', () => {
     await expect(B.page.locator('#sync')).toHaveText('Non sincronizza'); await sincronizza(B.page).catch(() => {});
     expect(f.corpo).toBe(corpo); expect(JSON.parse(f.corpo).fissi?.f9).toBeUndefined(); expect(JSON.parse(f.corpo).piva.conf.anno).toBe('2019');
     expect(await B.page.evaluate(() => !!(D().piva && D().piva.conf))).toBe(false); // nemmeno unisce
-    await B.page.click('#sync'); await expect(B.page.locator('#toast')).toContainText('versione più nuova di Soldirini');
+    await B.page.click('#sync'); await expect(B.page.locator('#dlgMsg, #toast').filter({ hasText: 'versione più nuova di Soldirini' })).toHaveCount(1); // 25: finestra [Ho capito]; 24c.44: riga in basso
+    if (await B.page.locator('#dlg:not([hidden])').count()) await B.page.click('#dlgBtns [data-i="0"]');
     if (sito) return;
     // aggiornata alla 26: riparte, unisce le due parti
     await B.ctx.unroute(BASE + 'config.js'); await B.page.reload(); await B.page.waitForFunction(() => window.Archivio && Archivio.avviata);
