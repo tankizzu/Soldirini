@@ -8,6 +8,10 @@
   const A4 = [595.28, 841.89], ML = 46, MR = 46, MT = 52, MB = 52, W = A4[0] - ML - MR;
   const GRIGIO = [0x9a / 255, 0xa5 / 255, 0xa1 / 255], NERO = [0x2a / 255, 0x2c / 255, 0x30 / 255], FONDO = [0xec / 255, 0xeb / 255, 0xe8 / 255];
   const chiave = id => 'fatt|' + id;
+  // P3 (03 t95 XA10): il file allegato (XML, .p7m o PDF) resta intero sul telefono con la chiave «fattx|<id>»
+  const chiaveAll = id => 'fattx|' + id;
+  const MIME_ALL = { xml: 'application/xml', p7m: 'application/pkcs7-mime', pdf: 'application/pdf' };
+  const nomeAll = f => g.FattAllega.nomeStd(f.numTesto || f.numero, f.anno, f.allegato ? f.allegato.tipo : 'xml');
   const n2 = v => (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
   const e2 = v => n2(v) + ' €';
   const gm = d => FX().gm(d);
@@ -114,6 +118,7 @@
   // ---------- file sul telefono ----------
   async function blob(id) {
     const f = FX().fattura(id); if (!f || f.stato === 'bozza') return null;
+    if (FX().allegata(f)) { const x = f.allegato && f.allegato.tipo === 'pdf' ? await fileAllegato(id).catch(() => null) : null; return x ? { nome: x.nome, blob: x.blob } : null; } // P3: mai un PDF rifatto
     let x = null; try { x = await g.soldiriniFile.fget(chiave(id)); } catch (e) { }
     if (x && x.blob) return { nome: nomeFile(f), blob: x.blob };
     // altro telefono o fattura di prima: lo stesso documento rifatto dai dati salvati (la fattura non cambia negli importi)
@@ -122,7 +127,7 @@
   }
   // dopo «Salva la fattura / il pro-forma» (02 §5.7): PDF nella coda verso Drive
   async function dopoSalvataggio(id) {
-    const f = FX().fattura(id); if (!f) return;
+    const f = FX().fattura(id); if (!f || FX().allegata(f)) return;
     try {
       const b = await crea(f); await g.soldiriniFile.fset(chiave(id), { nome: nomeFile(f), tipo: 'application/pdf', blob: new Blob([b], { type: 'application/pdf' }) });
       const r = FX().FT()[id]; if (!r) return;
@@ -154,15 +159,31 @@
     FX().FT()[id] = Object.assign({}, ora, { pdf: { nome: name, id: up.id, link: up.webViewLink || '' }, daCaricare: false, updatedAt: Date.now() }); changed();
     return true;
   }
+  // P3: il file allegato va nella stessa cartella dell'anno; un file corretto prende il posto del vecchio (stesso id su Drive)
+  async function caricaAllegato(id) {
+    if (!DB.meta.account || !navigator.onLine || !D().root?.id) return false;
+    const f = FX().fattura(id), r = FX().FT()[id]; if (!f || !r || !f.allegato || !f.allDaCaricare) return false;
+    const x = await g.soldiriniFile.fget(chiaveAll(id)); if (!x || !x.blob) return false;
+    const tipo = MIME_ALL[f.allegato.tipo], name = nomeAll(f), meta = { name, mimeType: tipo, appProperties: { soldirini: 'fattura-file', fid: id } }; let up;
+    if (f.allegato.id && await exists(f.allegato.id)) up = await uploadUpdate(f.allegato.id, meta, x.blob, tipo);
+    else up = await uploadNew(Object.assign({ parents: [await cartellaAnno(f.anno)] }, meta), x.blob, tipo);
+    const ora = FX().FT()[id]; if (!ora || !ora.allegato) return false;
+    FX().FT()[id] = Object.assign({}, ora, { allegato: Object.assign({}, ora.allegato, { id: up.id, link: up.webViewLink || '' }), allDaCaricare: false, updatedAt: Date.now() }); changed();
+    if (FN().stato().DET === id) FN().ridisegna();
+    return true;
+  }
   async function caricaPendenti() {
     if (!DB.meta.account || !navigator.onLine || !D().root?.id) return 0; let n = 0;
-    for (const f of FX().vive()) if (f.stato !== 'bozza' && f.daCaricare) { if (await carica(f.id)) n++; }
+    for (const f of FX().vive()) {
+      if (f.stato !== 'bozza' && f.daCaricare) { if (await carica(f.id)) n++; }
+      if (f.allDaCaricare) { if (await caricaAllegato(f.id)) n++; }
+    }
     return n;
   }
   // 03 t94 d1: il PDF di una fattura uscita dal cestino (30 giorni) si toglie anche dal telefono
   async function pulisciCestino() {
     const M = (typeof D === 'function' && D() && D().fatture) || {}, lim = Date.now() - 30 * 864e5; let n = 0;
-    for (const [id, r] of Object.entries(M)) if (r && r.deleted && +r.deletedAt && +r.deletedAt <= lim && await soldiriniFile.fget(chiave(id)) !== undefined) { await soldiriniFile.fset(chiave(id), undefined); n++; }
+    for (const [id, r] of Object.entries(M)) if (r && r.deleted && +r.deletedAt && +r.deletedAt <= lim) for (const k of [chiave(id), chiaveAll(id)]) if (await soldiriniFile.fget(k) !== undefined) { await soldiriniFile.fset(k, undefined); n++; }
     return n;
   }
   const _pq = processQueue;
@@ -172,28 +193,62 @@
 
   // ---------- scheda «File» (02 §6.1) ----------
   function percorso(f) {
+    if (FX().allegata(f)) {
+      if (f.allegato && f.allegato.id) return `Drive › Soldirini › Partita IVA › ${f.anno}`;
+      if (!DB.meta.account) return 'Sul telefono · nella copia di sicurezza';
+      return f.allDaCaricare ? '⏳ in attesa di invio' : '';
+    }
     if (f.pdf && f.pdf.id) return `Drive › Soldirini › Partita IVA › ${f.anno}`;
     if (!DB.meta.account) return 'Sul telefono · nella copia di sicurezza';
     return f.daCaricare ? '⏳ in attesa di invio' : '';
   }
   function scheda(f) {
     if (f.stato === 'bozza') return '';
-    return `<div class="card facard fafile"><h3>File</h3><p class="fafn"><b>${esc(nomeFile(f))}</b>${percorso(f) ? `<br><span class="sm muted">${esc(percorso(f))}</span>` : ''}</p>
-      <div class="acts"><button type="button" class="btn" data-fd="invia">Invia al cliente</button><button type="button" class="btn ghost" data-fd="apripdf">Apri il PDF</button></div></div>`;
+    const riga = (nome, perc) => `<p class="fafn"><b>${esc(nome)}</b>${perc ? `<br><span class="sm muted">${esc(perc)}</span>` : ''}</p>`;
+    // P3 (02 t95 §5.1): fattura allegata. XML: solo [Scarica il file] (il cliente l'ha già dallo SdI); PDF: come P2; senza file: «Nessun file»
+    if (FX().allegata(f)) {
+      if (!f.allegato) return `<div class="card facard fafile"><h3>File</h3><p class="fafn muted">Nessun file</p></div>`;
+      const pdf = f.allegato.tipo === 'pdf';
+      return `<div class="card facard fafile"><h3>File</h3>${riga(nomeAll(f), percorso(f))}<div class="acts">${pdf ? '<button type="button" class="btn" data-fd="invia">Invia al cliente</button><button type="button" class="btn ghost" data-fd="apripdf">Apri il PDF</button>' : '<button type="button" class="btn ghost" data-fd="scaricaxml">Scarica il file</button>'}</div></div>`;
+    }
+    // copia di cortesia: il PDF di Soldirini e, se c'è, l'XML allegato (02 t95 §5.2)
+    const xml = f.tipoDoc === 'copia-cortesia' && f.allegato && f.allegato.tipo !== 'pdf';
+    return `<div class="card facard fafile"><h3>File</h3>${riga(nomeFile(f), percorso(f))}
+      <div class="acts"><button type="button" class="btn" data-fd="invia">Invia al cliente</button><button type="button" class="btn ghost" data-fd="apripdf">Apri il PDF</button></div>` +
+      (f.tipoDoc === 'copia-cortesia' ? (xml ? `${riga(nomeAll(f), f.allegato.id ? `Drive › Soldirini › Partita IVA › ${f.anno}` : !DB.meta.account ? 'Sul telefono · nella copia di sicurezza' : f.allDaCaricare ? '⏳ in attesa di invio' : '')}<div class="acts"><button type="button" class="btn ghost" data-fd="scaricaxml">Scarica il file</button></div>`
+        : '<div class="acts"><button type="button" class="btn ghost" data-fd="allegaxml">Allega l’XML</button></div>') : '') + '</div>';
+  }
+  // il file allegato intero: dal telefono o, da un altro telefono, da Drive. Si scarica, mai aperto in una scheda (03 XA8).
+  async function fileAllegato(id) {
+    const f = FX().fattura(id); if (!f || !f.allegato) return null;
+    let x = null; try { x = await g.soldiriniFile.fget(chiaveAll(id)); } catch (e) { }
+    if (x && x.blob) return { nome: nomeAll(f), blob: x.blob, tipo: MIME_ALL[f.allegato.tipo] };
+    if (!f.allegato.id || !DB.meta.account) return null;
+    const r = await gfetch('GET', `${DRIVE}/files/${encodeURIComponent(f.allegato.id)}?alt=media`, { raw: true });
+    const b = await r.blob(); if (b.size > 5 * 1024 * 1024) return null;
+    const blob = new Blob([b], { type: MIME_ALL[f.allegato.tipo] });
+    try { await g.soldiriniFile.fset(chiaveAll(id), { nome: nomeAll(f), tipo: MIME_ALL[f.allegato.tipo], blob }); } catch (e) { }
+    return { nome: nomeAll(f), blob, tipo: MIME_ALL[f.allegato.tipo] };
+  }
+  async function scaricaAllegato(id) {
+    let x = null; try { x = await fileAllegato(id); } catch (e) { x = null; }
+    if (!x) { toast(navigator.onLine ? 'Il file non si scarica: riprova più tardi.' : 'Il file è su Drive: collegati a internet e riprova.', 'err'); return; }
+    download(x.blob, x.nome, x.tipo);
   }
   // 03 F17: «Invia al cliente» con il menu Condividi del telefono; senza menu si scarica il file
   async function invia(id) {
-    const x = await blob(id); if (!x) return;
+    const x = await blob(id); if (!x) { toast('Il file non si apre: riprova più tardi.', 'err'); return; }
     const file = new File([x.blob], x.nome, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: x.nome }); } catch (e) { if (e && e.name !== 'AbortError') { toast('Il menu per inviare non si è aperto, quindi Soldirini ha scaricato il PDF: lo trovi nei Download.', 'err'); scarica(x); } } return; }
     scarica(x);
   }
   const scarica = x => download(x.blob, x.nome, 'application/pdf');
   async function apri(id) {
-    const x = await blob(id); if (!x) return;
+    const x = await blob(id); if (!x) { toast('Il file non si apre: riprova più tardi.', 'err'); return; }
     const u = URL.createObjectURL(x.blob), a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 60000);
   }
 
-  g.FattPdf = { crea, nomeFile, blob, dopoSalvataggio, carica, caricaPendenti, pulisciCestino, scheda, percorso, invia, apri, chiave };
+  g.FattPdf = { crea, nomeFile, blob, dopoSalvataggio, carica, caricaPendenti, pulisciCestino, scheda, percorso, invia, apri, chiave,
+    chiaveAll, nomeAll, caricaAllegato, fileAllegato, scaricaAllegato, MIME_ALL };
 })(window);

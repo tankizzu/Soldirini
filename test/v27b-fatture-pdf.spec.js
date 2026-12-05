@@ -54,7 +54,7 @@ test.describe('v27 · PDF A4 (02 §7, 03 F14, F16)', () => {
     // scheda «File» (02 §6.1) senza Google: sul telefono e nella copia
     const card = page.locator('#faBody .fafile');
     await expect(card.locator('h3')).toHaveText('File'); await expect(card.locator('.fafn')).toHaveText('Fattura 14-2026.pdfSul telefono · nella copia di sicurezza');
-    await expect(card.locator('button')).toHaveText(['Invia al cliente', 'Apri il PDF']);
+    await expect(card.locator('button')).toHaveText(['Invia al cliente', 'Apri il PDF', 'Allega l’XML']); // v28: §5.2 di 02 t95
     expect(errori).toEqual([]);
   });
 
@@ -267,11 +267,12 @@ test.describe('v27 · ritocchi di 03 t94 (d1, d3) e testi di 02 t94', () => {
 test.describe('v27 · informativa (03 t93 G)', () => {
   test('parte C ridotta a P2: partita IVA con pro-forma e copie di cortesia, IBAN, SdI, clienti e pazienti, base giuridica, cartella «Partita IVA», niente XML né Sistema Tessera Sanitaria', async () => {
     const t = fs.readFileSync(path.join(SITO, 'privacy.html'), 'utf8');
-    expect(t).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 27)</i>');
+    expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 28)</i>');
     for (const s of ['i documenti che crei: <b>pro-forma e copie di cortesia</b>', 'L’<b>IBAN</b> è facoltativo', 'Soldirini <b>non invia niente al Sistema di Interscambio</b> (SdI)',
       '<h2>Dati dei tuoi clienti e pazienti</h2>', 'per quei dati sei tu il titolare del trattamento', 'è un <b>dato sulla salute</b>',
       'la base giuridica è quella della tua attività', '<b>“Soldirini / Partita IVA”</b>', '<b>mai il nome del cliente o del paziente</b>', 'la cartella <b>“Partita IVA”</b> con fatture e pro-forma',
       'Soldirini non è un sistema di conservazione a norma']) expect(t).toContain(s);
-    for (const s of ['XML', 'xml', 'Tessera Sanitaria', 'note di credito', 'fatture su carta', 'non il numero di partita IVA']) expect(t).not.toContain(s);
+    for (const s of ['Tessera Sanitaria', // v28: gli XML allegati sono nell'informativa (03 t95 F)
+      'note di credito', 'fatture su carta', 'non il numero di partita IVA']) expect(t).not.toContain(s);
   });
 });

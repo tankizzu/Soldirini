@@ -34,6 +34,10 @@
   // fatture = elenco delle voci salvate {id, anno, numero, serie, data, stato, tipoDoc, deleted}
   // contano nei controlli: non pro-forma, non bozze, non cancellate (le annullate di P5 sì: il numero non si riusa)
   const contaNumero = f => f && !f.deleted && f.serie !== 'PF' && f.tipoDoc !== 'pro-forma' && f.stato !== 'bozza' && Number.isInteger(+f.numero) && +f.numero > 0;
+  // P3 (03 t95 §C.1): il numero di una fattura fatta altrove è un testo («FPR 13/2026»); il doppione si confronta sul testo
+  // in maiuscolo senza spazi, nello stesso anno, tra i documenti che non sono pro-forma (copie di cortesia e fatture allegate)
+  const chiaveNum = f => String((f && (f.numTesto || f.numero)) ?? '').toUpperCase().replace(/\s+/g, '');
+  const contaDoc = f => f && !f.deleted && f.serie !== 'PF' && f.tipoDoc !== 'pro-forma' && f.stato !== 'bozza' && chiaveNum(f) !== '' && chiaveNum(f) !== '0';
   function numeriAnno(fatture, anno, salvo) { return fatture.filter(f => contaNumero(f) && +f.anno === +anno && f.id !== salvo); }
   // numero proposto: l'ultimo salvato nell'anno + 1, oppure 1
   function prossimoNumero(fatture, anno) { const L = numeriAnno(fatture, anno); return L.length ? Math.max(...L.map(f => +f.numero)) + 1 : 1; }
@@ -41,8 +45,8 @@
   function prossimoPF(fatture, anno) { const L = fatture.filter(f => f && (f.serie === 'PF' || f.tipoDoc === 'pro-forma') && +f.anno === +anno && Number.isInteger(+f.numero) && +f.numero > 0); return L.length ? Math.max(...L.map(f => +f.numero)) + 1 : 1; }
   // controllo di una copia di cortesia: {doppione: voce già salvata | null, manca: [numeri], indietro: {a, dataA} | null, futuro: bool}
   function controlla(fatture, x, oggi) {
-    const L = numeriAnno(fatture, x.anno, x.id), n = +x.numero;
-    const doppione = L.find(f => +f.numero === n) || null;
+    const L = numeriAnno(fatture, x.anno, x.id), n = +x.numero, k = chiaveNum(x);
+    const doppione = fatture.find(f => contaDoc(f) && +f.anno === +x.anno && f.id !== x.id && chiaveNum(f) === k) || null;
     const sotto = L.filter(f => +f.numero < n).sort((a, b) => b.numero - a.numero);
     const manca = []; if (sotto.length) for (let k = +sotto[0].numero + 1; k < n && manca.length < 50; k++) manca.push(k);
     const prima = sotto[0];
@@ -88,7 +92,9 @@
   const nazOk = s => /^[A-Z]{2}$/.test(String(s ?? ''));
   // numero e anno nei nomi dei file e dei documenti: solo cifre, lettere e «-» (03 F14)
   const numeroFile = s => String(s ?? '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 20);
+  // P3: per i file allegati «/», «\», spazio e «.» diventano «-» prima (03 t95 §C.1: «13/2026» → «13-2026»)
+  const numeroAll = s => numeroFile(String(s ?? '').replace(/[\/\\ .]+/g, '-')).replace(/^-+|-+$/g, '');
 
   g.FattCalc = { r2, importoRiga, totali, dataValida, piuGiorni, entro12, contaNumero, prossimoNumero, prossimoPF, controlla, buchi,
-    testo, pivaOk, cfOk, ibanPulito, ibanOk, ibanCorto, capOk, provOk, nazOk, numeroFile, SOGLIA_BOLLO: 77.47, BOLLO };
+    testo, pivaOk, cfOk, ibanPulito, ibanOk, ibanCorto, capOk, provOk, nazOk, numeroFile, numeroAll, chiaveNum, contaDoc, SOGLIA_BOLLO: 77.47, BOLLO };
 })(window);

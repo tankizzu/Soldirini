@@ -81,10 +81,12 @@
     for (const [id, l] of Object.entries(d.lavori || {})) if (piano(l) && !l.deleted && l.contrattoFile && l.contrattoFile.daCaricare) chiavi.push('contr|' + id);
     // v27 P2b (03 F20): i PDF delle fatture entrano sempre nella copia, anche quelli già su Drive
     for (const id of Object.keys(d.fatture || {})) if (fatturaConPdf(d, id)) chiavi.push('fatt|' + id);
+    // v28 P3 (03 t95 XA12): anche i file allegati alle fatture (XML, .p7m, PDF), sempre
+    for (const id of Object.keys(d.fatture || {})) if (fatturaConFile(d, id)) chiavi.push('fattx|' + id);
     const out = [];
     for (const k of chiavi) {
       let f = null; try { f = await g.soldiriniFile.fget(k); } catch (e) { }
-      if (!f || !f.blob || !TIPI[f.tipo]) continue;
+      if (!f || !f.blob || !(TIPI[f.tipo] || (k.startsWith('fattx|') && TIPI_ALL[f.tipo]))) continue;
       out.push({ chiave: k, nome: String(f.nome || ''), tipo: f.tipo, buf: new Uint8Array(await f.blob.arrayBuffer()) });
     }
     return out;
@@ -141,10 +143,14 @@
   // v27: fattura salvata (non bozza, non cancellata) che ha il suo PDF
   const fatturaConPdf = (d, id) => haChiave(d.fatture, id) && piano(d.fatture[id]) && !d.fatture[id].deleted && ['emessa', 'pagata', 'scartata'].includes(d.fatture[id].stato);
   const MAX_PDF = 5 * 1024 * 1024;
+  // v28: fattura salvata con un file allegato (allegata, o copia di cortesia con l'XML)
+  const TIPI_ALL = { 'application/xml': 'xml', 'application/pkcs7-mime': 'p7m', 'application/pdf': 'pdf' };
+  const fatturaConFile = (d, id) => fatturaConPdf(d, id) && piano(d.fatture[id].allegato) && Object.values(TIPI_ALL).includes(d.fatture[id].allegato.tipo);
   // V8: solo i file di buste, cedolini e contratti presenti nei dati e ancora da caricare; v27: i PDF delle fatture salvate
   function fileAtteso(d, k) {
     let m;
     if ((m = /^fatt\|(.+)$/.exec(k))) return fatturaConPdf(d, m[1]);
+    if ((m = /^fattx\|(.+)$/.exec(k))) return fatturaConFile(d, m[1]);
     if ((m = /^ced\|(\d{4}-\d{2})$/.exec(k))) return haChiave(d.cedolini, m[1]) && !d.cedolini[m[1]].deleted && !!d.cedolini[m[1]].daCaricare;
     if ((m = /^contr\|(.+)$/.exec(k))) return haChiave(d.lavori, m[1]) && !d.lavori[m[1]].deleted && !!(d.lavori[m[1]].contrattoFile && d.lavori[m[1]].contrattoFile.daCaricare);
     if (/^[^|]+\|\d{4}-\d{2}$/.test(k)) return haChiave(d.buste, k) && !d.buste[k].deleted && !!d.buste[k].daCaricare;
@@ -204,11 +210,21 @@
     let o; try { o = parseSicuro(dec.decode(bd)); } catch (e) { throw new CopiaErr('rovinato'); }
     const dati = pulisci(o);
     let data = ''; try { const r = JSON.parse(dec.decode(await pezzo('riepilogo.json') || new Uint8Array())); if (piano(r) && /^\d{4}-\d{2}-\d{2}$/.test(r.data || '')) data = r.data; } catch (e) { }
-    const file = [], be = await pezzo('file/elenco.json'); let saltati = 0;
+    const file = [], be = await pezzo('file/elenco.json'); let saltati = 0, saltatiAll = 0;
     let L = []; try { L = be ? JSON.parse(dec.decode(be)) : []; } catch (e) { L = []; }
     if (Array.isArray(L)) for (const x of L.slice(0, 2000)) {
-      if (!piano(x) || typeof x.chiave !== 'string' || typeof x.nome !== 'string' || !TIPI[x.tipo] || !Number.isInteger(x.n) || x.n < 0) continue;
+      if (!piano(x) || typeof x.chiave !== 'string' || typeof x.nome !== 'string' || !(TIPI[x.tipo] || TIPI_ALL[x.tipo]) || !Number.isInteger(x.n) || x.n < 0) continue;
       if (!fileAtteso(dati, x.chiave) || file.some(f => f.chiave === x.chiave)) continue;
+      // v28 (03 t95 XA12): file allegato. Tipo dal contenuto (non dal nome né dall'elenco), al massimo 5 MB, nome rifatto, la fattura c'è
+      if (x.chiave.startsWith('fattx|')) {
+        const id = x.chiave.slice(6), fz = zi.file(`file/${x.n}.bin`), f = g.Fatture && g.Fatture.leggiFattura(id, dati.fatture[id]);
+        if (!fz || !f || !f.allegato || TIPI_ALL[x.tipo] !== f.allegato.tipo) { saltatiAll++; continue; }
+        let b; try { b = await leggiFino(fz, MAX_PDF); } catch (e) { saltatiAll++; continue; }
+        tot += b.length; if (tot > MAX_ESTRATTO) throw new CopiaErr('grande');
+        if (!g.FattXml || !g.FattXml.forma(b, f.allegato.tipo)) { saltatiAll++; continue; }
+        file.push({ chiave: x.chiave, nome: g.FattPdf.nomeAll(f), tipo: g.FattPdf.MIME_ALL[f.allegato.tipo], buf: b }); continue;
+      }
+      if (!TIPI[x.tipo]) continue;
       const fa = x.chiave.startsWith('fatt|');
       if (fa) {
         const fz = zi.file(`file/${x.n}.bin`), f = g.Fatture && g.Fatture.leggiFattura(x.chiave.slice(5), dati.fatture[x.chiave.slice(5)]);
@@ -221,18 +237,20 @@
       const b = await pezzo(`file/${x.n}.bin`); if (!b || !TIPI[x.tipo].every((v, i) => b[i] === v)) continue;
       file.push({ chiave: x.chiave, nome: x.nome.slice(0, 200), tipo: x.tipo, buf: b });
     }
-    return { dati, file, data, protetta: info.protetta, vecchia: false, saltati };
+    return { dati, file, data, protetta: info.protetta, vecchia: false, saltati, saltatiAll };
   }
 
   // 03 F22: quanti PDF delle fatture della copia non andavano (testi di 02 t94 B1-B2)
-  const saltatiTesto = c => !c || !c.saltati ? '' : c.saltati === 1 ? '\n1 file di una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Lo rifai con «Apri il PDF» nella fattura.' : `\n${c.saltati} file delle fatture non si leggevano, quindi Soldirini non li ha ripresi. Li rifai con «Apri il PDF» in ogni fattura.`;
+  const saltatiTesto = c => (!c || !c.saltati ? '' : c.saltati === 1 ? '\n1 file di una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Lo rifai con «Apri il PDF» nella fattura.' : `\n${c.saltati} file delle fatture non si leggevano, quindi Soldirini non li ha ripresi. Li rifai con «Apri il PDF» in ogni fattura.`) + saltatiAllTesto(c);
+  // v28: file allegati (XML, .p7m, PDF) che non erano del loro tipo o troppo grandi (03 t95 XH17); testo da confermare con 02
+  const saltatiAllTesto = c => !c || !c.saltatiAll ? '' : c.saltatiAll === 1 ? '\n1 file allegato a una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Se è sul tuo Drive, «Scarica il file» nella fattura lo prende da lì.' : `\n${c.saltatiAll} file allegati alle fatture non si leggevano, quindi Soldirini non li ha ripresi. Se sono sul tuo Drive, «Scarica il file» nella fattura li prende da lì.`;
   // 03 F21, specifica §2.12 (T22): avviso prima di salvare la copia se ci sono fatture
   const fattureVive = () => Object.values(D().fatture || {}).filter(f => piano(f) && !f.deleted && ['emessa', 'pagata', 'scartata'].includes(f.stato)).length;
   const avvisoFatture = senza => !fattureVive() ? '' : `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene i dati dei tuoi clienti: proteggila con la password.${senza ? ' <b>Senza password chi apre il file vede anche i dati dei tuoi clienti.</b>' : ''}</div><div class="cpdim" id="cpDim"></div>`;
   const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB';
   async function dimensioni() {
     const box = $('cpDim'); if (!box) return;
-    const dati = enc.encode(JSON.stringify(D())).length, F = (await fileInAttesa(D())).filter(f => f.chiave.startsWith('fatt|')), pdf = F.reduce((a, f) => a + f.buf.length, 0);
+    const dati = enc.encode(JSON.stringify(D())).length, F = (await fileInAttesa(D())).filter(f => f.chiave.startsWith('fatt|') || f.chiave.startsWith('fattx|')), pdf = F.reduce((a, f) => a + f.buf.length, 0);
     if (!$('cpDim')) return;
     box.innerHTML = `<div class="kv"><span>Dati dell’app</span><b>${kb(dati)}</b></div><div class="kv"><span>File delle fatture (${F.length})</span><b>${kb(pdf)}</b></div><div class="kv"><span>Copia</span><b>circa ${kb(dati + pdf)}</b></div>`;
   }
@@ -242,7 +260,7 @@
     let n = 0;
     for (const f of file || []) {
       if (!fileAtteso(D(), f.chiave)) continue;
-      try { if (await g.soldiriniFile.fget(f.chiave)) continue; await g.soldiriniFile.fset(f.chiave, { nome: f.nome, tipo: f.tipo, blob: new Blob([f.buf], { type: f.tipo }) }); if (!f.chiave.startsWith('fatt|')) n++; } catch (e) { }
+      try { if (await g.soldiriniFile.fget(f.chiave)) continue; await g.soldiriniFile.fset(f.chiave, { nome: f.nome, tipo: f.tipo, blob: new Blob([f.buf], { type: f.tipo }) }); if (!f.chiave.startsWith('fatt|') && !f.chiave.startsWith('fattx|')) n++; } catch (e) { }
     }
     return n;
   }

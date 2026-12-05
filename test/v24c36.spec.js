@@ -185,6 +185,6 @@ test.describe('24c.36 · fuori dall\'app (03 t80 T5) e informativa (03 t81 parte
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     const q = t.indexOf("<li>se nella busta c'è la quattordicesima"), r = t.indexOf("<li>se nella busta c'è il TFR di fine rapporto: solo un sì o un no, non l'importo, per non contarlo due volte con la stima.</li>");
     expect(q).toBeGreaterThan(0); expect(r).toBeGreaterThan(q);
-    expect(t).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 27)</i>');
+    expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 28)</i>');
   });
 });

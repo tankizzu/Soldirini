@@ -233,7 +233,7 @@ const fileInAttesa=()=>['buste','cedolini'].reduce((n,k)=>n+Object.values(D()[k]
 // 24b.1 (02, tornata 22 A2): finestra al posto della domanda del navigatore; toccare fuori = "Resta collegato".
 // "…finché il caricamento non è finito": la scritta "Sincronizzato" può comparire anche con una busta non caricata (errore saltato)
 /* v27 P2b: anche i PDF delle fatture in attesa (03 F19) */
-const fattureInAttesa=()=>Object.values(D().fatture||{}).filter(x=>x&&x.daCaricare&&!x.deleted&&x.stato!=='bozza').length;
+const fattureInAttesa=()=>Object.values(D().fatture||{}).filter(x=>x&&!x.deleted&&((x.daCaricare&&x.stato!=='bozza')||(x.allDaCaricare&&x.allegato))).length; // v28: anche i file allegati (XML, .p7m, PDF)
 async function confermaFileInAttesa(){const nb=fileInAttesa(),nf=fattureInAttesa(),n=nb+nf;if(!n)return true;const uno=n===1;
   const tit=!nf?(uno?'1 busta paga o cedolino non è ancora su Google Drive':n+' buste paga o cedolini non sono ancora su Google Drive'):!nb?(uno?'1 PDF di una fattura non è ancora su Google Drive':n+' PDF delle fatture non sono ancora su Google Drive'):n+' file non sono ancora su Google Drive';
   const html=`<b class="dlgt">${tit}</b>`

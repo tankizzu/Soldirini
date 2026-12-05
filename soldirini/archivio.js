@@ -17,7 +17,7 @@ try { if (window.top !== window.self) document.documentElement.style.display = '
   const PARTE = 'da-parte'; // v24c (V9 di 03): "dati messi da parte" con una chiave a parte, mai uniti né mandati su Drive
   const SCRIPT = ['lib/jszip.min.js', 'lib/jspdf.umd.min.js', 'lib/html2canvas.min.js', 'config.js', 'numeri.js', 'docs.js', 'xlsx.js', 'modelli.js', 'app.js', 'plus.js', 'tasse.js',
     'ui.js', 'word.js', 'pdfdoc.js', 'stipcalc.js', 'pencalc.js', 'buste.js', 'stipendio.js', 'scelte.js', 'attivita.js', 'programma.js', 'fototurni.js', 'scontrino.js', 'gcal.js', 'stime.js', 'soldi.js', 'risparmi.js',
-    'pensione.js', 'entrate.js', 'extra.js', 'banca.js', 'veloce.js', 'copia.js', 'ponte.js', 'pivacalc.js', 'piva.js', 'fattcalc.js', 'fatture.js', 'clienti.js', 'fattnuova.js', 'fattpdf.js', 'primoavvio.js', 'eliminamese.js', 'animazioni.js'];
+    'pensione.js', 'entrate.js', 'extra.js', 'banca.js', 'veloce.js', 'copia.js', 'ponte.js', 'pivacalc.js', 'piva.js', 'fattcalc.js', 'fatture.js', 'clienti.js', 'fattnuova.js', 'fattpdf.js', 'p7m.js', 'fattxml.js', 'fattallega.js', 'primoavvio.js', 'eliminamese.js', 'animazioni.js'];
   // modo: 'idb' oppure 'localStorage'; da: 'localStorage' (spostati ora) | 'nuovo' | 'perso' (IndexedDB vuoto dopo uno spostamento) | 'idb'
   // epoca (v24c, V10 di 03): cresce con "Esci", cambio account, "Sostituisci tutto", "Rimetti" e "Prendi i dati di Drive".
   // Una scheda che trova un'epoca più alta della sua non unisce e non scrive: si ricarica con i dati nuovi.

@@ -46,18 +46,20 @@
   }
   function apri(o = {}) {
     const c = o.id ? FX().cliente(o.id) : null;
-    S = { id: c ? c.id : null, pid: c ? c.pid : o.pid || '', err: {}, poi: o.poi || null,
-      c: c ? Object.assign(vuoto(), c, { naz: c.naz === 'IT' ? 'Italia' : c.naz }) : vuoto() };
-    $('clTitle').textContent = c ? 'Modifica cliente' : 'Nuovo cliente';
+    const d = !c && o.dati ? o.dati : null; // P3: dati letti da un file, da correggere senza salvarli nell'elenco (02 t95 §2.3)
+    S = { id: c ? c.id : null, pid: c ? c.pid : o.pid || '', err: {}, poi: o.poi || null, soloDati: !!(d && o.soloDati),
+      c: c ? Object.assign(vuoto(), c, { naz: c.naz === 'IT' ? 'Italia' : c.naz }) : d ? Object.assign(vuoto(), d, { naz: !d.naz || d.naz === 'IT' ? 'Italia' : d.naz }) : vuoto() };
+    $('clTitle').textContent = c ? 'Modifica cliente' : d ? 'Cliente della fattura' : 'Nuovo cliente';
     disegna(); $('clModal').hidden = false; document.body.classList.add('noscroll');
     requestAnimationFrame(() => $('clNome')?.focus());
   }
-  function chiudi() { $('clModal').hidden = true; S = null; if ($('faModal')?.hidden !== false && $('pjModal').hidden && $('evModal').hidden) document.body.classList.remove('noscroll'); }
+  function chiudi() { $('clModal').hidden = true; S = null; if ($('faModal')?.hidden !== false && $('fzModal')?.hidden !== false && $('pjModal').hidden && $('evModal').hidden) document.body.classList.remove('noscroll'); }
   const campo = (id, et, v, x = '') => `<label for="${id}">${et}</label><input id="${id}" value="${esc(v)}" autocomplete="off" aria-describedby="${id}Err"${x}><p class="sm err pverr" id="${id}Err" role="alert"${S.err[id] ? '' : ' hidden'}>${esc(S.err[id] || '')}</p>`;
   function disegna() {
     const c = S.c, t = c.tipo, dp = !S.id ? datiProgetto(S.pid) : null;
     let h = dp ? `<div class="note clprog"><span>Dati della società del progetto ${esc(dp.p.nome)}: usali?</span> <button type="button" class="btn ghost sm" data-clusa="">Usa questi dati</button></div>` : '';
     if (S.id) h += '<p class="sm muted" style="margin-top:0">Le fatture già fatte tengono i dati di allora.</p>';
+    if (S.soloDati) { S.err = Object.assign({}, S.err); }
     h += `<fieldset class="pvfs"><legend class="vh">Tipo di cliente</legend><div class="pvpills" role="radiogroup" aria-label="Tipo di cliente">${Object.entries(TIPO).map(([k, n]) => `<label class="pvpill"><input type="radio" name="clTipo" value="${k}"${t === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>`;
     h += campo('clNome', t === 'azienda' ? 'Ragione sociale o nome' : t === 'persona' ? 'Nome e cognome' : 'Nome', c.nome, ' maxlength="80" autocapitalize="words"');
     if (t === 'azienda') h += campo('clPiva', 'Partita IVA', c.piva, ' inputmode="numeric" maxlength="11"');
@@ -67,7 +69,7 @@
     h += `<div class="g2"><div>${campo('clCap', 'CAP', c.cap, t === 'estero' ? ' maxlength="12"' : ' inputmode="numeric" maxlength="5"')}</div>${t === 'estero' ? '' : `<div>${campo('clProv', 'Provincia', c.prov, ' maxlength="2" autocapitalize="characters"')}</div>`}</div>`;
     h += campo('clComune', 'Comune', c.comune, ' maxlength="60"') + campo('clNaz', 'Nazione', c.naz, ' maxlength="20"');
     h += '<p class="sm muted">Telefono ed email non servono: per mandare la fattura usi «Invia» del telefono.</p>';
-    h += `<div class="acts"><button type="button" class="btn" data-clsalva="">Salva il cliente</button><button type="button" class="btn ghost" data-clann="">Annulla</button>${S.id ? '<button type="button" class="btn danger" data-clelim="">Elimina</button>' : ''}</div>`;
+    h += `<div class="acts"><button type="button" class="btn" data-clsalva="">${S.soloDati ? 'Usa questi dati' : 'Salva il cliente'}</button><button type="button" class="btn ghost" data-clann="">Annulla</button>${S.id ? '<button type="button" class="btn danger" data-clelim="">Elimina</button>' : ''}</div>`;
     $('clBody').innerHTML = h;
   }
   function leggi() {
@@ -99,6 +101,7 @@
       naz: NAZ_IT.test(naz) ? 'IT' : naz.toUpperCase()
     });
     if (t === 'estero') v.cap = FC().testo(String(c.cap || '').toUpperCase().replace(/[^A-Z0-9 -]/g, ''), 12);
+    if (S.soloDati) { const poi = S.poi; chiudi(); if (poi) poi(v); return; }
     const id = S.id || uid(), now = Date.now(), prima = FX().CL()[id] || {};
     FX().CL(true)[id] = Object.assign({}, v, { id, pid: S.pid || '', createdAt: prima.createdAt || now, updatedAt: now });
     const poi = S.poi; chiudi(); changed(); render(); toast('✓ Cliente salvato.');

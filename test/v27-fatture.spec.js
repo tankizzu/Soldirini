@@ -139,7 +139,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     await apriFatture(page);
     const cas = page.locator('.facas');
     await expect(cas).toHaveText(['Pagate11.042,00 €', '⏳ Da incassare44.168,00 €', 'Pro-forma aperti1', 'Scartate1']);
-    await expect(page.locator('.faavv')).toHaveText(['⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi segnarla qui con «Nuova fattura».',
+    await expect(page.locator('.faavv')).toHaveText(['⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi allegarla. Allega',
       '⚠ Controlla: due fatture hanno il numero 13/2026, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».']);
     const righe = page.locator('.falista .fariga');
     await expect(righe).toHaveCount(6);
@@ -318,7 +318,7 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     await expect(page.locator('[data-favia="0"]')).toHaveAttribute('aria-label', 'Togli la riga Progettazione grafica');
     await page.click('[data-favedi]'); await expect(page.locator('#faPrev')).toBeHidden(); await expect(page.locator('#faNum')).toBeFocused();
     await page.fill('#faNum', '13'); await page.locator('#faD0').focus();
-    await expect(page.locator('#faAvv')).toHaveText('⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi segnarla dopo.');
+    await expect(page.locator('#faAvv')).toHaveText('⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi allegarla dopo.'); // v28: testo di 02 t95
     await page.fill('#faData', '2026-11-20'); await page.locator('#faD0').focus();
     await expect(page.locator('#faDataErr')).toHaveText('La data della fattura non può essere dopo oggi.');
     await page.fill('#faData', '2026-11-05'); await page.locator('#faD0').focus();

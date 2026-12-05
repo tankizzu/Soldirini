@@ -7,6 +7,11 @@
 //   fatture[id] = {id, anno, numero, serie:''|'PF', data, pagamentoEntro, tipoDoc:'copia-cortesia'|'pro-forma', cliente:{id, ...copia dei dati},
 //                  pid, mesi:['AAAA-MM'], righe:[{desc, q, prezzo, ym?}], regole:{rivalsa, bollo, prev}, totali:{…salvati},
 //                  stato:'bozza'|'emessa'|'pagata'|'scartata', dataIncasso, collegata, createdAt, updatedAt, deleted, deletedAt}
+//   P3 (v28): tipoDoc 'fattura' = fattura fatta con un altro programma e allegata (XML, .xml.p7m, PDF o senza file), con
+//                  numTesto (numero com'è, 03 t95 §C.1), acconto, totali.{ritenuta, ricevuto}, trattenute:[{tipo:'RT01'…, importo}],
+//                  allegato:{tipo:'xml'|'p7m'|'pdf', id, link}, allDaCaricare (file intero sul telefono in soldirini-file «fattx|<id>»).
+//                  Una copia di cortesia può avere anche l'allegato XML. Pro-forma pagato: ricevuto = importo arrivato (04 t95 §4).
+//                  Le versioni prima (v27) non conoscono 'fattura': non la mostrano e non la cancellano (03 t95 §C).
 //   clienti[id]  = {id, tipo:'azienda'|'persona'|'estero', nome, piva, cf, ivaEstero, via, cap, comune, prov, naz, pid, updatedAt, deleted, deletedAt}
 //   piva.fatt    = {piva, iban, updatedAt}  numero di partita IVA e IBAN (voce a parte: la P1 riscrive conf solo con le sue chiavi)
 // Chi non accende la partita IVA non vede niente di nuovo e le cifre non cambiano.
@@ -18,7 +23,7 @@
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   const gm = d => FC().dataValida(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '';
   const gmCorta = d => FC().dataValida(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '';
-  const STATI = ['bozza', 'emessa', 'pagata', 'scartata'], TIPI = ['copia-cortesia', 'pro-forma'], TIPI_CL = ['azienda', 'persona', 'estero'];
+  const STATI = ['bozza', 'emessa', 'pagata', 'scartata'], TIPI = ['copia-cortesia', 'pro-forma', 'fattura'], TIPI_ALL = ['xml', 'p7m', 'pdf'], TIPI_CL = ['azienda', 'persona', 'estero'];
   const attive = () => !!(g.Piva && g.Piva.attiva());
 
   // ======================= lettura (03 F2: i dati da Drive o da una copia non sono fidati; valore rovinato → campo vuoto) =======================
@@ -50,21 +55,37 @@
     const data = FC().dataValida(r.data) ? r.data : '';
     const anno = data ? +data.slice(0, 4) : num(r.anno, 2000, 2100) || (stato === 'bozza' ? +today().slice(0, 4) : null);
     const numero = Number.isInteger(+r.numero) && +r.numero > 0 && +r.numero < 1e6 ? +r.numero : null;
-    if ((stato !== 'bozza' && (!data || !numero)) || !anno) return r.deleted ? { id, deleted: true, deletedAt: +r.deletedAt || 0, anno: anno || 0, numero: numero || 0, serie: tipoDoc === 'pro-forma' ? 'PF' : '', tipoDoc, stato, guasta: true } : null;
-    const righe = (Array.isArray(r.righe) ? r.righe : []).slice(0, 100).filter(obj).map(x => ({
-      desc: T(x.desc, 200), q: num(x.q, -1e6, 1e6) ?? 0, prezzo: num(x.prezzo, -1e7, 1e7) ?? 0, ...(typeof x.ym === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x.ym) ? { ym: x.ym } : {})
+    const all = tipoDoc === 'fattura', numTesto = all ? T(r.numTesto, 20) || (numero ? String(numero) : '') : '';
+    if ((stato !== 'bozza' && (!data || (all ? !numTesto : !numero))) || (all && stato === 'bozza') || !anno) return r.deleted ? { id, deleted: true, deletedAt: +r.deletedAt || 0, anno: anno || 0, numero: numero || 0, serie: tipoDoc === 'pro-forma' ? 'PF' : '', tipoDoc, stato, guasta: true } : null;
+    const righe = (Array.isArray(r.righe) ? r.righe : []).slice(0, all ? 500 : 100).filter(obj).map(x => ({
+      desc: T(x.desc, 200), q: num(x.q, -1e6, 1e6) ?? 0, prezzo: num(x.prezzo, -1e7, 1e7) ?? 0, ...(typeof x.ym === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x.ym) ? { ym: x.ym } : {}),
+      ...(all && num(x.imp, -1e9, 1e9) != null ? { imp: +x.imp } : {})
     }));
     const R = obj(r.regole) ? r.regole : {};
     const regole = { rivalsa: R.rivalsa === true, bollo: R.bollo !== false, prev: ['gs', 'art', 'com', 'cassa'].includes(R.prev) ? R.prev : 'gs' };
     const pf = tipoDoc === 'pro-forma';
     // totali salvati (03 F24, specifica §2.7): non si ricalcolano; solo se rovinati si rifanno dalle righe e dalle regole salvate
     const calc = FC().totali(righe, regole, regole.prev, pf), S = obj(r.totali) ? r.totali : null;
-    const totali = S && ['compenso', 'rivalsa', 'imponibile', 'bollo', 'totale', 'bolloDaVersare'].every(k => Number.isFinite(+S[k]))
-      ? { compenso: +S.compenso, rivalsa: +S.rivalsa, imponibile: +S.imponibile, bollo: +S.bollo, totale: +S.totale, daIncassare: +S.totale, bolloDaVersare: +S.bolloDaVersare, bolloDovuto: +S.bolloDaVersare > 0 || (pf && +S.bollo > 0) || !!S.bolloDovuto, ritenuta: 0 } : calc;
+    // P3: totali di una fattura allegata (scritti dal file o a mano: non si rifanno dalle righe). Rovinati → la voce non si legge.
+    let totAll = null, trattenute = [];
+    if (all) {
+      const v = k => S && Number.isFinite(+S[k]) ? +S[k] : null;
+      if (v('totale') == null || !(v('totale') > 0) || v('totale') > 1e9) return r.deleted ? { id, deleted: true, deletedAt: +r.deletedAt || 0, anno, numero: numero || 0, numTesto, serie: '', tipoDoc, stato, guasta: true } : null;
+      trattenute = (Array.isArray(r.trattenute) ? r.trattenute : []).slice(0, 20).filter(x => obj(x) && /^RT0[1-6]$/.test(x.tipo) && Number.isFinite(+x.importo) && +x.importo > 0).map(x => ({ tipo: x.tipo, importo: FC().r2(+x.importo) }));
+      const tot = FC().r2(v('totale')), rit = FC().r2(trattenute.reduce((a, x) => a + x.importo, 0)), ric = v('ricevuto');
+      totAll = { compenso: FC().r2(v('compenso') || 0), rivalsa: FC().r2(v('rivalsa') || 0), imponibile: FC().r2((v('compenso') || 0) + (v('rivalsa') || 0)), bollo: FC().r2(v('bollo') || 0),
+        totale: tot, ritenuta: rit, ricevuto: ric != null && ric > 0 && ric <= tot ? FC().r2(ric) : FC().r2(tot - rit) > 0 ? FC().r2(tot - rit) : tot,
+        bolloDaVersare: v('bolloDaVersare') > 0 ? FC().BOLLO : 0, bolloDovuto: v('bolloDaVersare') > 0, rivalsaNome: T(S.rivalsaNome, 40) };
+      totAll.daIncassare = totAll.ricevuto;
+    }
+    const totali = totAll || (S && ['compenso', 'rivalsa', 'imponibile', 'bollo', 'totale', 'bolloDaVersare'].every(k => Number.isFinite(+S[k]))
+      ? { compenso: +S.compenso, rivalsa: +S.rivalsa, imponibile: +S.imponibile, bollo: +S.bollo, totale: +S.totale, daIncassare: +S.totale, bolloDaVersare: +S.bolloDaVersare, bolloDovuto: +S.bolloDaVersare > 0 || (pf && +S.bollo > 0) || !!S.bolloDovuto, ritenuta: 0 } : calc);
     const C = obj(r.cliente) ? r.cliente : {};
     const dataIncasso = FC().dataValida(r.dataIncasso) && r.dataIncasso <= today() ? r.dataIncasso : '';
+    const allegato = (all || tipoDoc === 'copia-cortesia') && obj(r.allegato) && TIPI_ALL.includes(r.allegato.tipo) && (r.allegato.tipo !== 'pdf' || all)
+      ? { tipo: r.allegato.tipo, id: typeof r.allegato.id === 'string' && /^[\w-]{1,200}$/.test(r.allegato.id) ? r.allegato.id : '', link: /^https:\/\/(drive|docs)\.google\.com\//.test(r.allegato.link || '') ? r.allegato.link : '' } : null;
     return {
-      id, anno, numero, serie: pf ? 'PF' : '', data, tipoDoc, stato: stato === 'pagata' && !dataIncasso ? 'emessa' : stato,
+      id, anno, numero, ...(all ? { numTesto, acconto: r.acconto === true, trattenute } : {}), serie: pf ? 'PF' : '', data, tipoDoc, stato: stato === 'pagata' && !dataIncasso ? 'emessa' : stato,
       pagamentoEntro: pf && FC().dataValida(r.pagamentoEntro) ? r.pagamentoEntro : '',
       cliente: Object.assign(pulisciCliente(C) || {}, { id: typeof C.id === 'string' ? C.id : '' }),
       pid: typeof r.pid === 'string' ? r.pid : '', mesi: (Array.isArray(r.mesi) ? r.mesi : []).filter(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)).slice(0, 24),
@@ -73,7 +94,10 @@
       // P2b: dati dell'emittente stampati (la fattura salvata non cambia), PDF su Drive (03 F15: solo id e collegamento di Drive)
       ...(obj(r.emittente) ? { emittente: leggiEmittente(r.emittente) } : {}),
       pdf: obj(r.pdf) && typeof r.pdf.id === 'string' && /^[\w-]{1,200}$/.test(r.pdf.id) ? { id: r.pdf.id, link: /^https:\/\/(drive|docs)\.google\.com\//.test(r.pdf.link || '') ? r.pdf.link : '' } : null,
-      daCaricare: r.daCaricare === true
+      daCaricare: r.daCaricare === true,
+      allegato, allDaCaricare: !!allegato && r.allDaCaricare === true,
+      // P3 (04 t95 §4): importo arrivato con un pro-forma pagato (di partenza il totale; si corregge se il cliente ha pagato altro)
+      ...(pf ? { ricevutoPF: Number.isFinite(+r.ricevuto) && +r.ricevuto > 0 && +r.ricevuto <= 1e9 ? FC().r2(+r.ricevuto) : totali.totale } : {})
     };
   }
   const tutte = () => Object.entries(FT()).map(([id, r]) => leggiFattura(id, r)).filter(Boolean);
@@ -85,8 +109,12 @@
 
   // ======================= stati e conti =======================
   const pf = f => f.tipoDoc === 'pro-forma';
-  const nome = f => pf(f) ? `PF ${f.numero}/${f.anno}` : `${f.numero}/${f.anno}`;
-  const titolo = f => f.stato === 'bozza' ? (pf(f) ? 'Bozza di pro-forma' : 'Bozza di fattura') : pf(f) ? `Pro-forma PF ${f.numero}/${f.anno}` : `Fattura ${f.numero}/${f.anno}`;
+  const numAll = f => f.numTesto ? (f.numTesto.includes('/') ? f.numTesto : `${f.numTesto}/${f.anno}`) : `${f.numero}/${f.anno}`;
+  const nome = f => pf(f) ? `PF ${f.numero}/${f.anno}` : f.tipoDoc === 'fattura' ? numAll(f) : `${f.numero}/${f.anno}`;
+  const titolo = f => f.stato === 'bozza' ? (pf(f) ? 'Bozza di pro-forma' : 'Bozza di fattura') : pf(f) ? `Pro-forma PF ${f.numero}/${f.anno}` : `Fattura ${nome(f)}`;
+  const allegata = f => f && f.tipoDoc === 'fattura';
+  // tipo nella riga e nel dettaglio (02 t95 P3-18)
+  const tipoTesto = f => pf(f) ? 'pro-forma' : !allegata(f) ? 'copia di cortesia' : !f.allegato ? 'senza file' : f.allegato.tipo === 'pdf' ? 'PDF allegato' : 'XML allegato';
   // la copia di cortesia fatta da un pro-forma pagato (specifica §2.6): il pro-forma «è diventato fattura»
   const copiaDi = p => { if (!p.collegata) return null; const c = fattura(p.collegata); return c && !pf(c) && c.stato !== 'bozza' && c.collegata === p.id ? c : null; };
   // da incassare: copie emesse o scartate (decisione B), pro-forma aperti (mai una bozza)
@@ -97,7 +125,14 @@
   function coperte() { const s = new Set(); for (const f of vive()) if (aperta(f)) for (const k of chiavi(f)) s.add(k); return s; }
   const coperto = key => attive() && coperte().has(key);
   const aperte = () => vive().filter(aperta).sort((a, b) => a.data.localeCompare(b.data));
-  const totDaInc = () => attive() ? FC().r2(aperte().reduce((a, f) => a + f.totali.totale, 0)) : 0;
+  // soldi (04 t95 §1.7 e §4): il ricevuto (totale meno ritenute); per la fattura di un pro-forma pagato, l'importo arrivato con il
+  // pro-forma, contato una volta sola. La stima (incassiAnno) conta invece il totale del documento fiscale.
+  function incasso(f) {
+    if (pf(f)) return f.ricevutoPF ?? f.totali.totale;
+    if (f.collegata) { const P = fattura(f.collegata); if (P && pf(P) && P.stato === 'pagata' && P.collegata === f.id) return P.ricevutoPF ?? P.totali.totale; }
+    return f.totali.ricevuto ?? f.totali.totale;
+  }
+  const totDaInc = () => attive() ? FC().r2(aperte().reduce((a, f) => a + incasso(f), 0)) : 0;
   // mesi dei progetti già in una fattura (non bozza), tranne quelle in `salvo` (la fattura stessa e il suo pro-forma o la sua copia)
   function mesiOccupati(pid, salvo) {
     const m = {}; for (const f of vive()) { if (f.stato === 'bozza' || f.pid !== pid || (salvo && salvo.has(f.id))) continue;
@@ -156,7 +191,7 @@
     return aperte().map(f => {
       const p = f.pid ? prog(f.pid) : null, mesi = f.mesi.map(m => MESI[+m.slice(5) - 1]).join(' e ');
       const sotto = [f.stato === 'scartata' ? 'Scartata dallo SdI' : '', f.mesi.length && p ? `al posto dei compensi di ${mesi}` : pf(f) ? 'pro-forma' : gm(f.data)].filter(Boolean).join(' · ');
-      return `<button type="button" class="due fadue" data-faapri="${esc(f.id)}" style="--c:#776a52"><span class="bar"></span><span class="tx"><b>${esc(pf(f) ? 'Pro-forma ' + nome(f) : 'Fattura ' + nome(f))} · ${esc(f.cliente.nome)}</b><small>${esc(sotto)}</small></span><b class="amt">${eur(f.totali.totale)}</b></button>`;
+      return `<button type="button" class="due fadue" data-faapri="${esc(f.id)}" style="--c:#776a52"><span class="bar"></span><span class="tx"><b>${esc(pf(f) ? 'Pro-forma ' + nome(f) : 'Fattura ' + nome(f))} · ${esc(f.cliente.nome)}</b><small>${esc(sotto)}</small></span><b class="amt">${eur(incasso(f))}</b></button>`;
     }).join('');
   }
 
@@ -179,8 +214,10 @@
   }
   function riga(f) {
     const n = f.stato === 'bozza' ? 'Bozza' : pf(f) ? nome(f) : 'N. ' + nome(f);
+    const ric = allegata(f) && f.totali.ritenuta > 0 ? ` · ricevuti ${eur(f.totali.ricevuto)}` : '';
+    const attesa = ((f.daCaricare && f.stato !== 'bozza') || f.allDaCaricare) && DB.meta.account;
     return `<button type="button" class="fariga" data-faapri="${esc(f.id)}"><span class="far1"><b>${esc(n)} · ${esc(f.cliente.nome || 'senza cliente')}</b><b class="amt">${eur(f.totali.totale)}</b></span>
-      <span class="far2">${[gm(f.data), pf(f) ? 'pro-forma' : 'copia di cortesia'].filter(Boolean).join(' · ')} ${etichetta(f)}${f.daCaricare && f.stato !== 'bozza' && DB.meta.account ? ' <span class="fatag mut">⏳ in attesa di invio</span>' : ''}</span></button>`;
+      <span class="far2">${[gm(f.data), tipoTesto(f) + ric].filter(Boolean).join(' · ')} ${etichetta(f)}${attesa ? ' <span class="fatag mut">⏳ in attesa di invio</span>' : ''}</span></button>`;
   }
   function renderPagina() {
     const box = $('fatBody'); if (!box) return;
@@ -189,20 +226,22 @@
     const y = Y(), L = vive().filter(f => +f.anno === y);
     const copie = L.filter(f => !pf(f) && f.stato !== 'bozza');
     const pag = copie.filter(f => f.stato === 'pagata'), da = L.filter(aperta), pfa = L.filter(f => pf(f) && aperta(f)), sc = copie.filter(f => f.stato === 'scartata');
-    const s = L2 => eur(FC().r2(L2.reduce((a, f) => a + f.totali.totale, 0)));
+    const s = L2 => eur(FC().r2(L2.reduce((a, f) => a + incasso(f), 0))); // caselle in testa: soldi (ricevuto), 02 t95 §5.1
     const cas = (t, n, v) => `<div class="facas"><small>${t}</small><b>${n}</b>${v ? `<span>${v}</span>` : ''}</div>`;
     let h = `<div class="monthbar faanno"><h2>Fatture</h2><button class="ib" data-faanno="-1" aria-label="Anno prima">‹</button><span class="faan" aria-live="polite">${y}</span><button class="ib" data-faanno="1" aria-label="Anno dopo">›</button></div>`;
     h += `<div class="testa fatesta" style="--sez:#776a52"><div class="fat"><b>Fatture ${y}</b><div class="facasl">${cas('Pagate', pag.length, s(pag))}${cas('⏳ Da incassare', da.length, s(da))}${cas('Pro-forma aperti', pfa.length)}${sc.length ? cas('Scartate', sc.length) : ''}</div></div></div>`;
     h += t1Letto() && !t1Aperto ? `<p class="sm fat1c">Soldirini non invia niente allo SdI. <button type="button" class="ib fainfo" data-fat1="apri" aria-label="Leggi l’avviso per intero">ⓘ</button></p>`
       : `<div class="note fat1" role="note"><p>${T1}</p><button type="button" class="btn sm" data-fat1="letto">Ho capito</button></div>`;
-    h += `<div class="acts faacts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button><button type="button" class="btn ghost" data-faclienti="">Clienti</button></div>`;
+    h += `<div class="acts faacts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button>${g.FattAllega ? g.FattAllega.pulsante() : ''}<button type="button" class="btn ghost" data-faclienti="">Clienti</button></div>`;
+    if (g.FattAllega) h += g.FattAllega.sottoPulsante();
     const tutteY = vive().filter(f => +f.anno === y && f.stato !== 'bozza');
     if (tutteY.length) {
       h += `<div class="fafil" role="group" aria-label="Filtro">${[['tutte', 'Tutte'], ['da', 'Da incassare'], ['pagate', 'Pagate'], ['pf', 'Pro-forma']].map(([k, t]) => `<button type="button" class="fapill${filtro === k ? ' on' : ''}" data-fafil="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>`;
       // avvisi sopra la lista: numeri che saltano (P2-4) e numeri doppi da due telefoni (03 F25)
-      for (const n of FC().buchi(vive(), y).slice(0, 5)) h += `<p class="sm faavv">⚠ Manca il n. ${n}/${y}. Se l’hai fatta con un altro programma, puoi segnarla qui con «Nuova fattura».</p>`;
-      const per = {}; for (const f of vive()) if (FC().contaNumero(f) && +f.anno === y) (per[f.numero] || (per[f.numero] = [])).push(f);
-      for (const [n, F] of Object.entries(per)) if (F.length > 1) h += `<p class="sm faavv">⚠ Controlla: ${F.length === 2 ? 'due' : F.length} fatture hanno il numero ${n}/${y}, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».</p>`; /* 02 t94 A4 */
+      // T9 (P3): «puoi allegarla» con [Allega] sulla riga (02 t95 §0)
+      for (const n of FC().buchi(vive(), y).slice(0, 5)) h += `<p class="sm faavv">⚠ Manca il n. ${n}/${y}. Se l’hai fatta con un altro programma, puoi allegarla.${g.FattAllega ? ` <button type="button" class="btn ghost sm" data-faallega="">Allega</button>` : ''}</p>`;
+      const per = {}; for (const f of vive()) if (FC().contaDoc(f) && +f.anno === y) { const k = FC().chiaveNum(f); (per[k] || (per[k] = [])).push(f); }
+      for (const F of Object.values(per)) if (F.length > 1) h += `<p class="sm faavv">⚠ Controlla: ${F.length === 2 ? 'due' : F.length} fatture hanno il numero ${esc(nome(F[0]))}, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».</p>`; /* 02 t94 A4 */
     }
     const sel = L.filter(f => filtro === 'tutte' ? true : filtro === 'da' ? aperta(f) : filtro === 'pagate' ? !pf(f) && f.stato === 'pagata' : pf(f) && f.stato !== 'bozza')
       .sort((a, b) => (b.data || '9999').localeCompare(a.data || '9999') || (b.numero || 0) - (a.numero || 0));
@@ -238,7 +277,7 @@
       for (const f of vive()) {
         if (!contata(f)) continue; let gia = 0;
         for (const k of chiavi(f)) { const e = g.Entrate.leggiPag(pagamenti()[k]); if (!e) continue; const v = e.importo != null ? e.importo : valoreCompenso(k); gia += +v || 0; }
-        const ym = f.dataIncasso.slice(0, 7), x = I[ym] || (I[ym] = { lav: 0, pen: 0, prog: 0 }); x.prog = FC().r2(x.prog + f.totali.totale - gia);
+        const ym = f.dataIncasso.slice(0, 7), x = I[ym] || (I[ym] = { lav: 0, pen: 0, prog: 0 }); x.prog = FC().r2(x.prog + incasso(f) - gia);
       }
       return I;
     };
@@ -271,7 +310,7 @@
   $('faVai')?.addEventListener('click', apriPagina);
 
   g.Fatture = {
-    attive, tutte, vive, fattura, clienti, cliente, leggiCliente, leggiFattura, pulisciCliente, salvaFattura, pf, nome, titolo, copiaDi, aperta, contata, chiavi,
+    attive, tutte, vive, fattura, incasso, allegata, tipoTesto, clienti, cliente, leggiCliente, leggiFattura, pulisciCliente, salvaFattura, pf, nome, titolo, copiaDi, aperta, contata, chiavi,
     coperto, coperte, totDaInc, righeDaInc, mesiOccupati, incassiAnno, chiaviContate, segnaPagata, togliPagamento, cambiaStato, nelCestino, valoreCompenso,
     gm, renderPagina, apriPagina, vista: v => { if (v) vista = v; return vista; }, FT, CL
   };
