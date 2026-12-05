@@ -114,7 +114,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     await expect(page.locator('#fatBody .monthbar h2')).toHaveText('Fatture'); await expect(page.locator('.faan')).toHaveText('2026');
     await expect(page.locator('.fatesta')).toContainText('Fatture 2026'); await expect(page.locator('.fatesta')).not.toContainText('🧮');
     await expect(page.locator('.fat1')).toContainText('Per i tuoi clienti la fattura valida è quella elettronica, che fai con un altro programma (per esempio quello gratuito dell’Agenzia delle Entrate). Soldirini prepara pro-forma e copie di cortesia e le conserva per il commercialista, ma non invia niente allo SdI.');
-    await expect(page.locator('.favuoto')).toContainText('Nessuna fattura nel 2026. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma.');
+    await expect(page.locator('.favuoto')).toContainText('Nessuna fattura nel 2026. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma; con «Allega una fattura» archivi quelle fatte con un altro programma.'); // v28: 02 B7
     await page.click('[data-fat1="letto"]');
     await expect(page.locator('.fat1c')).toHaveText(/^Soldirini non invia niente allo SdI\./); await expect(page.locator('.fat1')).toHaveCount(0);
     await page.reload(); await apriFatture(page); await expect(page.locator('.fat1c')).toBeVisible(); // preferenza del telefono
@@ -139,7 +139,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     await apriFatture(page);
     const cas = page.locator('.facas');
     await expect(cas).toHaveText(['Pagate11.042,00 €', '⏳ Da incassare44.168,00 €', 'Pro-forma aperti1', 'Scartate1']);
-    await expect(page.locator('.faavv')).toHaveText(['⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi allegarla. Allega',
+    await expect(page.locator('.faavv')).toHaveText(['⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi allegarla.', // v28: [Allega] su una riga sua (02 B1)
       '⚠ Controlla: due fatture hanno il numero 13/2026, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».']);
     const righe = page.locator('.falista .fariga');
     await expect(righe).toHaveCount(6);

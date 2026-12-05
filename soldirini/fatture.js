@@ -114,7 +114,7 @@
   const titolo = f => f.stato === 'bozza' ? (pf(f) ? 'Bozza di pro-forma' : 'Bozza di fattura') : pf(f) ? `Pro-forma PF ${f.numero}/${f.anno}` : `Fattura ${nome(f)}`;
   const allegata = f => f && f.tipoDoc === 'fattura';
   // tipo nella riga e nel dettaglio (02 t95 P3-18)
-  const tipoTesto = f => pf(f) ? 'pro-forma' : !allegata(f) ? 'copia di cortesia' : !f.allegato ? 'senza file' : f.allegato.tipo === 'pdf' ? 'PDF allegato' : 'XML allegato';
+  const tipoTesto = f => pf(f) ? 'pro-forma' : !allegata(f) ? 'copia di cortesia' : !f.allegato ? 'senza file' : (f.allegato.tipo === 'pdf' ? 'PDF allegato' : 'XML allegato') + (f.acconto ? ' · acconto' : ''); // 02 A5: anche nella riga dell'archivio
   // la copia di cortesia fatta da un pro-forma pagato (specifica §2.6): il pro-forma «è diventato fattura»
   const copiaDi = p => { if (!p.collegata) return null; const c = fattura(p.collegata); return c && !pf(c) && c.stato !== 'bozza' && c.collegata === p.id ? c : null; };
   // da incassare: copie emesse o scartate (decisione B), pro-forma aperti (mai una bozza)
@@ -239,13 +239,20 @@
       h += `<div class="fafil" role="group" aria-label="Filtro">${[['tutte', 'Tutte'], ['da', 'Da incassare'], ['pagate', 'Pagate'], ['pf', 'Pro-forma']].map(([k, t]) => `<button type="button" class="fapill${filtro === k ? ' on' : ''}" data-fafil="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>`;
       // avvisi sopra la lista: numeri che saltano (P2-4) e numeri doppi da due telefoni (03 F25)
       // T9 (P3): «puoi allegarla» con [Allega] sulla riga (02 t95 §0)
-      for (const n of FC().buchi(vive(), y).slice(0, 5)) h += `<p class="sm faavv">⚠ Manca il n. ${n}/${y}. Se l’hai fatta con un altro programma, puoi allegarla.${g.FattAllega ? ` <button type="button" class="btn ghost sm" data-faallega="">Allega</button>` : ''}</p>`;
+      // 02 B1: una riga sola per tutti i numeri che mancano, con gli intervalli; [Allega] su una riga sua
+      const M = FC().mancanti(vive(), y);
+      if (M.tot) {
+        const iv = x => `${x[0]}${x[1] > x[0] ? '-' + x[1] : ''}/${y}`, el = M.iv.map(iv), coda = el.length > 1 ? el.slice(0, -1).join(', ') + ' e ' + el[el.length - 1] : el[0];
+        const t = M.tot === 1 ? `⚠ Manca il n. ${M.iv[0][0]}/${y}. Se l’hai fatta con un altro programma, puoi allegarla.`
+          : `${M.iv.length > 3 ? `⚠ Mancano ${M.tot} numeri del ${y}, dal ${M.iv[0][0]} al ${M.iv[M.iv.length - 1][1]}.` : `⚠ Mancano i n. ${coda}.`} Se le hai fatte con un altro programma, puoi allegarle.`;
+        h += `<p class="sm faavv">${t}</p>${g.FattAllega ? '<div class="acts faavva"><button type="button" class="btn ghost sm" data-faallega="">Allega</button></div>' : ''}`;
+      }
       const per = {}; for (const f of vive()) if (FC().contaDoc(f) && +f.anno === y) { const k = FC().chiaveNum(f); (per[k] || (per[k] = [])).push(f); }
       for (const F of Object.values(per)) if (F.length > 1) h += `<p class="sm faavv">⚠ Controlla: ${F.length === 2 ? 'due' : F.length} fatture hanno il numero ${esc(nome(F[0]))}, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».</p>`; /* 02 t94 A4 */
     }
     const sel = L.filter(f => filtro === 'tutte' ? true : filtro === 'da' ? aperta(f) : filtro === 'pagate' ? !pf(f) && f.stato === 'pagata' : pf(f) && f.stato !== 'bozza')
       .sort((a, b) => (b.data || '9999').localeCompare(a.data || '9999') || (b.numero || 0) - (a.numero || 0));
-    if (!L.length) h += `<div class="card favuoto"><p>Nessuna fattura nel ${y}. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma.</p><div class="acts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button></div></div>`;
+    if (!L.length) h += `<div class="card favuoto"><p>Nessuna fattura nel ${y}. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma${g.FattAllega ? '; con «Allega una fattura» archivi quelle fatte con un altro programma' : ''}.</p><div class="acts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button></div></div>`;
     else h += `<div class="card falista">${sel.map(riga).join('') || '<p class="muted sm">Nessuna fattura con questo filtro.</p>'}</div>`;
     box.innerHTML = h;
   }

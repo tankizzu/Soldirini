@@ -5,7 +5,7 @@ const { test, expect } = require('./helpers/prova');
 const fs = require('fs'), path = require('path');
 const { nuovoDispositivo, DriveFinto, accedi, accediEsistente, aspettaSync, sincronizza } = require('./helpers/app');
 const { OGGI, PIVA_U, PIVA_C, base, conFattura } = require('./helpers/fatture');
-const { xml, firma, staccata } = require('./helpers/fattxml');
+const { xml, firma, staccata, p7mPezzi, doppio } = require('./helpers/fattxml');
 
 const ERR = {
   E1: 'Questo file non è una fattura elettronica né un PDF. Scegli il file .xml, .xml.p7m o .pdf della fattura.',
@@ -164,6 +164,35 @@ test.describe('v28 · lettura dei file (04 XI, 03 XH)', () => {
     const s = JSON.stringify(d);
     for (const v of ['pec.esempio', 'c@esempio', '0211111111', 'ABC1234', 'IT60X0542811101000000123456', 'trasmittente']) expect(s).not.toContain(v);
   });
+
+  // ---------- ritocchi di P3: prove nuove di 03 (revisione §4) ----------
+  test('XH20 (03 C1): .p7m BER con 200.000 pezzi vuoti → E8 in meno di 1 secondo; un .p7m normale a pezzi si legge ancora', async () => {
+    const t = await page.evaluate(b => { const u = new Uint8Array(b), t0 = performance.now(); let r; try { FattXml.leggiFile(u, { piva: '', oggi: '2026-11-19' }, 'x.p7m'); r = 'letto'; } catch (e) { r = e.cod || e.message; } return { r, ms: performance.now() - t0, tipo: FattXml.tipo(u) }; }, [...p7mPezzi(20, 10000)]);
+    expect([t.tipo, t.r]).toEqual(['p7m', 'E8']);
+    expect(t.ms).toBeLessThan(1000);
+    expect((await leggi(page, firma(xml(XI1), 'ber', 'xh20')))[0].totale).toBe(1042);
+  });
+
+  test('XH21 (03 C2): numero oltre 20 caratteri → vuoto con «Controlla», mai tagliato; due numeri di 25 uguali nei primi 20 non diventano lo stesso', async () => {
+    const [a] = await leggi(page, xml({ numero: 'A'.repeat(21) }));
+    expect([a.numero, a.bad.numero]).toEqual(['', true]);
+    const r = await leggi(page, xml([{ numero: 'FPR-2026-0000000013-AAAAA' }, { numero: 'FPR-2026-0000000013-BBBBB' }]));
+    expect(r.map(x => [x.numero, x.bad.numero])).toEqual([['', true], ['', true]]);
+    const [b] = await leggi(page, xml({ numero: 'B'.repeat(20) }));
+    expect([b.numero, !!b.bad.numero]).toEqual(['B'.repeat(20), false]);
+  });
+
+  test('XH22 (03 C3): blocchi doppi → E7 (cedente, cliente, dati del documento, beni e servizi, intestazione); i blocchi che si ripetono restano buoni', async () => {
+    expect(await leggi(page, doppio(xml(), 'CedentePrestatore', '11111111115'))).toEqual(['E:E7']);
+    expect(await leggi(page, doppio(xml(), 'CessionarioCommittente', '11111111115'))).toEqual(['E:E7']);
+    expect(await leggi(page, doppio(xml(), 'DatiGeneraliDocumento'))).toEqual(['E:E7']);
+    expect(await leggi(page, doppio(xml(), 'DatiBeniServizi'))).toEqual(['E:E7']);
+    expect(await leggi(page, doppio(xml(), 'FatturaElettronicaHeader'))).toBe('R:E7');
+    // si ripetono: due ritenute, due pagamenti, due righe, due fatture nello stesso file
+    const [d] = await leggi(page, xml({ ritenute: [{ tipo: 'RT01', importo: '100.00' }, { tipo: 'RT01', importo: '100.00' }], pagamenti: ['400.00', '400.00'] }));
+    expect([d.ritenuta, d.ricevuto, d.pagAvviso]).toEqual([200, 800, null]);
+    expect((await leggi(page, xml([{ numero: '20' }, { numero: '21' }]))).map(x => x.numero)).toEqual(['20', '21']);
+  });
 });
 
 // ======================= parte 2 · finestra, archivio, dettaglio (02 t95) =======================
@@ -310,12 +339,16 @@ test.describe('v28 · allegare una fattura (02 t95)', () => {
     await allega(page, PDF_FINTO, 'fattura.pdf', 'application/pdf');
     await expect(page.locator('#fzTitle')).toHaveText('Fattura da allegare');
     await expect(page.locator('.fztesta')).toHaveText('Soldirini non legge i dati dal PDF: scrivi tu numero, data, cliente e totale. Li trovi sulla fattura.');
+    await expect(page.locator('#fzNomeStd')).toBeHidden(); // 02 B4: senza numero la riga non si vede
     await salva(page);
     await expect(page.locator('#fzTotErr')).toHaveText('Scrivi il totale della fattura.');
     await page.fill('#fzNum', '30'); await page.fill('#fzData', '2026-11-12'); await page.click('#fzCli'); await page.click('[data-fzcl="c1"]');
+    await expect(page.locator('#fzNomeStd')).toHaveText('Si salva come «Fattura 30-2026.pdf».');
     await page.fill('#fzTot', '1000'); await page.click('.fzfac summary'); await page.fill('#fzRit', '1000'); await page.locator('#fzRit').blur();
     await expect(page.locator('#fzRitErr')).toHaveText('La ritenuta deve essere meno del totale.');
-    await page.fill('#fzRit', '200');
+    await expect(page.locator('#fzTot')).toHaveValue('1.000,00'); await expect(page.locator('#fzRit')).toHaveValue('1.000,00'); // 02 B5
+    await page.fill('#fzRit', '200'); await page.locator('#fzRit').blur();
+    await expect(page.locator('#fzRit')).toHaveValue('200,00');
     await expect(page.locator('#fzRic')).toHaveValue('800,00');
     await salvata(page);
     await expect(page.locator('#toast')).toHaveText('✓ Fattura 30/2026 salvata.');
@@ -334,8 +367,10 @@ test.describe('v28 · allegare una fattura (02 t95)', () => {
     await expect(page.locator('#faBody [data-fd="allegaxml"]')).toHaveText('Allega l’XML corretto');
     await expect(page.locator('#faBody [data-fd="correggi"]')).toHaveCount(0);
     await allegaDa(page, '[data-fd="allegaxml"]', xml({ numero: '16', data: '2026-11-19', totale: '1100.00' }));
-    await expect(page.locator('#fzBody')).toContainText('Correzione della fattura scartata 15/2026.');
+    await expect(page.locator('.fztesta + p')).toHaveText('Correzione della fattura scartata 15/2026.'); // 02 B3: in cima
+    await expect(page.locator('#fzAvvNum .faavv')).toHaveCount(0); // 02 B3: niente T9 e T10 nella correzione
     await salva(page);
+    await expect(page.locator('.g2 #fzNumErr')).toHaveCount(0); // 02 B3: errore a tutta larghezza, sotto i due campi
     await expect(page.locator('#fzNumErr')).toHaveText('Deve restare 15/2026 del 19/11/2026: la fattura corretta si rimanda con lo stesso numero e la stessa data.');
     await page.fill('#fzNum', '15'); await salvata(page);
     await expect(page.locator('#toast')).toHaveText('✓ Fattura 15/2026 corretta.');
@@ -382,7 +417,7 @@ test.describe('v28 · pro-forma pagato → [Allega l’XML] (XI30-XI30d)', () =>
     await expect(page.locator('#fzBody .fadapf')).toHaveText('Dal pro-forma PF 3/2026: allega la fattura elettronica fatta per questo pagamento.');
     await expect(page.locator('#fzBody')).toContainText('Pagata il 25/11/2026, come il pro-forma PF 3/2026.');
   }
-  const GRIGIA = 'Se il cliente ha pagato un importo diverso, correggi l’importo ricevuto del pro-forma.';
+  const GRIGIA = 'Se il cliente ha pagato un’altra cifra, dopo il salvataggio correggila nel pro-forma, con «Correggi l’importo».'; // 02 A4 F5
 
   test('XI30, XI30b: PF 522 pagato, XML 520 → soldi 522, stima +520, avviso; corretto il ricevuto del PF a 520 → 520 e nessun avviso', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI2 }); await base(page); await conPF(page);
@@ -396,15 +431,19 @@ test.describe('v28 · pro-forma pagato → [Allega l’XML] (XI30-XI30d)', () =>
     // XI30b: dal pro-forma, «Importo ricevuto» → Correggi → 520
     await page.evaluate(() => FattNuova.dettaglio('pf3'));
     await expect(page.locator('#faBody h3').first()).toContainText('Diventato fattura 15/2026');
+    await expect(page.locator('#faBody [data-fd="ricpf"]')).toHaveText('Correggi l’importo'); // 02 A4 F1
+    await expect(page.locator('#faBody')).toContainText('Un pro-forma salvato non cambia negli importi.'); // 02 B6
     await page.click('[data-fd="ricpf"]'); await page.fill('#faRicPF', '520'); await page.click('[data-fd="salvaric"]');
-    await expect(page.locator('#toast')).toHaveText('✓ Importo ricevuto: 520,00 €.');
+    await expect(page.locator('#toast')).toHaveText('✓ Importo ricevuto cambiato: 520,00 €.'); // 02 A4 F4
     expect([await mese(page, '2026-11'), await incAnno(page)]).toEqual([520, 520]);
     const fid = await page.evaluate(() => Fatture.fattura('pf3').collegata);
     await page.evaluate(id => FattNuova.dettaglio(id), fid);
     await expect(page.locator('#faBody .faavv')).toHaveCount(0);
     // solo l'importo ricevuto si corregge; un importo vuoto non si salva
     await page.evaluate(() => FattNuova.dettaglio('pf3')); await page.click('[data-fd="ricpf"]'); await page.fill('#faRicPF', ''); await page.click('[data-fd="salvaric"]');
-    await expect(page.locator('#faRicPFErr')).toHaveText('Scrivi l’importo arrivato, più di 0.');
+    await expect(page.locator('#faRicPFErr')).toHaveText('Scrivi l’importo arrivato.'); // 02 A4 F3
+    await page.fill('#faRicPF', '0'); await page.click('[data-fd="salvaric"]');
+    await expect(page.locator('#faRicPFErr')).toHaveText('L’importo arrivato deve essere più di 0.');
     expect(errori).toEqual([]);
   });
 
@@ -455,7 +494,14 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
     await B.page.evaluate(id => FattNuova.dettaglio(id), id);
     const [dl] = await Promise.all([B.page.waitForEvent('download'), B.page.click('[data-fd="scaricaxml"]')]);
     expect([dl.suggestedFilename(), Buffer.compare(fs.readFileSync(await dl.path()), p7)]).toEqual(['Fattura 13-2026.xml.p7m', 0]);
-    expect(A.errori).toEqual([]); expect(B.errori).toEqual([]);
+    // 03 d1: un file cambiato su Drive (qui un HTML al posto del .p7m) non passa da forma(): non si scarica e non va nella memoria del telefono
+    F[0].corpo = Buffer.from('<html><script>alert(1)</script></html>');
+    const C = await nuovoDispositivo(browser, { drive, ora: OGGI }); await accediEsistente(C.page);
+    await C.page.evaluate(id => FattNuova.dettaglio(id), id);
+    await C.page.click('[data-fd="scaricaxml"]');
+    await expect(C.page.locator('#toast')).toHaveText('Il file non si scarica: riprova più tardi.');
+    expect(await C.page.evaluate(async i => !!(await soldiriniFile.fget('fattx|' + i)), id)).toBe(false);
+    expect(A.errori).toEqual([]); expect(B.errori).toEqual([]); expect(C.errori).toEqual([]);
   });
 
   test('copia di sicurezza: gli allegati entrano e si riprendono; XH17 un .xml che è un HTML e un .p7m oltre 5 MB si saltano e si contano', async ({ browser }) => {
@@ -478,12 +524,31 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
       await B.page.setInputFiles('#cpFile', { name: 'copia-esempio.soldirini', mimeType: 'application/octet-stream', buffer: copia });
       await B.page.click('[data-cp=usa]');
       await expect(B.page.locator('#toast')).toContainText('✓ Copia ripresa');
-      if (copia === copia2) await expect(B.page.locator('#toast')).toContainText('2 file allegati alle fatture non si leggevano, quindi Soldirini non li ha ripresi.');
+      if (copia === copia2) await expect(B.page.locator('#toast')).toContainText('2 file allegati alle fatture non si leggevano, quindi Soldirini non li ha ripresi. Se sono su Google Drive, li riprendi con «Scarica il file» in ogni fattura.'); // 02 A2
       await B.page.waitForTimeout(300);
       expect(await B.page.evaluate(async I => { const o = []; for (const n of ['13', '17', '18']) { const x = await soldiriniFile.fget('fattx|' + I[n]); o.push(x ? x.nome : null); } return o; }, ids)).toEqual(attesi);
       expect(B.errori).toEqual([]);
     }
     expect(A.errori).toEqual([]);
+  });
+
+  test('XH20 (03 C1) nella copia di sicurezza: un .p7m con 200.000 pezzi vuoti si salta e si conta, senza bloccare l’app', async ({ browser }) => {
+    test.setTimeout(90000);
+    const A = await nuovoDispositivo(browser, { ora: OGGI }); await base(A.page);
+    await allega(A.page, firma(xml({ numero: '17' }), 'der', 'xh20c'), 'x.p7m'); await salvata(A.page); await A.page.evaluate(() => FattNuova.chiudi());
+    const id = await A.page.evaluate(() => Fatture.vive().find(f => f.numTesto === '17').id);
+    await A.page.evaluate(async ([i, b]) => soldiriniFile.fset('fattx|' + i, { nome: 'x.p7m', tipo: 'application/pkcs7-mime', blob: new Blob([new Uint8Array(b)]) }), [id, [...p7mPezzi(20, 10000)]]);
+    const copia = Buffer.from(await A.page.evaluate(async () => [...await Copia.crea(null)]));
+    const B = await nuovoDispositivo(browser, { ora: OGGI });
+    await B.page.evaluate(() => { tab = 'pro'; render(); (e => { for (let d = e && e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; })($('cpBox')); document.querySelector('#cpBox [data-cp=riprendi]').click(); });
+    await B.page.setInputFiles('#cpFile', { name: 'copia-esempio.soldirini', mimeType: 'application/octet-stream', buffer: copia });
+    const t0 = Date.now(); await B.page.click('[data-cp=usa]');
+    await expect(B.page.locator('#toast')).toContainText('✓ Copia ripresa');
+    expect(Date.now() - t0).toBeLessThan(5000);
+    await expect(B.page.locator('#toast')).toContainText('1 file allegato a una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Se è su Google Drive, lo riprendi con «Scarica il file» nella fattura.'); // 02 A2
+    expect(await B.page.evaluate(async i => !!(await soldiriniFile.fget('fattx|' + i)), id)).toBe(false);
+    expect(await B.page.evaluate(i => Fatture.fattura(i).numTesto, id)).toBe('17');
+    expect([A.errori, B.errori]).toEqual([[], []]);
   });
 
   test('cestino: il file allegato di una fattura tolta da più di 30 giorni si toglie dal telefono (03 t94 d1, t95 §C.2)', async ({ browser }) => {
@@ -526,6 +591,34 @@ test.describe('v28 · cosa non cambia', () => {
     expect(t).toContain('le fatture fatte con un altro programma che <b>alleghi</b> (file XML, anche firmato .xml.p7m, oppure PDF)');
     expect(t).toContain('“Fattura 14-2026.pdf” o “Fattura 13-2026.xml”');
     expect(t).toContain('I PDF e gli XML che sposti nel cestino di Drive');
+    expect(errori).toEqual([]);
+  });
+
+  test('ritocchi di 02: B1 una riga sola per i numeri che mancano, con [Allega] sotto; B7 stato vuoto; A5 «XML allegato · acconto» anche in archivio; B2 «puoi allegarla dopo» nella finestra', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI }); await base(page);
+    await page.evaluate(() => { tab = 'fat'; render(); });
+    await expect(page.locator('.favuoto p')).toHaveText('Nessuna fattura nel 2026. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma; con «Allega una fattura» archivi quelle fatte con un altro programma.');
+    const testo = 'Se le hai fatte con un altro programma, puoi allegarle.';
+    const casi = [[[1, 3], '⚠ Manca il n. 2/2026. Se l’hai fatta con un altro programma, puoi allegarla.'], [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 19, 20, 22], `⚠ Mancano i n. 14-18/2026 e 21/2026. ${testo}`],
+      [[1, 3, 6, 9], `⚠ Mancano i n. 2/2026, 4-5/2026 e 7-8/2026. ${testo}`], [[1, 3, 5, 7, 30], `⚠ Mancano 25 numeri del 2026, dal 2 al 29. ${testo}`]];
+    for (const [nn, atteso] of casi) {
+      await page.evaluate(() => { D().fatture = {}; });
+      for (const n of nn) await conFattura(page, { id: 'n' + n, numero: n, mesi: [], pid: '' });
+      await page.evaluate(() => { tab = 'fat'; render(); });
+      await expect(page.locator('.faavv')).toHaveText([atteso]);
+      await expect(page.locator('.faavv + .faavva [data-faallega]')).toHaveText('Allega');
+    }
+    // A5: acconto TD02 allegato → «XML allegato · acconto» nel dettaglio e nella riga dell'archivio
+    await page.evaluate(() => { D().fatture = {}; });
+    await allega(page, xml({ td: 'TD02', numero: '40' }));
+    await expect(page.locator('#fzBody')).not.toContainText('puoi allegarla.');
+    await salvata(page);
+    await expect(page.locator('#faBody .kv').nth(1)).toHaveText(/XML allegato · acconto$/);
+    await page.evaluate(() => { FattNuova.chiudi(); tab = 'fat'; render(); });
+    await expect(page.locator('.falista .far2')).toContainText('02/11/2026 · XML allegato · acconto');
+    // B2: nella finestra il numero che salta dice «puoi allegarla dopo»
+    await allega(page, xml({ numero: '42' }));
+    await expect(page.locator('#fzAvvNum .faavv')).toHaveText('⚠ Manca il n. 41/2026. Se l’hai fatta con un altro programma, puoi allegarla dopo.');
     expect(errori).toEqual([]);
   });
 

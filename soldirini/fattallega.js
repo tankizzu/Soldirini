@@ -191,7 +191,7 @@
     if (!F) return h + `<p class="fafn">Nessun file</p><div class="acts"><button type="button" class="btn ghost sm" data-fzpdf="">📂 Allega il PDF</button></div></div>`;
     const desc = F.tipo === 'pdf' ? 'PDF' : F.tipo === 'p7m' ? 'Fattura elettronica firmata (.p7m)' : 'Fattura elettronica';
     h += `<p class="fafn"><b>${esc(FC().testo(F.nome, 120))}</b><br><span class="sm muted">${desc} · ${kb(F.size)}</span></p>`;
-    h += `<p class="sm" id="fzNomeStd">Si salva come «${esc(nomeStd(X.numero, annoOra(), F.tipo))}».</p>`;
+    h += `<p class="sm" id="fzNomeStd"${String(X.numero ?? '').trim() ? '' : ' hidden'}>Si salva come «${esc(nomeStd(X.numero, annoOra(), F.tipo))}».</p>`;
     const n = X.d && X.d.allegati;
     if (n) h += `<p class="sm muted">${n === 1 ? 'Dentro il file c’è 1 allegato: Soldirini non lo apre, ma resta nel file salvato.' : `Dentro il file ci sono ${n} allegati: Soldirini non li apre, ma restano nel file salvato.`}</p>`;
     return h + '</div>';
@@ -200,17 +200,17 @@
     const lock = !!X.corregge;
     let h = '<div class="card facard"><h3>Fattura</h3>';
     if (X.modo === 'xml') h += `<div class="kv"><span>Tipo</span><b>${X.acconto ? 'Fattura (acconto)' : 'Fattura'}</b></div>`;
-    h += `<div class="g2"><div><label for="fzNum">Numero</label><div class="fanum"><input id="fzNum" maxlength="20" autocomplete="off" value="${esc(X.numero)}" aria-describedby="fzNumErr"${X.numBad ? ' class="fzbad"' : ''}><span class="muted">/${annoOra()}</span></div>${errP('fzNum')}${X.numBad ? warn('fzNumW', CONTROLLA) : ''}</div>
-      <div><label for="fzData">Data</label><input type="date" id="fzData" value="${esc(X.data)}" max="${today()}" aria-describedby="fzDataErr"${X.dataBad ? ' class="fzbad"' : ''}>${errP('fzData')}${X.dataBad ? warn('fzDataW', CONTROLLA) : ''}</div></div>`;
-    if (lock) h += `<p class="sm muted">Correzione della fattura scartata ${esc(FX().nome(FX().fattura(X.corregge)))}.</p>`;
+    h += `<div class="g2"><div><label for="fzNum">Numero</label><div class="fanum"><input id="fzNum" maxlength="20" autocomplete="off" value="${esc(X.numero)}" aria-describedby="fzNumErr"${X.numBad ? ' class="fzbad"' : ''}><span class="muted">/${annoOra()}</span></div>${lock ? '' : errP('fzNum')}${X.numBad ? warn('fzNumW', CONTROLLA) : ''}</div>
+      <div><label for="fzData">Data</label><input type="date" id="fzData" value="${esc(X.data)}" max="${today()}" aria-describedby="fzDataErr"${X.dataBad ? ' class="fzbad"' : ''}>${lock ? '' : errP('fzData')}${X.dataBad ? warn('fzDataW', CONTROLLA) : ''}</div></div>`;
+    if (lock) h += errP('fzNum') + errP('fzData'); // 02 B3: nella correzione l'errore «Deve restare…» va a tutta larghezza, sotto i due campi
     h += `<div id="fzAvvNum" aria-live="polite">${avvisiNumero()}</div>`;
     return h + '</div>';
   }
   function avvisiNumero() {
-    const n = String(X.numero).trim(); if (!n || !FC().dataValida(X.data)) return '';
+    const n = String(X.numero).trim(); if (!n || !FC().dataValida(X.data) || X.corregge) return ''; // 02 B3: nella correzione di una scartata numero e data restano quelli di prima, niente T9 e T10
     const r = FC().controlla(FX().vive(), { id: X.corregge, anno: annoOra(), numero: /^\d+$/.test(n) ? +n : null, numTesto: n, data: X.data }, today());
     if (r.doppione) return '';
-    let h = /^\d+$/.test(n) ? r.manca.slice(0, 3).map(k => `<p class="sm faavv">⚠ Manca il n. ${k}/${annoOra()}. Se l’hai fatta con un altro programma, puoi allegarla.</p>`).join('') : '';
+    let h = /^\d+$/.test(n) ? r.manca.slice(0, 3).map(k => `<p class="sm faavv">⚠ Manca il n. ${k}/${annoOra()}. Se l’hai fatta con un altro programma, puoi allegarla dopo.</p>`).join('') : ''; // 02 B2
     if (r.indietro && /^\d+$/.test(n)) h += `<p class="sm faavv">⚠ La fattura ${esc(n)} ha una data precedente alla ${r.indietro.a}: controlla.</p>`;
     return h;
   }
@@ -271,7 +271,7 @@
     const P = pivaP();
     if (P) {
       const ric = ricevutoOra(), pr = P.ricevutoPF;
-      if (ric != null && Math.abs(ric - pr) > 0.005) h += warn('fzPfW', `⚠ Controlla: il pro-forma ${FX().nome(P)} era di ${eur(pr)}, questa fattura è di ${eur(ric)}${rit ? ' ricevuti' : ''}.`) + '<p class="sm muted">Se il cliente ha pagato un importo diverso, correggi l’importo ricevuto del pro-forma.</p>';
+      if (ric != null && Math.abs(ric - pr) > 0.005) h += warn('fzPfW', `⚠ Controlla: il pro-forma ${FX().nome(P)} era di ${eur(pr)}, questa fattura è di ${eur(ric)}${rit ? ' ricevuti' : ''}.`) + '<p class="sm muted">Se il cliente ha pagato un’altra cifra, dopo il salvataggio correggila nel pro-forma, con «Correggi l’importo».</p>';
     }
     if (xml && X.d.regimeAvviso) h += warn('fzRegW', REGIME);
     return `<div class="card facard" id="fzTotCard"><h3>Totali</h3>${h}</div>` + avvisiTrattenute(T);
@@ -302,6 +302,7 @@
     const P = pivaP(), L = X.lotto;
     let h = X.modo === 'xml' ? '<p class="sm fztesta">Soldirini ha letto questi dati dal file. Controllali prima di salvare: puoi correggerli tutti.</p>'
       : '<p class="sm fztesta">Soldirini non legge i dati dal PDF: scrivi tu numero, data, cliente e totale. Li trovi sulla fattura.</p>';
+    if (X.corregge) h += `<p class="sm muted">Correzione della fattura scartata ${esc(FX().nome(FX().fattura(X.corregge)))}.</p>`; // 02 B3: in cima
     if (P) h += `<p class="sm fadapf">Dal pro-forma ${esc(FX().nome(P))}: allega la fattura elettronica fatta per questo pagamento.</p>`;
     h += htmlFile() + htmlFattura() + htmlCliente() + htmlRighe() + htmlTotali() + htmlPagamento() + htmlProgetto();
     const prossima = L ? L.L.findIndex((x, k) => k > L.i && x.ok) : -1;
@@ -311,7 +312,7 @@
   }
   function aggiorna() { // totali, ricevuto e nome del file mentre si scrive, senza ridisegnare i campi
     const t = $('fzTotCard'); if (t) { const a = document.activeElement && document.activeElement.id, tmp = document.createElement('div'); tmp.innerHTML = htmlTotali(); while (t.nextElementSibling && t.nextElementSibling.classList.contains('fzrit')) t.nextElementSibling.remove(); t.replaceWith(...tmp.children); if (a && $(a)) { const el = $(a), v = el.value; el.focus(); try { el.setSelectionRange(v.length, v.length); } catch (e) { } } }
-    const n = $('fzNomeStd'); if (n && X.file) n.textContent = `Si salva come «${nomeStd(X.numero, annoOra(), X.file.tipo)}».`;
+    const n = $('fzNomeStd'); if (n && X.file) { n.hidden = !String(X.numero ?? '').trim(); n.textContent = `Si salva come «${nomeStd(X.numero, annoOra(), X.file.tipo)}».`; } // 02 B4: senza numero la riga non si vede
     (X.righe || []).forEach((r, i) => { const p = $('fzI' + i); if (!p) return; const q = leggiNum(r.q, 8), pr = leggiNum(r.prezzo, 8, true); p.textContent = 'Importo ' + (Number.isFinite(q) && Number.isFinite(pr) ? eur(FC().r2(q * pr)) : '—'); });
     const c = $('fzComp'); if (c) c.textContent = eur(compensoOra());
   }
@@ -474,7 +475,10 @@
     if (t.id === 'fzData') { const a = $('fzAvvNum'); if (a) a.innerHTML = avvisiNumero(); aggiorna(); }
   });
   $('fzModal').addEventListener('focusout', e => {
-    if (!X) return; const id = e.target.id; if (!id) return; leggiCampi();
+    if (!X) return; const id = e.target.id; if (!id) return;
+    // 02 B5: alla perdita del fuoco gli importi si scrivono come gli altri (1.000,00); il valore letto non cambia
+    if (['fzTot', 'fzRiv', 'fzRit', 'fzRic'].includes(id)) { const v = leggiNum(e.target.value); if (Number.isFinite(v) && mostra(v) !== e.target.value) e.target.value = mostra(v); }
+    leggiCampi();
     if (['fzNum', 'fzData', 'fzTot', 'fzRiv', 'fzRit', 'fzRic', 'fzInc'].includes(id) || /^fz[QP]\d+$/.test(id)) { segna(id); if (id === 'fzNum' || id === 'fzData') { const a = $('fzAvvNum'); if (a) a.innerHTML = avvisiNumero(); } }
   });
   document.addEventListener('keydown', e => { if (e.key !== 'Escape' || $('fzModal').hidden || !$('dlg').hidden || !$('clModal').hidden) return; esci(); e.stopPropagation(); }, true);

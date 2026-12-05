@@ -226,13 +226,15 @@
     if (!f.allegato.id || !DB.meta.account) return null;
     const r = await gfetch('GET', `${DRIVE}/files/${encodeURIComponent(f.allegato.id)}?alt=media`, { raw: true });
     const b = await r.blob(); if (b.size > 5 * 1024 * 1024) return null;
+    // 03 d1: anche il file di Drive passa dagli stessi controlli della copia di sicurezza prima di andare nella memoria del telefono
+    if (!g.FattXml || !g.FattXml.forma(new Uint8Array(await b.arrayBuffer()), f.allegato.tipo)) return null;
     const blob = new Blob([b], { type: MIME_ALL[f.allegato.tipo] });
     try { await g.soldiriniFile.fset(chiaveAll(id), { nome: nomeAll(f), tipo: MIME_ALL[f.allegato.tipo], blob }); } catch (e) { }
     return { nome: nomeAll(f), blob, tipo: MIME_ALL[f.allegato.tipo] };
   }
   async function scaricaAllegato(id) {
     let x = null; try { x = await fileAllegato(id); } catch (e) { x = null; }
-    if (!x) { toast(navigator.onLine ? 'Il file non si scarica: riprova più tardi.' : 'Il file è su Drive: collegati a internet e riprova.', 'err'); return; }
+    if (!x) { toast(navigator.onLine ? 'Il file non si scarica: riprova più tardi.' : 'Il file è su Google Drive: collegati a internet e riprova.', 'err'); return; }
     download(x.blob, x.nome, x.tipo);
   }
   // 03 F17: «Invia al cliente» con il menu Condividi del telefono; senza menu si scarica il file

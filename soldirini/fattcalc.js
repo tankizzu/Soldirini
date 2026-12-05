@@ -60,6 +60,12 @@
     for (let k = a + 1; k < b && out.length < 50; k++) if (!S.has(k)) out.push(k);
     return out;
   }
+  // 02 B1 (P3): i numeri che mancano in un anno come intervalli [da, a] e quanti sono in tutto (dai numeri presenti ordinati, senza scorrere i numeri uno a uno)
+  function mancanti(fatture, anno) {
+    const v = [...new Set(numeriAnno(fatture, anno).map(f => +f.numero))].sort((a, b) => a - b), iv = []; let tot = 0;
+    for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] > 1) { iv.push([v[i - 1] + 1, v[i] - 1]); tot += v[i] - v[i - 1] - 1; }
+    return { tot, iv };
+  }
 
   // ---------- controlli dei dati (03 F2, F8): mai indovinare ----------
   // testo senza caratteri di controllo né quelli che girano il testo (come veloce.js), spazi uniti, al massimo n caratteri
@@ -95,6 +101,6 @@
   // P3: per i file allegati «/», «\», spazio e «.» diventano «-» prima (03 t95 §C.1: «13/2026» → «13-2026»)
   const numeroAll = s => numeroFile(String(s ?? '').replace(/[\/\\ .]+/g, '-')).replace(/^-+|-+$/g, '');
 
-  g.FattCalc = { r2, importoRiga, totali, dataValida, piuGiorni, entro12, contaNumero, prossimoNumero, prossimoPF, controlla, buchi,
+  g.FattCalc = { r2, importoRiga, totali, dataValida, piuGiorni, entro12, contaNumero, prossimoNumero, prossimoPF, controlla, buchi, mancanti,
     testo, pivaOk, cfOk, ibanPulito, ibanOk, ibanCorto, capOk, provOk, nazOk, numeroFile, numeroAll, chiaveNum, contaDoc, SOGLIA_BOLLO: 77.47, BOLLO };
 })(window);

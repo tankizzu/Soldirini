@@ -284,7 +284,7 @@
     const tag = f.stato === 'pagata' ? (pfx ? (copia ? `<span class="fatag mut">Diventato fattura ${esc(FX().nome(copia))}</span>` : '<span class="fatag warn">Manca la fattura elettronica</span>') : `<span class="fatag ok">Pagata il ${gm(f.dataIncasso)}</span>`)
       : f.stato === 'scartata' ? '<span class="fatag err">Scartata dallo SdI</span>' : pfx ? '<span class="fatag mut">Pro-forma</span>' : '<span class="fatag warn">Da incassare</span>';
     const all = FX().allegata(f), FA = g.FattAllega, t = f.totali, conRit = all && t.ritenuta > 0;
-    let h = `<div class="card facard"><h3>${esc(f.cliente.nome || 'Cliente')} ${tag}</h3>` + kv('Data', `<b>${gm(f.data)}</b>`) + kv('Tipo', `<span class="sm">${esc(FX().tipoTesto(f))}${all && f.acconto ? ' · acconto' : ''}</span>`) +
+    let h = `<div class="card facard"><h3>${esc(f.cliente.nome || 'Cliente')} ${tag}</h3>` + kv('Data', `<b>${gm(f.data)}</b>`) + kv('Tipo', `<span class="sm">${esc(FX().tipoTesto(f))}</span>`) +
       (p && f.mesi.length ? kv('Progetto', `<span class="sm">${esc(p.nome)} · ${esc(elencoMesi(f.mesi))}</span>`) : '') +
       (pfx && f.pagamentoEntro ? kv('Pagamento entro il', `<b>${gm(f.pagamentoEntro)}</b>`) : '') +
       // P3 (02 t95 §5.1): con una ritenuta, Totale · Ritenuta − · Ricevuto (o «Da incassare» finché non è pagata)
@@ -294,13 +294,13 @@
     // P3 (04 t95 §4): il pro-forma pagato si corregge solo nell'importo ricevuto
     if (pfx && f.stato === 'pagata') h += DETRIC ? `<div id="faRicBox"><label for="faRicPF">Importo ricevuto</label><input id="faRicPF" inputmode="decimal" autocomplete="off" value="${esc(FA.mostra(f.ricevutoPF))}" aria-describedby="faRicPFErr"><p class="sm err pverr" id="faRicPFErr" role="alert" hidden></p>
       <div class="acts"><button type="button" class="btn" data-fd="salvaric">Salva l’importo</button><button type="button" class="btn ghost" data-fd="annullaric">Annulla</button></div></div>`
-      : kv('Importo ricevuto', `<b>${eur(f.ricevutoPF)}</b> <button type="button" class="btn ghost sm" data-fd="ricpf">Correggi</button>`);
+      : kv('Importo ricevuto', `<b>${eur(f.ricevutoPF)}</b> <button type="button" class="btn ghost sm" data-fd="ricpf">Correggi l’importo</button>`);
     if (all) h += avvisoPF(f) + FA.avvisiTrattenute(f.trattenute);
     const contata = FX().contata(f) ? f : copia && FX().contata(copia) ? copia : null;
     if (f.stato === 'pagata' && !pfx) h += `<p class="sm muted">Contata negli Entrati di ${esc(monthName(f.dataIncasso.slice(0, 7)))}.</p>`;
     else if (f.stato === 'pagata' && pfx && contata) h += `<p class="sm muted">Pagato il ${gm(f.dataIncasso)}: contato negli Entrati di ${esc(monthName(f.dataIncasso.slice(0, 7)))}.</p>`;
     if (f.stato === 'pagata' && !(pfx && copia)) h += `<div id="faCambia">${DETDATA ? campoIncasso(f.dataIncasso, 'Salva la data', 'fasalvadata') : `<div class="acts"><button type="button" class="btn ghost sm" data-fd="cambia">Cambia la data</button><button type="button" class="btn ghost sm" data-fd="togli">Non è ancora pagata</button></div>`}</div>`;
-    h += `<p class="sm muted">Una fattura salvata non cambia negli importi.</p>${all ? '' : '<div class="acts"><button type="button" class="btn ghost sm" data-fd="doc">Vedi il documento</button></div>'}</div>`;
+    h += `<p class="sm muted">${pfx ? 'Un pro-forma salvato' : 'Una fattura salvata'} non cambia negli importi.</p>${all ? '' : '<div class="acts"><button type="button" class="btn ghost sm" data-fd="doc">Vedi il documento</button></div>'}</div>`;
     // da incassare: «È arrivato il pagamento?»
     if (f.stato === 'emessa') {
       h += `<div class="card facard"><h3>È arrivato il pagamento?</h3>${campoIncasso(today(), pfx ? '✓ Segna come pagato' : '✓ Segna come pagata', 'fapaga')}`;
@@ -324,7 +324,7 @@
     const P = f.collegata ? FX().fattura(f.collegata) : null; if (!P || !FX().pf(P) || P.stato !== 'pagata' || P.collegata !== f.id) return '';
     const rit = f.totali.ritenuta > 0, ric = rit ? f.totali.ricevuto : f.totali.totale;
     if (Math.abs(ric - P.ricevutoPF) <= 0.005) return '';
-    return `<p class="sm faavv" role="note">⚠ Controlla: il pro-forma ${esc(FX().nome(P))} era di ${eur(P.ricevutoPF)}, questa fattura è di ${eur(ric)}${rit ? ' ricevuti' : ''}.</p><p class="sm muted">Se il cliente ha pagato un importo diverso, correggi l’importo ricevuto del pro-forma.</p>`;
+    return `<p class="sm faavv" role="note">⚠ Controlla: il pro-forma ${esc(FX().nome(P))} era di ${eur(P.ricevutoPF)}, questa fattura è di ${eur(ric)}${rit ? ' ricevuti' : ''}.</p><p class="sm muted">Se il cliente ha pagato un’altra cifra, dopo il salvataggio correggila nel pro-forma, con «Correggi l’importo».</p>`;
   }
   const campoIncasso = (v, bt, cls) => `<label for="faInc">Data di incasso</label><input type="date" id="faInc" value="${esc(v)}" max="${today()}" aria-describedby="faIncErr"><p class="sm err pverr" id="faIncErr" role="alert" hidden></p>
     <div class="acts"><button type="button" class="btn paid" data-fd="${cls}">${bt}</button>${cls === 'fasalvadata' ? '<button type="button" class="btn ghost" data-fd="annulladata">Annulla</button>' : ''}</div>`;
@@ -346,8 +346,8 @@
     if (a === 'annullaric') { DETRIC = false; disegnaDet(); return; }
     if (a === 'salvaric') {
       const v = g.FattAllega.leggiNum($('faRicPF')?.value), ok = Number.isFinite(v) && v > 0 && v <= 1e9, e = $('faRicPFErr');
-      if (!ok) { if (e) { e.textContent = 'Scrivi l’importo arrivato, più di 0.'; e.hidden = false; } $('faRicPF')?.setAttribute('aria-invalid', 'true'); $('faRicPF')?.focus(); return; }
-      FX().salvaFattura(Object.assign({}, FX().FT()[f.id], { ricevuto: FC().r2(v) })); changed(); render(); DETRIC = false; disegnaDet(); toast(`✓ Importo ricevuto: ${eur(v)}.`); return;
+      if (!ok) { if (e) { e.textContent = $('faRicPF')?.value.trim() ? 'L’importo arrivato deve essere più di 0.' : 'Scrivi l’importo arrivato.'; e.hidden = false; } $('faRicPF')?.setAttribute('aria-invalid', 'true'); $('faRicPF')?.focus(); return; }
+      FX().salvaFattura(Object.assign({}, FX().FT()[f.id], { ricevuto: FC().r2(v) })); changed(); render(); DETRIC = false; disegnaDet(); toast(`✓ Importo ricevuto cambiato: ${eur(v)}.`); return;
     }
     if (a === 'invia') { g.FattPdf.invia(f.id); return; }
     if (a === 'apripdf') { g.FattPdf.apri(f.id); return; }

@@ -39,7 +39,8 @@
 
   // ---------- campi per nome locale, qualunque prefisso (XA5) ----------
   const figli = (el, n) => el ? [...el.children].filter(c => c.localName === n) : [];
-  const figlio = (el, n) => figli(el, n)[0] || null;
+  // 03 C3 (X5): un blocco che il formato vuole unico, se è doppio, rende il file ambiguo → E7. I blocchi che si ripetono (righe, riepiloghi, ritenute, pagamenti, casse) si leggono con figli().
+  const figlio = (el, n) => { const f = figli(el, n); if (f.length > 1) throw new Rifiuto('E7'); return f[0] || null; };
   const via = (el, p) => { for (const n of p.split('/')) { el = figlio(el, n); if (!el) return null; } return el; };
   const txt = (el, p) => { const x = p ? via(el, p) : el; return x ? x.textContent : null; };
   // XA6: sempre testo, pulito come i dati dell'app (controllo, direzione del testo, BOM), con la lunghezza massima
@@ -155,7 +156,8 @@
     const regime = String(txt(ced, 'RegimeFiscale') ?? '').trim();
     const cl = leggiCliente(via(head, 'CessionarioCommittente'));
     // numero e data: un valore che non si legge resta vuoto con «Controlla»
-    const numero = T(txt(dg, 'Numero'), 20); if (!numero) bad.numero = true;
+    // 03 C2 (X6): oltre 20 caratteri il numero resta vuoto con «Controlla», mai tagliato
+    let numero = T(txt(dg, 'Numero'), 21); if (numero.length > 20) numero = ''; if (!numero) bad.numero = true;
     const dRaw = String(txt(dg, 'Data') ?? '').trim(), data = FC().dataValida(dRaw) && dRaw <= opz.oggi ? dRaw : '';
     if (!data) bad.data = true;
     return {

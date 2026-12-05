@@ -33,10 +33,10 @@
   const OID_SD = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02], OID_DATA = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01];
   const eqOid = (b, n, o) => n.tag === 0x06 && n.fine - n.ini === o.length && o.every((v, i) => b[n.ini + i] === v);
   function ottetti(b, n, fine, prof, acc) { // OCTET STRING semplice o a pezzi
-    if (n.tag === 0x04) acc.push(b.subarray(n.ini, n.fine));
+    // 03 C1: il totale si tiene a parte (risommare l'elenco a ogni pezzo faceva crescere il tempo al quadrato) e i pezzi sono al massimo 100.000
+    if (n.tag === 0x04) { acc.push(b.subarray(n.ini, n.fine)); acc.tot = (acc.tot || 0) + (n.fine - n.ini); if (acc.tot > MAX || acc.length > 100000) throw new Err('troppo grande'); }
     else if (n.tag === 0x24) { for (const c of figli(b, n, fine, prof + 1)) ottetti(b, c, n.fine > 0 ? n.fine : fine, prof + 1, acc); }
     else throw new Err('non ottetti');
-    if (acc.reduce((a, x) => a + x.length, 0) > MAX) throw new Err('troppo grande');
   }
   // .p7m in base64 (anche con l'intestazione PEM)
   function base64se(b) {

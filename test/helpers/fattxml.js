@@ -53,4 +53,17 @@ const staccata = testo => {
   execFileSync('openssl', ['cms', '-sign', '-binary', '-in', inp, '-signer', path.join(DIR, 'prova.crt'), '-inkey', path.join(DIR, 'prova.key'), '-out', out, '-outform', 'DER'], { stdio: 'ignore' });
   return fs.readFileSync(out);
 };
-module.exports = { xml, body, firma, staccata };
+// 03 XH20: .p7m BER costruito apposta, con il contenuto in tanti pezzi vuoti (04 00): 'gruppi' OCTET STRING a pezzi da 'pezzi' pezzi l'uno
+// (un nodo ha al massimo 10.000 figli, quindi i pezzi si annidano su due livelli). Nessuna firma: il lettore non la guarda.
+const p7mPezzi = (gruppi = 20, pezzi = 10000) => {
+  const H = a => Buffer.from(a), FINE = H([0, 0]);
+  const OID_SD = H([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02]), OID_DATA = H([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01]);
+  const gruppo = Buffer.concat([H([0x24, 0x80]), Buffer.alloc(pezzi * 2, 0).fill(H([0x04, 0x00])), FINE]);
+  const os = Buffer.concat([H([0x24, 0x80]), ...Array(gruppi).fill(gruppo), FINE]);
+  const eci = Buffer.concat([H([0x30, 0x80]), OID_DATA, H([0xa0, 0x80]), os, FINE, FINE]);
+  const sd = Buffer.concat([H([0x30, 0x80, 0x02, 0x01, 0x01, 0x31, 0x00]), eci, H([0x31, 0x00]), FINE]);
+  return Buffer.concat([H([0x30, 0x80]), OID_SD, H([0xa0, 0x80]), sd, FINE, FINE]);
+};
+// 03 XH22: un blocco doppio (il secondo uguale al primo, con la partita IVA cambiata se c'è)
+const doppio = (s, blocco, piva) => s.replace(new RegExp(`<${blocco}>[\\s\\S]*?</${blocco}>`), m => m + (piva ? m.replace(/<IdCodice>\d+<\/IdCodice>/, `<IdCodice>${piva}</IdCodice>`) : m));
+module.exports = { xml, body, firma, staccata, p7mPezzi, doppio };

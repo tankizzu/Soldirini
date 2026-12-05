@@ -242,8 +242,8 @@
 
   // 03 F22: quanti PDF delle fatture della copia non andavano (testi di 02 t94 B1-B2)
   const saltatiTesto = c => (!c || !c.saltati ? '' : c.saltati === 1 ? '\n1 file di una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Lo rifai con «Apri il PDF» nella fattura.' : `\n${c.saltati} file delle fatture non si leggevano, quindi Soldirini non li ha ripresi. Li rifai con «Apri il PDF» in ogni fattura.`) + saltatiAllTesto(c);
-  // v28: file allegati (XML, .p7m, PDF) che non erano del loro tipo o troppo grandi (03 t95 XH17); testo da confermare con 02
-  const saltatiAllTesto = c => !c || !c.saltatiAll ? '' : c.saltatiAll === 1 ? '\n1 file allegato a una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Se è sul tuo Drive, «Scarica il file» nella fattura lo prende da lì.' : `\n${c.saltatiAll} file allegati alle fatture non si leggevano, quindi Soldirini non li ha ripresi. Se sono sul tuo Drive, «Scarica il file» nella fattura li prende da lì.`;
+  // v28: file allegati (XML, .p7m, PDF) che non erano del loro tipo o troppo grandi (03 t95 XH17); testi di 02 (A2)
+  const saltatiAllTesto = c => !c || !c.saltatiAll ? '' : c.saltatiAll === 1 ? '\n1 file allegato a una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Se è su Google Drive, lo riprendi con «Scarica il file» nella fattura.' : `\n${c.saltatiAll} file allegati alle fatture non si leggevano, quindi Soldirini non li ha ripresi. Se sono su Google Drive, li riprendi con «Scarica il file» in ogni fattura.`;
   // 03 F21, specifica §2.12 (T22): avviso prima di salvare la copia se ci sono fatture
   const fattureVive = () => Object.values(D().fatture || {}).filter(f => piano(f) && !f.deleted && ['emessa', 'pagata', 'scartata'].includes(f.stato)).length;
   const avvisoFatture = senza => !fattureVive() ? '' : `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene i dati dei tuoi clienti: proteggila con la password.${senza ? ' <b>Senza password chi apre il file vede anche i dati dei tuoi clienti.</b>' : ''}</div><div class="cpdim" id="cpDim"></div>`;
