@@ -15,12 +15,13 @@
   // una prova controlla che siano quelle scritte in cima a termini.html e privacy.html.
   const TERMINI = '24c.21', PRIVACY = '24c.43';
   const PASSI = ['benv', 'guadagni', 'salva', 'cartella', 'copia', 'rapido'];
-  const S = { guadagni: null, reso: null, err: '', occupato: false, lavori: 1 };
+  const S = { guadagni: null, reso: null, err: '', occupato: false, lavori: 1, accesso: false }; // accesso: un accesso a Google partito da qui, finché non si chiude il primo avvio
   const M = () => DB.meta;
   const salva = () => ['telefono', 'drive'].includes(M().salva) ? M().salva : null; // V14
   const passo = () => { const p = M().primo && M().primo.passo; return PASSI.includes(p) ? p : 'benv'; };
   const vai = p => { M().primo = { passo: p }; S.err = ''; persist(); render(); };
-  // test: le prove di sempre partono come prima della v25 (senza primo avvio); quelle della v25 lo tolgono
+  // SOLO PER LE PROVE (revisione 03, t89): le prove di sempre partono come prima della v25 (senza primo avvio); quelle della v25 lo tolgono.
+  // Va letta soltanto da questa variabile della pagina: non leggerla mai dall'indirizzo, da localStorage, da Drive o da un file.
   const saltaProve = () => g.__provePrimoAvvio === 'fatto';
 
   // ---------- chi ha già dati (V18, V19) ----------
@@ -34,7 +35,8 @@
   function attivo() {
     if (saltaProve() || M().primoFatto || datiPieni(D())) return false;
     if (g.Ponte && Ponte.attivo === true) return false; // con il ponte acceso comanda l'avviso del trasloco
-    return !M().account || ['guadagni', 'cartella', 'rapido'].includes(passo());
+    // durante e dopo un accesso partito dal primo avvio resta il primo avvio, anche dietro le finestre (01d)
+    return !M().account || S.accesso || ['guadagni', 'cartella', 'rapido'].includes(passo());
   }
 
   // ---------- disegno ----------
@@ -138,18 +140,19 @@
   // V15: la risposta resta in memoria fino alla scelta di dove salvare
   function tieniGuadagni() { if (S.guadagni) M().guadagni = Object.assign({}, S.guadagni); }
   function finisci(cons) {
-    M().primoFatto = true; delete M().primo; if (cons) M().consiglio = cons; S.guadagni = null; S.lavori = 1;
+    M().primoFatto = true; S.accesso = false; delete M().primo; if (cons) M().consiglio = cons; S.guadagni = null; S.lavori = 1;
     persist(); tab = 'cal'; cur = today().slice(0, 7); render(); scrollTo(0, 0);
   }
   // accesso fatto e poi «Indietro» (o «Annulla» dopo «Ho già Soldirini»): l'app torna senza account, niente è salvato
   function staccaDrive() {
     try { if (TOK && TOK.access && g.google && google.accounts && google.accounts.oauth2) google.accounts.oauth2.revoke(TOK.access, () => { }); } catch (e) { }
-    TOK = null; try { localStorage.removeItem('soldirini-tok'); } catch (e) { }
+    TOK = null; S.accesso = false; try { localStorage.removeItem('soldirini-tok'); } catch (e) { }
     M().account = null; M().dataId = null; M().lastSync = 0; showSetup = false; needLogin = false; lastErr = ''; clearTimeout(syncTimer);
     if (M().salva === 'drive') delete M().salva; persist();
   }
   // accesso a Google; risponde 'trovati' (file dati su Drive), 'vuoto' (serve la cartella) o un errore (testo)
   async function accedi() {
+    S.accesso = true;
     await prepGis(true);
     await login();
     if (!M().account) return 'L’accesso a Google non è finito, quindi non è cambiato niente. Riprova, oppure torna indietro e scegli «Solo su questo telefono».';

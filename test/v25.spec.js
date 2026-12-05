@@ -42,6 +42,7 @@ test.describe('v25 · primo avvio, telefono nuovo', () => {
     await expect(w.locator('.paacc > p.sm').first()).toHaveText('Toccando «Accetta e inizia» accetti i Termini e dichiari di aver letto l’informativa. Hai almeno 14 anni, oppure un genitore è d’accordo.');
     await expect(w.locator('.paacc a[href="termini.html"]')).toHaveText('Termini');
     await expect(w.locator('.paacc a[href="privacy.html"]').first()).toHaveText('informativa');
+    { const r = await passoRighe(w.locator('.paacc > p.sm').first()); expect(r.righe).toBeGreaterThan(1); expect(r.rapporto).toBeLessThan(1.3); } // righe non allargate dai collegamenti (t89)
     await expect(w.locator('[data-pa=accetta]')).toHaveText('Accetta e inizia');
     await expect(w.locator('[data-pa=ho]')).toHaveText('Ho già Soldirini');
     await expect(w.locator('input[type=checkbox]')).toHaveCount(0); // niente caselle: il pulsante è il gesto (V1)
@@ -235,6 +236,16 @@ test.describe('v25 · primo avvio con Google Drive', () => {
   });
 });
 
+
+// distanza massima tra le righe di un paragrafo, divisa per la sua altezza di riga (1 = righe normali)
+const passoRighe = (loc) => loc.evaluate(el => {
+  const r = document.createRange(); r.selectNodeContents(el);
+  const tops = [...new Set([...r.getClientRects()].filter(x => x.height > 0).map(x => Math.round(x.bottom)))].sort((a, b) => a - b);
+  const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5;
+  let max = 0; for (let i = 1; i < tops.length; i++) max = Math.max(max, tops[i] - tops[i - 1]);
+  return { righe: tops.length, rapporto: max / lh };
+});
+
 test.describe('v25 · «Ho già Soldirini» (V22, trasloco)', () => {
   test('con Google e dati su Drive: nessun file nuovo, niente «Come guadagni?», dati ritrovati (V18, V22, come T4 di t33)', async ({ browser }) => {
     const drive = new DriveFinto();
@@ -244,7 +255,13 @@ test.describe('v25 · «Ho già Soldirini» (V22, trasloco)', () => {
     await page.click('[data-pa=ho]');
     const m = page.locator('#paHoModal');
     await expect(m.locator('h2')).toHaveText('Riprendi i tuoi dati'); await expect(page.locator('#paHoG')).toBeFocused();
-    await expect(m).toContainText('Toccando una delle due accetti i Termini e dichiari di aver letto l’informativa.');
+    // t89, revisione 03: la riga di accettazione sta sopra i pulsanti, con i collegamenti e la frase dell'età
+    const acc = m.locator('p.paho-acc');
+    await expect(acc).toHaveText('Toccando «Accedi con Google» o «Riprendi da una copia» accetti i Termini e dichiari di aver letto l’informativa. Hai almeno 14 anni, oppure un genitore è d’accordo.');
+    await expect(acc.locator('a[href="termini.html"]')).toHaveText('Termini'); await expect(acc.locator('a[href="privacy.html"]')).toHaveText('informativa');
+    for (const l of await acc.locator('a').all()) expect((await l.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect((await acc.boundingBox()).y).toBeLessThan((await page.locator('#paHoG').boundingBox()).y);
+    { const r = await passoRighe(acc); expect(r.rapporto).toBeLessThan(1.3); }
     await page.click('#paHoG');
     await expect(page.locator('#toast')).toHaveText('✓ Soldirini ha trovato i tuoi dati su Drive.');
     await expect(page.locator('#v-cal')).toBeVisible(); await expect(m).toBeHidden();
@@ -259,6 +276,9 @@ test.describe('v25 · «Ho già Soldirini» (V22, trasloco)', () => {
     const { page } = await telefono(browser, { drive });
     await page.click('[data-pa=ho]'); await page.click('#paHoG');
     await expect(page.locator('#dlgMsg')).toContainText('Su questo account non ci sono dati di Soldirini');
+    // t89: dietro la finestra resta il primo avvio, non il calendario con «Dove salvo i tuoi file?»
+    await expect(page.locator('#welcome')).toBeVisible(); await expect(page.locator('#v-cal')).toBeHidden(); await expect(page.locator('#setup')).toBeHidden();
+    await expect(page.locator('nav.tabs')).toBeHidden();
     await page.click('#dlgBtns [data-i="1"]');
     await expect(page.locator('#primo h2')).toHaveText('Come guadagni?');
     await page.click('[data-pa=salta]');

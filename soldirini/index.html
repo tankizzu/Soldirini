@@ -494,7 +494,8 @@ button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav butto
 .piede .lnk a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:11px;font-weight:650;font-size:14px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .piede .lnk a:active{background:color-mix(in srgb,var(--mut) 14%,transparent)}
 .welcome .lnkw{color:#fff;font-weight:650;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
-/* 24c.21: collegamenti dentro la frase dei Termini (bozza A di 02): alti 44 px, senza spazio ai lati */.welcome .lnkw.frase{padding:0}
+/* 24c.21: collegamenti dentro la frase dei Termini (bozza A di 02). v25: in linea, così le righe della frase non si allargano; il tocco resta alto 44 px grazie al riempimento verticale, che non sposta le righe */.welcome .lnkw.frase{display:inline;min-height:0;padding:14px 0}
+.lnkfr{color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:14px 0}
 /* v22: turni a colpo d'occhio nel calendario (proposta di 02) */
 .vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .ev.tu .tus{display:none}.ev.tu .tui{margin-right:3px}
@@ -1531,11 +1532,11 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
 <!-- v25 (02 t88 §1b, 03 V22): «Ho già Soldirini» -->
 <div class="modal" id="paHoModal" hidden><div class="sheet dlg paho" role="dialog" aria-modal="true" aria-labelledby="paHoT">
   <h2 id="paHoT">Riprendi i tuoi dati</h2><p class="muted sm">Scegli dove sono i dati che usavi.</p>
+  <p class="sm paho-acc">Toccando «Accedi con Google» o «Riprendi da una copia» accetti i <a href="termini.html" class="lnkfr" aria-label="Apri i Termini di Soldirini">Termini</a> e dichiari di aver letto l’<a href="privacy.html" class="lnkfr" aria-label="Apri l’informativa sulla privacy">informativa</a>. Hai almeno 14 anni, oppure un genitore è d’accordo.</p>
   <button type="button" class="btn google" id="paHoG" aria-describedby="paHoGs">Accedi con Google</button><p class="muted sm" id="paHoGs">Se usavi Soldirini con Google Drive. Ritrovi tutto, anche su un telefono nuovo.</p>
   <button type="button" class="btn ghost" id="paHoC" aria-describedby="paHoCs">Riprendi da una copia</button><p class="muted sm" id="paHoCs">Se usavi Soldirini solo sul telefono e hai un file di copia.</p>
   <p class="err sm" id="paHoErr" role="alert" hidden></p>
   <button type="button" class="btn ghost" id="paHoX">Annulla</button>
-  <p class="muted sm">Toccando una delle due accetti i Termini e dichiari di aver letto l’informativa.</p>
 </div></div>
 <div class="modal" id="cpModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cpTit">
   <div class="sheethead"><h2 id="cpTit"></h2><button class="x" id="cpX" type="button" aria-label="Chiudi">×</button></div>
