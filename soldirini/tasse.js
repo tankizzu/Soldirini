@@ -1,7 +1,7 @@
 'use strict';
 // ================= Soldirini v5 · tasse, CU, cestino, storico, blocco, promemoria =================
-const CAT_NOMI={occasionale:'Prestazione occasionale',sportivo:'Compenso sportivo',altro:'Altro'};
-const CAT_INFO={occasionale:'Ritenuta del 20% (puoi cambiarla qui sopra).',sportivo:'Nessuna ritenuta finché il totale dell’anno di tutte le società sportive resta sotto i 15.000 €; sulla parte oltre si applica la percentuale qui sopra.',altro:'Usa la percentuale che scrivi qui sopra.'};
+const CAT_NOMI={occasionale:'Prestazione occasionale',sportivo:'Compenso sportivo',altro:'Altro',piva:'Partita IVA'}; // v26: «Partita IVA» fuori dalla stima IRPEF (04 t91 §1.1)
+const CAT_INFO={occasionale:'Ritenuta del 20% (puoi cambiarla qui sopra).',sportivo:'Nessuna ritenuta finché il totale dell’anno di tutte le società sportive resta sotto i 15.000 €; sulla parte oltre si applica la percentuale qui sopra.',altro:'Usa la percentuale che scrivi qui sopra.',piva:'Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF.'};
 const catOf=p=>p?.ore?.categoria||'occasionale';
 const itNumParse=s=>{s=String(s??'').trim().replace(/[€\s]/g,'');if(!s)return 0;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return +s||0;};
 const dIt=s=>s?parseYmd(s).toLocaleDateString('it-IT'):'';
@@ -136,7 +136,7 @@ function stimaTasse(y){
   const sportEcc=Math.max(0,by.sportivo-soglia('sport15'));
   const imp=r2(by.occasionale+by.altro+sportEcc);
   const t=new Date();const mesiRest=String(t.getFullYear())===String(y)?12-t.getMonth():12;
-  const addP=r2(imp*(+String(T.add).replace(',','.')||0)/100),rit=r2(A.tot.rit+(X?X.ritSport:0));
+  const addP=r2(imp*(+String(T.add).replace(',','.')||0)/100),rit=r2(Object.values(A.per).filter(t=>catOf(t.p)!=='piva').reduce((a,t)=>a+(+t.rit||0),0)+(X?X.ritSport:0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2)
   // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
   // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
   if(X&&(X.dati.lavori.length||X.dati.pensione)&&window.StipCalc&&StipCalc.stima730){
@@ -184,13 +184,14 @@ function raccolta730(y){
     L.lavori.push({id:lid,tipo:TR,R:0,dal:lv.dal||null,al:lv.al||null,nome:lv.nome,cong:lv.conguaglio==='si',b15:0,dicDopo:false,dic:0,dicSenza:false,cu:CD[lid]});}
   for(const l of L.lavori)if(l.cu)cuNomi.push(l.nome);
   const A=aggrega(y);const by={occasionale:0,sportivo:0,altro:0};
-  const CA=cuAut730(y),coperti=new Set(CA.flatMap(x=>x.pids));let ritCop=0; // R-CU-10: la CU sostituisce i numeri dell'app di quei progetti
-  for(const [pid,t] of Object.entries(A.per)){if(coperti.has(pid)){ritCop+=+t.rit||0;continue;}if(by[catOf(t.p)]!=null)by[catOf(t.p)]=r2(by[catOf(t.p)]+(+t.lordo||0));}
+  const CA=cuAut730(y),coperti=new Set(CA.flatMap(x=>x.pids));// R-CU-10: la CU sostituisce i numeri dell'app di quei progetti
+  for(const [pid,t] of Object.entries(A.per)){if(coperti.has(pid))continue;if(by[catOf(t.p)]!=null)by[catOf(t.p)]=r2(by[catOf(t.p)]+(+t.lordo||0));}
   for(const x of CA)for(const pid of x.pids)if(!cuNomi.includes(prog(pid).nome))cuNomi.push(prog(pid).nome);
   const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
   const prSenza=r2(by.occasionale+by.altro+Math.max(0,by.sportivo+sportL-soglia('sport15')));
   const prR=r2(prSenza+CA.reduce((a,x)=>a+x.R,0));
-  const prRit=r2((+A.tot.rit||0)-ritCop+CA.reduce((a,x)=>a+x.rit,0)+(+L.ritSport||0));
+  // v26: senza i progetti «Partita IVA» · 24c.66 (R-CU-10): senza i progetti coperti da una CU, più le ritenute delle CU
+  const prRit=r2(Object.entries(A.per).filter(([pid,t])=>catOf(t.p)!=='piva'&&!coperti.has(pid)).reduce((a,[,t])=>a+(+t.rit||0),0)+CA.reduce((a,x)=>a+x.rit,0)+(+L.ritSport||0));
   const n=L.lavori.length+(Pn?1:0)+(prR>0?1:0);
   const cuTutti=cuNomi.length>0&&L.lavori.every(l=>l.cu)&&!Pn&&!(prSenza>0);
   const T=tasseImp(y);const add=Pn&&(String(Pn.add.reg??'').trim()||String(Pn.add.com??'').trim())?{reg:Pn.add.reg,com:Pn.add.com,unica:false}:{reg:T.add,com:null,unica:true};
@@ -237,6 +238,7 @@ function card730(y){
   else if(R<0)h+=`<div class="note neutra"><b>Non sei obbligato, ma ti conviene presentarla per avere il rimborso di ${eur(-R)}.</b></div>`;
   if(ri>10.33||S.restituisce||R<0)h+=`<p class="muted sm">È una stima: per presentarla puoi usare il 730 precompilato o chiedere al CAF o al commercialista.</p>`;
   if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
+  h+=window.Piva?Piva.rigaC75():''; // v26 (domanda 40, c. 75)
   h+=`<p class="muted sm">È una stima con le regole generali: non comprende familiari a carico, spese da detrarre e altri redditi. Il risultato vero è quello del 730.</p></div>`;
   return h;
 }
@@ -385,6 +387,7 @@ function renderTasse(){
     <p class="muted sm">${S.daApp?'La stima usa i lavori e la pensione che hai segnato in Soldirini, gli stessi della dichiarazione qui sotto.':S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.'}</p>
     ${S.by.occasionale>soglia('occ5')?`<div class="note">Hai superato ${eur(soglia('occ5'))} di prestazioni occasionali: sulla parte oltre scattano i contributi INPS (Gestione Separata), in parte a tuo carico. Non sono in questa stima.</div>`:''}
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
+    ${window.Piva?Piva.rigaC75():''}
     <p class="muted sm">${S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)

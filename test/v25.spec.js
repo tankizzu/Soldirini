@@ -78,7 +78,7 @@ test.describe('v25 · primo avvio, telefono nuovo', () => {
     const p = page.locator('#primo');
     await expect(p.locator('.papasso')).toHaveText('Passo 1 di 4');
     await expect(p.locator('.paopt')).toHaveText(['Lavoro dipendenteStipendio con busta paga, a turni o a orario fisso.', 'PensioneLa pensione che ricevi ogni mese.',
-      'Collaborazioni e compensiAllenamenti, lezioni, serate, collaborazioni, prestazioni occasionali.', 'Partita IVALe fatture arrivano più avanti: per ora puoi segnare i compensi come progetti.']);
+      'Collaborazioni e compensiAllenamenti, lezioni, serate, collaborazioni, prestazioni occasionali.', 'Partita IVACompensi e stima delle tasse del forfettario.']);
     await expect(p.locator('[data-pa=aSalva]')).toHaveText('Scegli dove salvare i dati'); await expect(p.locator('[data-pa=salta]')).toHaveText('Salta questa domanda');
     await p.locator('[data-pa=indietro]').click(); await expect(page.locator('#welcome')).toBeVisible();
     await page.click('[data-pa=accetta]'); await page.click('[data-pa=salta]');

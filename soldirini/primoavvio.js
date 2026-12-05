@@ -54,7 +54,7 @@
       + opt('dip', 'Lavoro dipendente', 'Stipendio con busta paga, a turni o a orario fisso.')
       + opt('pen', 'Pensione', 'La pensione che ricevi ogni mese.')
       + opt('col', 'Collaborazioni e compensi', 'Allenamenti, lezioni, serate, collaborazioni, prestazioni occasionali.')
-      + opt('piva', 'Partita IVA', 'Le fatture arrivano più avanti: per ora puoi segnare i compensi come progetti.')
+      + opt('piva', 'Partita IVA', 'Compensi e stima delle tasse del forfettario.') // v26 (02 t91 §1.4); con P2 torna «Fatture e regime forfettario.»
       + '</div><p class="muted sm">Puoi aggiungere tutto anche dopo, da Impostazioni.</p>'
       + '<div class="pabtn"><button type="button" class="btn" data-pa="aSalva">Scegli dove salvare i dati</button><button type="button" class="btn ghost" data-pa="salta">Salta questa domanda</button></div>';
   }
@@ -141,6 +141,8 @@
   function tieniGuadagni() { if (S.guadagni) M().guadagni = Object.assign({}, S.guadagni); }
   function finisci(cons) {
     M().primoFatto = true; S.accesso = false; delete M().primo; if (cons) M().consiglio = cons; S.guadagni = null; S.lavori = 1;
+    // v26 (02 t91 §1.4): con «Partita IVA» scelta la partita IVA si accende, con le domande ancora vuote («⚠ Da completare»)
+    if ((M().guadagni || {}).piva && g.Piva && !Piva.attiva()) { Piva.accendiDaPrimo(); changed(); }
     persist(); tab = 'cal'; cur = today().slice(0, 7); render(); scrollTo(0, 0);
   }
   // accesso fatto e poi «Indietro» (o «Annulla» dopo «Ho già Soldirini»): l'app torna senza account, niente è salvato
@@ -242,6 +244,8 @@
     if (pen) { const P = D().pensione || (D().pensione = {}); P.profilo = { lordoMese: scritto(numero(pen)), deleted: false, updatedAt: now }; }
     if (col) {
       const p = nuovoProgetto({ nome: col.nome }); p.ore.attivo = true;
+      // v26 (02 t91 §1.4): con «Partita IVA» scelta (e senza «Collaborazioni») il progetto nasce con il tipo «Partita IVA» e ritenuta 0 %
+      const Gs = M().guadagni || {}; if (Gs.piva && !Gs.col) { p.ore.categoria = 'piva'; p.ore.ritenuta = 0; }
       if (col.c && col.tipo === 'ora') p.ore.tariffa = numero(col.c);
       if (col.c && col.tipo === 'volta') p.def = Object.assign({}, p.def, { fisso: numero(col.c) }); // compenso fisso proposto a ogni attività (defaultsEv)
       p.updatedAt = now; D().progetti[p.id] = p;

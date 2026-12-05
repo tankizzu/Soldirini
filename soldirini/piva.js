@@ -1,0 +1,334 @@
+'use strict';
+// ================= P1 Partita IVA (v26) · «La mia partita IVA», scheda in Tasse, tipo di compenso «Partita IVA» =================
+// Disegno e testi: consegne/02-piva-p1-t91.md (§1-§5); regole: consegne/04-piva-p1-regole-t91.md; calcoli in pivacalc.js.
+// Dati (sincronizzati, raccolta D().piva, una voce per argomento così due telefoni non si sovrascrivono a vicenda):
+//   conf      = {attiva, regime:'forf'|'ord', anno:'AAAA', att, ateco, aliq:15|5, prev:'gs'|'art'|'com'|'cassa', altraPrev, rid35,
+//                rivalsa, bollo, updatedAt}          (rivalsa e bollo: valori di partenza per P2, D-124 n. 4; qui non si vedono)
+//   y<AAAA>   = {versati, impPrec, redPrec, updatedAt}   dati scritti per l'anno AAAA (contributi pagati nell'anno, imposta e reddito dell'anno prima)
+//   s<AAAA>   = {v:{chiave:true}, updatedAt}              spunte «Pagato» delle scadenze dell'anno AAAA (decisione A di 06, D-188 n. 18)
+// FORMATO_DATI resta 1: la raccolta nuova si unisce come le altre (stipendio.js) e le versioni prima la conservano.
+// Chi non accende la partita IVA e non ha progetti «Partita IVA» vede le stesse cifre di prima.
+(function (g) {
+  const PC = () => g.PivaCalc;
+  const P = () => D().piva || (D().piva = {});
+  const CONF0 = { attiva: false, regime: 'forf', anno: '', att: '', ateco: '', aliq: 15, prev: '', altraPrev: null, rid35: false, rivalsa: true, bollo: true };
+  const conf = () => Object.assign({}, CONF0, P().conf || {});
+  const datiAnno = y => Object.assign({ versati: null, impPrec: null, redPrec: null }, P()['y' + y] || {});
+  const spunte = y => Object.assign({}, (P()['s' + y] || {}).v || {});
+  const annoOggi = () => +today().slice(0, 4);
+  const attiva = () => !!conf().attiva;
+  const annoOk = (a, max) => /^\d{4}$/.test(String(a || '')) && +a >= 1900 && +a <= (max || annoOggi());
+  const completa = c => c.regime === 'ord' || !!(PC().attivita(c.att) && ['gs', 'art', 'com', 'cassa'].includes(c.prev) && annoOk(c.anno));
+  function salvaVoce(k, v) { P()[k] = Object.assign({}, v, { updatedAt: Date.now() }); changed(); }
+
+  // ---------- numeri scritti dall'utente: «2910», «2910,50», «2.910,50», «4.000,00 €» ----------
+  const RE_IMP = /^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$|^\d+\.\d{1,2}$/;
+  function leggiImporto(s) { s = String(s ?? '').replace(/[€\s]/g, ''); if (!s) return { vuoto: true, v: null }; if (!RE_IMP.test(s)) return { err: true };
+    return { v: r2(/,/.test(s) || /^\d{1,3}(\.\d{3})+$/.test(s) ? +s.replace(/\./g, '').replace(',', '.') : +s) }; }
+  const mostraImp = v => v == null || v === '' ? '' : (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // ---------- chi ha anche stipendio o pensione nell'app ----------
+  const haLavoro = () => Object.values(D().lavori || {}).some(l => l && !l.deleted);
+  const haPensione = () => { const p = (D().pensione || {}).profilo; return !!(p && !p.deleted && +p.lordoMese > 0); };
+  // lordo dell'anno di stipendio e pensione, per la soglia dei 35.000 € (S10: sul lordo; un lavoro finito entro il 31/12 non conta)
+  function lordoDip(y) { let t = 0; try { if (typeof g.lordiDipAnno === 'function') t += +g.lordiDipAnno(y) || 0; } catch (e) { }
+    try { const pn = typeof g.pensione730 === 'function' ? g.pensione730(y) : null; if (pn) t += +pn.R || 0; } catch (e) { } return r2(t); }
+
+  // ---------- incassato: compensi «Entrati» dei progetti «Partita IVA» con la data nell'anno (R-P1-1, principio di cassa) ----------
+  function incassi(y) {
+    let inc = 0, rit = 0;
+    for (const i of elencoPagamenti(String(y))) { if (i.tp !== 'o' || !i.data || catOf(i.p) !== 'piva') continue; inc += +i.lordo || 0; rit += +i.rit || 0; }
+    return { inc: r2(inc), rit: r2(rit) };
+  }
+  // stima completa dell'anno con i dati salvati
+  function stimaDi(y) {
+    const c = conf(); if (!c.attiva || !completa(c) || c.regime === 'ord') return null;
+    const d = datiAnno(y), I = incassi(y), primoAnno = +c.anno >= +y;
+    const S = PC().stima({ y, incassato: I.inc, att: c.att, aliq: +c.aliq === 5 ? 5 : 15, prev: c.prev, altraPrev: !!c.altraPrev, rid35: !!c.rid35,
+      versati: primoAnno ? 0 : +d.versati || 0, impPrec: d.impPrec, redPrec: d.redPrec, primoAnno, spunte: spunte(y), oggi: today(), lordoDip: lordoDip(y), annoApertura: c.anno });
+    return Object.assign(S, { c, d, I, primoAnno, versati: primoAnno ? 0 : +d.versati || 0 });
+  }
+
+  // ======================= Impostazioni → «Partita IVA» =======================
+  let F = null, annoDati = null, errori = {};
+  const Y = () => annoDati || annoOggi();
+  function sommario() {
+    const s = $('foldPivaSum'); if (!s) return; const c = conf(); s.classList.toggle('warn', false); s.classList.remove('pvwarn');
+    if (!c.attiva) { s.textContent = 'Spenta'; return; }
+    if (!completa(c)) { s.textContent = '⚠ Da completare'; s.classList.add('pvwarn'); return; }
+    s.textContent = c.regime === 'ord' ? 'Ordinario' : `Forfettario · ${PC().attivita(c.att).coef}%`;
+  }
+  const radio = (name, val, cur, titolo, sotto, destra, extra = '') => `<label class="paopt pvopt"><input type="radio" name="${name}" value="${val}"${String(cur) === String(val) ? ' checked' : ''}${extra}><span><b>${titolo}</b>${sotto ? `<small>${sotto}</small>` : ''}</span>${destra ? `<em class="pvpc">${destra}</em>` : ''}</label>`;
+  const pill = (name, val, cur, t) => `<label class="pvpill"><input type="radio" name="${name}" value="${val}"${String(cur) === String(val) ? ' checked' : ''}><span>${t}</span></label>`;
+  const errP = (id) => `<p class="sm err pverr" id="${id}Err" role="alert"${errori[id] ? '' : ' hidden'}>${esc(errori[id] || '')}</p>`;
+  function htmlForm() {
+    const c = F, y = Y(), yp = y - 1;
+    if (!c.attiva) return `<p class="sm" style="margin-top:0">Hai la partita IVA con il regime forfettario? Soldirini stima imposta e contributi dai compensi che segni nei progetti.</p>
+      <div class="acts"><button type="button" class="btn" id="pvAccendi">Accendi la partita IVA</button></div>`;
+    let h = `<section class="pvsch" aria-labelledby="pvT1"><h4 id="pvT1">La tua attività</h4>
+      <label>Regime<select id="pvRegime"><option value="forf"${c.regime !== 'ord' ? ' selected' : ''}>Forfettario</option><option value="ord"${c.regime === 'ord' ? ' selected' : ''}>Ordinario</option></select></label>`;
+    if (c.regime === 'ord') return h + `<p class="sm muted">Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.</p></section>` + bottoni();
+    h += `<label for="pvAnno">In che anno hai aperto la partita IVA?</label><input id="pvAnno" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(c.anno || '')}" aria-describedby="pvAnnoErr">${errP('pvAnno')}
+      <fieldset class="pvfs" aria-describedby="pvAttErr"><legend>Che attività fai?</legend><div class="pvlista">${PC().ATTIVITA.map(a => radio('pvAtt', a.id, c.att, esc(a.nome), '', a.coef + '%')).join('')}</div>${errP('pvAtt')}</fieldset>
+      <p class="sm muted">Esempi: programmatore (62.01) → Altre attività 67%; grafico (74.10) → Professioni 78%; idraulico (43.22) → Costruzioni 86%.</p>
+      <p class="sm muted">Hai più di un’attività? Per ora Soldirini ne gestisce una sola: chiedi al commercialista.</p>
+      <label>Codice ATECO (facoltativo)<input id="pvAteco" autocomplete="off" maxlength="12" value="${esc(c.ateco || '')}" aria-describedby="pvAtecoNota"></label>
+      <p class="sm muted" id="pvAtecoNota">Il coefficiente si sceglie ancora dal vecchio codice ATECO 2007: se non sei sicuro, chiedi al commercialista.</p>
+      <fieldset class="pvfs"><legend>Imposta sostitutiva</legend><div class="pvpills">${pill('pvAliq', 5, c.aliq, '5% · primi 5 anni')}${pill('pvAliq', 15, c.aliq, '15%')}</div><div id="pvF5">${frase5(c)}</div></fieldset></section>`;
+    // contributi
+    h += `<section class="pvsch" aria-labelledby="pvT2"><h4 id="pvT2">Contributi</h4>
+      <fieldset class="pvfs" aria-describedby="pvPrevErr"><legend>A chi paghi i contributi?</legend><div class="pvlista">
+      ${radio('pvPrev', 'gs', c.prev, 'Gestione separata INPS', 'Professionisti senza una cassa propria.')}
+      ${radio('pvPrev', 'art', c.prev, 'Artigiani INPS', 'Contributo fisso in 4 rate, più una parte sul reddito.')}
+      ${radio('pvPrev', 'com', c.prev, 'Commercianti INPS', 'Contributo fisso in 4 rate, più una parte sul reddito.')}
+      ${radio('pvPrev', 'cassa', c.prev, 'Cassa professionale', 'Avvocati, psicologi, ingegneri, medici e altri iscritti a un albo con una cassa propria.')}</div>${errP('pvPrev')}</fieldset>`;
+    if (c.prev === 'gs') {
+      const prop = c.altraPrev == null && (haLavoro() || haPensione());
+      const val = c.altraPrev == null ? (prop ? 'si' : '') : c.altraPrev ? 'si' : 'no';
+      h += `<fieldset class="pvfs"><legend>Hai anche la pensione o un’altra previdenza obbligatoria, per esempio con un lavoro dipendente?</legend>
+        <div class="pvpills">${pill('pvAltra', 'si', val, 'Sì')}${pill('pvAltra', 'no', val, 'No')}</div>
+        <p class="sm muted">Con il sì i contributi sono al 24% invece del 26,07%.</p>${prop ? `<p class="sm muted" id="pvProposta">Proposto perché in Soldirini hai anche ${haLavoro() ? 'lo stipendio' : 'la pensione'}.</p>` : ''}</fieldset>`;
+    }
+    if (c.prev === 'art' || c.prev === 'com') {
+      h += `<fieldset class="pvfs"><legend>Hai chiesto la riduzione del 35% dei contributi?</legend><div class="pvpills">${pill('pvRid', 'si', c.rid35 ? 'si' : 'no', 'Sì')}${pill('pvRid', 'no', c.rid35 ? 'si' : 'no', 'No')}</div>
+        <p class="sm muted">Si chiede all’INPS entro il 28 febbraio.</p></fieldset>`;
+      h += `<div id="pvR50">${String(c.anno) === '2025' ? '<p class="sm muted">Se ti sei iscritto all’INPS nel 2025 puoi avere anche la riduzione del 50%: non è in questa stima, chiedi al commercialista.</p>' : ''}</div>`;
+    }
+    if (c.prev === 'cassa') h += `<p class="sm muted">I contributi della tua cassa non sono in questa stima: la stima mostra solo l’imposta. Scrivi qui sotto i contributi che hai già pagato, perché si tolgono dal reddito.</p>`;
+    h += `</section>`;
+    // dati dell'anno prima
+    if (annoOk(c.anno) && +c.anno >= y) h += `<section class="pvsch" id="pvDati"><p class="sm" style="margin:0">Primo anno: quest’anno non ci sono acconti da pagare.</p></section>`;
+    else {
+      const campo = (id, et, sotto, v) => `<label for="${id}">${et}</label><input id="${id}" inputmode="decimal" autocomplete="off" value="${esc(v)}" aria-describedby="${id}Nota ${id}Err">${errP(id)}<p class="sm muted" id="${id}Nota">${sotto}</p>`;
+      h += `<section class="pvsch" id="pvDati" aria-labelledby="pvT3"><h4 id="pvT3">Dati del ${yp}</h4>
+        ${campo('pvVersati', `Contributi già pagati nel ${y}`, `Somma degli F24 dei contributi pagati da gennaio: il saldo del ${yp} e gli acconti del ${y}. Si tolgono dal reddito.`, F._versati)}
+        ${campo('pvImpPrec', `Imposta sostitutiva del ${yp}`, 'È nella dichiarazione dell’anno scorso (rigo LM42), o te la dice il commercialista. Serve per gli acconti.', F._impPrec)}
+        ${c.prev === 'cassa' ? '' : campo('pvRedPrec', `Reddito forfettario del ${yp}`, 'Serve per gli acconti dei contributi. Lo trovi nella dichiarazione o te lo dice il commercialista.', F._redPrec)}</section>`;
+    }
+    return h + bottoni();
+  }
+  const bottoni = () => `<div class="acts pvacts"><button type="button" class="btn" id="pvSalva">Salva</button><button type="button" class="btn ghost" id="pvSpegni">Spegni la partita IVA</button></div>`;
+  function frase5(c) {
+    if (!annoOk(c.anno)) return '';
+    const a = +c.anno, fino = a + 4, y = annoOggi();
+    if (a >= y - 4) return `<p class="sm muted" id="pvFrase5">Aperta nel ${a}: il 5% può valere fino al ${fino}, se nei 3 anni prima non avevi un’attività simile. Chiedi al commercialista.</p>`;
+    if (+c.aliq === 5) return `<p class="sm warn" id="pvFrase5">⚠ Controlla: il 5% vale solo nei primi 5 anni, quindi fino al ${fino} per chi ha aperto nel ${a}.</p>`;
+    return '';
+  }
+  function nuovoF() {
+    const c = conf(), d = datiAnno(Y());
+    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec) }); errori = {};
+    F._base = base(); F._sporco = false;
+  }
+  // impronta dei dati da cui è nato il modulo: se arrivano dati nuovi (sincronizzazione, copia) e l'utente non ha toccato niente,
+  // il modulo si ridisegna; altrimenti «Salva» scriverebbe sopra i dati nuovi quelli vecchi rimasti sullo schermo
+  const base = () => JSON.stringify([P().conf || null, P()['y' + Y()] || null]);
+  function aggiornaSeCambiato() {
+    const f = $('foldPiva'); if (!F || !f || !f.open || F._sporco || F._base === base()) return;
+    F = null; disegna();
+  }
+  // legge i campi in F (così un ridisegno non perde quello che è stato scritto)
+  function leggiForm() {
+    const box = $('pivaBox'); if (!box || !F) return; const q = s => box.querySelector(s);
+    if (q('#pvRegime')) F.regime = q('#pvRegime').value;
+    if (q('#pvAnno')) F.anno = q('#pvAnno').value.trim();
+    const r = n => { const x = q(`input[name="${n}"]:checked`); return x ? x.value : null; };
+    if (q('[name=pvAtt]')) F.att = r('pvAtt') || '';
+    if (q('#pvAteco')) F.ateco = q('#pvAteco').value.trim();
+    if (q('[name=pvAliq]')) F.aliq = +(r('pvAliq') || 15);
+    if (q('[name=pvPrev]')) F.prev = r('pvPrev') || '';
+    if (q('[name=pvAltra]')) { const a = r('pvAltra'); F.altraPrev = a === 'si' ? true : a === 'no' ? false : F.altraPrev; }
+    if (q('[name=pvRid]')) F.rid35 = r('pvRid') === 'si';
+    for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec']]) if (q('#' + id)) F[k] = q('#' + id).value;
+  }
+  function disegna(fuoco) {
+    const box = $('pivaBox'); if (!box) return; if (!F) nuovoF();
+    const att = fuoco || (document.activeElement && box.contains(document.activeElement) ? (document.activeElement.id || document.activeElement.name + '=' + document.activeElement.value) : null);
+    box.innerHTML = htmlForm(); sommario();
+    if (att) { const el = att.includes('=') ? box.querySelector(`input[name="${att.split('=')[0]}"][value="${att.split('=')[1]}"]`) : $(att); if (el && box.contains(el)) el.focus(); }
+  }
+  function aggiornaParti() {
+    const tmp = document.createElement('div'); tmp.innerHTML = htmlForm(); sommario();
+    for (const id of ['pvF5', 'pvR50', 'pvDati']) { const n = $(id), m = tmp.querySelector('#' + id); if (n && m) n.replaceWith(m); }
+  }
+  // errori alla perdita del fuoco (D-221)
+  function controllaCampo(id) {
+    const box = $('pivaBox'), el = $(id); if (!el || !box.contains(el)) return true; let e = '';
+    if (id === 'pvAnno') { const v = el.value.trim(); if (v && !annoOk(v)) e = `Scrivi l’anno con 4 cifre, fino al ${annoOggi()}.`; }
+    else { const r = leggiImporto(el.value); if (r.err) e = 'Scrivi un importo, per esempio 2910 o 2910,50.'; }
+    errori[id] = e; const p = $(id + 'Err'); if (p) { p.textContent = e; p.hidden = !e; } el.setAttribute('aria-invalid', e ? 'true' : 'false'); return !e;
+  }
+  async function salva() {
+    leggiForm(); const c = F; errori = {};
+    if (c.regime !== 'ord') {
+      if (!annoOk(c.anno)) errori.pvAnno = `Scrivi l’anno con 4 cifre, fino al ${annoOggi()}.`;
+      if (!PC().attivita(c.att)) errori.pvAtt = 'Scegli una voce.';
+      if (!['gs', 'art', 'com', 'cassa'].includes(c.prev)) errori.pvPrev = 'Scegli una voce.';
+      for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec']]) if ($(id) && leggiImporto(c[k]).err) errori[id] = 'Scrivi un importo, per esempio 2910 o 2910,50.';
+    }
+    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvVersati', 'pvImpPrec', 'pvRedPrec'];
+    const primo = ordine.find(k => errori[k]);
+    if (primo) { disegna('__'); const el = primo === 'pvAtt' || primo === 'pvPrev' ? $('pivaBox').querySelector(`input[name="${primo}"]`) : $(primo); if (el) el.focus(); return; }
+    // la proposta del 24% vale come risposta solo se resta scelta (si salva quello che si legge, 02 §2.5)
+    if (c.prev === 'gs' && c.altraPrev == null && $('pivaBox').querySelector('input[name=pvAltra][value=si]:checked')) c.altraPrev = true;
+    const v = {}; for (const k of Object.keys(CONF0)) v[k] = c[k];
+    v.attiva = true; v.aliq = +c.aliq === 5 ? 5 : 15;
+    P().conf = Object.assign({}, v, { updatedAt: Date.now() });
+    if ($('pvVersati') || $('pvImpPrec')) {
+      const d = { versati: leggiImporto(c._versati).v, impPrec: leggiImporto(c._impPrec).v, redPrec: $('pvRedPrec') ? leggiImporto(c._redPrec).v : datiAnno(Y()).redPrec };
+      P()['y' + Y()] = Object.assign(d, { updatedAt: Date.now() });
+    }
+    changed(); F = null; toast('✓ Partita IVA salvata.'); disegna(); render();
+  }
+  async function accendi() {
+    const c = conf(); c.attiva = true; salvaVoce('conf', c); F = null; disegna('pvRegime');
+    const altri = progetti().filter(p => catOf(p) !== 'piva');
+    if (altri.length) await scegliProgetti(altri);
+    render();
+  }
+  function spegni() { const c = conf(); c.attiva = false; salvaVoce('conf', c); F = null; toast('Partita IVA spenta: i dati restano, li ritrovi se la riaccendi.'); disegna(); render(); }
+  // finestra «Quali progetti sono della partita IVA?» (02 §1.2): nessuna casella già scelta
+  async function scegliProgetti(L) {
+    const righe = L.map(p => `<label class="check pvpj"><input type="checkbox" data-pvpj="${esc(p.id)}"><i style="--c:${colOk(p.colore)}" aria-hidden="true"></i>${esc(p.nome)}</label>`).join('');
+    const pr = ask(`<b class="dlgt">Quali progetti sono della partita IVA?</b><span class="dlgp">I compensi di questi progetti contano nella stima del forfettario e non più nell’IRPEF.</span><span class="pvpjl">${righe}</span>`,
+      [{ t: 'Non ora', v: false, cls: 'ghost' }, { t: 'Segna questi progetti', v: true }], true);
+    const ok = $('dlgBtns').querySelector('[data-i="1"]'); ok.disabled = true;
+    const ch = () => { ok.disabled = !$('dlgMsg').querySelector('[data-pvpj]:checked'); };
+    $('dlgMsg').addEventListener('change', ch);
+    const si = await pr; $('dlgMsg').removeEventListener('change', ch);
+    if (!si) return;
+    const ids = [...$('dlgMsg').querySelectorAll('[data-pvpj]:checked')].map(x => x.dataset.pvpj); const now = Date.now();
+    for (const id of ids) { const p = prog(id); if (!p) continue; p.ore = Object.assign({}, p.ore, { categoria: 'piva' }); p.updatedAt = now; }
+    if (ids.length) { changed(); toast(ids.length === 1 ? '✓ 1 progetto segnato come partita IVA.' : `✓ ${ids.length} progetti segnati come partita IVA.`); }
+  }
+  // apre Impostazioni → «Partita IVA» (anche da Tasse e dal progetto); sezione: 'dati' per «Dati del …»
+  function vaiImpostazioni(sezione, anno) {
+    annoDati = anno ? +anno : null; F = null;
+    if (!$('pjModal').hidden && typeof closeProj === 'function') closeProj();
+    if (typeof vaiA === 'function') vaiA('pro'); else { tab = 'pro'; render(); }
+    requestAnimationFrame(() => { const f = $('foldPiva'); if (!f) return; f.open = true; disegna();
+      const el = sezione === 'dati' ? ($('pvVersati') || $('pvImpPrec') || $('pvDati')) : $('pivaBox').querySelector('input,select,button');
+      (sezione === 'dati' && $('pvDati') ? $('pvDati') : f).scrollIntoView({ block: 'start' }); if (el && el.focus) el.focus(); });
+  }
+
+  // ======================= Tasse: tre schede prima di «Quanto mettere da parte» =======================
+  const dIt2 = s => { const [a, m, d] = s.split('-'); return `${+d}/${+m}/${a}`; };
+  function schedeTasse(y) {
+    const c = conf(); if (!c.attiva) return '';
+    const tit = `<h3>Partita IVA · forfettario<span class="stima">stima</span></h3>`;
+    if (c.regime === 'ord') return `<div class="card" data-fid="piva" data-sum="—">${tit.replace('<span class="stima">stima</span>', '')}<p class="sm" style="margin:0">Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.</p></div>`;
+    if (!completa(c)) return `<div class="card" data-fid="piva" data-sum="⚠ Da completare"><h3>Partita IVA · forfettario</h3><p class="sm" style="margin-top:0">Per la stima servono il tipo di attività, a chi paghi i contributi e l’anno di apertura.</p>
+      <div class="acts"><button type="button" class="btn" data-pvvai="">Completa i dati</button></div></div>`;
+    const S = stimaDi(y); const kv = (a, b, cl = '') => `<div class="kv ${cl}"><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;
+    const C = S.contributi, V = S.V, vecchi = V.vecchi ? sm(`Valori ${V.anno}: quelli del ${y} escono a febbraio.`) : '';
+    let h = `<div class="card" data-fid="piva" data-sum="${eur(S.ancora)}">${tit}
+      <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(S.ancora)}</b></div>${S.alMese ? `<div><small>Al mese, da qui a dicembre</small><b>${eur(S.alMese)}</b></div>` : ''}</div>`;
+    h += kv(`Incassato nel ${y}`, eur(S.I.inc));
+    if (!S.I.inc) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Li segni nei progetti con il tipo di compenso «Partita IVA».`);
+    h += kv(`Reddito (× ${S.A.coef}%, ${S.A.breve})`, eur(S.reddito));
+    if (c.prev === 'gs') h += kv(`Contributi Gestione separata (${nf(C.aliq)}%)`, eur(C.totale)) + vecchi;
+    else if (c.prev === 'art' || c.prev === 'com') h += kv(`Contributi ${c.prev === 'art' ? 'artigiani' : 'commercianti'}`, eur(C.totale)) +
+      sm(`Fisso ${eur(C.fisso)} in 4 rate, più ${eur(C.sulReddito)} sul reddito oltre ${eur(V.minimale).replace(',00 €', ' €')}${c.rid35 ? ', con la riduzione del 35%' : ''}.`) + vecchi;
+    else h += kv('Contributi della cassa', '—') + sm('Non sono in questa stima: chiedi alla tua cassa o al commercialista.');
+    h += kv(`Imposta sostitutiva (${+c.aliq === 5 ? 5 : 15}%)`, eur(S.imposta));
+    if (S.versati) h += sm(`Imposta su ${eur(S.reddito)} di reddito meno ${eur(S.versati)} di contributi già pagati.`);
+    if (!S.primoAnno) h += kv(`Acconti del ${y} già pagati`, `− ${eur(S.giaPagati)}`);
+    h += kv(`Ancora da pagare per il ${y}`, eur(S.ancora), 'big') + sm(`Comprende gli acconti non ancora pagati e il saldo, che si paga nel ${y + 1}.`);
+    h += sm('Fino all’arrivo delle fatture, l’incassato è quello che segni nei progetti: se il cliente ti paga anche la rivalsa del 4% o il bollo, mettili nel compenso.');
+    const pc = Math.min(100, S.I.inc / 85000 * 100);
+    h += `<div class="soglia${S.I.inc > 85000 ? ' bad' : ''}"><div class="sh"><b>Soglia del regime</b><span>${eur(S.I.inc)} di ${eur(85000)}</span></div><div class="meter"><i style="width:${pc.toFixed(1)}%"></i></div></div>`;
+    const AV = {
+      s7: `Hai incassato più di 100.000 € nel ${y}: esci dal forfettario subito, dalla fattura che supera la soglia, e da quella fattura in poi c’è l’IVA. Chiedi subito al commercialista.`,
+      s6: `Hai incassato più di 85.000 € nel ${y}: dal ${y + 1} passi al regime ordinario. Chiedi al commercialista.`,
+      s10: `Con più di 35.000 € di stipendio o pensione nel ${y}, dal ${y + 1} potresti non poter usare il forfettario. Chiedi al commercialista.`,
+      a6: 'I contributi pagati sono più alti del reddito: l’imposta è 0. La parte in più si può togliere da altri redditi: chiedi al commercialista.',
+      r50: 'Se ti sei iscritto all’INPS nel 2025 puoi avere la riduzione del 50% dei contributi: non è in questa stima, chiedi al commercialista.'
+    };
+    for (const k of S.avvisi) h += `<div class="note pvavv" data-pvavv="${k}">${AV[k]}</div>`;
+    if (S.I.rit > 0) h += `<div class="note pvavv" data-pvavv="rit">In alcuni compensi il cliente ha trattenuto la ritenuta: qui conta il lordo. Chiedi al cliente la certificazione della ritenuta (di solito la CU) e al commercialista come recuperarla.</div>`;
+    h += sm('Stima. Non tiene conto di altri redditi, detrazioni e crediti: l’importo vero lo calcola il tuo commercialista nella dichiarazione.') + sm('Vuoi pagare acconti più bassi? Si può, ma va calcolato con il commercialista.') + '</div>';
+    h += schedaAcconti(S, y) + schedaDopo(S, y);
+    return h;
+  }
+  function schedaAcconti(S, y) {
+    const oggi = today(), L = S.scadenze, d = S.d, c = S.c;
+    const daPag = L.filter(s => !s.pagato);
+    const sum = !L.length ? 'Nessun acconto' : !daPag.length ? 'Tutti pagati' : daPag.length === 1 ? '1 da pagare' : `${daPag.length} da pagare`;
+    let h = `<div class="card" data-fid="pivaacc" data-sum="${sum}"><h3>Acconti del ${y}</h3>`;
+    const fut = daPag.filter(s => s.data >= oggi);
+    if (fut.length) { const dt = fut[0].data, tot = r2(fut.filter(s => s.data === dt).reduce((a, s) => a + s.importo, 0)); h += `<p class="pvprox"><b>Prossima scadenza: ${dIt2(dt)} · ${eur(tot)} (stima)</b></p>`; }
+    for (const s of L) {
+      const lab = `Pagato: ${s.titolo.replace(' · ', ', ')}, ${eur(s.importo)}, entro il ${dIt2(s.data)}`;
+      h += `<div class="pvsc"><span class="tx"><span>${esc(s.titolo)} · <b class="tnum">${eur(s.importo)}</b></span><small>entro il ${dIt2(s.data)}</small>${!s.pagato && s.data < oggi ? `<small class="warn pvscad">⚠ Scaduto il ${dIt2(s.data)}: se l’hai pagato, tocca «Pagato».</small>` : ''}</span>
+        <label class="pvswl"><span>Pagato</span><input type="checkbox" class="pvsw" role="switch" data-pvsp="${s.k}" data-anno="${y}"${s.pagato ? ' checked' : ''} aria-label="${esc(lab)}"></label></div>`;
+    }
+    const imp = L.some(s => s.tipo === 'imp');
+    if (S.primoAnno) h += `<p class="sm">Primo anno: quest’anno non ci sono acconti da pagare.</p>`;
+    else if (!imp && d.impPrec != null && +d.impPrec <= 51.65) h += `<p class="sm">Con un’imposta del ${y - 1} fino a 51,65 € l’acconto non si paga.</p>`;
+    else if (d.impPrec == null || (c.prev !== 'cassa' && d.redPrec == null)) h += `<p class="sm">Per calcolare gli acconti scrivi l’imposta${c.prev === 'cassa' ? '' : ' e il reddito'} del ${y - 1}.</p><div class="acts"><button type="button" class="btn ghost" data-pvvai="dati" data-anno="${y}">Scrivi i dati del ${y - 1}</button></div>`;
+    const D = PC().dateImposta(y);
+    if (L.length) h += `<p class="muted sm">Calcolati dai dati del ${y - 1}. ${D.proroghe ? `Il 1° acconto e il saldo si pagano di solito entro il 30/6, salvo proroghe.` : `Nel ${y} il 1° acconto e il saldo si pagano entro il ${dIt2(D.saldo).slice(0, -5)} (o entro il ${dIt2(PC().VALORI[y].saldoMagg).slice(0, -5)} con lo 0,80% in più).`} La data dei contributi può cambiare: controlla con il commercialista.</p>`;
+    return h + '</div>';
+  }
+  function schedaDopo(S, y) {
+    let h = `<div class="card" data-fid="pivadopo" data-sum="${eur(S.totDopo)}"><h3>Acconti per il ${y + 1}<span class="stima">stima</span></h3>`;
+    for (const x of S.dopo) h += `<div class="kv"><span>${esc(x.titolo)}</span><b>${eur(x.importo)}</b></div>`;
+    if (!S.dopo.some(x => x.k.startsWith('imp'))) h += `<p class="sm">Con questa stima, nel ${y + 1} l’acconto dell’imposta non si paga.</p>`;
+    return h + `<p class="muted sm">Calcolati dalla stima del ${y}, con le aliquote di oggi. Il saldo e il 1° acconto si pagano di solito entro il 30/6, salvo proroghe. È una stima: verifica con il commercialista.</p></div>`;
+  }
+  // riga del c. 75 (domanda 40, consiglio C) nelle stime IRPEF: partita IVA accesa e stipendio o pensione nell'app
+  const rigaC75 = () => attiva() && (haLavoro() || haPensione()) ? '<p class="muted sm pvc75">Il reddito della partita IVA può ridurre alcune detrazioni dello stipendio: la stima non ne tiene conto.</p>' : '';
+
+  // ---------- Riepilogo: riga sul pulsante «Tasse» (02 §4) ----------
+  let rigaTasse0 = null;
+  function rigaTasse() {
+    const sm = document.querySelector('.subnav button[data-goto="tas"] .tx small'); if (!sm) return; if (rigaTasse0 == null) rigaTasse0 = sm.textContent;
+    const c = conf(); if (!c.attiva || !completa(c) || c.regime === 'ord') { sm.textContent = rigaTasse0; return; }
+    const S = stimaDi(cur.slice(0, 4)); sm.textContent = S && S.ancora > 0 ? `Partita IVA: ancora ${eur(S.ancora)} (stima)` : 'Partita IVA: acconti pagati (stima)';
+  }
+
+  // ---------- progetto: tipo di compenso «Partita IVA» (02 §1.3) ----------
+  function infoProgetto() {
+    const box = $('pjPivaBox'); if (!box) return; const piva = $('pjCat').value === 'piva';
+    const rit = +String($('pjO-ritenuta').value || '0').replace(',', '.') || 0;
+    box.innerHTML = !piva ? '' : (rit ? '<p class="sm warn" id="pjPivaRit">⚠ Controlla: con il forfettario di solito il cliente non trattiene la ritenuta.</p>' : '') +
+      (attiva() ? '' : '<p class="muted sm" style="margin:6px 0 0">Per vedere la stima accendi la partita IVA.</p><button type="button" class="btn ghost sm pvlnk" id="pjPivaVai">Accendi la partita IVA</button>');
+  }
+
+  // ======================= collegamenti =======================
+  g.CAT_NOMI_PIVA = true;
+  const _render = render;
+  render = function () { const r = _render.apply(this, arguments); try { aggiornaSeCambiato(); sommario(); rigaTasse(); } catch (e) { } return r; };
+  const _renderTasse = renderTasse;
+  renderTasse = function () {
+    const r = _renderTasse.apply(this, arguments);
+    try { const h = schedeTasse(+cur.slice(0, 4)); if (h) { $('tasList').insertAdjacentHTML('afterbegin', h); foldify($('tasList'), 'tas'); } } catch (e) { console.warn('Soldirini:', e); }
+    return r;
+  };
+  const _openProj = openProj;
+  openProj = function () { const r = _openProj.apply(this, arguments); infoProgetto(); return r; };
+  function bind() {
+    const box = $('pivaBox'); if (!box) return;
+    $('foldPiva').addEventListener('toggle', () => { if ($('foldPiva').open) { if (!F) nuovoF(); disegna(); } else { F = null; annoDati = null; } });
+    box.addEventListener('click', e => {
+      const id = e.target.closest('button')?.id;
+      if (id === 'pvAccendi') accendi(); else if (id === 'pvSalva') salva(); else if (id === 'pvSpegni') spegni();
+    });
+    box.addEventListener('input', () => { if (F) F._sporco = true; });
+    box.addEventListener('change', e => {
+      const t = e.target; if (F) F._sporco = true; leggiForm();
+      if (t.id === 'pvRegime' || ['pvPrev', 'pvAliq', 'pvAtt', 'pvAltra'].includes(t.name)) { if (t.name === 'pvAtt') errori.pvAtt = ''; if (t.name === 'pvPrev') errori.pvPrev = ''; if (t.name === 'pvAltra') $('pvProposta')?.remove(); if (t.id === 'pvRegime' || t.name !== 'pvAtt') disegna(); else { const p = $('pvAttErr'); if (p) p.hidden = true; } }
+    });
+    // l'anno cambia solo le parti che dipendono da lui: niente ridisegno di tutto mentre il dito tocca un'altra scelta
+    box.addEventListener('focusout', e => { const t = e.target; if (!['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec'].includes(t.id)) return;
+      const ok = controllaCampo(t.id); leggiForm(); if (t.id === 'pvAnno' && ok) aggiornaParti(); });
+    $('tasList').addEventListener('change', e => { const t = e.target.closest('[data-pvsp]'); if (!t) return; const y = t.dataset.anno; const v = spunte(y);
+      if (t.checked) v[t.dataset.pvsp] = true; else delete v[t.dataset.pvsp]; salvaVoce('s' + y, { v }); renderTasse(); const n = $('tasList').querySelector(`[data-pvsp="${t.dataset.pvsp}"]`); if (n) n.focus(); });
+    $('tasList').addEventListener('click', e => { const b = e.target.closest('[data-pvvai]'); if (b) vaiImpostazioni(b.dataset.pvvai, b.dataset.anno); });
+    $('pjCat').addEventListener('change', () => { infoProgetto(); if ($('pjCat').value === 'piva') $('pjCatInfo').textContent = CAT_INFO.piva; });
+    $('pjO-ritenuta').addEventListener('input', infoProgetto);
+    $('pjModal').addEventListener('click', e => { if (e.target.id === 'pjPivaVai') vaiImpostazioni(); });
+  }
+  bind(); sommario();
+  g.Piva = { conf, attiva, completa, stimaDi, incassi, lordoDip, rigaC75, vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
+})(window);

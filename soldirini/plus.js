@@ -3,7 +3,7 @@
 function SOGLIE_DEF(){return [
   {id:'sport',nome:'Compensi sportivi (soglia di esenzione)',limite:15000,cat:'sportivo'},
   {id:'occ',nome:'Prestazioni occasionali (soglia contributi INPS)',limite:5000,cat:'occasionale'}];}
-const CATEGORIE={sportivo:'Compenso sportivo',occasionale:'Prestazione occasionale',altro:'Altro'};
+const CATEGORIE={sportivo:'Compenso sportivo',occasionale:'Prestazione occasionale',altro:'Altro',piva:'Partita IVA'}; // v26
 const SPESE={pedaggio:'Pedaggio',parcheggio:'Parcheggio',pasto:'Pasto',pernottamento:'Pernottamento',altro:'Altro'};
 const impost=()=>{const d=D();if(!d.impost)d.impost={soglie:SOGLIE_DEF(),tema:'auto',promemoria:false,updatedAt:0};if(!d.impost.soglie||!d.impost.soglie.length)d.impost.soglie=SOGLIE_DEF();return d.impost;};
 const pagamenti=()=>D().pagamenti||(D().pagamenti={});

@@ -16,7 +16,31 @@
 <link rel="apple-touch-icon" href="soldirini-quadrata-192.png">
 <!-- v21b: font dell'interfaccia Nunito (SIL OFL 1.1) dentro l'app, al posto di Pally da Fontshare (D-022, D-032) -->
 <link rel="preload" href="nunito.woff2" as="font" type="font/woff2" crossorigin>
-<style>@font-face{font-family:"Nunito";src:url(nunito.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}</style>
+<style>@font-face{font-family:"Nunito";src:url(nunito.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+/* v26 · P1 Partita IVA (02 t91): stessi componenti di sempre (.paopt del primo avvio, .kv, .note, .stima); niente colori nuovi */
+#foldPiva>summary>.st{min-height:30px;display:inline-flex;align-items:center} /* stessa altezza delle righe con l'icona (Impostazioni); l'icona non c'è (02 t91: niente icone nuove) */
+#pivaBox .pvsch{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
+#pivaBox .pvsch h4{margin:0 0 2px;font-size:16px}
+#pivaBox .pvfs{border:0;padding:0;margin:6px 0 0;min-width:0}#pivaBox .pvfs legend{font-weight:650;padding:0;margin-bottom:6px}
+#pivaBox .pvlista{display:flex;flex-direction:column;gap:8px}
+.pvopt{align-items:center}.pvopt>span{flex:1}.pvopt b{font-size:15px}.pvopt .pvpc{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;flex:none}
+.pvpills{display:flex;flex-wrap:wrap;gap:8px}
+.pvpill{position:relative;display:inline-flex}.pvpill input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pvpill span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:650}
+.pvpill input:checked+span{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.pvpill input:focus-visible+span{outline:2px solid var(--pri);outline-offset:2px}
+#pivaBox .pverr{margin:2px 0 0}#pivaBox .sm{margin:2px 0}.pvacts{margin-top:4px}
+#foldPivaSum.pvwarn{color:var(--warn)}
+.pvpjl{display:flex;flex-direction:column;margin-top:10px}.pvpj{min-height:44px;align-items:center;border-bottom:1px dashed var(--line)}
+.pvpj i{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block;margin:0 8px 0 2px;flex:none}
+.pvsc{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.pvsc .tx{flex:1;display:flex;flex-direction:column;min-width:0}.pvsc small{color:var(--mut);font-size:13px}.pvsc small.warn{color:var(--warn);font-weight:650}
+.pvswl{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--mut);font-size:13px;flex:none}
+.pvsw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;flex:none;transition:background-color .15s}
+.pvsw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform calc(150ms*var(--t,1)) ease}
+.pvsw:checked{background:var(--ok)}.pvsw:checked::after{transform:translateX(18px)}.pvsw:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.pvprox{margin:0 0 4px}.pvsm{margin:2px 0 8px}.pvlnk{margin-top:6px}
+</style>
 <link rel="stylesheet" href="fonts.css">
 <style>
 :root{color-scheme:light;--gold-chiaro:#f3c969;--gold-scuro:#d49a12;--bg:#f1f0ee;--card:#fff;--ink:#1b1c1e;--mut:#6b6a68;--line:#e2e0dc;--pri:#2a2c30;--pri2:#3d4046;--pri-ink:#fff;--top:#17191c;--gold:#e0a93a;--err:#a33a28;--festa:#b3261e;--ok:#356d47;--warn:#a8460d;--field:#8d8983;--tabmix:85%;--sezink:80%;--sez:#5b6475;--shadow:0 1px 2px rgba(20,20,20,.05),0 4px 14px rgba(20,20,20,.05);--r:14px;--font:"Nunito",ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -926,6 +950,8 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
         <details class="card fold" id="foldPen"><summary><span class="st">Pensione</span><span class="sum" id="foldPenSum"></span></summary><div class="fbody"><div id="penImp"></div></div></details>
         <details class="card fold" id="foldProj"><summary><span class="st">Progetti</span><span class="sum" id="foldProjSum"></span></summary><div class="fbody">
           <div id="projList"></div><div class="acts"><button class="btn sm" id="projNew">+ Nuovo progetto</button></div></div></details>
+        <!-- v26 · P1 Partita IVA (02 t91 §1-§2): riquadro chiuso a ogni apertura; contenuto in piva.js -->
+        <details class="card fold" id="foldPiva"><summary><span class="st">Partita IVA</span><span class="sum" id="foldPivaSum"></span></summary><div class="fbody" id="pivaBox"></div></details>
         <details class="card fold" id="foldFix"><summary><span class="st">Uscite fisse</span><span class="sum" id="foldFixSum"></span></summary><div class="fbody">
           <p class="muted sm" style="margin-top:0">Mutuo, rate, abbonamenti, bollette: contano nei soldi rimanenti di ogni mese, già dal primo giorno del mese.</p>
           <div id="fixList"></div><div class="acts"><button class="btn sm" id="fixNew">+ Nuova uscita fissa</button></div></div></details>
@@ -1091,8 +1117,8 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
       <label class="check"><input type="checkbox" id="pjOre"> Ore e ritenuta d'acconto</label>
       <div class="sub" id="pjOreBox">
         <div class="g2"><label>€ lordi all'ora<input id="pjO-tariffa" inputmode="decimal" placeholder="es. 12,00"></label><label>Ritenuta %<input id="pjO-ritenuta" inputmode="decimal"></label>
-          <label class="s2">Tipo di compenso<select id="pjCat"><option value="occasionale">Prestazione occasionale</option><option value="sportivo">Compenso sportivo</option><option value="altro">Altro</option></select></label></div>
-        <p class="muted sm" id="pjCatInfo" style="margin:0"></p>
+          <label class="s2">Tipo di compenso<select id="pjCat"><option value="occasionale">Prestazione occasionale</option><option value="sportivo">Compenso sportivo</option><option value="altro">Altro</option><option value="piva">Partita IVA</option></select></label></div>
+        <p class="muted sm" id="pjCatInfo" style="margin:0"></p><div id="pjPivaBox"></div>
         <label>Orari tipici</label><div id="pjFasce" class="stack"></div>
         <div><button type="button" class="btn ghost sm" id="pjFasciaAdd">+ Orario tipico</button></div>
       </div>
