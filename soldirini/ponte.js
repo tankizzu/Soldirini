@@ -1,7 +1,7 @@
 // 24c.44 (D-061, D-122, D-188 n. 17; fase 0 del trasloco): avviso del «ponte» al vecchio indirizzo.
 // Spento finché config.js non ha PONTE = true e un NUOVO_INDIRIZZO https valido: fino ad allora qui non si disegna e non si fa niente.
 // Testi e stati: 02 t33 §2 e mockup t34 (A, C, D, E, H, I, G; pulsante bloccato B1-B6 nell'ordine B5, B2, B4, B3, B1, B6; riga G4).
-// R-T2 (03 t33): dopo «Passa» questo telefono non sincronizza più da solo, finché non tocchi «Resta qui ancora».
+// R-T2 (03 t33): dopo «Passa» questo telefono non sincronizza più da solo, finché non tocchi «Resta su questo indirizzo».
 // R-T3 (03 t33): «Cancella i dati da questo indirizzo» toglie solo ciò che è di Soldirini, per nome (mai localStorage.clear(),
 // Clear-Site-Data o tutti i database): l'indirizzo vecchio è condiviso con altre pagine (Strafobico). Elenco nel report 01 24c.44.
 (function (g) {
@@ -37,10 +37,10 @@
     if (P().copiaSeq != null && DB.meta.seq > P().copiaSeq) return 'B6';
     return null;
   }
-  function gestoB4() { // testo provvisorio di 01 per 02: il gesto vero per far ripartire Drive
+  function gestoB4() { // testi di 02 t87 §2 (2-4): il gesto vero per far ripartire Drive
     if (DB.meta.drivePausa) return 'Tocca «Drive in pausa» in alto e rispondi alla domanda.';
-    if (needLogin) return 'Tocca «Tocca per riconnettere» in alto e accedi con Google.';
-    return 'Tocca la scritta in alto: Soldirini riprova a inviarle.';
+    if (needLogin) return 'Tocca la scritta «Tocca per riconnettere» in alto e accedi con Google.';
+    return 'Tocca la scritta in alto: Soldirini riprova a inviare le modifiche.';
   }
   function riquadro(b) {
     if (!b) return '';
@@ -67,11 +67,11 @@
     return `<details class="pncome"><summary>Come fare (2 minuti) ›</summary><ol>
 <li>Tocca <b>Passa al nuovo indirizzo</b>: si apre nel navigatore.</li>
 <li>Tocca <b>Accedi con Google</b> con lo stesso account di qui.</li>
-<li>Installa l’app dal nuovo indirizzo (menu ⋮ → <b>Installa app</b>${g4 ? '' : '; su iPhone Condividi → <b>Aggiungi alla schermata Home</b>'}). Poi aprila una volta: dopo puoi usare anche «Condividi» verso Soldirini.</li>
+<li>Installa l’app dal nuovo indirizzo (menu ⋮ → <b>Installa app</b>${g4 ? '' : '; su iPhone Condividi → <b>Aggiungi alla schermata Home</b>'}). Poi aprila una volta: solo dopo «Condividi» verso Soldirini funziona.</li>
 <li>${g4 ? 'Controlla che ci siano le tue attività, poi togli la vecchia app Soldirini (tieni premuta l’icona → <b>Disinstalla</b>).' : 'Controlla che ci siano le tue attività, poi togli la vecchia icona.'}</li></ol>
 <p class="sm muted">Il PIN e le preferenze di questo telefono non passano: li reimposti in Impostazioni.</p></details>`;
   }
-  const TITOLO = t => `<h2><span aria-hidden="true">🏠</span>${t}</h2>`;
+  const TITOLO = t => `<h2><span aria-hidden="true">🚚</span>${t}</h2>`;
   function html(s, b) {
     switch (s) {
       case 'A': return TITOLO('Soldirini cambia indirizzo') + PRIMA() + '<p>I tuoi dati sono su Google Drive: al nuovo indirizzo accedi con lo stesso account e ritrovi tutto.</p>'
@@ -86,12 +86,14 @@
       case 'H': return TITOLO('Sei passato al nuovo indirizzo') + `<p>Su questo telefono Soldirini ora si usa da ${addr()}.</p>`
         + '<p>Da qui le modifiche non vanno più su Google Drive: così i tuoi dati non vengono cambiati da una versione vecchia.</p>' + GUSCIO() + riquadro(b)
         + btn('apri', 'Apri il nuovo indirizzo') + btn('cancella', 'Cancella i dati da questo indirizzo', 'danger', !!b)
-        + btn('resta', 'Resta qui ancora', 'link'); // «Resta qui ancora»: testo provvisorio per 02
+        + btn('resta', 'Resta su questo indirizzo', 'link'); // 02 t87 §2 (1)
       case 'I': return TITOLO('Soldirini si usa dal nuovo indirizzo') + '<p>I tuoi dati su Google Drive sono stati aggiornati da una versione più nuova di Soldirini, al nuovo indirizzo.</p>'
         + '<p>Da qui Soldirini non li modifica più, per non rovinarli. Apri il nuovo indirizzo con lo stesso account: ritrovi tutto.</p>'
         + riquadro(DB.meta.seq > DB.meta.synced || fileInAttesa() ? 'I1' : null) + btn('passa', 'Passa al nuovo indirizzo');
       case 'G': return TITOLO('Soldirini ha cambiato indirizzo') + `<p>Qui non resta niente di Soldirini. Da ora usa ${addr()}.</p>`
-        + btn('apri', 'Apri il nuovo indirizzo') + '<p class="sm muted pnnota">Se hai l’app installata da qui, puoi togliere la vecchia icona.</p>';
+        + btn('apri', 'Apri il nuovo indirizzo') + '<p class="sm muted pnnota">Se hai l’app installata da qui, puoi togliere la vecchia icona.</p>'
+        // 03 t87 §2: la chiave dell'impronta (WebAuthn, tasse.js) una pagina non la può togliere; testo provvisorio di 03, da rivedere con 02
+        + `<p class="sm muted pnnota">Se avevi acceso lo sblocco con l’impronta, nel telefono può restare una chiave «Soldirini» di ${esc(location.hostname)}. Non contiene dati: se vuoi, toglila dalle impostazioni delle passkey del telefono.</p>`;
     }
     return '';
   }
@@ -180,8 +182,10 @@
     $('ponte').addEventListener('click', azione);
     g.addEventListener('online', disegna); g.addEventListener('offline', disegna);
   }
+  // R-T1, 02 t87 §2 (7): la riga che spiega «Non sincronizza» quando la scritta si tocca
+  const spiegaFormato = () => 'Su Drive ci sono dati di una versione più nuova di Soldirini. ' + (ATTIVO ? 'Apri Soldirini dal nuovo indirizzo.' : 'Chiudi e riapri l’app per aggiornarla.');
   g.Ponte = {
-    attivo: ATTIVO, nuovo: NUOVO, stato: () => ATTIVO ? stato() : null, blocco: () => ATTIVO ? blocco() : null,
+    attivo: ATTIVO, nuovo: NUOVO, spiegaFormato, stato: () => ATTIVO ? stato() : null, blocco: () => ATTIVO ? blocco() : null,
     // R-T2: con il ponte acceso, dopo «Passa» (con Drive) niente sincronizzazione da sola su questo telefono
     fermo: () => ATTIVO && !!(DB.meta.ponte && DB.meta.ponte.passato) && conDrive() || ATTIVO && fermo,
     // dopo una copia di sicurezza salvata (copia.js): da qui si misura B6

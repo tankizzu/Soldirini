@@ -1,6 +1,6 @@
 // 24c.44 · preparazione del trasloco (D-061, D-122, D-188 n. 17; fase 0). Il ponte è spento nella versione: qui si accende solo nella
 // prova, con un config.js finto e un indirizzo finto (mai un'organizzazione vera). R-T1 (formato dei dati, attivo anche a ponte spento),
-// avviso del ponte (stati A, C, D, E, H, I, G; B1-B6; G4), R-T2 («Resta qui ancora»), R-T3 («Cancella i dati da questo indirizzo»),
+// avviso del ponte (stati A, C, D, E, H, I, G; B1-B6; G4), R-T2 («Resta su questo indirizzo»), R-T3 («Cancella i dati da questo indirizzo»),
 // prove T1-T4 di 03 t33 e quelle automatiche di 03 t31 §2.4. Solo dati inventati (D-089). SOLDIRINI_SITO: controprova sul codice di prima.
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo, accedi, accediEsistente, aspettaSync, sincronizza, dopoAvvio, BASE } = require('./helpers/app');
@@ -67,10 +67,11 @@ test.describe('R-T1 · formato dei dati', () => {
     expect([f.corpo, f.rev, drive.fileDati().length, f.appProperties.soldirini_formato]).toEqual([corpo, rev, n, '2']);
     expect(await stato(page)).toBe('I');
     await expect(page.locator('#sync')).toHaveText('Non sincronizza');
-    await expect(page.locator('#ponte h2')).toHaveText('🏠Soldirini si usa dal nuovo indirizzo');
+    await expect(page.locator('#ponte h2')).toHaveText('🚚Soldirini si usa dal nuovo indirizzo');
+    await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Drive ci sono dati di una versione più nuova di Soldirini. Apri Soldirini dal nuovo indirizzo.'); // 02 t87 (7)
     await expect(page.locator('#ponte [data-ponteb="I1"]')).toContainText('Alcune modifiche fatte qui non sono su Google Drive');
     await expect(page.locator('nav.tabs')).toBeHidden(); await expect(page.locator('#v-rie')).toBeHidden();
-    await expect(page.locator('#ponte [data-ponte]')).toHaveText(['Passa al nuovo indirizzo']); // niente «Resta qui ancora»
+    await expect(page.locator('#ponte [data-ponte]')).toHaveText(['Passa al nuovo indirizzo']); // niente «Resta su questo indirizzo»
     // anche dopo una riapertura non scrive
     await page.reload(); await page.waitForFunction(() => window.Ponte);
     await page.evaluate(() => sync(true));
@@ -85,6 +86,7 @@ test.describe('R-T1 · formato dei dati', () => {
     const f = datoFile(drive); f.appProperties.soldirini_formato = '2'; const corpo = f.corpo;
     await fisso(page); await sincronizza(page);
     expect(f.corpo).toBe(corpo); await expect(page.locator('#sync')).toHaveText('Non sincronizza');
+    await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Drive ci sono dati di una versione più nuova di Soldirini. Chiudi e riapri l’app per aggiornarla.');
     await expect(page.locator('#ponte')).toBeHidden(); await expect(page.locator('nav.tabs')).toBeVisible();
     // la versione dopo (formato 2) toglie il segno e sincronizza
     await ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG(false).replace('FORMATO_DATI:1', 'FORMATO_DATI:2') }));
@@ -101,7 +103,7 @@ test.describe('Avviso del ponte con Google Drive (A, B, H; R-T2)', () => {
     await vaiRie(page); await aspettaSync(page);
     const box = page.locator('#ponte');
     await expect(box).toBeVisible(); expect(await stato(page)).toBe('A');
-    await expect(box.locator('h2')).toHaveText('🏠Soldirini cambia indirizzo');
+    await expect(box.locator('h2')).toHaveText('🚚Soldirini cambia indirizzo');
     await expect(box).toContainText(`Da ora si apre da ${NUOVO}. Questo indirizzo funziona ancora per qualche mese.`);
     await expect(box).toContainText('I tuoi dati sono su Google Drive: al nuovo indirizzo accedi con lo stesso account e ritrovi tutto.');
     await expect(box.locator('.pnletto')).toHaveText('Quando hai letto, scrivi a chi ti ha dato Soldirini per dirgli che lo sai.');
@@ -111,6 +113,8 @@ test.describe('Avviso del ponte con Google Drive (A, B, H; R-T2)', () => {
     await expect(box.locator('.pnguscio')).toHaveCount(0);
     // sopra il riquadro dei soldi; nelle altre sezioni non c'è
     expect(await page.evaluate(() => $('ponte').getBoundingClientRect().bottom <= $('rieTot').getBoundingClientRect().top)).toBe(true);
+    await expect(box.locator('ol li').nth(2)).toContainText('Poi aprila una volta: solo dopo «Condividi» verso Soldirini funziona.'); // 02 t87 (8)
+    await expect(box.locator('h2 span')).toHaveAttribute('aria-hidden', 'true');
     await page.evaluate(() => vaiA('cal')); await expect(box).toBeHidden();
     expect(errori).toEqual([]); await ctx.close();
   });
@@ -139,19 +143,21 @@ test.describe('Avviso del ponte con Google Drive (A, B, H; R-T2)', () => {
     await aspettaSync(page);
     await expect(why).toHaveCount(0); await expect(passa).not.toHaveAttribute('aria-disabled');
     // B4 con un errore di invio: tocca la scritta e riprova
-    await page.evaluate(() => { lastErr = 'Drive non risponde'; renderSync(); });
-    await expect(why).toContainText('Tocca la scritta in alto: Soldirini riprova a inviarle.');
+    await page.evaluate(() => { needLogin = true; renderSync(); });
+    await expect(why).toContainText('Tocca la scritta «Tocca per riconnettere» in alto e accedi con Google.');
+    await page.evaluate(() => { needLogin = false; lastErr = 'Drive non risponde'; renderSync(); });
+    await expect(why).toContainText('Tocca la scritta in alto: Soldirini riprova a inviare le modifiche.');
     expect(errori).toEqual([]); await ctx.close();
   });
-  test('R-T2: dopo «Passa» solo l’avviso H, nessuna sincronizzazione da sola (anche riaperta); «Resta qui ancora» la riattiva', async ({ browser }) => {
+  test('R-T2: dopo «Passa» solo l’avviso H, nessuna sincronizzazione da sola (anche riaperta); «Resta su questo indirizzo» la riattiva', async ({ browser }) => {
     const drive = new DriveFinto();
     const { page, ctx, errori } = await telefono(browser, { drive });
     await fisso(page); await aspettaSync(page); await vaiRie(page);
     await page.click('#ponte [data-ponte=passa]');
     expect(await page.evaluate(() => __aperti)).toEqual([NUOVO]);
     expect(await stato(page)).toBe('H');
-    await expect(page.locator('#ponte h2')).toHaveText('🏠Sei passato al nuovo indirizzo');
-    await expect(page.locator('#ponte [data-ponte]')).toHaveText(['Apri il nuovo indirizzo', 'Cancella i dati da questo indirizzo', 'Resta qui ancora']);
+    await expect(page.locator('#ponte h2')).toHaveText('🚚Sei passato al nuovo indirizzo');
+    await expect(page.locator('#ponte [data-ponte]')).toHaveText(['Apri il nuovo indirizzo', 'Cancella i dati da questo indirizzo', 'Resta su questo indirizzo']);
     await expect(page.locator('nav.tabs')).toBeHidden(); await expect(page.locator('#sync')).toHaveText('Non sincronizza');
     // un altro telefono cambia i dati su Drive: questo non li prende e non scrive
     const f = datoFile(drive), o = JSON.parse(f.corpo); o.fissi.f1.importo = '700'; o.fissi.f1.updatedAt = 5; f.corpo = JSON.stringify(o); drive.nuovaRevisione(f); const rev = f.rev;
@@ -252,9 +258,10 @@ test.describe('R-T3 · Cancella i dati da questo indirizzo', () => {
     expect(r.ss).toEqual(['strafobico-s']);
     expect(r.idb).toEqual(['strafobico']); expect(r.straf).toBe('finto');
     expect(r.cache).toEqual(['strafobico-v3']);
-    await expect(page.locator('#ponte h2')).toHaveText('🏠Soldirini ha cambiato indirizzo');
+    await expect(page.locator('#ponte h2')).toHaveText('🚚Soldirini ha cambiato indirizzo');
     await expect(page.locator('#ponte')).toContainText(`Qui non resta niente di Soldirini. Da ora usa ${NUOVO}.`);
-    await expect(page.locator('#ponte .pnnota')).toHaveText('Se hai l’app installata da qui, puoi togliere la vecchia icona.');
+    await expect(page.locator('#ponte .pnnota')).toHaveText(['Se hai l’app installata da qui, puoi togliere la vecchia icona.',
+      'Se avevi acceso lo sblocco con l’impronta, nel telefono può restare una chiave «Soldirini» di tankizzu.github.io. Non contiene dati: se vuoi, toglila dalle impostazioni delle passkey del telefono.']); // 03 t87 §2
     await expect(page.locator('#welcome')).toBeHidden(); await expect(page.locator('nav.tabs')).toBeHidden();
     // niente si salva più: nemmeno una modifica o la chiusura della pagina
     await page.evaluate(() => { changed(); window.dispatchEvent(new Event('pagehide')); });
