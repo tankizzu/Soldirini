@@ -72,7 +72,7 @@ class DriveFinto {
       if (x[2] && m === 'POST') { const b = JSON.parse(req.postData() || '{}'); const c = { ...f, ...b, id: this.nuovoId(), mt: Date.now() }; this.file[c.id] = c; return json(this.pubblico(c)); }
       if (m === 'GET' && u.searchParams.get('alt') === 'media') return route.fulfill({ status: 200, contentType: f.mimeType === 'application/json' ? 'application/json' : 'application/octet-stream', body: f.corpo ?? '', headers: CORS });
       if (m === 'GET') return json(this.pubblico(f));
-      if (m === 'PATCH') { Object.assign(f, JSON.parse(req.postData() || '{}')); f.mt = Date.now(); return json(this.pubblico(f)); }
+      if (m === 'PATCH') { conProprieta(f, JSON.parse(req.postData() || '{}')); f.mt = Date.now(); return json(this.pubblico(f)); }
       if (m === 'DELETE') { delete this.file[x[1]]; return route.fulfill({ status: 204, headers: CORS }); }
     }
     if (p === '/upload/drive/v3/files' && m === 'POST') {
@@ -84,7 +84,7 @@ class DriveFinto {
     if (x && m === 'PATCH') {
       const f = this.file[x[1]]; if (!f) return json({ error: { message: 'non trovato' } }, 404);
       const { meta, corpo } = multipart(req.postDataBuffer(), req.headers()['content-type']);
-      Object.assign(f, meta); f.corpo = f.mimeType === 'application/json' ? corpo.toString('utf8') : corpo; f.mt = Date.now(); this.nuovaRevisione(f);
+      conProprieta(f, meta); f.corpo = f.mimeType === 'application/json' ? corpo.toString('utf8') : corpo; f.mt = Date.now(); this.nuovaRevisione(f);
       const risposta = this.pubblico(f);
       // per le prove: qualcosa che succede subito dopo una scrittura (es. un altro dispositivo che scrive a sua volta)
       if (this.dopoScrittura) { const fn = this.dopoScrittura; this.dopoScrittura = null; await fn(f); }
@@ -116,6 +116,11 @@ class CalendarFinto {
   }
 }
 
+// 24c.44: come Drive v3 (files.update), le appProperties si uniscono a quelle che ci sono; un valore null toglie la chiave
+function conProprieta(f, meta) {
+  const { appProperties, ...resto } = meta || {}; Object.assign(f, resto);
+  if (appProperties && typeof appProperties === 'object') { const ap = Object.assign({}, f.appProperties, appProperties); for (const k of Object.keys(ap)) if (ap[k] == null) delete ap[k]; f.appProperties = ap; }
+}
 // Collega a un contesto del browser: sito locale, Google finto, nessun'altra rete.
 // v24csp: ogni blocco della politica di sicurezza (CSP) in qualsiasi pagina finisce qui; helpers/prova.js fa fallire la prova.
 const blocchiCsp = [];

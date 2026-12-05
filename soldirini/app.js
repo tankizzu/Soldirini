@@ -338,17 +338,25 @@ const metaDati=id=>gfetch('GET',`${DRIVE}/files/${id}?fields=headRevisionId,appP
 const genDi=m=>{const g=parseInt(m&&m.appProperties&&m.appProperties.soldirini_gen,10);return Number.isFinite(g)&&g>0?g:0;};
 const genIl=m=>{const d=m&&m.appProperties&&m.appProperties.soldirini_gen_il;return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d:'';};
 class PausaErr extends Error{}
+// 24c.44 (R-T1 di 03 t33): «formato dei dati» nelle proprietà private del file dati (soldirini_formato). Questa versione lo scrive
+// se manca o è più basso. Se su Drive c'è un numero più alto, il file è stato aggiornato da una versione più nuova (al nuovo indirizzo):
+// da qui non si unisce e non si scrive più niente su Drive (DB.meta.formatoNuovo, solo sul telefono).
+const FORMATO=(window.SOLDIRINI_CONFIG&&+SOLDIRINI_CONFIG.FORMATO_DATI)||1;
+const formatoDi=m=>{const f=parseInt(m&&m.appProperties&&m.appProperties.soldirini_formato,10);return Number.isFinite(f)&&f>0?f:0;};
+class FormatoErr extends Error{}
+function controllaFormato(m){const f=formatoDi(m);if(f>FORMATO){DB.meta.formatoNuovo={formato:f,il:today()};persist();throw new FormatoErr('Dati di una versione più nuova');}return f;}
+const conFormato=o=>Object.assign({},o,{soldirini_formato:String(FORMATO)});
 const datiPieni=d=>!!d&&['eventi','progetti','lavori','fissi','spesePers','buste','cedolini','turni'].some(k=>Object.values(d[k]||{}).some(v=>v&&typeof v==='object'&&!v.deleted));
 // scrive il file dati senza unione, con la generazione nuova; restituisce false se il file è cambiato nel frattempo
 async function scriviGenerazione(id,rev,gen){
   if(await revisione(id)!==rev)return false;
-  await uploadUpdate(id,{appProperties:{soldirini:'dati',soldirini_gen:String(gen),soldirini_gen_il:today()}},canon(D()),'application/json','id,headRevisionId');
+  await uploadUpdate(id,{appProperties:conFormato({soldirini:'dati',soldirini_gen:String(gen),soldirini_gen_il:today()})},canon(D()),'application/json','id,headRevisionId');
   DB.meta.gen=gen;persist();return true;
 }
 async function salvaDati(){
   const id=DB.meta.dataId;
   for(let giro=1;giro<=4;giro++){
-    const m=await metaDati(id),rev=m.headRevisionId||'',gen=genDi(m);
+    const m=await metaDati(id),rev=m.headRevisionId||'',gen=genDi(m),formato=controllaFormato(m);
     const remote=leggiDati(await gfetch('GET',`${DRIVE}/files/${id}?alt=media`,{raw:true}).then(r=>r.text()));
     datiIllegibili=false;
     // V12: controllo a ogni giro, subito prima dell'unione
@@ -357,9 +365,10 @@ async function salvaDati(){
       DB.meta.drivePausa={gen,il:genIl(m)};persist();throw new PausaErr('Drive in pausa');
     }
     const merged=mergeData(D(),remote);DB.data=merged;persist();
-    if(canon(merged)===canon(remote))return;
+    const scriviFormato=formato<FORMATO; // R-T1: il numero si scrive anche quando i dati non cambiano (solo le proprietà, senza una revisione nuova)
+    if(canon(merged)===canon(remote)){if(scriviFormato)await gfetch('PATCH',`${DRIVE}/files/${id}?fields=id`,{json:{appProperties:conFormato({})}});return;}
     if(await revisione(id)!==rev)continue;                       // cambiato mentre leggevo: rileggo e riunisco
-    const scritto=await uploadUpdate(id,{},canon(merged),'application/json','id,headRevisionId');
+    const scritto=await uploadUpdate(id,scriviFormato?{appProperties:conFormato({})}:{},canon(merged),'application/json','id,headRevisionId');
     if(!scritto.headRevisionId||await revisione(id)===scritto.headRevisionId){verificaDopo(id,scritto.headRevisionId);return;}   // l'ultima scrittura è la mia
     // un altro dispositivo ha scritto subito dopo di me: rileggo, riunisco e riscrivo
   }
@@ -388,7 +397,7 @@ async function copiaDatiSuDrive(id,nome){
 async function inviaSostituzione(id){
   for(let giro=1;giro<=3;giro++){
     const S=DB.meta.sostituzione;if(!S)return;
-    const m=await metaDati(id),rev=m.headRevisionId||'';
+    const m=await metaDati(id),rev=m.headRevisionId||'';controllaFormato(m);
     if(!(S.copiata&&S.rev===rev))await copiaDatiSuDrive(id,'Soldirini copia prima della ripresa');
     const remote=leggiDati(await gfetch('GET',`${DRIVE}/files/${id}?alt=media`,{raw:true}).then(r=>r.text()));
     if(window.Copia)DB.data=Copia.conCancellate(D(),remote);
@@ -414,6 +423,8 @@ async function sync(interactive){
   if(syncing){return;}
   if(syncFermo){scheduleSync(1500);return;}
   if(!DB.meta.account){renderSync();return;}
+  if(DB.meta.formatoNuovo&&!(DB.meta.formatoNuovo.formato>FORMATO))DB.meta.formatoNuovo=null; // aggiornata a una versione che conosce quel formato
+  if(DB.meta.formatoNuovo||(window.Ponte&&Ponte.fermo())){renderSync();return;} // 24c.44: R-T1 (dati più nuovi su Drive) e R-T2 (passato al nuovo indirizzo)
   if(!navigator.onLine){renderSync();return;}
   if(!tokenOk()){
     if(!interactive){needLogin=true;renderSync();return;}
@@ -430,7 +441,7 @@ async function sync(interactive){
     if(L.length)DB.meta.dataId=L[0].id;
     if(!DB.meta.dataId){
       if(D().root?.id&&await exists(D().root.id)){
-        const nf=await uploadNew({name:'Soldirini - dati (non cancellare).json',parents:[D().root.id],mimeType:'application/json',appProperties:{soldirini:'dati'}},canon(D()),'application/json');
+        const nf=await uploadNew({name:'Soldirini - dati (non cancellare).json',parents:[D().root.id],mimeType:'application/json',appProperties:conFormato({soldirini:'dati'})},canon(D()),'application/json');
         DB.meta.dataId=nf.id;
       } else {syncing=false;showSetup=true;render();return;}
     }
@@ -444,7 +455,8 @@ async function sync(interactive){
     if(DB.meta.seq===seq0&&!salvataggioInErrore())DB.meta.synced=seq0;
     await processQueue();
     DB.meta.lastSync=Date.now();lastErr='';persist();
-  }catch(e){if(e instanceof PausaErr){lastErr='';syncing=false;renderSync();if(window.Copia)Copia.domandaPausa(true);return;}
+  }catch(e){if(e instanceof FormatoErr){lastErr='';syncing=false;render();return;}
+    if(e instanceof PausaErr){lastErr='';syncing=false;renderSync();if(window.Copia)Copia.domandaPausa(true);return;}
     lastErr=errMsg(e);if(e instanceof AuthErr)needLogin=true;
     if(e instanceof IllegErr){if((!datiIllegibili||interactive)&&typeof ask==='function')ask(MSG_ILLEGGIBILE,[{t:'Ho capito',v:true}]);datiIllegibili=true;}
     console.warn(e);}
@@ -461,7 +473,7 @@ async function setupRoot(where){
     toast('Creo la cartella Soldirini…');
     const f=await createFolder('Soldirini',parent,{soldirini:'root'});
     D().root={id:f.id,nome:'Soldirini',dove:pnome,link:f.webViewLink,updatedAt:Date.now()};
-    const nf=await uploadNew({name:'Soldirini - dati (non cancellare).json',parents:[f.id],mimeType:'application/json',appProperties:{soldirini:'dati'}},canon(D()),'application/json');
+    const nf=await uploadNew({name:'Soldirini - dati (non cancellare).json',parents:[f.id],mimeType:'application/json',appProperties:conFormato({soldirini:'dati'})},canon(D()),'application/json');
     DB.meta.dataId=nf.id;showSetup=false;
     for(const p of progetti())if(!p.cartella)DB.meta.queue['folder|'+p.id]=Date.now();
     changed();toast('Cartella creata in '+pnome);await sync(false);
@@ -607,6 +619,7 @@ function renderSync(){
   if(!DB.meta.account){txt='Accedi';cls='warn';}
   else if(!navigator.onLine){txt='Offline'+(pendingCount()?' · '+pendingCount()+' da inviare':'');cls='off';}
   else if(syncing){txt=queueBusy?'Aggiorno: '+queueBusy:'Sincronizzo…';cls='busy';}
+  else if(DB.meta.formatoNuovo||(window.Ponte&&Ponte.fermo())){txt='Non sincronizza';cls='pausa';} // 24c.44 (R-T1, R-T2; testo del mockup di 02 t34)
   else if(needLogin){txt='Tocca per riconnettere';cls='warn';}
   else if(DB.meta.drivePausa){txt='Drive in pausa';cls='pausa';} // v24c (decisione 1 di 02; aspetto: 02, tornata 24 V3)
   else if(datiIllegibili){txt='File dati non si legge';cls='err';}
@@ -619,7 +632,7 @@ function renderSync(){
   else {txt='Sincronizzato';cls='ok';}
   c.textContent=txt;c.className='chip sync '+cls;
   // 24c.20 (03, 5a del 26/11): il lettore di schermo sente sempre lo stato, anche prima del primo disegno (nel file c'è solo «…»)
-  c.setAttribute('aria-label',cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
+  c.setAttribute('aria-label',txt==='Non sincronizza'?'Google Drive: non sincronizza da qui':cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
 }
 function render(){
   renderSync();

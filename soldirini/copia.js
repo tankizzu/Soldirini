@@ -338,6 +338,7 @@
     const c = C(); c.ultima = today(); c.protetta = btn.dataset.cp === 'salvapw'; if (c.protetta) c.ultimaConPw = true; c.piuTardi = 0;
     if (primaVolta) c.password = pwScelta; // la scelta della schermata 12 vale da quando la prima copia è salvata
     primaVolta = false; persist();
+    if (g.Ponte) Ponte.copiaFatta(); // 24c.44: il ponte misura da qui le modifiche dopo la copia (B6)
     occupato = false; chiudi(); render();
     toast(`✓ Copia salvata: ${nome}\nDi solito la trovi nella cartella Download.\nRicorda: il telefono può copiare la cartella Download nei suoi backup.`, '', 9000);
   }

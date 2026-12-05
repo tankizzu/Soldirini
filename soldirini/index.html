@@ -619,6 +619,16 @@ nav.tabs button.on{font-weight:750;border-radius:11px;background:color-mix(in sr
 nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
 :root[data-theme="dark"] nav.tabs button:focus-visible{outline-color:var(--gold-chiaro)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs button:focus-visible{outline-color:var(--gold-chiaro)}}
+/* 24c.44 (D-122, 02 t33 §2.1 e mockup t34): avviso del ponte, «stato da ricordare» con il bordo --gold; motivi nel riquadro arancio */
+.ponte{background:var(--card);border-left:4px solid var(--gold);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 14px 12px;margin:0 0 12px}
+.ponte h2{font-size:17px;margin:0 0 6px;display:flex;gap:8px;align-items:center}.ponte p{margin:0 0 8px}
+.ponte .pnaddr{font-weight:750;word-break:break-all}.ponte .btn{width:100%;min-height:44px;margin:10px 0 0}
+.ponte .btn.off{opacity:.45;cursor:default}.ponte .btn.link{background:none;border:0;color:var(--mut);text-decoration:underline}
+.pnwhy{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 55%,var(--card))}.pnwhy b{display:block;margin-bottom:2px}
+.pnletto{margin:12px 0 0!important;padding-top:10px;border-top:1px dashed var(--line);font-size:14px}.pnguscio{padding-top:8px;border-top:1px dashed var(--line)}
+.pncome{margin-top:8px}.pncome summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:44px;display:flex;align-items:center}.pncome ol{margin:4px 0 0;padding-left:20px;font-size:14px}.pncome li{margin-bottom:4px}
+.pnnota{margin-top:10px!important}.btn.off{opacity:.45}
+body.ponte-solo nav.tabs,body.ponte-solo main>section,body.ponte-solo #welcome,body.ponte-solo #setup,body.ponte-solo .fab{display:none!important}
 </style>
 </head>
 <body>
@@ -637,6 +647,8 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
   <button data-tab="pro"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 12) scale(.818) translate(-12 -12)" stroke-width="2.32"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></g></svg><span>Impostazioni</span></button>
 </nav>
 <main>
+  <!-- 24c.44 (D-122): avviso del trasloco, solo con il ponte acceso in config.js; ponte.js -->
+  <div id="ponte" class="ponte" hidden></div>
   <div id="welcome" class="card welcome" hidden>
     <h2>Benvenuto in Soldirini</h2>
     <p>Segna nel calendario allenamenti, partite e lavori: Soldirini calcola rimborsi km, ore e ritenuta d'acconto e prepara i documenti su <b>il tuo</b> Google Drive.</p>
