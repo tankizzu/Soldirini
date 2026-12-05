@@ -8,5 +8,5 @@
 window.SOLDIRINI_CONFIG = Object.freeze({
   PONTE: false,
   NUOVO_INDIRIZZO: '',
-  FORMATO_DATI: 1
+  FORMATO_DATI: 2 // v26 (03 t92 C): la partita IVA cambia la forma dei dati; le versioni con 1 (24c.44, 25) non scrivono più su Drive
 });

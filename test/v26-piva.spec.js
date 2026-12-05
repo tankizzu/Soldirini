@@ -1,7 +1,8 @@
 // v26 · P1 Partita IVA: «La mia partita IVA» e stima del forfettario (compito 01-sviluppo-v26-p1, regole 04 t91, disegno 02 t91).
 // Parte 1: i casi del libro di 04 t91 §2 sulle funzioni di pivacalc.js. Parte 2: schermate e collegamenti. Dati inventati.
 const { test, expect } = require('./helpers/prova');
-const { nuovoDispositivo, DriveFinto, accedi, accediEsistente, aspettaSync } = require('./helpers/app');
+const path = require('path');
+const { nuovoDispositivo, DriveFinto, accedi, accediEsistente, aspettaSync, sincronizza, BASE } = require('./helpers/app');
 
 const OGGI = '2026-11-10T10:00:00+01:00';
 
@@ -110,6 +111,8 @@ test.describe('v26 · chi non accende la partita IVA', () => {
     await expect(page.locator('.subnav button[data-goto="tas"] .tx small')).toHaveText('Quanto mettere da parte, soglie, commercialista');
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#foldPivaSum')).toHaveText('Spenta');
+    await expect(page.locator('#foldPiva > summary .ic')).toHaveText('🧮'); await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('aria-hidden', 'true'); // 02 t92 B
+    expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details.fold')].map(d => d.getBoundingClientRect().height).every((h, i, L) => h === L[0]))).toBe(true);
     await page.locator('#foldPiva summary').click();
     await expect(page.locator('#pivaBox')).toContainText('Hai la partita IVA con il regime forfettario? Soldirini stima imposta e contributi dai compensi che segni nei progetti.');
     await expect(page.locator('#pvAccendi')).toHaveText('Accendi la partita IVA');
@@ -252,6 +255,7 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     expect(await kv('Imposta sostitutiva (15%)')).toBe('2.910,00 €');
     await expect(st).toContainText('Imposta su 23.400,00 € di reddito meno 4.000,00 € di contributi già pagati.');
     await expect(st).toContainText('Soglia del regime');
+    await expect(st).not.toContainText('rivalsa'); // 02 §6 (D-137): nessuna frase sull'incassato senza rivalsa e bollo
     // spunte: 1° acconto d'imposta e 1° acconto INPS
     const acc = await apriFold(page, 'pivaacc');
     await expect(acc.locator('.pvsc')).toHaveCount(4);
@@ -309,6 +313,36 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     st = await apriFold(page, 'piva');
     await expect(st).toContainText('Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.');
     await expect(page.locator('#tasList [data-fold="tas:pivaacc"]')).toHaveCount(0);
+  });
+
+  test('righe ⚠ di 02 t92 sotto le sole voci che usano un valore da controllare (acconto unico, due rate da 206 €, riduzione del 35%, acconti oltre il minimale)', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
+    await conProgetti(page, { occ: 0 });
+    await conConf(page); await apriTasse(page); // caso AP1: nessun valore ⚠
+    await apriFold(page, 'piva'); await apriFold(page, 'pivaacc');
+    await expect(page.locator('#tasList .pvnota')).toHaveCount(0);
+    await conConf(page, LAURA, { versati: 0, impPrec: 150, redPrec: 1000 }); await apriTasse(page);
+    let acc = await apriFold(page, 'pivaacc');
+    await expect(acc.locator('.pvnota')).toHaveCount(1);
+    await expect(acc.locator('#pvn-impu')).toHaveText('Un acconto solo perché l’imposta del 2025 è sotto 206 €: controlla con il commercialista.');
+    await expect(acc.locator('[data-pvsp=impu]')).toHaveAttribute('aria-describedby', 'pvn-impu');
+    await conConf(page, LAURA, { versati: 0, impPrec: 230, redPrec: 1500 }); await apriTasse(page);
+    acc = await apriFold(page, 'pivaacc');
+    await expect(acc.locator('.pvnota')).toHaveCount(1);
+    await expect(acc.locator('.pvsc', { hasText: 'Imposta · 1° acconto' }).locator('.pvnota')).toHaveText('Due rate perché l’imposta del 2025 è di almeno 206 €: controlla con il commercialista.');
+    await conConf(page, LAURA, { versati: 0, impPrec: 257.53, redPrec: 1500 }); await apriTasse(page);
+    await expect((await apriFold(page, 'pivaacc')).locator('.pvnota')).toHaveCount(0);
+    await conConf(page, { ...LAURA, prev: 'art', rid35: true }, { versati: 0, impPrec: 2910, redPrec: 25000 }); await apriTasse(page);
+    const st = await apriFold(page, 'piva');
+    await expect(st.locator('#pvn-rid35')).toHaveText('Con la riduzione del 35% l’importo può cambiare di pochi euro: controlla con il commercialista.');
+    await expect(st.locator('.kv[aria-describedby="pvn-rid35"]')).toContainText('Contributi artigiani');
+    acc = await apriFold(page, 'pivaacc');
+    await expect(acc.locator('.pvnota')).toHaveCount(1);
+    await expect(acc.locator('#pvn-inps1')).toHaveText('Acconti sulla parte oltre il minimale: controlla gli importi con il commercialista.');
+    await expect(acc.locator('.pvsc', { hasText: 'INPS · 1° acconto' }).locator('.pvnota')).toHaveCount(1);
+    await conConf(page, { ...LAURA, prev: 'art', rid35: false }, { versati: 0, impPrec: 2910, redPrec: 25000 }); await apriTasse(page);
+    await expect((await apriFold(page, 'piva')).locator('.pvnota')).toHaveCount(0);
+    expect(errori).toEqual([]);
   });
 
   test('avvisi: oltre 85.000 € (S6), ritenuta subita (XI27-R1), pensione oltre 35.000 € (S10c) con la riga del c. 75 nell\'IRPEF', async ({ browser }) => {
@@ -397,10 +431,36 @@ test.describe('v26 · dati: unione, copia di sicurezza, versioni prima', () => {
     expect(await B.page.evaluate(() => [D().piva.conf.anno, D().piva.y2026.impPrec, D().piva.s2026.v, catOf(prog('pv'))])).toEqual(['2019', 2910, { imp1: true }, 'piva']);
   });
 
-  test('Drive: un altro telefono ritrova la partita IVA dopo la sincronizzazione (FORMATO_DATI resta 1)', async ({ browser }) => {
+  test('Drive: un altro telefono ritrova la partita IVA dopo la sincronizzazione (FORMATO_DATI 2)', async ({ browser }) => {
     const drive = new DriveFinto();
     const A = await nuovoDispositivo(browser, { drive, ora: OGGI }); await accedi(A.page); await conProgetti(A.page); await conConf(A.page); await aspettaSync(A.page);
     const B = await nuovoDispositivo(browser, { drive, ora: OGGI }); await accediEsistente(B.page);
-    expect(await B.page.evaluate(() => [D().piva.conf.att, D().piva.y2026.redPrec, Piva.stimaDi(2026).ancora, SOLDIRINI_CONFIG.FORMATO_DATI])).toEqual(['prof', 23400, 9010.38, 1]);
+    expect(await B.page.evaluate(() => [D().piva.conf.att, D().piva.y2026.redPrec, Piva.stimaDi(2026).ancora, SOLDIRINI_CONFIG.FORMATO_DATI])).toEqual(['prof', 23400, 9010.38, 2]);
+    expect(drive.fileDati()[0].appProperties.soldirini_formato).toBe('2');
+  });
+
+  // 03 t92 C: con la 26 il file dati su Drive ha formato 2; un telefono con una versione a formato 1 (24c.44, 25) non unisce e non scrive,
+  // spiega «Non sincronizza» al tocco; aggiornato alla 26 riparte e unisce le modifiche fatte nel frattempo. La versione di prima si
+  // simula con config.js a FORMATO_DATI 1 (stesso codice di R-T1 della 24c.44 e della 25). Con SOLDIRINI_SITI_PRIMA (cartelle dei siti
+  // della 24c.44 e della 25, separate da virgole) la stessa prova gira anche sul codice vero di quelle versioni.
+  const PRIMA = (process.env.SOLDIRINI_SITI_PRIMA || '').split(',').filter(Boolean).map(x => path.resolve(x));
+  for (const sito of [null, ...PRIMA]) test(`formato 2 su Drive: una versione di prima non scrive e lo spiega; con la 26 riparte e unisce${sito ? ' · ' + path.basename(path.dirname(sito)) : ''}`, async ({ browser }) => {
+    const drive = new DriveFinto();
+    const A = await nuovoDispositivo(browser, { drive, ora: OGGI }); await accedi(A.page); await conProgetti(A.page); await conConf(A.page); await aspettaSync(A.page);
+    const f = drive.fileDati()[0]; expect(f.appProperties.soldirini_formato).toBe('2');
+    const B = await nuovoDispositivo(browser, { drive, ora: OGGI, ...(sito ? { sito } : {}) });
+    if (!sito) { await B.ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.SOLDIRINI_CONFIG=Object.freeze({PONTE:false,NUOVO_INDIRIZZO:'',FORMATO_DATI:1});" })); await B.page.reload(); await B.page.waitForFunction(() => window.Archivio && Archivio.avviata); }
+    await B.page.evaluate(() => { D().fissi = { f9: { id: 'f9', cat: 'casa', nome: 'Affitto', importo: '500', giorno: '3', dal: '2026-01', al: '', rate: '', nota: '', updatedAt: Date.now() } }; changed(); });
+    const corpo = f.corpo;
+    await B.page.waitForFunction(() => !!(window.google && google.accounts && google.accounts.oauth2)); await B.page.evaluate(() => { login(); });
+    await expect(B.page.locator('#sync')).toHaveText('Non sincronizza'); await sincronizza(B.page).catch(() => {});
+    expect(f.corpo).toBe(corpo); expect(JSON.parse(f.corpo).fissi?.f9).toBeUndefined(); expect(JSON.parse(f.corpo).piva.conf.anno).toBe('2019');
+    expect(await B.page.evaluate(() => !!(D().piva && D().piva.conf))).toBe(false); // nemmeno unisce
+    await B.page.click('#sync'); await expect(B.page.locator('#toast')).toContainText('versione più nuova di Soldirini');
+    if (sito) return;
+    // aggiornata alla 26: riparte, unisce le due parti
+    await B.ctx.unroute(BASE + 'config.js'); await B.page.reload(); await B.page.waitForFunction(() => window.Archivio && Archivio.avviata);
+    await sincronizza(B.page);
+    expect(JSON.parse(f.corpo).fissi.f9.importo).toBe('500'); expect(await B.page.evaluate(() => [DB.meta.formatoNuovo, D().piva.conf.anno])).toEqual([null, '2019']);
   });
 });

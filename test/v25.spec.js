@@ -57,7 +57,7 @@ test.describe('v25 · primo avvio, telefono nuovo', () => {
   test('V2, V15, V17: «Accetta e inizia» salva solo versioni e data; chiuso a metà riparte dal passo, senza dati personali', async ({ browser }) => {
     const { page, google } = await telefono(browser);
     await page.click('[data-pa=accetta]');
-    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '24c.63', il: '2026-12-05' });
+    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '26', il: '2026-12-05' });
     await expect(page.locator('#primo h2')).toHaveText('Come guadagni?'); await expect(page.locator('#primo h2')).toBeFocused();
     await page.check('[data-gu=dip]'); await page.check('[data-gu=pen]');
     await page.reload(); await page.waitForFunction(() => window.Primo);
@@ -326,7 +326,7 @@ test.describe('v25 · chi usa già Soldirini (V18-V21, D-117)', () => {
   test('V18: con account → nessun passo, accettazione «precedente», scelta Drive', async ({ browser }) => {
     const { page } = await telefono(browser, { stato: stato24c44(true) });
     await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#welcome')).toBeHidden(); await expect(page.locator('#primo')).toBeHidden();
-    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.primoFatto])).toEqual([{ termini: '24c.21', privacy: '24c.63', il: 'precedente' }, 'drive', true]);
+    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.primoFatto])).toEqual([{ termini: '24c.21', privacy: '26', il: 'precedente' }, 'drive', true]);
   });
 
   test('V19, V21: dati senza account → «solo telefono» senza chiedere, nessuna finestra, dati identici', async ({ browser }) => {
@@ -385,7 +385,7 @@ test.describe('v25 · dopo il primo avvio', () => {
     await expect(r.locator('a')).toHaveAttribute('href', 'privacy.html');
     await expect(page.locator('#rieTot')).toBeVisible();
     await r.locator('button').click(); await expect(r).toBeHidden();
-    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: await page.evaluate(() => Primo.PRIVACY), il: 'precedente' });
+    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '26', il: 'precedente' });
     await page.evaluate(() => { DB.meta.accettazione.termini = 'vecchia'; DB.meta.accettazione.privacy = 'vecchia'; render(); });
     await expect(r).toContainText('Soldirini ha aggiornato i Termini e l’informativa: leggi cosa cambia.');
   });

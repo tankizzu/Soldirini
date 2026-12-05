@@ -219,7 +219,7 @@
     if (c.regime === 'ord') return `<div class="card" data-fid="piva" data-sum="—">${tit.replace('<span class="stima">stima</span>', '')}<p class="sm" style="margin:0">Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.</p></div>`;
     if (!completa(c)) return `<div class="card" data-fid="piva" data-sum="⚠ Da completare"><h3>Partita IVA · forfettario</h3><p class="sm" style="margin-top:0">Per la stima servono il tipo di attività, a chi paghi i contributi e l’anno di apertura.</p>
       <div class="acts"><button type="button" class="btn" data-pvvai="">Completa i dati</button></div></div>`;
-    const S = stimaDi(y); const kv = (a, b, cl = '') => `<div class="kv ${cl}"><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;
+    const S = stimaDi(y); const kv = (a, b, cl = '', descr = '') => `<div class="kv ${cl}"${descr ? ` aria-describedby="${descr}"` : ''}><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;
     const C = S.contributi, V = S.V, vecchi = V.vecchi ? sm(`Valori ${V.anno}: quelli del ${y} escono a febbraio.`) : '';
     let h = `<div class="card" data-fid="piva" data-sum="${eur(S.ancora)}">${tit}
       <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(S.ancora)}</b></div>${S.alMese ? `<div><small>Al mese, da qui a dicembre</small><b>${eur(S.alMese)}</b></div>` : ''}</div>`;
@@ -227,14 +227,14 @@
     if (!S.I.inc) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Li segni nei progetti con il tipo di compenso «Partita IVA».`);
     h += kv(`Reddito (× ${S.A.coef}%, ${S.A.breve})`, eur(S.reddito));
     if (c.prev === 'gs') h += kv(`Contributi Gestione separata (${nf(C.aliq)}%)`, eur(C.totale)) + vecchi;
-    else if (c.prev === 'art' || c.prev === 'com') h += kv(`Contributi ${c.prev === 'art' ? 'artigiani' : 'commercianti'}`, eur(C.totale)) +
-      sm(`Fisso ${eur(C.fisso)} in 4 rate, più ${eur(C.sulReddito)} sul reddito oltre ${eur(V.minimale).replace(',00 €', ' €')}${c.rid35 ? ', con la riduzione del 35%' : ''}.`) + vecchi;
+    else if (c.prev === 'art' || c.prev === 'com') h += kv(`Contributi ${c.prev === 'art' ? 'artigiani' : 'commercianti'}`, eur(C.totale), '', c.rid35 ? 'pvn-rid35' : '') +
+      sm(`Fisso ${eur(C.fisso)} in 4 rate, più ${eur(C.sulReddito)} sul reddito oltre ${eur(V.minimale).replace(',00 €', ' €')}${c.rid35 ? ', con la riduzione del 35%' : ''}.`) +
+      (c.rid35 ? `<p class="muted sm pvsm pvnota" id="pvn-rid35">Con la riduzione del 35% l’importo può cambiare di pochi euro: controlla con il commercialista.</p>` : '') + vecchi;
     else h += kv('Contributi della cassa', '—') + sm('Non sono in questa stima: chiedi alla tua cassa o al commercialista.');
     h += kv(`Imposta sostitutiva (${+c.aliq === 5 ? 5 : 15}%)`, eur(S.imposta));
     if (S.versati) h += sm(`Imposta su ${eur(S.reddito)} di reddito meno ${eur(S.versati)} di contributi già pagati.`);
     if (!S.primoAnno) h += kv(`Acconti del ${y} già pagati`, `− ${eur(S.giaPagati)}`);
     h += kv(`Ancora da pagare per il ${y}`, eur(S.ancora), 'big') + sm(`Comprende gli acconti non ancora pagati e il saldo, che si paga nel ${y + 1}.`);
-    h += sm('Fino all’arrivo delle fatture, l’incassato è quello che segni nei progetti: se il cliente ti paga anche la rivalsa del 4% o il bollo, mettili nel compenso.');
     const pc = Math.min(100, S.I.inc / 85000 * 100);
     h += `<div class="soglia${S.I.inc > 85000 ? ' bad' : ''}"><div class="sh"><b>Soglia del regime</b><span>${eur(S.I.inc)} di ${eur(85000)}</span></div><div class="meter"><i style="width:${pc.toFixed(1)}%"></i></div></div>`;
     const AV = {
@@ -257,10 +257,16 @@
     let h = `<div class="card" data-fid="pivaacc" data-sum="${sum}"><h3>Acconti del ${y}</h3>`;
     const fut = daPag.filter(s => s.data >= oggi);
     if (fut.length) { const dt = fut[0].data, tot = r2(fut.filter(s => s.data === dt).reduce((a, s) => a + s.importo, 0)); h += `<p class="pvprox"><b>Prossima scadenza: ${dIt2(dt)} · ${eur(tot)} (stima)</b></p>`; }
+    // 02 t92 A: una riga piccola sotto la sola voce che usa un valore ⚠ (04 t91), letta con la voce (aria-describedby)
+    const yp = y - 1, ip = d.impPrec == null ? null : +d.impPrec, artCom = c.prev === 'art' || c.prev === 'com';
+    const primaInps = artCom ? (L.find(s => s.tipo === 'inps') || {}).k : null;
+    const notaDi = s => s.k === 'impu' ? `Un acconto solo perché l’imposta del ${yp} è sotto 206 €: controlla con il commercialista.`
+      : s.k === 'imp1' && ip != null && ip >= 206 && ip <= 257.52 ? `Due rate perché l’imposta del ${yp} è di almeno 206 €: controlla con il commercialista.`
+      : s.k === primaInps ? 'Acconti sulla parte oltre il minimale: controlla gli importi con il commercialista.' : '';
     for (const s of L) {
-      const lab = `Pagato: ${s.titolo.replace(' · ', ', ')}, ${eur(s.importo)}, entro il ${dIt2(s.data)}`;
-      h += `<div class="pvsc"><span class="tx"><span>${esc(s.titolo)} · <b class="tnum">${eur(s.importo)}</b></span><small>entro il ${dIt2(s.data)}</small>${!s.pagato && s.data < oggi ? `<small class="warn pvscad">⚠ Scaduto il ${dIt2(s.data)}: se l’hai pagato, tocca «Pagato».</small>` : ''}</span>
-        <label class="pvswl"><span>Pagato</span><input type="checkbox" class="pvsw" role="switch" data-pvsp="${s.k}" data-anno="${y}"${s.pagato ? ' checked' : ''} aria-label="${esc(lab)}"></label></div>`;
+      const lab = `Pagato: ${s.titolo.replace(' · ', ', ')}, ${eur(s.importo)}, entro il ${dIt2(s.data)}`, nota = notaDi(s);
+      h += `<div class="pvsc"><span class="tx"><span>${esc(s.titolo)} · <b class="tnum">${eur(s.importo)}</b></span><small>entro il ${dIt2(s.data)}</small>${nota ? `<small class="muted pvnota" id="pvn-${s.k}">${nota}</small>` : ''}${!s.pagato && s.data < oggi ? `<small class="warn pvscad">⚠ Scaduto il ${dIt2(s.data)}: se l’hai pagato, tocca «Pagato».</small>` : ''}</span>
+        <label class="pvswl"><span>Pagato</span><input type="checkbox" class="pvsw" role="switch" data-pvsp="${s.k}" data-anno="${y}"${s.pagato ? ' checked' : ''} aria-label="${esc(lab)}"${nota ? ` aria-describedby="pvn-${s.k}"` : ''}></label></div>`;
     }
     const imp = L.some(s => s.tipo === 'imp');
     if (S.primoAnno) h += `<p class="sm">Primo anno: quest’anno non ci sono acconti da pagare.</p>`;

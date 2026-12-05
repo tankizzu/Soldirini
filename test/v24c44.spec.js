@@ -5,7 +5,7 @@
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo, accedi, accediEsistente, aspettaSync, sincronizza, dopoAvvio, BASE } = require('./helpers/app');
 const NUOVO = 'https://org-esempio.invalid/'; // <org> finto: il dominio .invalid non esiste
-const CONFIG = (ponte, indirizzo = NUOVO) => `window.SOLDIRINI_CONFIG=Object.freeze({PONTE:${ponte},NUOVO_INDIRIZZO:'${indirizzo}',FORMATO_DATI:1});`;
+const CONFIG = (ponte, indirizzo = NUOVO) => `window.SOLDIRINI_CONFIG=Object.freeze({PONTE:${ponte},NUOVO_INDIRIZZO:'${indirizzo}',FORMATO_DATI:2});`; // v26: formato 2
 
 async function telefono(browser, { ponte = true, login = true, drive = new DriveFinto(), indirizzo, guscio = false } = {}) {
   const d = await nuovoDispositivo(browser, { drive, ora: '2026-12-05T10:00:00+01:00', telefono: true });
@@ -39,7 +39,7 @@ test.describe('24c.44 · ponte spento (la versione)', () => {
   });
   test('il config.js pubblicato ha il ponte spento e nessun indirizzo', async ({ browser }) => {
     const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), telefono: true });
-    expect(await d.page.evaluate(() => ({ ...SOLDIRINI_CONFIG }))).toEqual({ PONTE: false, NUOVO_INDIRIZZO: '', FORMATO_DATI: 1 });
+    expect(await d.page.evaluate(() => ({ ...SOLDIRINI_CONFIG }))).toEqual({ PONTE: false, NUOVO_INDIRIZZO: '', FORMATO_DATI: 2 });
     expect(await d.page.evaluate(() => window.Ponte.attivo)).toBe(false);
     await d.ctx.close();
   });
@@ -49,22 +49,22 @@ test.describe('R-T1 · formato dei dati', () => {
   test('il numero si scrive nel file dati anche senza modifiche, e anche con PONTE spento; le altre proprietà restano', async ({ browser }) => {
     const drive = new DriveFinto();
     const { page, ctx, errori } = await telefono(browser, { ponte: false, drive });
-    expect(datoFile(drive).appProperties).toEqual({ soldirini: 'dati', soldirini_formato: '1' });
+    expect(datoFile(drive).appProperties).toEqual({ soldirini: 'dati', soldirini_formato: '2' });
     // un file dati di prima (senza il numero) lo riceve alla prima sincronizzazione, senza una revisione nuova del contenuto
     await sincronizza(page); await sincronizza(page);
     delete datoFile(drive).appProperties.soldirini_formato; const rev = datoFile(drive).rev;
     await sincronizza(page);
-    expect([datoFile(drive).appProperties.soldirini_formato, datoFile(drive).rev]).toEqual(['1', rev]);
+    expect([datoFile(drive).appProperties.soldirini_formato, datoFile(drive).rev]).toEqual(['2', rev]);
     expect(errori).toEqual([]); await ctx.close();
   });
   test('T1: con un formato più alto su Drive non si scrive niente su Drive; ponte → stato I (solo l’avviso), I1 con modifiche non inviate', async ({ browser }) => {
     const drive = new DriveFinto();
     const { page, ctx, errori } = await telefono(browser, { drive });
     await fisso(page); await aspettaSync(page);
-    const f = datoFile(drive); f.appProperties.soldirini_formato = '2'; const corpo = f.corpo, rev = f.rev, n = drive.fileDati().length;
+    const f = datoFile(drive); f.appProperties.soldirini_formato = '3'; const corpo = f.corpo, rev = f.rev, n = drive.fileDati().length;
     await page.evaluate(() => { D().fissi.f1.importo = '650'; D().fissi.f1.updatedAt = 2; changed(); });
     await sincronizza(page);
-    expect([f.corpo, f.rev, drive.fileDati().length, f.appProperties.soldirini_formato]).toEqual([corpo, rev, n, '2']);
+    expect([f.corpo, f.rev, drive.fileDati().length, f.appProperties.soldirini_formato]).toEqual([corpo, rev, n, '3']);
     expect(await stato(page)).toBe('I');
     await expect(page.locator('#sync')).toHaveText('Non sincronizza');
     await expect(page.locator('#ponte h2')).toHaveText('🚚Soldirini si usa dal nuovo indirizzo');
@@ -85,7 +85,7 @@ test.describe('R-T1 · formato dei dati', () => {
   test('T1 a ponte spento: nemmeno la versione normale scrive su Drive (solo «Non sincronizza»); con una versione che conosce il formato riparte', async ({ browser }) => {
     const drive = new DriveFinto();
     const { page, ctx, errori } = await telefono(browser, { ponte: false, drive });
-    const f = datoFile(drive); f.appProperties.soldirini_formato = '2'; const corpo = f.corpo;
+    const f = datoFile(drive); f.appProperties.soldirini_formato = '3'; const corpo = f.corpo;
     await fisso(page); await sincronizza(page);
     expect(f.corpo).toBe(corpo); await expect(page.locator('#sync')).toHaveText('Non sincronizza');
     expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Non sincronizza: apri la spiegazione'); // 25: 02 t92 D1
@@ -95,7 +95,7 @@ test.describe('R-T1 · formato dei dati', () => {
     await expect(page.locator('#sync')).toHaveText('Non sincronizza'); expect(f.corpo).toBe(corpo);
     await expect(page.locator('#ponte')).toBeHidden(); await expect(page.locator('nav.tabs')).toBeVisible();
     // la versione dopo (formato 2) toglie il segno e sincronizza
-    await ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG(false).replace('FORMATO_DATI:1', 'FORMATO_DATI:2') }));
+    await ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG(false).replace('FORMATO_DATI:2', 'FORMATO_DATI:3') }));
     await page.reload(); await page.waitForFunction(() => window.Ponte && Archivio.avviata);
     await sincronizza(page);
     expect(JSON.parse(f.corpo).fissi.f1.importo).toBe('500'); expect(await page.evaluate(() => DB.meta.formatoNuovo)).toBe(null);
@@ -316,7 +316,7 @@ test.describe('T4 e 03 t31 §2.4 (1, 5): un altro indirizzo con lo stesso accoun
     const B = await nuovoDispositivo(browser, { drive, ora: '2026-12-05T11:00:00+01:00', telefono: true });
     await accediEsistente(B.page);
     expect(await B.page.evaluate(() => [DB.meta.dataId, D().fissi.f1.nome])).toEqual([id, 'Affitto']);
-    expect(drive.fileDati().map(f => [f.id, f.appProperties.soldirini_formato])).toEqual([[id, '1']]);
+    expect(drive.fileDati().map(f => [f.id, f.appProperties.soldirini_formato])).toEqual([[id, '2']]);
     expect([...A.errori, ...B.errori]).toEqual([]); await A.ctx.close(); await B.ctx.close();
   });
 });
