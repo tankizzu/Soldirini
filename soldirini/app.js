@@ -659,7 +659,7 @@ function renderSync(){
   else {txt='Sincronizzato';cls='ok';}
   c.textContent=txt;c.className='chip sync '+cls;
   // 24c.20 (03, 5a del 26/11): il lettore di schermo sente sempre lo stato, anche prima del primo disegno (nel file c'è solo «…»)
-  c.setAttribute('aria-label',cls==='tel'?'Dati solo su questo telefono: tocca per collegare Google Drive da Impostazioni':txt==='Accedi di nuovo'?'Google: accesso scaduto. I dati restano sul telefono; tocca per accedere di nuovo':txt==='Non sincronizza'?'Google Drive: non sincronizza da qui':cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
+  c.setAttribute('aria-label',cls==='tel'?'Dati solo su questo telefono: tocca per collegare Google Drive da Impostazioni':txt==='Accedi di nuovo'?'Google: accesso scaduto. I dati restano sul telefono; tocca per accedere di nuovo':txt==='Non sincronizza'?(DB.meta.formatoNuovo&&!(window.Ponte&&Ponte.attivo)?'Non sincronizza: apri la spiegazione':'Google Drive: non sincronizza da qui'):cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
 }
 function render(){
   renderSync();
@@ -893,7 +893,7 @@ function saveProfilo(){
 // (anche se un file successivo la ridefinisce), qualunque sia l'ordine in cui i file si caricano.
 function bind(){
   document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){tab=b.dataset.tab;render();window.scrollTo(0,0);}});
-  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte)toast(Ponte.spiegaFormato(),'err');else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else sync(true);});
+  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte){if(Ponte.attivo)toast(Ponte.spiegaFormato(),'err');else ask(Ponte.spiegaFormato(),[{t:'Ho capito',v:true}]);}/* 25: 02 t92 D1, finestra con un solo pulsante (col ponte resta la riga del ponte) */else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else sync(true);});
     $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('oggi').onclick=()=>{cur=today().slice(0,7);selDay=today();render();};
   $('rPrev').onclick=()=>shift(rieMode==='anno'?-12:-1);$('rNext').onclick=()=>shift(rieMode==='anno'?12:1);
   // 24b.1 (D-098): le pagine di dettaglio del Riepilogo scorrono come il Riepilogo (mese o anno); Documenti non ha più una pagina sua

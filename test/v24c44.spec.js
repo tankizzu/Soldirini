@@ -68,7 +68,9 @@ test.describe('R-T1 · formato dei dati', () => {
     expect(await stato(page)).toBe('I');
     await expect(page.locator('#sync')).toHaveText('Non sincronizza');
     await expect(page.locator('#ponte h2')).toHaveText('🚚Soldirini si usa dal nuovo indirizzo');
+    expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Google Drive: non sincronizza da qui'); // col ponte: niente finestra (02 t92 D1)
     await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Drive ci sono dati di una versione più nuova di Soldirini. Apri Soldirini dal nuovo indirizzo.'); // 02 t87 (7)
+    await expect(page.locator('#dlg')).toBeHidden();
     await expect(page.locator('#ponte [data-ponteb="I1"]')).toContainText('Alcune modifiche fatte qui non sono su Google Drive');
     await expect(page.locator('nav.tabs')).toBeHidden(); await expect(page.locator('#v-rie')).toBeHidden();
     await expect(page.locator('#ponte [data-ponte]')).toHaveText(['Passa al nuovo indirizzo']); // niente «Resta su questo indirizzo»
@@ -86,8 +88,11 @@ test.describe('R-T1 · formato dei dati', () => {
     const f = datoFile(drive); f.appProperties.soldirini_formato = '2'; const corpo = f.corpo;
     await fisso(page); await sincronizza(page);
     expect(f.corpo).toBe(corpo); await expect(page.locator('#sync')).toHaveText('Non sincronizza');
-    await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Google Drive ci sono dati di una versione più nuova di Soldirini. Riapri l’app con internet per aggiornarla: le modifiche fatte qui non si perdono.'); // 25: C2 di 03 t92
-    await expect(page.locator('#toast')).toHaveAttribute('role', 'alert'); expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Google Drive: non sincronizza da qui');
+    expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Non sincronizza: apri la spiegazione'); // 25: 02 t92 D1
+    await page.click('#sync'); await expect(page.locator('#dlg')).toBeVisible();
+    await expect(page.locator('#dlgMsg')).toHaveText('Su Google Drive ci sono dati salvati da una versione più nuova di Soldirini, quindi qui la sincronizzazione è ferma. Chiudi e riapri l’app con internet per aggiornarla: le modifiche fatte su questo telefono restano e si uniscono dopo.');
+    await expect(page.locator('#dlgBtns button')).toHaveText(['Ho capito']); await page.click('#dlgBtns [data-i="0"]'); await expect(page.locator('#dlg')).toBeHidden();
+    await expect(page.locator('#sync')).toHaveText('Non sincronizza'); expect(f.corpo).toBe(corpo);
     await expect(page.locator('#ponte')).toBeHidden(); await expect(page.locator('nav.tabs')).toBeVisible();
     // la versione dopo (formato 2) toglie il segno e sincronizza
     await ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG(false).replace('FORMATO_DATI:1', 'FORMATO_DATI:2') }));
