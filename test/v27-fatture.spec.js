@@ -140,7 +140,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     const cas = page.locator('.facas');
     await expect(cas).toHaveText(['Pagate11.042,00 €', '⏳ Da incassare44.168,00 €', 'Pro-forma aperti1', 'Scartate1']);
     await expect(page.locator('.faavv')).toHaveText(['⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi segnarla qui con «Nuova fattura».',
-      '⚠ Il numero 13/2026 c’è 2 volte (Cliente Esempio Srl, 02/11/2026; Seconda Esempio Snc, 03/11/2026): controlla.']);
+      '⚠ Controlla: due fatture hanno il numero 13/2026, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».']);
     const righe = page.locator('.falista .fariga');
     await expect(righe).toHaveCount(6);
     await expect(page.locator('.falista')).toContainText('N. 10/2026 · Cliente Esempio Srl'); await expect(page.locator('.falista')).toContainText('Pagata il 10/11');
@@ -224,11 +224,15 @@ test.describe('v27 · clienti (02 §4, 03 F1-F3)', () => {
     await expect(page.locator('#clTitle')).toHaveText('Modifica cliente'); await expect(page.locator('#clBody')).toContainText('Le fatture già fatte tengono i dati di allora.');
     await page.click('[data-clelim]'); await expect(page.locator('#dlgMsg')).toHaveText('Elimino il cliente Paziente Esempio?');
     await expect(page.locator('#dlgBtns [data-i="1"]')).toHaveText('Elimina il cliente'); await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#toast')).toHaveText('Cliente nel cestino: lo recuperi per 30 giorni.'); // 02 t94 A5: nessun nome
     await expect(page.locator('#fatBody .clriga')).toHaveCount(1);
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#cestBox')).toContainText('Cliente Paziente Esempio');
     await page.locator('#cestBox [data-k="c"]').evaluate(b => b.click());
     expect(await page.evaluate(() => Fatture.clienti().map(c => c.nome).sort())).toEqual(['Cliente Esempio <img src=x onerror="window.__xss=1"> Srl', 'Paziente Esempio']);
+    // 03 t94 d2: lo storico (che va su Drive e nelle copie) non tiene il nome del cliente
+    expect(await page.evaluate(() => (D().storico || []).filter(r => r.a === 'Cliente' || r.a === 'Ripristino').map(r => r.d))).toEqual(['Cliente nel cestino per 30 giorni', 'Cliente ripristinato']);
+    expect(await page.evaluate(() => JSON.stringify(D().storico || []))).not.toContain('Paziente Esempio');
     expect(errori).toEqual([]);
   });
 
@@ -372,6 +376,7 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     await page.click('[data-fd="corr"]'); await page.click('#dlgBtns [data-i="1"]');
     await expect(page.locator('#dlgMsg')).toHaveText('Tolgo la 15/2026 da Soldirini? La fattura elettronica nel tuo programma non cambia.');
     await expect(page.locator('#dlgBtns [data-i="1"]')).toHaveText('Togli da Soldirini'); await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#toast')).toHaveText('Fattura tolta da Soldirini: la recuperi dal cestino per 30 giorni.');
     expect(await page.evaluate(() => [Fatture.vive().length, Fatture.totDaInc()])).toEqual([0, 0]);
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#cestBox')).toContainText('Fattura 15/2026');
@@ -393,7 +398,7 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     await expect(page.locator('#faTitle')).toHaveText('Bozza di fattura'); await expect(page.locator('#faNum')).toHaveValue('14'); await expect(page.locator('[data-famese="2026-11"]')).toHaveAttribute('aria-pressed', 'true');
     // una bozza non occupa il numero né i compensi
     expect(await page.evaluate(() => [FattCalc.prossimoNumero(Fatture.vive(), 2026), Fatture.coperto('pa|2026-11|o')])).toEqual([1, false]);
-    await page.click('[data-faelbozza]'); await expect(page.locator('#toast')).toHaveText('Bozza nel cestino per 30 giorni.');
+    await page.click('[data-faelbozza]'); await expect(page.locator('#toast')).toHaveText('Bozza nel cestino: la recuperi per 30 giorni.');
     expect(await page.evaluate(() => Fatture.vive().length)).toBe(0);
     expect(errori).toEqual([]);
   });
@@ -473,7 +478,7 @@ test.describe('v27 · dati: due telefoni, copia di sicurezza, versioni di prima 
     await conFattura(A.page, { id: 'fa', numero: 20, mesi: [], pid: '' }); await conFattura(B.page, { id: 'fb', numero: 20, mesi: [], pid: '', data: '2026-11-18' });
     await sincronizza(A.page); await sincronizza(B.page); await sincronizza(A.page);
     for (const P of [A.page, B.page]) expect(await P.evaluate(() => [Fatture.vive().map(f => f.id).sort(), Fatture.clienti().length, D().piva.fatt.piva])).toEqual([['fa', 'fb'], 1, PIVA_U]);
-    await apriFatture(B.page); await expect(B.page.locator('.faavv')).toContainText('Il numero 20/2026 c’è 2 volte');
+    await apriFatture(B.page); await expect(B.page.locator('.faavv')).toContainText('due fatture hanno il numero 20/2026');
     // modifica sulla stessa fattura: vince la più recente
     await A.page.clock.setFixedTime(new Date('2026-11-19T11:00:00+01:00')); // un'ora dopo: la modifica è più recente
     await A.page.evaluate(() => Fatture.segnaPagata('fa', '2026-11-19')); await sincronizza(A.page); await sincronizza(B.page);
@@ -513,7 +518,7 @@ test.describe('v27 · dati: due telefoni, copia di sicurezza, versioni di prima 
     await base(page); await conFattura(page);
     const p = await page.evaluate(() => { tab = 'pro'; render(); const b = document.querySelector('[data-em], #emApri, [data-elimmese]'); return !!b; });
     await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Elimina i dati di un mese/.test(x.textContent)); (e => { for (let d = e && e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; })(b); b.click(); });
-    await expect(page.locator('.emfatt')).toHaveText('Fatture e clienti non si toccano: sono documenti fiscali dell’anno.');
+    await expect(page.locator('.emfatt')).toHaveText('Fatture e clienti restano: sono documenti fiscali, che si conservano per anni.');
     expect(p === true || p === false).toBe(true);
     expect(errori).toEqual([]);
   });

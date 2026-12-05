@@ -47,6 +47,8 @@ test.describe('v27 · PDF A4 (02 §7, 03 F14, F16)', () => {
       'Compenso non soggetto a ritenuta d’acconto ai sensi dell’art. 1, c. 67, L. 190/2014.', 'Imposta di bollo assolta in modo virtuale (art. 6, D.M. 17/06/2014).',
       'Pagamento: bonifico su IT60 X054 2811 1010 0000 0123 456', 'Pagina 1 di 1']) expect(t).toContain(s);
     expect(t).not.toContain('Soldirini'); // D-012: nessun nome dell'app sul documento
+    // 02 t94 C5: con Helvetica «€», «’» e «–» escono giusti, nessun carattere sostituito con «?»
+    expect([(t.match(/€/g) || []).length, (t.match(/’/g) || []).length, (t.match(/–/g) || []).length, t.includes('?')]).toEqual([4, 5, 3, false]);
     // dati dell'emittente salvati con la fattura: cambiare il profilo dopo non cambia il documento (fattura salvata)
     expect(await page.evaluate(id => D().fatture[id].emittente, id)).toEqual({ nome: 'Laura Esempio', via: 'Via Verdi 3', comune: 'Torino', cf: 'BNCLRA85M41L219X', piva: PIVA_U, iban: IBAN });
     // scheda «File» (02 §6.1) senza Google: sul telefono e nella copia
@@ -67,6 +69,7 @@ test.describe('v27 · PDF A4 (02 §7, 03 F14, F16)', () => {
     for (const s of ['PRO-FORMA – Documento non valido ai fini fiscali. La fattura sarà emessa al pagamento.', 'Pro-forma PF 1/2026', 'DATA 19/11/2026', 'PAGAMENTO ENTRO IL 15/12/2026',
       'Imposta di bollo (sarà sulla fattura) 2,00 €', 'Totale richiesto 1.042,00 €', 'Regime forfettario', 'Pagamento: bonifico su']) expect(t).toContain(s);
     expect(t).not.toContain('assolta in modo virtuale');
+    expect([t.includes('PRO-FORMA – Documento'), t.includes('?')]).toEqual([true, false]); // 02 t94 C5: «–» di T6
     await expect(page.locator('#faBody .fafn b')).toHaveText('Pro-forma PF 1-2026.pdf');
     expect(errori).toEqual([]);
   });
@@ -191,7 +194,7 @@ test.describe('v27 · copia di sicurezza con i PDF (03 F20-F23)', () => {
     await expect(A.page.locator('#cpBody .cpfatt')).toHaveText('Le fatture sono dentro la copia. Contiene i dati dei tuoi clienti: proteggila con la password.');
     await expect(A.page.locator('#cpDim .kv span')).toHaveText(['Dati dell’app', 'File delle fatture (1)', 'Copia']);
     await A.page.click('.cpopt[data-pw="0"]'); await A.page.click('[data-cp=continua]');
-    await expect(A.page.locator('#cpBody .cpfatt')).toContainText('Senza password chi apre il file vede anche i tuoi clienti.');
+    await expect(A.page.locator('#cpBody .cpfatt')).toContainText('Senza password chi apre il file vede anche i dati dei tuoi clienti.');
     const [dl] = await Promise.all([A.page.waitForEvent('download'), A.page.click('[data-cp=salvano]')]);
     const copia = fs.readFileSync(await dl.path());
     const prima = await A.page.evaluate(async id => [...new Uint8Array(await (await soldiriniFile.fget('fatt|' + id)).blob.arrayBuffer())].length, id);
@@ -220,8 +223,44 @@ test.describe('v27 · copia di sicurezza con i PDF (03 F20-F23)', () => {
     await B.page.evaluate(() => { tab = 'pro'; render(); (e => { for (let d = e && e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; })($('cpBox')); document.querySelector('#cpBox [data-cp=riprendi]').click(); });
     await B.page.setInputFiles('#cpFile', { name: 'copia-esempio.soldirini', mimeType: 'application/octet-stream', buffer: copia });
     await B.page.click('[data-cp=usa]');
-    await expect(B.page.locator('#toast')).toContainText('2 file delle fatture non erano validi: non li ho ripresi.');
+    await expect(B.page.locator('#toast')).toContainText('2 file delle fatture non si leggevano, quindi Soldirini non li ha ripresi. Li rifai con «Apri il PDF» in ogni fattura.');
     expect(await B.page.evaluate(async () => [Fatture.vive().length, !!(await soldiriniFile.fget('fatt|x11')), !!(await soldiriniFile.fget('fatt|x12')), (await soldiriniFile.fget('fatt|x13')).nome])).toEqual([3, false, false, 'Fattura 13-2026.pdf']);
+  });
+});
+
+test.describe('v27 · ritocchi di 03 t94 (d1, d3) e testi di 02 t94', () => {
+  test('d3: togliere una fattura o un pro-forma già su Drive dice che il PDF resta nella cartella; senza Drive la frase non c’è', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI }); await base(page);
+    await conFattura(page, { id: 'fd', numero: 15, pdf: { id: 'fileDrive1', link: '' } });
+    await conFattura(page, { id: 'fp', numero: 1, serie: 'PF', tipoDoc: 'pro-forma', pdf: { id: 'fileDrive2', link: '' } });
+    await conFattura(page, { id: 'fn', numero: 16 });
+    const drive = ' Il PDF resta nella cartella Partita IVA del tuo Drive: lo togli tu, se vuoi.';
+    await page.evaluate(() => FattNuova.dettaglio('fd')); await page.click('[data-fd="corr"]'); await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#dlgMsg')).toHaveText('Tolgo la 15/2026 da Soldirini? La fattura elettronica nel tuo programma non cambia.' + drive);
+    await page.click('#dlgBtns [data-i="1"]'); await expect(page.locator('#toast')).toHaveText('Fattura tolta da Soldirini: la recuperi dal cestino per 30 giorni.');
+    await page.evaluate(() => FattNuova.dettaglio('fp')); await page.click('[data-fd="elpf"]');
+    await expect(page.locator('#dlgMsg')).toHaveText('Elimino il pro-forma PF 1/2026? Il numero PF 1 non si riusa.' + drive);
+    await page.click('#dlgBtns [data-i="1"]'); await expect(page.locator('#toast')).toHaveText('Pro-forma nel cestino: lo recuperi per 30 giorni.');
+    await page.evaluate(() => FattNuova.dettaglio('fn')); await page.click('[data-fd="corr"]'); await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#dlgMsg')).toHaveText('Tolgo la 16/2026 da Soldirini? La fattura elettronica nel tuo programma non cambia.');
+    expect(errori).toEqual([]);
+  });
+
+  test('d1: il PDF di una fattura uscita dal cestino (oltre 30 giorni) si toglie dal telefono, quello di una fattura ancora nel cestino resta', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI }); await base(page);
+    const giorno = 864e5;
+    for (const [id, n, fa] of [['vecchia', 11, 31], ['recente', 12, 5], ['viva', 13, 0]]) {
+      await conFattura(page, { id, numero: n });
+      await page.evaluate(async ([id, fa, giorno]) => {
+        await soldiriniFile.fset('fatt|' + id, { nome: 'x.pdf', tipo: 'application/pdf', blob: new Blob([await FattPdf.crea(Fatture.fattura(id))], { type: 'application/pdf' }) });
+        if (fa) Object.assign(D().fatture[id], { deleted: true, deletedAt: Date.now() - fa * giorno });
+      }, [id, fa, giorno]);
+    }
+    expect(await page.evaluate(() => FattPdf.pulisciCestino())).toBe(1);
+    expect(await page.evaluate(async () => Promise.all(['vecchia', 'recente', 'viva'].map(async id => !!(await soldiriniFile.fget('fatt|' + id))))))
+      .toEqual([false, true, true]);
+    expect(await page.evaluate(() => FattPdf.pulisciCestino())).toBe(0); // una seconda volta non trova niente
+    expect(errori).toEqual([]);
   });
 });
 

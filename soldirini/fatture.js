@@ -202,7 +202,7 @@
       // avvisi sopra la lista: numeri che saltano (P2-4) e numeri doppi da due telefoni (03 F25)
       for (const n of FC().buchi(vive(), y).slice(0, 5)) h += `<p class="sm faavv">⚠ Manca il n. ${n}/${y}. Se l’hai fatta con un altro programma, puoi segnarla qui con «Nuova fattura».</p>`;
       const per = {}; for (const f of vive()) if (FC().contaNumero(f) && +f.anno === y) (per[f.numero] || (per[f.numero] = [])).push(f);
-      for (const [n, F] of Object.entries(per)) if (F.length > 1) h += `<p class="sm faavv">⚠ Il numero ${n}/${y} c’è ${F.length} volte (${F.map(f => esc(f.cliente.nome) + ', ' + gm(f.data)).join('; ')}): controlla.</p>`;
+      for (const [n, F] of Object.entries(per)) if (F.length > 1) h += `<p class="sm faavv">⚠ Controlla: ${F.length === 2 ? 'due' : F.length} fatture hanno il numero ${n}/${y}, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».</p>`; /* 02 t94 A4 */
     }
     const sel = L.filter(f => filtro === 'tutte' ? true : filtro === 'da' ? aperta(f) : filtro === 'pagate' ? !pf(f) && f.stato === 'pagata' : pf(f) && f.stato !== 'bozza')
       .sort((a, b) => (b.data || '9999').localeCompare(a.data || '9999') || (b.numero || 0) - (a.numero || 0));
@@ -251,7 +251,7 @@
     ripristina = function (id, kind) {
       if (kind !== 'f' && kind !== 'c') return _rip.apply(this, arguments);
       const M = kind === 'f' ? FT() : CL(), x = M[id]; if (!x) return; const o = Object.assign({}, x, { updatedAt: Date.now() }); delete o.deleted; delete o.deletedAt; M[id] = o;
-      if (typeof logStorico === 'function') logStorico('Ripristino', kind === 'f' ? `${titolo(leggiFattura(id, o) || {})} ripristinata` : `Cliente ${T(o.nome, 80)} ripristinato`);
+      if (typeof logStorico === 'function') logStorico('Ripristino', kind === 'f' ? `${titolo(leggiFattura(id, o) || {})} ripristinata` : 'Cliente ripristinato');
       changed(); render(); toast('Ripristinato');
     };
   }

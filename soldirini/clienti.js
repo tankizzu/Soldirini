@@ -9,7 +9,7 @@
   const ER = {
     nome: 'Scrivi il nome del cliente.', pivaL: 'La partita IVA ha 11 cifre.', pivaC: 'Controlla la partita IVA: l’ultima cifra non torna.',
     cfL: 'Il codice fiscale ha 16 caratteri.', cfC: 'Controlla il codice fiscale: l’ultimo carattere non torna.', cap: 'Il CAP ha 5 cifre.',
-    prov: 'La provincia ha 2 lettere, per esempio MI.', naz: 'Scrivi la nazione con 2 lettere, per esempio DE.'
+    prov: 'Scrivi la sigla della provincia, per esempio MI.', naz: 'Scrivi la nazione con 2 lettere, per esempio DE.'
   };
   const NAZ_IT = /^(it|italia|italy)$/i;
 
@@ -110,8 +110,8 @@
     const ok = await conferma(`Elimino il cliente ${c.nome}?${n ? ` ${n === 1 ? 'La sua fattura resta' : `Le sue ${n} fatture restano`} con i dati di allora.` : ''}`, 'Elimina il cliente', 'danger');
     if (!ok) return;
     const now = Date.now(); FX().CL()[c.id] = Object.assign({}, FX().CL()[c.id], { deleted: true, deletedAt: now, updatedAt: now });
-    if (typeof logStorico === 'function') logStorico('Cliente', `${c.nome} nel cestino per 30 giorni`);
-    chiudi(); changed(); render(); toast('Cliente eliminato: è nel cestino per 30 giorni.');
+    if (typeof logStorico === 'function') logStorico('Cliente', 'Cliente nel cestino per 30 giorni');
+    chiudi(); changed(); render(); toast('Cliente nel cestino: lo recuperi per 30 giorni.');
   }
   $('clClose').onclick = chiudi;
   $('clModal').addEventListener('click', e => {

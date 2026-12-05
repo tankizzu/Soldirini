@@ -159,8 +159,16 @@
     for (const f of FX().vive()) if (f.stato !== 'bozza' && f.daCaricare) { if (await carica(f.id)) n++; }
     return n;
   }
+  // 03 t94 d1: il PDF di una fattura uscita dal cestino (30 giorni) si toglie anche dal telefono
+  async function pulisciCestino() {
+    const M = (typeof D === 'function' && D() && D().fatture) || {}, lim = Date.now() - 30 * 864e5; let n = 0;
+    for (const [id, r] of Object.entries(M)) if (r && r.deleted && +r.deletedAt && +r.deletedAt <= lim && await soldiriniFile.fget(chiave(id)) !== undefined) { await soldiriniFile.fset(chiave(id), undefined); n++; }
+    return n;
+  }
   const _pq = processQueue;
-  processQueue = async function () { const r = await _pq(); await codaPasso('fatture', caricaPendenti); return r; };
+  processQueue = async function () { const r = await _pq(); await pulisciCestino().catch(() => {}); await codaPasso('fatture', caricaPendenti); return r; };
+  // anche senza account: una volta poco dopo l'avvio, quando i dati sono caricati
+  addEventListener('load', () => setTimeout(() => { pulisciCestino().catch(() => {}); }, 5000));
 
   // ---------- scheda «File» (02 §6.1) ----------
   function percorso(f) {
@@ -177,7 +185,7 @@
   async function invia(id) {
     const x = await blob(id); if (!x) return;
     const file = new File([x.blob], x.nome, { type: 'application/pdf' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: x.nome }); } catch (e) { if (e && e.name !== 'AbortError') { toast('Il menu per inviare non si è aperto: ti scarico il PDF.', 'err'); scarica(x); } } return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: x.nome }); } catch (e) { if (e && e.name !== 'AbortError') { toast('Il menu per inviare non si è aperto, quindi Soldirini ha scaricato il PDF: lo trovi nei Download.', 'err'); scarica(x); } } return; }
     scarica(x);
   }
   const scarica = x => download(x.blob, x.nome, 'application/pdf');
@@ -187,5 +195,5 @@
     setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 60000);
   }
 
-  g.FattPdf = { crea, nomeFile, blob, dopoSalvataggio, carica, caricaPendenti, scheda, percorso, invia, apri, chiave };
+  g.FattPdf = { crea, nomeFile, blob, dopoSalvataggio, carica, caricaPendenti, pulisciCestino, scheda, percorso, invia, apri, chiave };
 })(window);

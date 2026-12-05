@@ -64,7 +64,7 @@ function passo1(){const R=S.R,M=monthName(S.ym),vuoto=!RIGHE.some(r=>conto(R,r[0
   $('emBody').innerHTML=`<label class="emmese">Mese<input type="month" id="emMese" value="${S.ym}"></label>
     ${vuoto?`<p class="muted emvuoto">In ${M} non c'è niente da eliminare.</p><p class="muted sm">Scegli un altro mese qui sopra.</p>`
     :`<div class="emtesta"><p class="muted sm">Scegli cosa togliere da ${M}:</p><button type="button" class="btn link sm" id="emTutto">${tutti?'Togli tutto':'Scegli tutto'}</button></div>${RIGHE.map(r=>riga(r[0])).join('')}`}
-    ${FISSE}${window.Fatture&&Fatture.attive()&&Fatture.vive().length?'<p class="muted sm emfatt">Fatture e clienti non si toccano: sono documenti fiscali dell’anno.</p>':''}`; /* v27 · P2a (03 t93 F27) */
+    ${FISSE}${window.Fatture&&Fatture.attive()&&Fatture.vive().length?'<p class="muted sm emfatt">Fatture e clienti restano: sono documenti fiscali, che si conservano per anni.</p>':''}`; /* v27 · P2a (03 t93 F27) */
   $('emFoot').innerHTML=`${vuoto?'':`<p class="emriep">Scelte: <b>${pl(N,'voce','voci')}</b></p>`}
     <div class="pls"><button type="button" class="btn ghost" id="emAnn">${vuoto?'Chiudi':'Annulla'}</button><button type="button" class="btn" id="emCont" ${N?'':'disabled'}>Vedi il riepilogo</button></div>`;}
 function parti(){const R=S.R,s=new Set(scelte());const b=s.has('bu')?R.buste.length:0,c=s.has('bu')?R.ced.length:0,a=(s.has('at')?R.libere.ev.length:0)+(s.has('inc')?R.incassate.ev.length:0);

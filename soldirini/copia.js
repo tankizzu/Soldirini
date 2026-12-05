@@ -224,11 +224,11 @@
     return { dati, file, data, protetta: info.protetta, vecchia: false, saltati };
   }
 
-  // 03 F22: quanti PDF delle fatture della copia non andavano (testo provvisorio)
-  const saltatiTesto = c => !c || !c.saltati ? '' : c.saltati === 1 ? '\n1 file di una fattura non era valido: non l’ho ripreso.' : `\n${c.saltati} file delle fatture non erano validi: non li ho ripresi.`;
+  // 03 F22: quanti PDF delle fatture della copia non andavano (testi di 02 t94 B1-B2)
+  const saltatiTesto = c => !c || !c.saltati ? '' : c.saltati === 1 ? '\n1 file di una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Lo rifai con «Apri il PDF» nella fattura.' : `\n${c.saltati} file delle fatture non si leggevano, quindi Soldirini non li ha ripresi. Li rifai con «Apri il PDF» in ogni fattura.`;
   // 03 F21, specifica §2.12 (T22): avviso prima di salvare la copia se ci sono fatture
   const fattureVive = () => Object.values(D().fatture || {}).filter(f => piano(f) && !f.deleted && ['emessa', 'pagata', 'scartata'].includes(f.stato)).length;
-  const avvisoFatture = senza => !fattureVive() ? '' : `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene i dati dei tuoi clienti: proteggila con la password.${senza ? ' <b>Senza password chi apre il file vede anche i tuoi clienti.</b>' : ''}</div><div class="cpdim" id="cpDim"></div>`;
+  const avvisoFatture = senza => !fattureVive() ? '' : `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene i dati dei tuoi clienti: proteggila con la password.${senza ? ' <b>Senza password chi apre il file vede anche i dati dei tuoi clienti.</b>' : ''}</div><div class="cpdim" id="cpDim"></div>`;
   const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB';
   async function dimensioni() {
     const box = $('cpDim'); if (!box) return;

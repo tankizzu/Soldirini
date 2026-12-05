@@ -234,7 +234,7 @@
     if (!E || !E.sporco) return chiudiModal();
     const nuovo = !E.base;
     const v = await ask(nuovo ? 'Esco senza salvare? La fattura non resta nemmeno come bozza.' : 'Esco senza salvare le modifiche?',
-      E.scartata ? [{ t: 'Salva le modifiche', v: 'salva' }, { t: 'Esci senza salvare', v: 'esci', cls: 'ghost' }] : [{ t: nuovo ? 'Salva come bozza' : 'Salva la bozza', v: 'bozza' }, { t: 'Esci senza salvare', v: 'esci', cls: 'ghost' }]);
+      E.scartata ? [{ t: 'Salva le modifiche', v: 'salva' }, { t: 'Esci senza salvare', v: 'esci', cls: 'ghost' }] : [{ t: nuovo ? 'Salva come bozza' : 'Salva le modifiche', v: 'bozza' }, { t: 'Esci senza salvare', v: 'esci', cls: 'ghost' }]);
     if (v === 'bozza') salvaBozza(); else if (v === 'salva') vedi(); else if (v === 'esci') chiudiModal();
   }
 
@@ -328,12 +328,14 @@
     if (a === 'hofatto') { nuova({ daPF: f.id }); return; }
     if (a === 'correggi') { nuova({ id: f.id }); return; }
     if (a === 'rimandata') { FX().cambiaStato(f.id, 'emessa'); disegnaDet(); toast(`✓ Fattura ${FX().nome(f)} di nuovo da incassare.`); return; }
-    if (a === 'elpf') { if (await conferma(`Elimino il pro-forma ${FX().nome(f)}? Il numero PF ${f.numero} non si riusa.`, 'Elimina il pro-forma', 'danger')) { FX().nelCestino(f.id); chiudiModal(); toast('Pro-forma nel cestino per 30 giorni.'); } return; }
+    // 03 t94 d3: se il PDF è su Drive, resta lì
+    const suDrive = f => f.pdf && f.pdf.id ? ' Il PDF resta nella cartella Partita IVA del tuo Drive: lo togli tu, se vuoi.' : '';
+    if (a === 'elpf') { if (await conferma(`Elimino il pro-forma ${FX().nome(f)}? Il numero PF ${f.numero} non si riusa.${suDrive(f)}`, 'Elimina il pro-forma', 'danger')) { FX().nelCestino(f.id); chiudiModal(); toast('Pro-forma nel cestino: lo recuperi per 30 giorni.'); } return; }
     if (a === 'corr') {
       const btn = f.stato === 'emessa' ? [{ t: 'Lo SdI l’ha scartata', v: 'sc', cls: 'ghost' }] : [];
       const v = await ask('Devi correggere questa fattura?', [...btn, { t: 'L’ho salvata per sbaglio', v: 'sb', cls: 'ghost' }, { t: 'Annulla', v: null, cls: 'ghost' }]);
       if (v === 'sc' && await conferma(`Segno la ${FX().nome(f)} come scartata? Potrai correggerla con lo stesso numero e la stessa data.`, 'Segna scartata')) { FX().cambiaStato(f.id, 'scartata'); disegnaDet(); }
-      if (v === 'sb' && await conferma(`Tolgo la ${FX().nome(f)} da Soldirini? La fattura elettronica nel tuo programma non cambia.`, 'Togli da Soldirini', 'danger')) { FX().nelCestino(f.id); chiudiModal(); toast('Tolta da Soldirini: è nel cestino per 30 giorni.'); }
+      if (v === 'sb' && await conferma(`Tolgo la ${FX().nome(f)} da Soldirini? La fattura elettronica nel tuo programma non cambia.${suDrive(f)}`, 'Togli da Soldirini', 'danger')) { FX().nelCestino(f.id); chiudiModal(); toast('Fattura tolta da Soldirini: la recuperi dal cestino per 30 giorni.'); }
     }
   }
 
@@ -357,7 +359,7 @@
     if (b.dataset.favia != null) { leggiTutto(); const r = E.righe[+b.dataset.favia]; E.righe.splice(+b.dataset.favia, 1); if (r && r.ym && !E.righe.some(x => x.ym === r.ym)) E.mesi.delete(r.ym); E.sporco = true; E.err = {}; disegna(); $('faBody').querySelector('[data-fariga]')?.focus(); return; }
     if (b.hasAttribute('data-favedi')) { vedi(); return; }
     if (b.hasAttribute('data-fabozza')) { salvaBozza(); return; }
-    if (b.hasAttribute('data-faelbozza')) { const id = E.id; chiudiModal(); FX().nelCestino(id); toast('Bozza nel cestino per 30 giorni.'); return; }
+    if (b.hasAttribute('data-faelbozza')) { const id = E.id; chiudiModal(); FX().nelCestino(id); toast('Bozza nel cestino: la recuperi per 30 giorni.'); return; }
   });
   $('faModal').addEventListener('input', e => {
     if (!E) return; const t = e.target; E.sporco = true;
