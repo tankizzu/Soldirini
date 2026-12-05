@@ -294,7 +294,7 @@
     if (f && f.classList.contains('danger')) f = f.parentElement.querySelector('.btn.ghost') || f; // 24c.34 (02 t77 §4): con il pulsante rosso, il focus va su «Annulla»
     if (f) try { f.focus(); } catch (e) { }
   }
-  function chiudi() { if (occupato) return; M().hidden = true; passo = null; aperta = null; primaVolta = false; $('cpBody').innerHTML = ''; if ([...document.querySelectorAll('.modal')].every(m => m.hidden)) document.body.classList.remove('noscroll'); }
+  function chiudi() { if (occupato) return; dalPrimo = false; M().hidden = true; passo = null; aperta = null; primaVolta = false; $('cpBody').innerHTML = ''; if ([...document.querySelectorAll('.modal')].every(m => m.hidden)) document.body.classList.remove('noscroll'); }
   const errore = (t) => { const e = $('cpErr'); if (!e) return; e.textContent = t || ''; e.hidden = !t; };
   const attendi = (btn, testo) => { occupato = true; $('cpBody').querySelectorAll('input,button').forEach(x => x.disabled = true); btn.dataset.t = btn.textContent; btn.innerHTML = `<i class="spin" aria-hidden="true"></i>${esc(testo)}`; };
   const fine = (btn) => { occupato = false; if (!$('cpBody').contains(btn)) return; $('cpBody').querySelectorAll('input,button').forEach(x => x.disabled = false); btn.textContent = btn.dataset.t || btn.textContent; };
@@ -345,8 +345,10 @@
 
   // 21a · scelta del file e password
   let scelto = null;
-  function riprendi() {
-    passo = 'file'; scelto = null; aperta = null;
+  // v25 (02 t88 §1b, 03 V22): dal primo avvio (opz.primo) con il telefono vuoto si riprende tutto, senza la scelta Unisci/Sostituisci
+  let dalPrimo = false;
+  function riprendi(opz) {
+    dalPrimo = !!(opz && opz.primo); passo = 'file'; scelto = null; aperta = null;
     mostra('Riprendi da una copia', `<p style="margin-top:0">Scegli il file della copia: finisce con <b>.soldirini</b> e di solito è nella cartella Download.</p>
       <p class="muted sm">Vanno bene anche le copie fatte con le versioni di prima (file <b>.json</b>), comprese le copie mensili di Google Drive.</p>
       <button type="button" class="btn ghost cpfile" data-cp="file">📂 Scegli il file</button><input type="file" id="cpFile" hidden>
@@ -362,8 +364,13 @@
       const r = await apri(scelto, pw);
       fine(btn);
       if (r.serve) { $('cpPw').hidden = false; btn.disabled = false; $('cpPwIn').focus(); return; }
-      aperta = r; scelta();
+      aperta = r; if (dalPrimo && !datiPieni(D())) { await unisciTutto(); return; } scelta();
     } catch (e) { fine(btn); if (!(e instanceof CopiaErr)) console.warn(e); errore(e instanceof CopiaErr ? e.message : MSG.rovinato); if (e.tipo === 'password') { const i = $('cpPwIn'); if (i) { i.classList.add('manca'); i.focus(); } } }
+  }
+  async function unisciTutto() {
+    const r = unisci(aperta), k = await rimettiFile(aperta.file); changed(); occupato = false; dalPrimo = false; chiudi();
+    if (g.Primo) Primo.dopoCopia(); else render();
+    toast('✓ Copia ripresa: ' + (r.agg === 1 ? '1 voce aggiunta.' : r.agg + ' voci aggiunte.'), '', 6000);
   }
   // 21b · riepilogo e scelta (24c.55, Ste 09/12: anche le entrate extra, solo quando ce n'è almeno una, come la pensione)
   function scelta() {

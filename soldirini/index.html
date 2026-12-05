@@ -636,7 +636,7 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
 .pnletto{margin:12px 0 0!important;padding-top:10px;border-top:1px dashed var(--line);font-size:14px}.pnguscio{padding-top:8px;border-top:1px dashed var(--line)}
 .pncome{margin-top:8px}.pncome summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:44px;display:flex;align-items:center}.pncome ol{margin:4px 0 0;padding-left:20px;font-size:14px}.pncome li{margin-bottom:4px}
 .pnnota{margin-top:10px!important}.btn.off{opacity:.45}
-body.ponte-solo nav.tabs,body.ponte-solo main>section,body.ponte-solo #welcome,body.ponte-solo #setup,body.ponte-solo .fab{display:none!important}
+body.ponte-solo nav.tabs,body.ponte-solo main>section,body.ponte-solo #welcome,body.ponte-solo #primo,body.ponte-solo #setup,body.ponte-solo .fab{display:none!important}
 /* 24c.49 (02, proposta 08/12/2026 §1 e §2, rilascio 1: solo aspetto) */
 /* A1 · un solo passo verticale: 12 px tra le schede, 24 px prima di un gruppo nuovo */
 .hero{margin-bottom:12px}.two{gap:12px}
@@ -729,6 +729,43 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
 .inarr .irrac{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,var(--card));border-radius:12px;padding:10px 12px;margin:8px 0}
 .inarr .irrac p{flex:1 1 180px;margin:0;font-weight:650;font-size:14px;color:var(--warn)}.inarr .irrac .btn{min-height:44px}
 .inarr .irvec{border-left:3px solid color-mix(in srgb,var(--warn) 45%,var(--card));padding-left:10px;margin:0 0 4px}
+
+/* v25 · primo avvio (02 t88, mockup) */
+body.primo-on nav.tabs,body.primo-on main>section,body.primo-on .fab,body.primo-on #setup,body.primo-on #confBanner{display:none!important}
+body.pa-presto #sync,body.pa-presto #acc,body.pa-presto #occhio{display:none!important}
+body.primo-on main{padding-bottom:24px}
+body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh - 120px)}
+#welcome[hidden]{display:none!important}
+.welcome h2:focus,.primo h2:focus{outline:none}
+.welcome .paacc{margin-top:auto;padding-top:16px}
+.welcome .paacc>p.sm{opacity:.92;margin:0 0 10px}
+.welcome .muted{color:rgba(255,255,255,.8)}
+.pabtn{display:flex;flex-direction:column;gap:10px;margin-top:14px}.pabtn .btn{width:100%;min-height:48px}
+.welcome .btn.chiaro{background:#fff;color:#1f1f1f;border:0}
+.primo{padding:4px 0 8px}.primo h2{font-size:22px;margin:6px 0 10px}.primo .indietro{margin-bottom:8px}
+.papasso{margin:6px 0 0}
+.pagruppo{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.paopt{display:flex;flex-direction:row;align-items:flex-start;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;min-height:44px;cursor:pointer;color:var(--ink);font-weight:400;font-size:15px}
+.paopt:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.paopt input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--ink)}
+.paopt>span{display:flex;flex-direction:column;gap:4px;min-width:0}.paopt b{font-size:16px;font-weight:650}
+.paopt small{color:var(--mut);font-size:13.5px;line-height:1.45}
+.paopt .parischio{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.pawarn{color:var(--warn);margin:6px 0 0}.paios summary{cursor:pointer;color:var(--warn);text-decoration:underline;min-height:32px;display:inline-flex;align-items:center}.paios p{margin:4px 0 0}
+.paerr{margin:8px 0 0}
+.paris{margin:12px 0}.paris h3{margin:0 0 8px}.paris label{display:block;margin-top:10px}.paris>input,.pacomp input{width:100%}
+.palab{font-size:14px;font-weight:600;margin:12px 0 6px;color:var(--ink)}
+.paseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.paseg label{position:relative;margin:0;display:flex}
+.paseg input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.paseg span{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;font-size:15px;text-align:center;padding:0 6px}
+.paseg input:checked+span{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,var(--card))}
+.paseg input:focus-visible+span{outline:2px solid var(--pri);outline-offset:2px}
+.pacomp{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}.pacomp .paseg{grid-template-columns:auto auto}.pacomp .paseg span{padding:0 12px}
+.primo .lnk,.pacons .lnk{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;cursor:pointer;min-height:44px}
+.pacons{align-items:center;flex-wrap:wrap;gap:4px 10px}.pacons span{flex:1;min-width:180px;font-size:14px}.pacons a{color:inherit}
+.paho .btn{width:100%;min-height:48px;margin-top:10px}.paho h2{margin:0 0 4px}.paho p.sm{margin:6px 0 0}
+#sync.tel{background:#fff;color:#1b1c1e}
 </style>
 </head>
 <body>
@@ -749,13 +786,18 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
 <main>
   <!-- 24c.44 (D-122): avviso del trasloco, solo con il ponte acceso in config.js; ponte.js -->
   <div id="ponte" class="ponte" hidden></div>
+  <!-- v25 (D-057, 02 t88 §1, 03 V1-V3 V7 V22): benvenuto, primo passo del primo avvio; gli altri passi in #primo (primoavvio.js) -->
   <div id="welcome" class="card welcome" hidden>
-    <h2>Benvenuto in Soldirini</h2>
-    <p>Segna nel calendario allenamenti, partite e lavori: Soldirini calcola rimborsi km, ore e ritenuta d'acconto e prepara i documenti su <b>il tuo</b> Google Drive.</p>
-    <div class="acts"><button class="btn google" id="loginW">Accedi con Google</button><button class="btn ghost" id="skipW">Prova senza accedere</button></div>
-    <p class="muted sm" style="text-align:center">Usando Soldirini accetti i <a href="termini.html" class="lnkw frase" aria-label="Apri i Termini di Soldirini">Termini</a> e l’<a href="privacy.html" class="lnkw frase" aria-label="Apri l’informativa sulla privacy">informativa</a>.</p>
-    <p class="muted sm" style="text-align:center"><a href="privacy.html" class="lnkw">Privacy</a> · © 2026 Stefano Tanca · Ideato da Stefano Tanca</p>
+    <h2 tabindex="-1">Benvenuto in Soldirini</h2>
+    <p>Soldirini ti aiuta a sapere quanti soldi ti restano nel mese: stipendio, turni, pensione, compensi e spese, con le stime delle tasse.</p>
+    <p>I tuoi dati restano tuoi: sul telefono e, se vuoi, nel tuo Google Drive.</p>
+    <div class="paacc">
+      <p class="sm">Toccando «Accetta e inizia» accetti i <a href="termini.html" class="lnkw frase" aria-label="Apri i Termini di Soldirini">Termini</a> e dichiari di aver letto l’<a href="privacy.html" class="lnkw frase" aria-label="Apri l’informativa sulla privacy">informativa</a>. Hai almeno 14 anni, oppure un genitore è d’accordo.</p>
+      <div class="pabtn"><button type="button" class="btn chiaro" data-pa="accetta">Accetta e inizia</button><button type="button" class="btn ghost" data-pa="ho">Ho già Soldirini</button></div>
+      <p class="muted sm" style="text-align:center"><a href="privacy.html" class="lnkw">Privacy</a> · © 2026 Stefano Tanca · Ideato da Stefano Tanca</p>
+    </div>
   </div>
+  <div id="primo" class="primo" hidden></div>
   <div id="setup" class="card setup" hidden>
     <h2>Dove salvo i tuoi file?</h2>
     <p class="muted">Creo una cartella <b>Soldirini</b> sul tuo Drive. Dentro ci saranno le cartelle dei progetti e i Fogli Google. Soldirini vede solo i file che crea lei.</p>
@@ -767,6 +809,7 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
     <!-- 24c.49 (02 A2, D-258): il titolo del mese al centro tra le frecce; le azioni sotto, su una riga -->
     <div class="mbact"><div id="filtri"></div><span class="mbsp"></span><button class="ib" id="listBtn" aria-label="Elenco e ricerca attività"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="btn ghost sm" id="oggi">Oggi</button></div>
     <button class="confbanner" id="confBanner" hidden></button>
+    <div class="rem pacons" id="paCons" role="status" hidden></div>
     <div class="grid" id="grid"></div>
     <button id="multiBtn" hidden>Più giorni</button>
     <div class="multibar" id="multiBar" hidden><span id="multiN"></span><button class="btn ghost sm" id="multiCancel">Annulla</button><button class="btn sm" id="multiAdd">Aggiungi attività</button></div>
@@ -776,6 +819,7 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
   <section id="v-rie" hidden>
     <div class="monthbar"><button class="ib" id="rPrev" aria-label="Periodo prima">‹</button><h2 id="rieTitle"></h2><button class="ib" id="rNext" aria-label="Periodo dopo">›</button></div>
     <div class="mbact"><div class="seg" id="rieSeg"><button data-m="mese">Mese</button><button data-m="anno">Anno</button></div></div>
+    <div class="rem pacons" id="paAgg" role="status" hidden></div>
     <div id="rieTot"></div>
     <div class="subnav">
       <button data-goto="tas"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M9 17l6-6"/><circle cx="9.5" cy="11.5" r=".9"/><circle cx="14.5" cy="16.5" r=".9"/></svg></span><span class="tx"><b>Tasse</b><small>Quanto mettere da parte, soglie, commercialista</small></span><span class="chev">›</span></button>
@@ -1484,6 +1528,15 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
 <div class="modal" id="emModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="emTit">
   <div class="sheethead"><h2 id="emTit">Elimina i dati di un mese</h2><button class="x" id="emClose" aria-label="Chiudi">×</button></div>
   <div id="emBody"></div><div class="foot emfoot" id="emFoot"></div></div></div>
+<!-- v25 (02 t88 §1b, 03 V22): «Ho già Soldirini» -->
+<div class="modal" id="paHoModal" hidden><div class="sheet dlg paho" role="dialog" aria-modal="true" aria-labelledby="paHoT">
+  <h2 id="paHoT">Riprendi i tuoi dati</h2><p class="muted sm">Scegli dove sono i dati che usavi.</p>
+  <button type="button" class="btn google" id="paHoG" aria-describedby="paHoGs">Accedi con Google</button><p class="muted sm" id="paHoGs">Se usavi Soldirini con Google Drive. Ritrovi tutto, anche su un telefono nuovo.</p>
+  <button type="button" class="btn ghost" id="paHoC" aria-describedby="paHoCs">Riprendi da una copia</button><p class="muted sm" id="paHoCs">Se usavi Soldirini solo sul telefono e hai un file di copia.</p>
+  <p class="err sm" id="paHoErr" role="alert" hidden></p>
+  <button type="button" class="btn ghost" id="paHoX">Annulla</button>
+  <p class="muted sm">Toccando una delle due accetti i Termini e dichiari di aver letto l’informativa.</p>
+</div></div>
 <div class="modal" id="cpModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cpTit">
   <div class="sheethead"><h2 id="cpTit"></h2><button class="x" id="cpX" type="button" aria-label="Chiudi">×</button></div>
   <div id="cpBody"></div></div></div>

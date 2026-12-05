@@ -134,7 +134,7 @@ test('Drive che non risponde: la sincronizzazione non resta bloccata', async ({ 
 test('scritta in alto prima della prima sincronizzazione: "Scegli la cartella" e "Non ancora su Drive" (v21, D-026)', async ({ browser }) => {
   const drive = new DriveFinto();
   const { page } = await nuovoDispositivo(browser, { drive });
-  await page.click('#loginW');
+  await page.waitForFunction(() => window.google && google.accounts); await page.evaluate(() => { login(); }); // v25: «Accedi con Google» non è più nel benvenuto
   await page.waitForSelector('#setup:not([hidden])');
   expect(drive.fileDati()).toHaveLength(0);
   expect(await testoSync(page)).toBe('Scegli la cartella');

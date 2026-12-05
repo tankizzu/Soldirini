@@ -159,7 +159,10 @@ let tokenClient=null,tokWait=null;
 const loadScript=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)){const t=setInterval(()=>{if(src.includes('gsi')?window.google?.accounts?.oauth2:window.gapi){clearInterval(t);res();}},50);setTimeout(()=>{clearInterval(t);rej(new Error('caricamento'))},15000);return;}
   const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>{s.remove();rej(new Error('Non riesco a caricare '+src));};document.head.appendChild(s);});
 function gisReady(){return !!window.google?.accounts?.oauth2;}
-async function prepGis(){if(!navigator.onLine)return;try{await loadScript('https://accounts.google.com/gsi/client');initTokenClient();}catch(e){}}
+// v25 (V12, V16 di 03): lo script di Google si scarica solo con un account collegato o dopo la scelta di Google Drive
+// (forza=true: un tocco che porta all'accesso). Chi ha scelto «Solo su questo telefono» non contatta Google.
+const gisPermesso=()=>!!DB.meta.account||DB.meta.salva==='drive'||window.__provePrimoAvvio==='fatto';
+async function prepGis(forza){if(!navigator.onLine||!(forza||gisPermesso()))return;try{await loadScript('https://accounts.google.com/gsi/client');initTokenClient();}catch(e){}}
 function initTokenClient(){
   if(tokenClient||!gisReady())return;
   tokenClient=google.accounts.oauth2.initTokenClient({client_id:CFG.CLIENT_ID,scope:CFG.SCOPE,
@@ -179,6 +182,7 @@ function getToken(interactive){
 }
 async function login(){
   try{
+    if(!tokenClient)await prepGis(true); // v25 (V16): lo script di Google arriva solo adesso
     await getToken(true);
     const me=await gfetch('GET',`${DRIVE}/about?fields=user(displayName,emailAddress,photoLink)`);
     const prev=DB.meta.account?.email;
@@ -211,6 +215,19 @@ async function logout(){
   // v24c (V10): scrittura senza unione con un'epoca nuova, così un'altra scheda aperta non rimette i dati
   await togliDatiVecchi();if(ARCH){await ARCH.nuovaEpoca();ARCH.esci();}render();
 }
+// v25 (V13 di 03, §6b di 02): da Google Drive a «solo questo telefono». Si smette di sincronizzare e si revoca l'accesso,
+// come «Esci», ma i dati restano sul telefono; quelli già su Drive restano lì.
+async function soloTelefono(){
+  if(!await ask('<b class="dlgt">Smettere di usare Google Drive?</b><span class="dlgp">Soldirini smette di copiare i dati nel tuo Drive e di usare il tuo account. I dati già su Drive restano lì: li cancelli tu da Drive se vuoi.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Usa solo il telefono',v:true}],true))return;
+  try{if(TOK?.access&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(TOK.access,()=>{});}catch(e){}
+  TOK=null;try{localStorage.removeItem('soldirini-tok');}catch(e){}clearTimeout(syncTimer);
+  Object.assign(DB.meta,{account:null,dataId:null,lastSync:0,drivePausa:null,sostituzione:null,formatoNuovo:null,salva:'telefono'});
+  needLogin=false;lastErr='';showSetup=false;persist();render();
+  toast('✓ Ora i dati sono solo su questo telefono. Ricordati la copia di sicurezza.');
+}
+// la scritta «Solo sul telefono» in alto porta ad Account in Impostazioni
+function vaiAccount(){if(typeof vaiA==='function')vaiA('pro');else{tab='pro';render();}
+  requestAnimationFrame(()=>{const b=$('loginBtn2');if(b){for(let d=b.closest('details');d;d=d.parentElement.closest('details'))d.open=true;b.scrollIntoView({block:'center'});b.focus();}});}
 // v24b: buste paga e cedolini caricati sul telefono e non ancora su Drive (restano in soldirini-file)
 const fileInAttesa=()=>['buste','cedolini'].reduce((n,k)=>n+Object.values(D()[k]||{}).filter(x=>x&&x.daCaricare&&!x.deleted).length,0);
 // 24b.1 (02, tornata 22 A2): finestra al posto della domanda del navigatore; toccare fuori = "Resta collegato".
@@ -624,7 +641,7 @@ const cartellaMancante=()=>!!DB.meta.account&&!DB.meta.dataId&&!D().root?.id;
 function renderSync(){
   const c=$('sync');if(!c)return;
   let txt,cls;
-  if(!DB.meta.account){txt='Accedi';cls='warn';}
+  if(!DB.meta.account){if(DB.meta.salva==='telefono'){txt='Solo sul telefono';cls='tel';}else{txt='Accedi';cls='warn';}} // v25: scelta «Solo su questo telefono»
   else if(!navigator.onLine){txt='Offline'+(pendingCount()?' · '+pendingCount()+' da inviare':'');cls='off';}
   else if(syncing){txt=queueBusy?'Aggiorno: '+queueBusy:'Sincronizzo…';cls='busy';}
   else if(DB.meta.formatoNuovo||(window.Ponte&&Ponte.fermo())){txt='Non sincronizza';cls='pausa';} // 24c.44 (R-T1, R-T2; testo del mockup di 02 t34)
@@ -642,15 +659,16 @@ function renderSync(){
   else {txt='Sincronizzato';cls='ok';}
   c.textContent=txt;c.className='chip sync '+cls;
   // 24c.20 (03, 5a del 26/11): il lettore di schermo sente sempre lo stato, anche prima del primo disegno (nel file c'è solo «…»)
-  c.setAttribute('aria-label',txt==='Accedi di nuovo'?'Google: accesso scaduto. I dati restano sul telefono; tocca per accedere di nuovo':txt==='Non sincronizza'?'Google Drive: non sincronizza da qui':cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
+  c.setAttribute('aria-label',cls==='tel'?'Dati solo su questo telefono: tocca per collegare Google Drive da Impostazioni':txt==='Accedi di nuovo'?'Google: accesso scaduto. I dati restano sul telefono; tocca per accedere di nuovo':txt==='Non sincronizza'?'Google Drive: non sincronizza da qui':cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
 }
 function render(){
   renderSync();
   document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}); // 24c.28: aria-current
   document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!=='v-'+tab);salvaPosto();
   $('acc').innerHTML=DB.meta.account?`<span title="${esc(DB.meta.account.email)}">${esc((DB.meta.account.name||DB.meta.account.email).split(' ')[0])}</span>`:'';
-  $('welcome').hidden=!!DB.meta.account||!!progetti().length||!!DB.meta.skipWelcome;
-  $('setup').hidden=!(showSetup&&DB.meta.account);
+  // v25: il benvenuto e i passi del primo avvio li disegna primoavvio.js; #setup resta per chi perde la cartella dopo il primo avvio
+  if(window.Primo)Primo.disegna();else $('welcome').hidden=true;
+  $('setup').hidden=!(showSetup&&DB.meta.account)||!!(window.Primo&&Primo.attivo());
   if(tab==='cal')renderCal();
   if(tab==='rie')renderRiepilogo();
   if(tab==='pro')renderProgetti();
@@ -714,7 +732,7 @@ function openEv(dates,e){
 }
 function defaultsEv(p){
   return {pid:p.id,tipo:p.def?.tipo||(p.rimborso.attivo?'allenamento':'lavoro'),titolo:'',squadra:'',rimborso:!!p.rimborso.attivo,luogoId:p.rimborso.luoghi[0]?.id||'',luogo:p.rimborso.luoghi[0]?.nome||'',km:p.rimborso.luoghi[0]?.km??'',
-    ore:!!p.ore.attivo,fasce:p.ore.attivo?clone(p.ore.fasce.slice(0,1)).map(f=>({da:f.da,a:f.a,id:f.id})):[],oreMan:null,fisso:null,tariffa:p.ore.tariffa,rit:p.ore.ritenuta,note:''};
+    ore:!!p.ore.attivo,fasce:p.ore.attivo?clone(p.ore.fasce.slice(0,1)).map(f=>({da:f.da,a:f.a,id:f.id})):[],oreMan:null,fisso:p.def&&p.def.fisso>0?p.def.fisso:null, /* v25: compenso «a volta» dell'inserimento rapido */tariffa:p.ore.tariffa,rit:p.ore.ritenuta,note:''};
 }
 function fillEv(e){
   md.e=e;const p=prog(e.pid);
@@ -801,8 +819,9 @@ function renderProgetti(){
   if(document.activeElement!==$('pf-modello'))$('pf-modello').value=pr.auto?.modello||'';
   if(document.activeElement!==$('pf-targa'))$('pf-targa').value=pr.auto?.targa||'';
   const a=DB.meta.account,root=D().root;
-  $('accBox').innerHTML=a?`<p>Collegato come <b>${esc(a.email)}</b></p>${root?`<p class="muted sm">Cartella: <a href="${esc(root.link||'#')}" target="_blank" rel="noopener">Soldirini ↗</a> ${root.dove?'in '+esc(root.dove):''}</p>`:''}${DB.meta.drivePausa?'<div class="drpausa" role="status"><b>Google Drive · In pausa</b><p class="muted sm" style="margin:2px 0 6px">Su un altro telefono o tablet i dati sono stati sostituiti con una copia di sicurezza. Finché non rispondi, Soldirini non legge e non scrive su Drive: le modifiche restano solo su questo telefono.</p><button class="btn ghost sm" id="pausaRispondi">Rispondi ora</button></div>':''}${protRiga()}<div class="acts"><button class="btn ghost" id="syncNow">Sincronizza ora</button><button class="btn ghost" id="logout">Esci</button></div>`
-    :`<p>Accedi con Google per salvare tutto sul tuo Drive e usarla su più dispositivi.</p><button class="btn google" id="loginBtn2">Accedi con Google</button>${protRiga()}`;
+  $('accBox').innerHTML=a?`<p>Collegato come <b>${esc(a.email)}</b></p>${root?`<p class="muted sm">Cartella: <a href="${esc(root.link||'#')}" target="_blank" rel="noopener">Soldirini ↗</a> ${root.dove?'in '+esc(root.dove):''}</p>`:''}${DB.meta.drivePausa?'<div class="drpausa" role="status"><b>Google Drive · In pausa</b><p class="muted sm" style="margin:2px 0 6px">Su un altro telefono o tablet i dati sono stati sostituiti con una copia di sicurezza. Finché non rispondi, Soldirini non legge e non scrive su Drive: le modifiche restano solo su questo telefono.</p><button class="btn ghost sm" id="pausaRispondi">Rispondi ora</button></div>':''}${protRiga()}<div class="acts"><button class="btn ghost" id="syncNow">Sincronizza ora</button><button class="btn ghost" id="logout">Esci</button></div><div class="acts"><button class="btn ghost" id="soloTel">Usa solo questo telefono</button></div>`
+    // v25 (V13, §6b di 02): da «solo telefono» a Google Drive, con l'unione dei dati (mai una sostituzione)
+    :`<p>${DB.meta.salva==='telefono'?'I dati sono solo su questo telefono.':'Accedi con Google per salvare tutto sul tuo Drive e usarla su più dispositivi.'}</p><button class="btn google" id="loginBtn2">${DB.meta.salva==='telefono'?'Collega Google Drive':'Accedi con Google'}</button><p class="muted sm">I dati di questo telefono si uniscono a quelli già nel tuo Drive, se ce ne sono. Non si cancella niente.</p>${protRiga()}`;
 }
 let pe=null; // progetto in modifica
 function openProj(id){
@@ -874,7 +893,7 @@ function saveProfilo(){
 // (anche se un file successivo la ridefinisce), qualunque sia l'ordine in cui i file si caricano.
 function bind(){
   document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){tab=b.dataset.tab;render();window.scrollTo(0,0);}});
-  $('sync').addEventListener('click',()=>{if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte)toast(Ponte.spiegaFormato(),'err');else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else sync(true);});
+  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte)toast(Ponte.spiegaFormato(),'err');else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else sync(true);});
     $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('oggi').onclick=()=>{cur=today().slice(0,7);selDay=today();render();};
   $('rPrev').onclick=()=>shift(rieMode==='anno'?-12:-1);$('rNext').onclick=()=>shift(rieMode==='anno'?12:1);
   // 24b.1 (D-098): le pagine di dettaglio del Riepilogo scorrono come il Riepilogo (mese o anno); Documenti non ha più una pagina sua
@@ -921,7 +940,7 @@ function bind(){
   $('projNew').onclick=()=>openProj();
   $('projList').addEventListener('click',e=>{const b=e.target.closest('[data-proj]');if(b)openProj(b.dataset.proj);});
   $('pfSave').onclick=e=>saveProfilo(e);
-  $('accBox').addEventListener('click',e=>{if(e.target.id==='syncNow')sync(true);if(e.target.id==='logout')logout();if(e.target.id==='protChiedi')chiediProt();if(e.target.id==='vcNascondi')nascondiVecchiaRiga();if(e.target.id==='vcRiga')apriVecchiaCopia();if(e.target.id==='loginBtn2')login();if(e.target.id==='pausaRispondi'&&window.Copia)Copia.domandaPausa(true);});
+  $('accBox').addEventListener('click',e=>{if(e.target.id==='syncNow')sync(true);if(e.target.id==='logout')logout();if(e.target.id==='protChiedi')chiediProt();if(e.target.id==='vcNascondi')nascondiVecchiaRiga();if(e.target.id==='vcRiga')apriVecchiaCopia();if(e.target.id==='loginBtn2')login();if(e.target.id==='soloTel')soloTelefono();if(e.target.id==='pausaRispondi'&&window.Copia)Copia.domandaPausa(true);});
   // finestra progetto
   $('pjClose').onclick=e=>closeProj(e);$('pjSave').onclick=e=>saveProj(e);$('pjDel').onclick=e=>delProj(e);
   $('pjModal').addEventListener('click',e=>{if(e.target.id==='pjModal')closeProj();});
@@ -941,7 +960,6 @@ function bind(){
   $('pjLogoFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{pe.p.rimborso.logo=await toJpeg(f);renderLogo();}catch(err){toast('Immagine non valida','err');}e.target.value='';};
   $('pjLogo').addEventListener('click',e=>{if(e.target.id==='pjLogoRm'){pe.p.rimborso.logo=null;renderLogo();}});
   // setup cartella
-  $('loginW').onclick=e=>login(e);$('skipW').onclick=()=>{DB.meta.skipWelcome=true;persist();render();};
   $('setupMy').onclick=()=>setupRoot('mio');$('setupPick').onclick=()=>setupRoot('scegli');
   addEventListener('online',()=>{prepGis();scheduleSync(500);});addEventListener('offline',renderSync);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync(800);});

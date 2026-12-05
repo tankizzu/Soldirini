@@ -197,7 +197,6 @@ test.describe('C · Google Calendar', () => {
 
   test('senza accesso: la finestra chiede di accedere con Google', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { ora: ORA });
-    await page.click('#skipW');
     await apriConsenso(page);
     await expect(page.locator('#gcNoAcc')).toHaveText('Per usare Google Calendar devi prima accedere con Google.');
     await expect(page.locator('#gcSi')).toHaveText('Accedi con Google');

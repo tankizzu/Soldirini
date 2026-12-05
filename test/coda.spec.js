@@ -53,7 +53,8 @@ test('copia di sicurezza mensile che non riesce: conta come elemento in attesa',
   drive.guasto = (voce, req) => voce === 'POST /upload/drive/v3/files' && (req.postData() || '').includes('Soldirini copia') ? 500 : 0;
   const { page } = await nuovoDispositivo(browser, { drive });
   // qui la prima sincronizzazione non può finire "pulita" (la copia fallisce): accedo senza aspettare "Sincronizzato"
-  await page.click('#loginW'); await page.waitForSelector('#setup:not([hidden])'); await page.click('#setupMy');
+  await page.waitForFunction(() => window.google && google.accounts); await page.evaluate(() => { login(); }); // v25: «Accedi con Google» non è più nel benvenuto
+  await page.waitForSelector('#setup:not([hidden])'); await page.click('#setupMy');
   await expect.poll(() => testoSync(page)).toMatch(/1 elemento in attesa/);
   drive.guasto = null;
   await page.evaluate(() => { for (const k in codaAttesa) codaAttesa[k].dopo = 0; });

@@ -10,7 +10,7 @@ const CONFIG = (ponte, indirizzo = NUOVO) => `window.SOLDIRINI_CONFIG=Object.fre
 async function telefono(browser, { ponte = true, login = true, drive = new DriveFinto(), indirizzo, guscio = false } = {}) {
   const d = await nuovoDispositivo(browser, { drive, ora: '2026-12-05T10:00:00+01:00', telefono: true });
   // prima l'accesso (o «Prova senza accedere») con la versione normale: col ponte acceso un telefono vuoto vede solo G
-  if (login) await accedi(d.page); else { await d.page.click('#skipW'); await d.page.evaluate(() => { D().fissi = { f0: { id: 'f0', cat: 'casa', nome: 'Rata', importo: '50', giorno: '3', dal: '2026-01', al: '', rate: '', nota: '', updatedAt: 1 } }; changed(); }); }
+  if (login) await accedi(d.page); else { await d.page.evaluate(() => { D().fissi = { f0: { id: 'f0', cat: 'casa', nome: 'Rata', importo: '50', giorno: '3', dal: '2026-01', al: '', rate: '', nota: '', updatedAt: 1 } }; changed(); }); }
   await d.page.evaluate(() => window.Archivio && Archivio.salvato && Archivio.salvato());
   await d.ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG(ponte, indirizzo) }));
   // G4: la vecchia app Android apre il sito con document.referrer «android-app://io.github.tankizzu.twa»

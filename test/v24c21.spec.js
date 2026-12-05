@@ -240,8 +240,9 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     expect(await page.locator('#appVer nav.lnk a').allTextContents()).toEqual(['Privacy', 'Termini', 'Licenze']);
     expect(await page.locator('#appVer nav.lnk a').evaluateAll(a => a.map(x => x.getAttribute('href')))).toEqual(['privacy.html', 'termini.html', 'licenze/']);
     // benvenuto
-    const w = page.locator('#welcome p.muted.sm').first();
-    await expect(w).toHaveText('Usando Soldirini accetti i Termini e l’informativa.');
+    // v25: la frase è quella del primo avvio (02 t88 §1, D-247)
+    const w = page.locator('#welcome .paacc > p.sm').first();
+    await expect(w).toHaveText('Toccando «Accetta e inizia» accetti i Termini e dichiari di aver letto l’informativa. Hai almeno 14 anni, oppure un genitore è d’accordo.');
     await expect(w.locator('a[href="termini.html"]')).toHaveAttribute('aria-label', 'Apri i Termini di Soldirini');
     await expect(w.locator('a[href="privacy.html"]')).toHaveAttribute('aria-label', 'Apri l’informativa sulla privacy');
     await page.evaluate(() => { document.getElementById('welcome').hidden = false; });
@@ -249,8 +250,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-24c.66';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.66');
+    expect(sw).toContain("const VERSIONE = 'soldirini-25';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('25');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

@@ -5,13 +5,16 @@ const { BASE, DriveFinto, CalendarFinto, collega } = require('./google-finto');
 
 // Apre un nuovo dispositivo (contesto del browser separato: memoria del telefono propria).
 // ora: data e ora fisse del telefono (orologio finto di Playwright), es. '2026-11-17T10:00:00+01:00'
-async function nuovoDispositivo(browser, { drive, calendar, stato, telefono = true, sito, ora, contesto } = {}) {
+// primo: true = il telefono parte come un telefono nuovo della v25, con il primo avvio. Di base le prove di sempre partono
+// senza primo avvio (window.__provePrimoAvvio = 'fatto'), come prima della v25.
+async function nuovoDispositivo(browser, { drive, calendar, stato, telefono = true, sito, ora, contesto, primo = false } = {}) {
   const ctx = await browser.newContext({
     reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'it-IT', timezoneId: 'Europe/Rome',
     ...(telefono ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
     ...(contesto || {}) // 24c.5: opzioni in più del contesto (es. userAgent, colorScheme)
   });
   await collega(ctx, { drive, calendar, sito });
+  if (!primo) await ctx.addInitScript(() => { window.__provePrimoAvvio = 'fatto'; });
   if (ora) await ctx.clock.setFixedTime(new Date(ora));
   if (stato) await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem('__statoMesso')) { localStorage.setItem(k, v); sessionStorage.setItem('__statoMesso', '1'); } }, ['soldirini-v1', JSON.stringify(stato)]);
   const page = await ctx.newPage();
@@ -64,9 +67,12 @@ async function sincronizza(page) {
 // 24b.2: prima si aspetta la libreria di Google (finta), che arriva per conto suo. Su GitHub, più lento, il tocco arrivava
 // prima e login() rispondeva "Google non è ancora pronto": la finestra della cartella non compariva (sync.spec.js:12, 18/11).
 const googlePronto = page => page.waitForFunction(() => !!(window.google && google.accounts && google.accounts.oauth2), null, { timeout: 20000 });
+// v25: il pulsante «Accedi con Google» del benvenuto non c'è più (ora è nel primo avvio); senza primo avvio si accede
+// come da Impostazioni → Account, con login()
+const accediOra = page => page.evaluate(() => { login(); });
 async function accedi(page) {
   await googlePronto(page);
-  await page.click('#loginW');
+  await accediOra(page);
   await page.waitForSelector('#setup:not([hidden])');
   await page.click('#setupMy');
   await aspettaSync(page);
@@ -75,7 +81,7 @@ async function accedi(page) {
 // Accesso su un secondo dispositivo, quando su Drive c'è già il file dati.
 async function accediEsistente(page) {
   await googlePronto(page);
-  await page.click('#loginW');
+  await accediOra(page);
   await aspettaSync(page);
 }
 
@@ -111,4 +117,4 @@ async function tocca(summary) {
 // carica il fotogramma dopo può tardare): si misurano colori e posizioni solo a pagina ferma (prove-data 03/12/2026).
 const ferma = page => page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
 
-module.exports = { ferma, tocca, confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };
+module.exports = { accediOra, ferma, tocca, confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };

@@ -15,6 +15,7 @@ const PUBBLICATA = '2928e50'; // 24.0.2, l'ultima versione pubblicata prima dell
 async function telefono(browser, { drive = new DriveFinto(), prima, arg, ora = OGGI, sito } = {}) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'it-IT', timezoneId: 'Europe/Rome', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await collega(ctx, { drive, sito });
+  await ctx.addInitScript(() => { window.__provePrimoAvvio = 'fatto'; }); // v25: senza primo avvio, come prima
   if (ora) await ctx.clock.setFixedTime(new Date(ora));
   if (prima) await ctx.addInitScript(prima, arg);
   const page = conArchivio(await ctx.newPage()); const errori = [];

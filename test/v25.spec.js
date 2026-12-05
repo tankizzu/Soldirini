@@ -1,0 +1,396 @@
+// v25 · Primo avvio (D-035, D-054, D-056, D-057, D-247, D-248). Testi e disegno: 02 t88; requisiti V1-V22 di 03 t88.
+// Solo dati inventati. Ogni prova parte da un telefono nuovo con il primo avvio (primo: true), salvo dove detto.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+const { nuovoDispositivo, DriveFinto, accedi, aspettaSync, BASE } = require('./helpers/app');
+const { SITO } = require('./helpers/google-finto');
+
+const ORA = '2026-12-05T10:00:00+01:00';
+const GOOGLE = /accounts\.google\.com|googleapis\.com/;
+
+// telefono nuovo; conta le richieste verso Google e le chiamate a navigator.storage.persist
+async function telefono(browser, o = {}) {
+  const d = await nuovoDispositivo(browser, { primo: true, ora: ORA, ...o });
+  d.google = []; d.page.on('request', r => { if (GOOGLE.test(r.url())) d.google.push(r.url()); });
+  await d.page.waitForFunction(() => window.Primo);
+  return d;
+}
+// Impostazioni → Account (la sezione è chiusa di partenza)
+const apriAccount = page => page.evaluate(() => { tab = 'pro'; render(); for (let d = $('accBox').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+const passo = page => page.evaluate(() => (DB.meta.primo && DB.meta.primo.passo) || 'benv');
+const vuoti = page => page.evaluate(() => ['progetti', 'lavori', 'eventi', 'fissi', 'spesePers', 'buste', 'cedolini', 'turni'].every(k => !Object.keys(D()[k] || {}).length) && !(D().pensione && D().pensione.profilo));
+async function finoA(page, dove, scelte = ['dip', 'col']) {
+  await page.click('[data-pa=accetta]'); if (dove === 'guadagni') return;
+  for (const k of scelte) await page.check(`[data-gu=${k}]`);
+  await page.click('[data-pa=aSalva]'); if (dove === 'salva') return;
+  await page.check('[name=paSalva][value=telefono]'); await page.click('[data-pa=telefono]'); if (dove === 'copia') return;
+  await page.click('[data-pa=aRapido]');
+}
+const datiInventati = page => page.evaluate(() => { const ora = Date.now(); const p = nuovoProgetto({ id: 'pz', nome: 'Squadra Esempio' });
+  D().progetti.pz = p; D().eventi.ez = { id: 'ez', pid: 'pz', data: '2026-12-01', tipo: 'allenamento', titolo: '', squadra: '', rimborso: false, ore: false, fasce: [], updatedAt: ora }; changed(); });
+
+test.describe('v25 · primo avvio, telefono nuovo', () => {
+  test('benvenuto (V1, V7, D-247): frase dei Termini con i 14 anni, due pulsanti, niente rete né dati; barra e sezioni nascoste', async ({ browser }) => {
+    const { page, errori, google } = await telefono(browser);
+    const w = page.locator('#welcome');
+    await expect(w).toBeVisible();
+    await expect(w.locator('h2')).toHaveText('Benvenuto in Soldirini');
+    await expect(w).toContainText('Soldirini ti aiuta a sapere quanti soldi ti restano nel mese: stipendio, turni, pensione, compensi e spese, con le stime delle tasse.');
+    await expect(w).toContainText('I tuoi dati restano tuoi: sul telefono e, se vuoi, nel tuo Google Drive.');
+    await expect(w.locator('.paacc > p.sm').first()).toHaveText('Toccando «Accetta e inizia» accetti i Termini e dichiari di aver letto l’informativa. Hai almeno 14 anni, oppure un genitore è d’accordo.');
+    await expect(w.locator('.paacc a[href="termini.html"]')).toHaveText('Termini');
+    await expect(w.locator('.paacc a[href="privacy.html"]').first()).toHaveText('informativa');
+    await expect(w.locator('[data-pa=accetta]')).toHaveText('Accetta e inizia');
+    await expect(w.locator('[data-pa=ho]')).toHaveText('Ho già Soldirini');
+    await expect(w.locator('input[type=checkbox]')).toHaveCount(0); // niente caselle: il pulsante è il gesto (V1)
+    await expect(page.locator('nav.tabs')).toBeHidden(); await expect(page.locator('#v-cal')).toBeHidden(); await expect(page.locator('#fab')).toBeHidden();
+    await expect(page.locator('#sync')).toBeHidden();
+    await page.waitForTimeout(1200);
+    expect(google).toEqual([]); // V16: lo script di Google non si scarica
+    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, !!window.google])).toEqual([undefined, undefined, false]);
+    expect(errori).toEqual([]);
+  });
+
+  test('V2, V15, V17: «Accetta e inizia» salva solo versioni e data; chiuso a metà riparte dal passo, senza dati personali', async ({ browser }) => {
+    const { page, google } = await telefono(browser);
+    await page.click('[data-pa=accetta]');
+    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '24c.43', il: '2026-12-05' });
+    await expect(page.locator('#primo h2')).toHaveText('Come guadagni?'); await expect(page.locator('#primo h2')).toBeFocused();
+    await page.check('[data-gu=dip]'); await page.check('[data-gu=pen]');
+    await page.reload(); await page.waitForFunction(() => window.Primo);
+    await expect(page.locator('#primo h2')).toHaveText('Come guadagni?');
+    await expect(page.locator('[data-gu=dip]')).not.toBeChecked(); // la risposta resta in memoria, non si salva prima della scelta (V15)
+    expect(await page.evaluate(() => DB.meta.guadagni)).toBeUndefined();
+    await page.check('[data-gu=pen]'); await page.click('[data-pa=aSalva]');
+    await page.reload(); await page.waitForFunction(() => window.Primo);
+    await expect(page.locator('#primo h2')).toHaveText('Dove vuoi salvare i dati?');
+    expect(await passo(page)).toBe('salva'); expect(await vuoti(page)).toBe(true);
+    expect(await page.evaluate(() => DB.meta.guadagni)).toBeUndefined();
+    expect(google).toEqual([]);
+  });
+
+  test('«Come guadagni?»: 4 scelte con i testi di 02, «Passo 1 di 4», Indietro, Salta (D-248: Partita IVA con la sua frase)', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    await finoA(page, 'guadagni');
+    const p = page.locator('#primo');
+    await expect(p.locator('.papasso')).toHaveText('Passo 1 di 4');
+    await expect(p.locator('.paopt')).toHaveText(['Lavoro dipendenteStipendio con busta paga, a turni o a orario fisso.', 'PensioneLa pensione che ricevi ogni mese.',
+      'Collaborazioni e compensiAllenamenti, lezioni, serate, collaborazioni, prestazioni occasionali.', 'Partita IVALe fatture arrivano più avanti: per ora puoi segnare i compensi come progetti.']);
+    await expect(p.locator('[data-pa=aSalva]')).toHaveText('Scegli dove salvare i dati'); await expect(p.locator('[data-pa=salta]')).toHaveText('Salta questa domanda');
+    await p.locator('[data-pa=indietro]').click(); await expect(page.locator('#welcome')).toBeVisible();
+    await page.click('[data-pa=accetta]'); await page.click('[data-pa=salta]');
+    await expect(p.locator('h2')).toHaveText('Dove vuoi salvare i dati?'); await expect(p.locator('.papasso')).toHaveText('Passo 2 di 4');
+  });
+
+  test('«Dove vuoi salvare i dati?» (D-056, V8): nessuna già scelta né consigliata, rischi accanto a tutte e due, pulsante che cambia', async ({ browser }) => {
+    const { page, google } = await telefono(browser);
+    await finoA(page, 'salva');
+    const p = page.locator('#primo');
+    await expect(p.locator('[name=paSalva]:checked')).toHaveCount(0);
+    await expect(p).not.toContainText('onsigliat');
+    await expect(p.locator('.parischio')).toHaveText(['Se cancelli i dati del browser, disinstalli l’app, perdi o cambi telefono, i dati spariscono. Per questo serve una copia di sicurezza ogni tanto.',
+      'Serve un account Google. I dati sono protetti dal tuo account; Google li conserva secondo le sue regole, e chi ha accesso alla cartella li vede.']);
+    await expect(p.locator('.pawarn')).toHaveCount(0); // non è un iPhone
+    const b = p.locator('.pabtn .btn');
+    await expect(b).toHaveText('Scegli dove salvare'); await expect(b).toHaveAttribute('aria-disabled', 'true');
+    await b.dispatchEvent('click'); expect(await passo(page)).toBe('salva');
+    await p.locator('[name=paSalva][value=telefono]').check(); await expect(b).toHaveText('Usa solo il telefono');
+    expect(google).toEqual([]);
+    await p.locator('[name=paSalva][value=drive]').check(); await expect(b).toHaveText('Accedi con Google'); await expect(b).toHaveClass(/google/);
+    await expect.poll(() => google.length).toBeGreaterThan(0); // V16: lo script di Google arriva solo dopo questa scelta
+  });
+
+  test('V10: su iPhone fuori dalla schermata Home la riga in più sotto «Solo su questo telefono», con «Come si fa»', async ({ browser }) => {
+    const { page } = await telefono(browser, { contesto: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' } });
+    await finoA(page, 'salva');
+    const w = page.locator('#primo .paopt').first().locator('.pawarn');
+    await expect(w).toHaveText('⚠ Su iPhone aggiungi prima Soldirini alla schermata Home: senza, Safari può cancellare i dati dopo qualche giorno che non la apri.');
+    await page.click('.paios summary'); await expect(page.locator('.paios p')).toContainText('Aggiungi alla schermata Home');
+  });
+
+  test('V8-V12, V17: tutto il percorso «solo telefono» senza mai contattare Google; protezione chiesta; prima copia proposta; consiglio dei turni', async ({ browser }) => {
+    const { page, errori, google, ctx } = await telefono(browser);
+    await ctx.addInitScript(() => { const S = navigator.storage; window.__persist = 0; if (S) S.persist = async () => { window.__persist++; return true; }; });
+    await page.reload(); await page.waitForFunction(() => window.Primo);
+    await finoA(page, 'copia');
+    expect(await page.evaluate(() => [window.__persist, DB.meta.salva, DB.meta.guadagni])).toEqual([1, 'telefono', { dip: true, pen: false, col: true, piva: false }]);
+    await expect(page.locator('#primo h2')).toHaveText('Una cosa importante: la copia di sicurezza');
+    await expect(page.locator('#primo .papasso')).toHaveText('Passo 3 di 4');
+    await expect(page.locator('#sync')).toHaveText('Solo sul telefono');
+    await page.click('[data-pa=aRapido]');
+    await expect(page.locator('#primo h2')).toHaveText('Aggiungi i tuoi dati'); await expect(page.locator('#primo .papasso')).toHaveText('Passo 4 di 4');
+    await expect(page.locator('#primo .paris h3')).toHaveText(['💼 Il tuo lavoro', '🤝 Collaborazioni e compensi']);
+    await page.fill('#paLN0', 'Negozio Esempio'); await page.fill('#paLI0', '1.500');
+    await page.fill('#paCN', 'Palestra Esempio'); await page.fill('#paCC', '25');
+    await page.click('[data-pa=salvaDati]');
+    await expect(page.locator('#dlgMsg')).toContainText('Salva la prima copia di sicurezza');
+    await expect(page.locator('#toast')).toHaveText('✓ Salvato. Puoi completare tutto in Impostazioni, nel lavoro o nel progetto.');
+    await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#cpModal')).toBeVisible(); // la finestra della copia di oggi
+    await page.click('#cpX');
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('nav.tabs')).toBeVisible();
+    await expect(page.locator('#paCons')).toContainText('Tocca un giorno per segnare il tuo primo turno.');
+    const d = await page.evaluate(() => ({ lav: Object.values(D().lavori).map(l => [l.nome, l.modo, l.paga.tipo, l.paga.importo, l.tipoRapporto]),
+      pr: Object.values(D().progetti).map(p => [p.nome, p.ore.attivo, p.ore.tariffa]), fatto: DB.meta.primoFatto }));
+    expect(d).toEqual({ lav: [['Negozio Esempio', 'turni', 'mensile', '1500', undefined]], pr: [['Palestra Esempio', true, 25]], fatto: true });
+    await page.click('#paCons [data-pa=chiudiCons]'); await expect(page.locator('#paCons')).toBeHidden();
+    await page.reload(); await page.waitForTimeout(800);
+    await expect(page.locator('#welcome')).toBeHidden(); await expect(page.locator('#primo')).toBeHidden(); await expect(page.locator('#paCons')).toBeHidden();
+    await expect(page.locator('#sync')).toHaveText('Solo sul telefono');
+    expect(google).toEqual([]);
+    expect(errori).toEqual([]);
+  });
+
+  test('inserimento rapido: errori solo al tocco, schede vuote non creano niente, «a volta», un altro lavoro, pensione (D-035)', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    await finoA(page, 'rapido', ['dip', 'pen', 'piva']);
+    await expect(page.locator('#primo .paris h3')).toHaveText(['💼 Il tuo lavoro', '🏛️ La tua pensione', '🤝 Collaborazioni e compensi']); // D-248
+    await page.fill('#paLI0', 'tanto'); await expect(page.locator('#paLI0E')).toBeHidden();
+    await page.click('[data-pa=salvaDati]');
+    await expect(page.locator('#paLN0E')).toHaveText('Scrivi il nome del lavoro.'); await expect(page.locator('#paLN0')).toBeFocused();
+    await expect(page.locator('#paLI0E')).toHaveText('Scrivi quanto ti pagano, per esempio 1.500 o 9,50.');
+    expect(await vuoti(page)).toBe(true);
+    await page.fill('#paLN0', 'Fabbrica Esempio'); await page.fill('#paLI0', '9,50');
+    await page.check('[name=paLM0][value=fisso]', { force: true }); await page.check('[name=paLP0][value=oraria]', { force: true });
+    await page.click('[data-pa=altroLav]');
+    await expect(page.locator('#paLN0')).toHaveValue('Fabbrica Esempio'); // quello scritto resta
+    await page.fill('#paLN1', 'Bar Esempio'); await page.fill('#paLI1', '1200');
+    await page.fill('#paPL', '1.250,50');
+    await page.fill('#paCN', 'Studio Esempio'); await page.fill('#paCC', '40'); await page.check('[name=paCT][value=volta]', { force: true });
+    await page.click('[data-pa=salvaDati]');
+    await expect(page.locator('#dlgMsg')).toContainText('Salva la prima copia di sicurezza'); await page.click('#dlgBtns [data-i="0"]');
+    const d = await page.evaluate(() => ({ lav: Object.values(D().lavori).map(l => [l.nome, l.modo, l.paga.tipo, l.paga.importo]).sort(),
+      pen: D().pensione.profilo.lordoMese, pr: Object.values(D().progetti).map(p => [p.nome, p.def.fisso]), piu: !!DB.meta.copia.piuTardi, cons: DB.meta.consiglio }));
+    expect(d).toEqual({ lav: [['Bar Esempio', 'turni', 'mensile', '1200'], ['Fabbrica Esempio', 'fisso', 'oraria', '9,5']], pen: '1250,5', pr: [['Studio Esempio', 40]], piu: true, cons: 'fisso' });
+    await expect(page.locator('#paCons')).toContainText('Scrivi il tuo orario nel lavoro, in Impostazioni: poi i giorni si segnano da soli.');
+    // il compenso «a volta» si propone nelle attività nuove del progetto
+    const e = await page.evaluate(() => defaultsEv(Object.values(D().progetti)[0]));
+    expect([e.ore, e.fisso]).toEqual([true, 40]);
+  });
+
+  test('«Salta» al passo 1 → tre schede; «Aggiungi dopo» → calendario senza dati e senza proposta di copia', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    await page.click('[data-pa=accetta]'); await page.click('[data-pa=salta]');
+    await page.check('[name=paSalva][value=telefono]'); await page.click('[data-pa=telefono]'); await page.click('[data-pa=aRapido]');
+    await expect(page.locator('#primo .paris h3')).toHaveText(['💼 Il tuo lavoro', '🏛️ La tua pensione', '🤝 Collaborazioni e compensi']);
+    await page.click('[data-pa=dopo]');
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#dlg')).toBeHidden(); await expect(page.locator('#paCons')).toBeHidden();
+    expect(await vuoti(page)).toBe(true);
+    await page.reload(); await page.waitForTimeout(500); await expect(page.locator('#welcome')).toBeHidden(); // anche senza dati non torna
+  });
+
+  test('Indietro dal passo 4 e 3 (solo telefono) torna ai passi prima; la scelta si può cambiare', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    await finoA(page, 'rapido');
+    await page.click('#primo [data-pa=indietro]'); await expect(page.locator('#primo h2')).toHaveText('Una cosa importante: la copia di sicurezza');
+    await page.click('#primo [data-pa=indietro]'); await expect(page.locator('#primo h2')).toHaveText('Dove vuoi salvare i dati?');
+    await page.click('#primo [data-pa=indietro]'); await expect(page.locator('#primo h2')).toHaveText('Come guadagni?');
+  });
+});
+
+test.describe('v25 · primo avvio con Google Drive', () => {
+  test('percorso Drive: accesso → cartella → inserimento rapido; un solo file dati, nessuna proposta di copia', async ({ browser }) => {
+    const drive = new DriveFinto();
+    const { page, errori } = await telefono(browser, { drive });
+    await finoA(page, 'salva', ['dip']);
+    await page.check('[name=paSalva][value=drive]'); await page.waitForFunction(() => window.google && google.accounts);
+    await page.click('[data-pa=drive]');
+    await expect(page.locator('#primo h2')).toHaveText('Dove metto la cartella Soldirini?');
+    await expect(page.locator('#primo .papasso')).toHaveText('Passo 3 di 4');
+    await expect(page.locator('#setup')).toBeHidden();
+    await expect(page.locator('#primo .pabtn .btn')).toHaveText(['Crea la cartella in “Il mio Drive”', 'Scegli un’altra cartella']);
+    await page.click('[data-pa=mio]');
+    await expect(page.locator('#primo h2')).toHaveText('Aggiungi i tuoi dati');
+    await expect(page.locator('#primo [data-pa=indietro]')).toHaveCount(0);
+    await page.fill('#paLN0', 'Ufficio Esempio'); await page.check('[name=paLM0][value=fisso]', { force: true }); await page.fill('#paLI0', '1800');
+    await page.click('[data-pa=salvaDati]');
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#dlg')).toBeHidden();
+    await aspettaSync(page);
+    expect(drive.fileDati().length).toBe(1);
+    expect(Object.values(drive.datiJson().lavori).map(l => l.nome)).toEqual(['Ufficio Esempio']);
+    expect(await page.evaluate(() => [DB.meta.salva, DB.meta.primoFatto])).toEqual(['drive', true]);
+    expect(errori).toEqual([]);
+  });
+
+  test('accesso annullato: si resta sulla scelta con il messaggio di 02, niente è cambiato', async ({ browser }) => {
+    const { page } = await telefono(browser, { drive: new DriveFinto() });
+    await finoA(page, 'salva');
+    await page.check('[name=paSalva][value=drive]'); await page.waitForFunction(() => window.google && google.accounts);
+    await page.evaluate(() => { window.__gsiRifiuto = 'popup_closed'; });
+    await page.click('[data-pa=drive]');
+    await expect(page.locator('#paErr')).toHaveText('L’accesso a Google non è finito, quindi non è cambiato niente. Riprova, oppure torna indietro e scegli «Solo su questo telefono».');
+    expect(await page.evaluate(() => [DB.meta.account, DB.meta.salva, (DB.meta.primo || {}).passo])).toEqual([null, undefined, 'salva']);
+  });
+
+  test('Indietro dalla cartella: l\'account si stacca e si torna alla scelta', async ({ browser }) => {
+    const { page } = await telefono(browser, { drive: new DriveFinto() });
+    await finoA(page, 'salva');
+    await page.check('[name=paSalva][value=drive]'); await page.waitForFunction(() => window.google && google.accounts);
+    await page.click('[data-pa=drive]'); await expect(page.locator('#primo h2')).toHaveText('Dove metto la cartella Soldirini?');
+    await page.click('#primo [data-pa=indietro]');
+    await expect(page.locator('#primo h2')).toHaveText('Dove vuoi salvare i dati?');
+    expect(await page.evaluate(() => [DB.meta.account, DB.meta.salva, localStorage.getItem('soldirini-tok')])).toEqual([null, undefined, null]);
+  });
+});
+
+test.describe('v25 · «Ho già Soldirini» (V22, trasloco)', () => {
+  test('con Google e dati su Drive: nessun file nuovo, niente «Come guadagni?», dati ritrovati (V18, V22, come T4 di t33)', async ({ browser }) => {
+    const drive = new DriveFinto();
+    const A = await nuovoDispositivo(browser, { drive, ora: ORA }); await accedi(A.page); await datiInventati(A.page); await aspettaSync(A.page);
+    const prima = drive.fileDati().map(f => f.id);
+    const { page, errori } = await telefono(browser, { drive });
+    await page.click('[data-pa=ho]');
+    const m = page.locator('#paHoModal');
+    await expect(m.locator('h2')).toHaveText('Riprendi i tuoi dati'); await expect(page.locator('#paHoG')).toBeFocused();
+    await expect(m).toContainText('Toccando una delle due accetti i Termini e dichiari di aver letto l’informativa.');
+    await page.click('#paHoG');
+    await expect(page.locator('#toast')).toHaveText('✓ Soldirini ha trovato i tuoi dati su Drive.');
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(m).toBeHidden();
+    await aspettaSync(page);
+    expect(drive.fileDati().map(f => f.id)).toEqual(prima);
+    expect(await page.evaluate(() => [Object.keys(D().eventi), DB.meta.salva, DB.meta.primoFatto, DB.meta.guadagni, DB.meta.accettazione.il])).toEqual([['ez'], 'drive', true, undefined, '2026-12-05']);
+    expect(errori).toEqual([]);
+  });
+
+  test('con Google senza dati: «Comincia con questo account» → «Come guadagni?» → cartella (la scelta è già Drive)', async ({ browser }) => {
+    const drive = new DriveFinto();
+    const { page } = await telefono(browser, { drive });
+    await page.click('[data-pa=ho]'); await page.click('#paHoG');
+    await expect(page.locator('#dlgMsg')).toContainText('Su questo account non ci sono dati di Soldirini');
+    await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#primo h2')).toHaveText('Come guadagni?');
+    await page.click('[data-pa=salta]');
+    await expect(page.locator('#primo h2')).toHaveText('Dove metto la cartella Soldirini?');
+    await page.click('[data-pa=mio]'); await expect(page.locator('#primo h2')).toHaveText('Aggiungi i tuoi dati');
+    await page.click('[data-pa=dopo]'); await aspettaSync(page);
+    expect(drive.fileDati().length).toBe(1);
+  });
+
+  test('con Google senza dati e «Annulla»: l\'account si stacca, si resta al benvenuto', async ({ browser }) => {
+    const { page } = await telefono(browser, { drive: new DriveFinto() });
+    await page.click('[data-pa=ho]'); await page.click('#paHoG');
+    await page.click('#dlgBtns [data-i="0"]');
+    await expect(page.locator('#welcome')).toBeVisible();
+    expect(await page.evaluate(() => DB.meta.account)).toBe(null);
+  });
+
+  test('con la copia: si riprende tutto senza la scelta Unisci/Sostituisci, poi «solo telefono» (V19) e calendario', async ({ browser }) => {
+    const A = await nuovoDispositivo(browser, { ora: ORA }); await datiInventati(A.page);
+    const copia = Buffer.from(await A.page.evaluate(async () => [...await Copia.crea(null)]));
+    const { page, google, errori } = await telefono(browser);
+    await page.click('[data-pa=ho]'); await page.click('#paHoC');
+    await expect(page.locator('#cpModal')).toBeVisible();
+    await page.setInputFiles('#cpFile', { name: 'copia-esempio.soldirini', mimeType: 'application/octet-stream', buffer: copia }); // senza password si apre da sola
+    await expect(page.locator('#toast')).toHaveText('✓ Copia ripresa: 2 voci aggiunte.');
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#cpModal')).toBeHidden();
+    expect(await page.evaluate(() => [Object.keys(D().eventi), DB.meta.salva, DB.meta.primoFatto])).toEqual([['ez'], 'telefono', true]);
+    await expect(page.locator('#sync')).toHaveText('Solo sul telefono');
+    expect(google).toEqual([]); expect(errori).toEqual([]);
+  });
+
+  test('«Annulla» e tasto Esc chiudono la finestra senza cambiare niente', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    await page.click('[data-pa=ho]'); await page.click('#paHoX'); await expect(page.locator('#paHoModal')).toBeHidden();
+    await page.click('[data-pa=ho]'); await page.keyboard.press('Escape'); await expect(page.locator('#paHoModal')).toBeHidden();
+    expect(await page.evaluate(() => DB.meta.accettazione)).toBeUndefined();
+  });
+});
+
+test.describe('v25 · chi usa già Soldirini (V18-V21, D-117)', () => {
+  // telefono «della 24c.44»: dati in localStorage come li lascia una versione vecchia (archivio.js li sposta)
+  const stato24c44 = (conAccount) => ({ data: { v: 1, progetti: { pz: { id: 'pz', nome: 'Squadra Esempio', colore: '#1c7ed6', rimborso: { attivo: true, luoghi: [], assoc: {} }, ore: { attivo: false, fasce: [] }, def: { tipo: 'allenamento' }, updatedAt: 1 } }, eventi: {}, mesi: {}, files: {}, cu: {}, storico: [], pagamenti: {}, impost: { updatedAt: 0 }, profilo: { updatedAt: 0 } },
+    meta: { dataId: conAccount ? 'fx' : null, seq: 1, synced: 1, lastSync: conAccount ? 1 : 0, queue: {}, account: conAccount ? { email: 'prova@esempio.invalid', name: 'Prova' } : null } });
+
+  test('V18: con account → nessun passo, accettazione «precedente», scelta Drive', async ({ browser }) => {
+    const { page } = await telefono(browser, { stato: stato24c44(true) });
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#welcome')).toBeHidden(); await expect(page.locator('#primo')).toBeHidden();
+    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.primoFatto])).toEqual([{ termini: '24c.21', privacy: '24c.43', il: 'precedente' }, 'drive', true]);
+  });
+
+  test('V19, V21: dati senza account → «solo telefono» senza chiedere, nessuna finestra, dati identici', async ({ browser }) => {
+    const { page, google } = await telefono(browser, { stato: stato24c44(false) });
+    const prima = await page.evaluate(() => JSON.stringify(D().progetti));
+    await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#welcome')).toBeHidden();
+    await expect(page.locator('#dlg')).toBeHidden(); await expect(page.locator('#cpModal')).toBeHidden();
+    await expect(page.locator('#sync')).toHaveText('Solo sul telefono');
+    expect(await page.evaluate(() => [DB.meta.salva, DB.meta.accettazione.il])).toEqual(['telefono', 'precedente']);
+    expect(await page.evaluate(() => JSON.stringify(D().progetti))).toBe(prima);
+    await page.waitForTimeout(800); expect(google).toEqual([]); // V12: niente script di Google per chi è solo sul telefono
+  });
+
+  test('V20: «Prova senza accedere» senza dati (skipWelcome) → primo avvio normale', async ({ browser }) => {
+    const s = stato24c44(false); s.data.progetti = {}; s.meta.skipWelcome = true;
+    const { page } = await telefono(browser, { stato: s });
+    await expect(page.locator('#welcome')).toBeVisible();
+  });
+
+  test('V14: un valore della scelta sconosciuto vale «nessuna scelta», mai Drive', async ({ browser }) => {
+    const s = stato24c44(false); s.meta.salva = 'nuvola'; s.meta.accettazione = { termini: '24c.21', privacy: '24c.43', il: 'precedente' }; s.meta.primoFatto = true;
+    const { page, google } = await telefono(browser, { stato: s });
+    await expect(page.locator('#sync')).toHaveText('Accedi');
+    await page.waitForTimeout(800); expect(google).toEqual([]);
+  });
+});
+
+test.describe('v25 · dopo il primo avvio', () => {
+  test('V13: da Drive a «solo telefono» e ritorno: i dati restano, al ritorno si uniscono (nessuna sostituzione, nessun file nuovo)', async ({ browser }) => {
+    const drive = new DriveFinto();
+    const { page } = await nuovoDispositivo(browser, { drive, ora: ORA }); await accedi(page); await datiInventati(page); await aspettaSync(page);
+    await apriAccount(page);
+    await page.click('#soloTel');
+    await expect(page.locator('#dlgMsg')).toContainText('Smettere di usare Google Drive?');
+    await expect(page.locator('#dlgMsg')).toContainText('I dati già su Drive restano lì: li cancelli tu da Drive se vuoi.');
+    await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#toast')).toHaveText('✓ Ora i dati sono solo su questo telefono. Ricordati la copia di sicurezza.');
+    expect(await page.evaluate(() => [DB.meta.account, DB.meta.salva, Object.keys(D().eventi), localStorage.getItem('soldirini-tok')])).toEqual([null, 'telefono', ['ez'], null]);
+    await expect(page.locator('#sync')).toHaveText('Solo sul telefono');
+    await expect(page.locator('#accBox')).toContainText('I dati sono solo su questo telefono.');
+    // un'attività nuova solo sul telefono, e una nuova su Drive scritta da un altro telefono
+    await page.evaluate(() => { D().eventi.e2 = { ...D().eventi.ez, id: 'e2', data: '2026-12-02', updatedAt: Date.now() }; changed(); });
+    const dj = drive.datiJson(); dj.eventi.e3 = { ...dj.eventi.ez, id: 'e3', data: '2026-12-03', updatedAt: Date.now() }; drive.fileDati()[0].corpo = JSON.stringify(dj);
+    await page.click('#sync'); await expect(page.locator('#loginBtn2')).toBeFocused(); await expect(page.locator('#loginBtn2')).toHaveText('Collega Google Drive');
+    await page.click('#loginBtn2'); await aspettaSync(page);
+    expect(await page.evaluate(() => Object.keys(D().eventi).sort())).toEqual(['e2', 'e3', 'ez']);
+    expect(drive.fileDati().length).toBe(1);
+    expect(Object.keys(drive.datiJson().eventi).sort()).toEqual(['e2', 'e3', 'ez']);
+  });
+
+  test('V5: Termini o informativa aggiornati → riga in Riepilogo che non blocca; «Chiudi» la toglie e aggiorna le versioni', async ({ browser }) => {
+    const { page } = await nuovoDispositivo(browser, { ora: ORA }); await datiInventati(page);
+    await page.evaluate(() => { DB.meta.accettazione = { termini: '24c.21', privacy: '24c.20', il: 'precedente' }; persist(); vaiA('rie'); });
+    const r = page.locator('#paAgg');
+    await expect(r).toBeVisible(); await expect(r).toContainText('Soldirini ha aggiornato l’informativa: leggi cosa cambia.');
+    await expect(r.locator('a')).toHaveAttribute('href', 'privacy.html');
+    await expect(page.locator('#rieTot')).toBeVisible();
+    await r.locator('button').click(); await expect(r).toBeHidden();
+    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '24c.43', il: 'precedente' });
+    await page.evaluate(() => { DB.meta.accettazione.termini = 'vecchia'; DB.meta.accettazione.privacy = 'vecchia'; render(); });
+    await expect(r).toContainText('Soldirini ha aggiornato i Termini e l’informativa: leggi cosa cambia.');
+  });
+
+  test('le versioni accettate sono quelle scritte in cima a termini.html e privacy.html', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    const v = await page.evaluate(() => [Primo.TERMINI, Primo.PRIVACY]);
+    const da = f => /\(versione ([^)]+)\)/.exec(fs.readFileSync(path.join(SITO, f), 'utf8'))[1];
+    expect(v).toEqual([da('termini.html'), da('privacy.html')]);
+  });
+
+  test('«Esci» dall\'account → torna il benvenuto, dal primo schermo', async ({ browser }) => {
+    const drive = new DriveFinto();
+    const A = await nuovoDispositivo(browser, { drive, ora: ORA }); await accedi(A.page); await datiInventati(A.page); await aspettaSync(A.page);
+    const { page } = await telefono(browser, { drive });
+    await page.click('[data-pa=ho]'); await page.click('#paHoG'); await aspettaSync(page);
+    await apriAccount(page);
+    await page.click('#logout'); await page.click('#dlgBtns [data-i="1"]');
+    await expect(page.locator('#welcome')).toBeVisible(); await expect(page.locator('nav.tabs')).toBeHidden();
+  });
+
+  test('con il ponte acceso il telefono vuoto vede solo l\'avviso del trasloco, non il primo avvio', async ({ browser }) => {
+    const { page, ctx } = await telefono(browser);
+    await ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: "window.SOLDIRINI_CONFIG=Object.freeze({PONTE:true,NUOVO_INDIRIZZO:'https://nuovo.esempio.invalid/',FORMATO_DATI:1});" }));
+    await page.reload(); await page.waitForFunction(() => window.Primo);
+    await expect(page.locator('#ponte')).toBeVisible(); await expect(page.locator('#welcome')).toBeHidden(); await expect(page.locator('#primo')).toBeHidden();
+  });
+});
