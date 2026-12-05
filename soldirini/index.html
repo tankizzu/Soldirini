@@ -17,6 +17,39 @@
 <!-- v21b: font dell'interfaccia Nunito (SIL OFL 1.1) dentro l'app, al posto di Pally da Fontshare (D-022, D-032) -->
 <link rel="preload" href="nunito.woff2" as="font" type="font/woff2" crossorigin>
 <style>@font-face{font-family:"Nunito";src:url(nunito.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+/* v27 · P2a Partita IVA (02 t93): pagina Fatture, clienti, nuova fattura, anteprima A4; colore #776a52 di Documenti, nessun colore nuovo */
+#faPrev{z-index:55}#clModal{z-index:62}.faanno{justify-content:flex-start}.faanno h2{flex:1}.faan{font-weight:750;font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
+.fatesta{flex-direction:column;align-items:stretch}.fatesta .fat{width:100%;text-align:left}.fat b{font-size:17px}.facasl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.facas{background:rgba(255,255,255,.1);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:1px}.facas small{font-size:12.5px;opacity:.85}.facas b{font-size:18px;font-variant-numeric:tabular-nums}.facas span{font-size:13px;font-variant-numeric:tabular-nums}
+.fat1 p{margin:0 0 8px}.fat1c{display:flex;align-items:center;gap:4px;margin:0 0 8px;color:var(--mut)}.fainfo{min-width:44px;min-height:44px;font-size:18px}
+.faacts{margin:4px 0 12px}.fafil{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.fapill{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
+.fapill.on{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}.fapill.off{opacity:.6;border-style:dashed;cursor:default}
+.faavv{color:var(--warn);font-weight:650;margin:2px 0 6px}
+.falista{padding:4px 14px}.fariga{display:flex;flex-direction:column;gap:3px;width:100%;min-height:44px;padding:10px 0;border:0;border-bottom:1px dashed var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.fariga:last-child{border-bottom:0}.far1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.far1 b{min-width:0;overflow-wrap:anywhere}.far1 .amt{flex:none;font-variant-numeric:tabular-nums}
+.far2{font-size:13px;color:var(--mut)}.fasub{font-size:12.5px;color:var(--mut)}
+.fatag{display:inline-block;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;margin-left:2px;vertical-align:1px;background:color-mix(in srgb,var(--mut) 15%,var(--card));color:var(--mut)}
+.fatag.ok{background:color-mix(in srgb,var(--ok) 15%,var(--card));color:var(--ok)}.fatag.warn{background:color-mix(in srgb,var(--warn) 15%,var(--card));color:var(--warn)}.fatag.err{background:color-mix(in srgb,var(--err) 15%,var(--card));color:var(--err)}
+.favuoto p{margin:0 0 8px}.fadue{width:100%;background:none;border-left:0;border-right:0;border-top:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.cldot{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block;margin-right:6px;vertical-align:-1px}.clprog{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#clBody label,#faBody label:not(.paopt):not(.pvpill):not(.fasw){display:block;margin-top:8px;font-weight:650;font-size:14px}#clBody .pverr,#faBody .pverr{margin:4px 0 0}
+#clBody input.bad,#faBody input.bad,#faBody .bad,input[aria-invalid="true"]{border-color:var(--err)}
+.sheet.fasheet{height:94vh}@media(min-width:700px){.sheet.fasheet{height:auto}}#faBody .pvfs,#clBody .pvfs{border:0;padding:0;margin:0;min-width:0}#faBody .pvfs legend{padding:0;margin-bottom:8px}#faBody .pvlista{display:flex;flex-direction:column;gap:8px}
+.facard h3{margin-top:0}.fasel{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--field);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.fapick{display:flex;flex-direction:column;gap:2px;margin-top:8px}.fapick input{margin-bottom:6px}.fapr{display:flex;flex-direction:column;align-items:flex-start;min-height:44px;padding:6px 4px;border:0;border-bottom:1px dashed var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.fapr small{color:var(--mut);font-size:12.5px}
+.fapivau{margin-top:10px}.fanum{display:flex;align-items:center;gap:6px}.fanum input{flex:1;min-width:0}.fapt{font-weight:650;margin:0 0 6px}.fapills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.farg{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}.fargh{display:flex;justify-content:space-between;align-items:flex-end}.fargh .x{width:44px;height:44px}.faimp{margin:4px 0 0;text-align:right}
+.fasw{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:6px 0;border-bottom:1px dashed var(--line);cursor:pointer}.fasw .tx{display:flex;flex-direction:column;min-width:0}.fasw small{color:var(--mut);font-size:12.5px;font-weight:400}.fasolo{color:var(--mut)}
+.pvswf{font-weight:400}.fapfn{margin:0 0 6px}.fafine{margin-bottom:24px}.fat7{margin:10px 0}.fascart{margin:10px 0}
+.a4{width:100%;aspect-ratio:794/1123;background:#fff;color:#111;padding:6%;font:7pt/1.35 system-ui,Arial,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.18);position:relative;margin:0 0 14px;overflow:hidden}
+.a4 .tipo{border:1.5px solid #2a2c30;color:#2a2c30;font-weight:700;text-align:center;padding:5px;margin-bottom:12px}.a4 .tipo.pf{border-style:dashed}
+.a4 .testa4{display:flex;justify-content:space-between;gap:10px}.a4 h2{font:700 12pt system-ui,Arial;color:#2a2c30;margin:0 0 2px}.a4 .boxes{display:flex;gap:6px;align-items:flex-start}
+.a4 .box{border:1px solid #9aa5a1;padding:5px 7px}.a4 .box small{color:#555;display:block;font-size:6pt;text-transform:uppercase}.a4 .box.cl{margin-top:10px}
+.a4 table{border-collapse:collapse;width:100%;margin-top:12px}.a4 th{background:#2a2c30;color:#fff;padding:4px;text-align:left;font-size:6.5pt}.a4 td{border:1px solid #9aa5a1;padding:4px;overflow-wrap:anywhere}
+.a4 .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.a4 .tot{width:62%;margin:10px 0 0 auto}
+.a4 .tot div{display:flex;justify-content:space-between;padding:3px 4px;border-bottom:1px solid #d8dedc;font-variant-numeric:tabular-nums}.a4 .tot .fin{background:#ecebe8;font-weight:700;border-bottom:1.5px solid #2a2c30}
+.a4 .dic{margin-top:12px;font-size:6.2pt;color:#333}.a4 .dic p{margin:0 0 4px}.a4 .piede{position:absolute;left:6%;right:6%;bottom:2%;font-size:6pt;color:#777;text-align:right}
 /* v26 · P1 Partita IVA (02 t91): stessi componenti di sempre (.paopt del primo avvio, .kv, .note, .stima); niente colori nuovi */
 #pivaBox .pvsch{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
 #pivaBox .pvsch h4{margin:0 0 2px;font-size:16px}
@@ -847,6 +880,8 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
     <div class="rem pacons" id="paAgg" role="status" hidden></div>
     <div id="rieTot"></div>
     <div class="subnav">
+      <!-- v27 · P2a Partita IVA (02 t93 §1): primo pulsante, solo con la partita IVA accesa (fatture.js) -->
+      <button type="button" id="faVai" hidden><span class="ico" style="background:#776a52"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12h6M9 15.5h6M9 9h2"/></svg></span><span class="tx"><b>Fatture</b><small></small></span><span class="chev">›</span></button>
       <button data-goto="tas"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M9 17l6-6"/><circle cx="9.5" cy="11.5" r=".9"/><circle cx="14.5" cy="16.5" r=".9"/></svg></span><span class="tx"><b>Tasse</b><small>Quanto mettere da parte, soglie, commercialista</small></span><span class="chev">›</span></button>
       <button data-goto="ris"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9c1.2.3 2 1.3 2 2.5V13h-2l-1 3h-3v2h-3v-2H8l-1-2c-1.7-.7-3-2.5-3-4.5C4 6.5 7.6 5 11 5c2 0 3.6.5 4.8 1.3L18 5v3.2"/><circle cx="15.5" cy="10.5" r=".8" fill="currentColor"/></svg></span><span class="tx"><b>Risparmi</b><small>Obiettivi, salvadanaio, andamento</small></span><span class="chev">›</span></button>
       <button data-goto="pen"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span><span class="tx"><b>Pensione</b><small>Fondo pensione, pensione futura</small></span><span class="chev">›</span></button>
@@ -915,6 +950,12 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
     <div class="cards" id="rieExtra"></div>
     <div class="cards" id="rieAnno"></div>
     <div class="cards" id="rieCards" hidden></div>
+  </section>
+
+  <!-- v27 · P2a Partita IVA (02 t93 §3-§4): pagina Fatture e Clienti, contenuto in fatture.js e clienti.js -->
+  <section id="v-fat" class="pagrie" hidden>
+    <button type="button" class="back indietro" id="fatBack" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
+    <div id="fatBody"></div>
   </section>
 
   <section id="v-ris" hidden>

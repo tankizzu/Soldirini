@@ -67,7 +67,7 @@ function voci(fino){fino=fino||ymOra();const out=[];const E=EN();
       out.push({key:k,tipo:'lav',ym,l,titolo:titoloLav(pr,ym),fonteNome:l.nome||'Lavoro',pr,ent:leggi(E[k])});}}
   for(const ym of mesiPen()){if(ym>fino)continue;const pr=propostaPen(ym);if(!pr)continue;const k=`pen|${ym}`;
     out.push({key:k,tipo:'pen',ym,titolo:`Pensione di ${MESE(ym)}`,fonteNome:'Pensione',pr,ent:leggi(E[k])});}
-  for(const d of dovuti()){if(d.ym>fino)continue;const k='prog|'+d.key;
+  for(const d of dovuti()){if(d.ym>fino)continue;if(!d.pag&&window.Fatture&&Fatture.coperto(d.key))continue; /* v27 · P2a: compensi dentro una fattura da incassare: c'è la fattura in «Ancora da incassare» */const k='prog|'+d.key;
     out.push({key:k,tipo:'prog',t:d.t,ym:d.ym,pid:d.pid,titolo:`${d.t==='r'?'Rimborsi':'Compensi'} di ${MESE(d.ym)}`,fonteNome:d.p.nome,pr:{imp:d.imp,fonte:'calcolo'},previsto:meseIncasso(d.pid,d.ym,d.t),ent:leggiPag(pagamenti()[d.key])});}
   return out;}
 // una voce per chiave (anche di mesi futuri)

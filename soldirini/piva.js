@@ -6,7 +6,8 @@
 //                rivalsa, bollo, updatedAt}          (rivalsa e bollo: valori di partenza per P2, D-124 n. 4; qui non si vedono)
 //   y<AAAA>   = {versati, impPrec, redPrec, updatedAt}   dati scritti per l'anno AAAA (contributi pagati nell'anno, imposta e reddito dell'anno prima)
 //   s<AAAA>   = {v:{chiave:true}, updatedAt}              spunte «Pagato» delle scadenze dell'anno AAAA (decisione A di 06, D-188 n. 18)
-// FORMATO_DATI resta 1: la raccolta nuova si unisce come le altre (stipendio.js) e le versioni prima la conservano.
+//   fatt      = {piva, iban, updatedAt}                  P2 (v27): numero di partita IVA e IBAN per le fatture (scheda «Per le fatture», 02 t93 §2)
+// FORMATO_DATI resta 2: la raccolta si unisce come le altre (stipendio.js) e le versioni prima la conservano.
 // Chi non accende la partita IVA e non ha progetti «Partita IVA» vede le stesse cifre di prima.
 (function (g) {
   const PC = () => g.PivaCalc;
@@ -35,9 +36,11 @@
     try { const pn = typeof g.pensione730 === 'function' ? g.pensione730(y) : null; if (pn) t += +pn.R || 0; } catch (e) { } return r2(t); }
 
   // ---------- incassato: compensi «Entrati» dei progetti «Partita IVA» con la data nell'anno (R-P1-1, principio di cassa) ----------
+  // P2 (v27, specifica §2.7, S9): una fattura pagata conta con il suo totale al posto dei compensi collegati, mai due volte
   function incassi(y) {
-    let inc = 0, rit = 0;
-    for (const i of elencoPagamenti(String(y))) { if (i.tp !== 'o' || !i.data || catOf(i.p) !== 'piva') continue; inc += +i.lordo || 0; rit += +i.rit || 0; }
+    let inc = 0, rit = 0; const FX = g.Fatture && g.Fatture.attive() ? g.Fatture : null, via = FX ? FX.chiaviContate() : null;
+    for (const i of elencoPagamenti(String(y))) { if (i.tp !== 'o' || !i.data || catOf(i.p) !== 'piva') continue; if (via && via.has(`${i.pid}|${i.ym}|o`)) continue; inc += +i.lordo || 0; rit += +i.rit || 0; }
+    if (FX) inc += FX.incassiAnno(y).inc;
     return { inc: r2(inc), rit: r2(rit) };
   }
   // stima completa dell'anno con i dati salvati
@@ -105,7 +108,28 @@
         ${campo('pvImpPrec', `Imposta sostitutiva del ${yp}`, 'È nella dichiarazione dell’anno scorso (rigo LM42), o te la dice il commercialista. Serve per gli acconti.', F._impPrec)}
         ${c.prev === 'cassa' ? '' : campo('pvRedPrec', `Reddito forfettario del ${yp}`, 'Serve per gli acconti dei contributi. Lo trovi nella dichiarazione o te lo dice il commercialista.', F._redPrec)}</section>`;
     }
-    return h + bottoni();
+    return h + perLeFatture(c) + bottoni();
+  }
+  // ---------- P2 (v27): scheda «Per le fatture» (02 t93 §2; 03 t93 F7-F9: IBAN facoltativo, controllato, accorciato a campo chiuso) ----------
+  const fatt = () => Object.assign({ piva: '', iban: '' }, P().fatt || {});
+  const ibanVisto = () => F._ibanAperto || !F._iban || !PF().ibanOk(F._iban) ? F._iban : PF().ibanCorto(F._iban);
+  const PF = () => g.FattCalc;
+  const sw = (id, t, sotto, on) => `<label class="fasw pvswf" for="${id}"><span class="tx"><span>${t}</span><small>${sotto}</small></span><input type="checkbox" class="pvsw" role="switch" id="${id}"${on ? ' checked' : ''}></label>`;
+  function perLeFatture(c) {
+    if (!PF()) return '';
+    return `<section class="pvsch" id="pvFatt" aria-labelledby="pvT4"><h4 id="pvT4">Per le fatture</h4>
+      <p class="sm muted" style="margin:0">Nome, codice fiscale e indirizzo vengono da Account → I tuoi dati.</p><button type="button" class="btn ghost sm pvlnk" id="pvTuoiDati" style="align-self:flex-start">Apri I tuoi dati</button>
+      <label for="pvPiva">Numero di partita IVA</label><input id="pvPiva" inputmode="numeric" maxlength="11" autocomplete="off" value="${esc(F._piva)}" aria-describedby="pvPivaErr">${errP('pvPiva')}
+      <label for="pvIban">IBAN (facoltativo)</label><input id="pvIban" maxlength="42" autocomplete="off" autocapitalize="characters" value="${esc(ibanVisto())}" aria-describedby="pvIbanNota pvIbanErr">${errP('pvIban')}
+      <p class="sm muted" id="pvIbanNota">Lo stampo in fondo a fatture e pro-forma. Resta solo nei tuoi dati.</p>
+      ${c.prev === 'gs' ? sw('pvRiv', 'Rivalsa INPS 4% a carico del cliente', 'Si aggiunge al compenso. Puoi spegnerla in una singola fattura.', c.rivalsa !== false) : ''}
+      ${sw('pvBollo', 'Bollo da 2 € a carico del cliente', 'Si aggiunge alle fatture sopra 77,47 €. Puoi spegnerlo in una singola fattura.', c.bollo !== false)}</section>`;
+  }
+  function erroreFatt(id) {
+    const v = String(id === 'pvPiva' ? F._piva : F._iban || '').replace(/\s/g, '').toUpperCase(); if (!v) return '';
+    if (id === 'pvPiva') return !/^\d{11}$/.test(v) ? 'La partita IVA ha 11 cifre.' : PF().pivaOk(v) ? '' : 'Controlla la partita IVA: l’ultima cifra non torna.';
+    if (PF().ibanOk(v)) return '';
+    return v.startsWith('IT') && v.length !== 27 ? 'L’IBAN italiano ha 27 caratteri e comincia con IT.' : 'Controlla l’IBAN: lettere e cifre non tornano.';
   }
   const bottoni = () => `<div class="acts pvacts"><button type="button" class="btn" id="pvSalva">Salva</button><button type="button" class="btn ghost" id="pvSpegni">Spegni la partita IVA</button></div>`;
   function frase5(c) {
@@ -117,12 +141,12 @@
   }
   function nuovoF() {
     const c = conf(), d = datiAnno(Y());
-    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec) }); errori = {};
+    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec), _piva: fatt().piva || '', _iban: fatt().iban || '', _ibanAperto: false }); errori = {};
     F._base = base(); F._sporco = false;
   }
   // impronta dei dati da cui è nato il modulo: se arrivano dati nuovi (sincronizzazione, copia) e l'utente non ha toccato niente,
   // il modulo si ridisegna; altrimenti «Salva» scriverebbe sopra i dati nuovi quelli vecchi rimasti sullo schermo
-  const base = () => JSON.stringify([P().conf || null, P()['y' + Y()] || null]);
+  const base = () => JSON.stringify([P().conf || null, P()['y' + Y()] || null, P().fatt || null]);
   function aggiornaSeCambiato() {
     const f = $('foldPiva'); if (!F || !f || !f.open || F._sporco || F._base === base()) return;
     F = null; disegna();
@@ -140,6 +164,10 @@
     if (q('[name=pvAltra]')) { const a = r('pvAltra'); F.altraPrev = a === 'si' ? true : a === 'no' ? false : F.altraPrev; }
     if (q('[name=pvRid]')) F.rid35 = r('pvRid') === 'si';
     for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec']]) if (q('#' + id)) F[k] = q('#' + id).value;
+    if (q('#pvPiva')) F._piva = q('#pvPiva').value.trim();
+    if (q('#pvIban') && q('#pvIban').value !== PF().ibanCorto(F._iban)) F._iban = q('#pvIban').value.trim();
+    if (q('#pvRiv')) F.rivalsa = q('#pvRiv').checked;
+    if (q('#pvBollo')) F.bollo = q('#pvBollo').checked;
   }
   function disegna(fuoco) {
     const box = $('pivaBox'); if (!box) return; if (!F) nuovoF();
@@ -155,6 +183,7 @@
   function controllaCampo(id) {
     const box = $('pivaBox'), el = $(id); if (!el || !box.contains(el)) return true; let e = '';
     if (id === 'pvAnno') { const v = el.value.trim(); if (v && !annoOk(v)) e = `Scrivi l’anno con 4 cifre, fino al ${annoOggi()}.`; }
+    else if (id === 'pvPiva' || id === 'pvIban') { leggiForm(); e = erroreFatt(id); }
     else { const r = leggiImporto(el.value); if (r.err) e = 'Scrivi un importo, per esempio 2910 o 2910,50.'; }
     errori[id] = e; const p = $(id + 'Err'); if (p) { p.textContent = e; p.hidden = !e; } el.setAttribute('aria-invalid', e ? 'true' : 'false'); return !e;
   }
@@ -165,10 +194,11 @@
       if (!PC().attivita(c.att)) errori.pvAtt = 'Scegli una voce.';
       if (!['gs', 'art', 'com', 'cassa'].includes(c.prev)) errori.pvPrev = 'Scegli una voce.';
       for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec']]) if ($(id) && leggiImporto(c[k]).err) errori[id] = 'Scrivi un importo, per esempio 2910 o 2910,50.';
+      for (const id of ['pvPiva', 'pvIban']) if ($(id)) { const e = erroreFatt(id); if (e) errori[id] = e; }
     }
-    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvVersati', 'pvImpPrec', 'pvRedPrec'];
+    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'];
     const primo = ordine.find(k => errori[k]);
-    if (primo) { disegna('__'); const el = primo === 'pvAtt' || primo === 'pvPrev' ? $('pivaBox').querySelector(`input[name="${primo}"]`) : $(primo); if (el) el.focus(); return; }
+    if (primo) { if (primo === 'pvIban') F._ibanAperto = true; disegna('__'); const el = primo === 'pvAtt' || primo === 'pvPrev' ? $('pivaBox').querySelector(`input[name="${primo}"]`) : $(primo); if (el) el.focus(); return; }
     // la proposta del 24% vale come risposta solo se resta scelta (si salva quello che si legge, 02 §2.5)
     if (c.prev === 'gs' && c.altraPrev == null && $('pivaBox').querySelector('input[name=pvAltra][value=si]:checked')) c.altraPrev = true;
     const v = {}; for (const k of Object.keys(CONF0)) v[k] = c[k];
@@ -178,6 +208,8 @@
       const d = { versati: leggiImporto(c._versati).v, impPrec: leggiImporto(c._impPrec).v, redPrec: $('pvRedPrec') ? leggiImporto(c._redPrec).v : datiAnno(Y()).redPrec };
       P()['y' + Y()] = Object.assign(d, { updatedAt: Date.now() });
     }
+    if ($('pvPiva')) { const pv = String(c._piva || '').replace(/\s/g, ''), ib = PF().ibanPulito(c._iban), f0 = fatt();
+      if (pv !== (f0.piva || '') || ib !== (f0.iban || '')) P().fatt = { piva: pv, iban: ib, updatedAt: Date.now() }; }
     changed(); F = null; toast('✓ Partita IVA salvata.'); disegna(); render();
   }
   async function accendi() {
@@ -319,15 +351,19 @@
     box.addEventListener('click', e => {
       const id = e.target.closest('button')?.id;
       if (id === 'pvAccendi') accendi(); else if (id === 'pvSalva') salva(); else if (id === 'pvSpegni') spegni();
+      else if (id === 'pvTuoiDati') { const d = $('accDati'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); $('pf-cognome')?.focus(); } }
     });
-    box.addEventListener('input', () => { if (F) F._sporco = true; });
+    box.addEventListener('input', e => { if (F) F._sporco = true; const id = e.target.id; if (errori[id] && ['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'].includes(id)) controllaCampo(id); }); // l'errore va via appena il campo è giusto
     box.addEventListener('change', e => {
       const t = e.target; if (F) F._sporco = true; leggiForm();
       if (t.id === 'pvRegime' || ['pvPrev', 'pvAliq', 'pvAtt', 'pvAltra'].includes(t.name)) { if (t.name === 'pvAtt') errori.pvAtt = ''; if (t.name === 'pvPrev') errori.pvPrev = ''; if (t.name === 'pvAltra') $('pvProposta')?.remove(); if (t.id === 'pvRegime' || t.name !== 'pvAtt') disegna(); else { const p = $('pvAttErr'); if (p) p.hidden = true; } }
     });
     // l'anno cambia solo le parti che dipendono da lui: niente ridisegno di tutto mentre il dito tocca un'altra scelta
-    box.addEventListener('focusout', e => { const t = e.target; if (!['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec'].includes(t.id)) return;
-      const ok = controllaCampo(t.id); leggiForm(); if (t.id === 'pvAnno' && ok) aggiornaParti(); });
+    box.addEventListener('focusout', e => { const t = e.target; if (!['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'].includes(t.id)) return;
+      const ok = controllaCampo(t.id); leggiForm(); if (t.id === 'pvAnno' && ok) aggiornaParti();
+      if (t.id === 'pvIban' && F) { F._ibanAperto = !ok; if (ok && PF().ibanOk(F._iban)) t.value = PF().ibanCorto(F._iban); } });
+    // IBAN intero solo mentre si scrive (03 F9: a campo chiuso è accorciato)
+    box.addEventListener('focusin', e => { if (e.target.id !== 'pvIban' || !F) return; F._ibanAperto = true; if (e.target.value !== F._iban) e.target.value = F._iban; });
     $('tasList').addEventListener('change', e => { const t = e.target.closest('[data-pvsp]'); if (!t) return; const y = t.dataset.anno; const v = spunte(y);
       if (t.checked) v[t.dataset.pvsp] = true; else delete v[t.dataset.pvsp]; salvaVoce('s' + y, { v }); renderTasse(); const n = $('tasList').querySelector(`[data-pvsp="${t.dataset.pvsp}"]`); if (n) n.focus(); });
     $('tasList').addEventListener('click', e => { const b = e.target.closest('[data-pvvai]'); if (b) vaiImpostazioni(b.dataset.pvvai, b.dataset.anno); });

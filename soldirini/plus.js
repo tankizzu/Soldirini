@@ -256,7 +256,9 @@ renderRiepilogo=function(){
   $('rieTitle').textContent=rieMode==='mese'?monthName(cur):'Anno '+y;
   document.querySelectorAll('#rieSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===rieMode));
   const A=rieMode==='anno'?aggrega(y):null;const {per,tot}=A||riepilogo(key);
-  const dv=dovuti();const daInc=r2(dv.filter(d=>!d.pag).reduce((a,d)=>a+d.imp,0));
+  // v27 · P2a (02 t93 §1): le fatture da incassare prendono il posto dei compensi dei mesi che contengono (Fatture.coperto)
+  const FX=window.Fatture&&Fatture.attive()?Fatture:null;const dv=dovuti().filter(d=>d.pag||!(FX&&FX.coperto(d.key)));const faInc=FX?FX.righeDaInc():'';
+  const daInc=r2(dv.filter(d=>!d.pag).reduce((a,d)=>a+d.imp,0)+(FX?FX.totDaInc():0));
   const card=(t,p)=>`<div class="card pc" style="--c:${colOk(p.colore)}"><h3><i></i>${esc(p.nome)}</h3>
     <div class="kv"><span>Attività</span><b>${t.n}</b></div>
     ${t.km||t.rimb||p.rimborso.attivo?`<div class="kv"><span>Rimborsi spese</span><b>${nf(t.km,1)} km · ${eur(t.rimb)}</b></div>`:''}
@@ -267,7 +269,7 @@ renderRiepilogo=function(){
   $('rieCards').innerHTML=h;
   const nonPag=dv.filter(d=>!d.pag);
   // 24b.1 (D-098): "Da incassare" va nella pagina "Ancora da incassare" (rieInc); in rieAnno resta solo ciò che è dell'anno
-  let inc=`<div class="card sec2" data-sum="${eur(daInc)}"><h3>Da incassare</h3>${nonPag.length?nonPag.map(d=>`<div class="due" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso spese':'compensi'}</b><small>${esc(monthName(d.ym))} · ${giorniDa(d.ym)?`da ${giorniDa(d.ym)} giorni`:'mese in corso'}</small></span><b class="amt ${giorniDa(d.ym)>45?'late':''}">${eur(d.imp)}</b><button class="btn ghost sm" data-pag="${esc(d.key)}">Pagato</button></div>`).join(''):'<p class="muted">Tutto incassato. 🎉</p>'}
+  let inc=`<div class="card sec2" data-sum="${eur(daInc)}"><h3>Da incassare</h3>${faInc}${nonPag.length?nonPag.map(d=>`<div class="due" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso spese':'compensi'}</b><small>${esc(monthName(d.ym))} · ${giorniDa(d.ym)?`da ${giorniDa(d.ym)} giorni`:'mese in corso'}</small></span><b class="amt ${giorniDa(d.ym)>45?'late':''}">${eur(d.imp)}</b><button class="btn ghost sm" data-pag="${esc(d.key)}">Pagato</button></div>`).join(''):faInc?'':'<p class="muted">Tutto incassato. 🎉</p>'}
     ${dv.some(d=>d.pag)?`<details class="extra"><summary>Già pagati (${dv.filter(d=>d.pag).length})</summary>${dv.filter(d=>d.pag).reverse().map(d=>`<div class="due paid" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso':'compensi'}</b><small>${esc(monthName(d.ym))} · pagato il ${parseYmd(d.pag.data||today()).toLocaleDateString('it-IT')}</small></span><b class="amt">${eur(d.imp)}</b><button class="btn ghost sm" data-unpag="${esc(d.key)}">Modifica</button></div>`).join('')}</details>`:''}</div>`;
   let extra='';
   if(rieMode==='anno'){

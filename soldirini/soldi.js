@@ -130,7 +130,7 @@ function heroStato(h){const b=h.querySelector('.rim'),d=h.querySelector('#heroDe
 const _renderRie18=renderRiepilogo;
 renderRiepilogo=function(){_renderRie18();
   const anno=rieMode==='anno',y=cur.slice(0,4);const hero=$('rieTot').querySelector('.hero');if(!hero)return;
-  const {tot}=anno?aggrega(y):riepilogo(cur);const daInc=r2(dovuti().filter(d=>!d.pag).reduce((a,d)=>a+d.imp,0));
+  const {tot}=anno?aggrega(y):riepilogo(cur);const FX=window.Fatture&&Fatture.attive()?Fatture:null;const daInc=r2(dovuti().filter(d=>!d.pag&&!(FX&&FX.coperto(d.key))).reduce((a,d)=>a+d.imp,0)+(FX?FX.totDaInc():0)); // v27 · P2a: fatture al posto dei loro compensi
   const C=anno?contiAnno(y):contiMese(cur);const nConf=window.EntrateExtra?EntrateExtra.daConf().length:0;const lavV=anno?C.lav:C.lav.v,penV=anno?C.pen:C.pen.v;
   // 24b.1 (D-098 punto 3): ogni casella del riquadro aperto porta alla sua pagina di dettaglio (data-vai = scheda)
   // al (24c.17): testo letto dal lettore di schermo al posto di "…, apri la pagina" (02, tornata 55)
