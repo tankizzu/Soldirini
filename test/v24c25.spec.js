@@ -150,7 +150,7 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
   test('informativa: voce «Scontrini delle spese giornaliere» e «File che carichi» di 03; versione 24c.25', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 26)</i>');
+    expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 27)</i>');
     expect(t).toContain('<li><b>Scontrini delle spese giornaliere</b>, se usi «📷 Fotografa lo scontrino»: Soldirini legge la foto solo sul tuo dispositivo e ti propone il totale, la data, il nome del negozio e una categoria, che puoi cambiare. Salva solo questi quattro dati, e solo quando tocchi «Segna la spesa».');
     expect(t).toContain('foto e scansioni dei turni (lette sul dispositivo e non conservate), foto degli scontrini delle spese giornaliere (lette sul dispositivo e non conservate, vedi sotto) e foto degli scontrini delle <b>spese di un progetto</b>');
     expect(t).not.toContain('foto e scansioni (turni, scontrini)');

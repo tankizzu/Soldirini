@@ -38,6 +38,10 @@
     if (!obj(r) || typeof id !== 'string') return null; const c = pulisciCliente(r);
     return Object.assign(c, { id, pid: typeof r.pid === 'string' ? r.pid : '', deleted: !!r.deleted, deletedAt: +r.deletedAt || 0, updatedAt: +r.updatedAt || 0 });
   }
+  function leggiEmittente(e) {
+    const piva = String(e.piva ?? '').replace(/\s/g, ''), iban = FC().ibanPulito(e.iban);
+    return { nome: T(e.nome, 80), via: T(e.via, 80), comune: T(e.comune, 60), cf: T(e.cf, 16).toUpperCase().replace(/[^A-Z0-9]/g, ''), piva: FC().pivaOk(piva) ? piva : '', iban: FC().ibanOk(iban) ? iban : '' };
+  }
   const num = (v, min, max) => { const x = +v; return Number.isFinite(x) && x >= min && x <= max ? x : null; };
   function leggiFattura(id, r) {
     if (!obj(r) || typeof id !== 'string') return null;
@@ -65,7 +69,11 @@
       cliente: Object.assign(pulisciCliente(C) || {}, { id: typeof C.id === 'string' ? C.id : '' }),
       pid: typeof r.pid === 'string' ? r.pid : '', mesi: (Array.isArray(r.mesi) ? r.mesi : []).filter(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)).slice(0, 24),
       righe, regole, totali, dataIncasso: stato === 'pagata' ? dataIncasso : '', collegata: typeof r.collegata === 'string' ? r.collegata : '',
-      createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, deleted: !!r.deleted, deletedAt: +r.deletedAt || 0
+      createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, deleted: !!r.deleted, deletedAt: +r.deletedAt || 0,
+      // P2b: dati dell'emittente stampati (la fattura salvata non cambia), PDF su Drive (03 F15: solo id e collegamento di Drive)
+      ...(obj(r.emittente) ? { emittente: leggiEmittente(r.emittente) } : {}),
+      pdf: obj(r.pdf) && typeof r.pdf.id === 'string' && /^[\w-]{1,200}$/.test(r.pdf.id) ? { id: r.pdf.id, link: /^https:\/\/(drive|docs)\.google\.com\//.test(r.pdf.link || '') ? r.pdf.link : '' } : null,
+      daCaricare: r.daCaricare === true
     };
   }
   const tutte = () => Object.entries(FT()).map(([id, r]) => leggiFattura(id, r)).filter(Boolean);
@@ -172,7 +180,7 @@
   function riga(f) {
     const n = f.stato === 'bozza' ? 'Bozza' : pf(f) ? nome(f) : 'N. ' + nome(f);
     return `<button type="button" class="fariga" data-faapri="${esc(f.id)}"><span class="far1"><b>${esc(n)} · ${esc(f.cliente.nome || 'senza cliente')}</b><b class="amt">${eur(f.totali.totale)}</b></span>
-      <span class="far2">${[gm(f.data), pf(f) ? 'pro-forma' : 'copia di cortesia'].filter(Boolean).join(' · ')} ${etichetta(f)}</span></button>`;
+      <span class="far2">${[gm(f.data), pf(f) ? 'pro-forma' : 'copia di cortesia'].filter(Boolean).join(' · ')} ${etichetta(f)}${f.daCaricare && f.stato !== 'bozza' && DB.meta.account ? ' <span class="fatag mut">⏳ in attesa di invio</span>' : ''}</span></button>`;
   }
   function renderPagina() {
     const box = $('fatBody'); if (!box) return;

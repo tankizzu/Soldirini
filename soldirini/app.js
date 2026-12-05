@@ -232,8 +232,11 @@ function vaiAccount(){if(typeof vaiA==='function')vaiA('pro');else{tab='pro';ren
 const fileInAttesa=()=>['buste','cedolini'].reduce((n,k)=>n+Object.values(D()[k]||{}).filter(x=>x&&x.daCaricare&&!x.deleted).length,0);
 // 24b.1 (02, tornata 22 A2): finestra al posto della domanda del navigatore; toccare fuori = "Resta collegato".
 // "…finché il caricamento non è finito": la scritta "Sincronizzato" può comparire anche con una busta non caricata (errore saltato)
-async function confermaFileInAttesa(){const n=fileInAttesa();if(!n)return true;const uno=n===1;
-  const html=`<b class="dlgt">${uno?'1 busta paga o cedolino non è ancora su Google Drive':n+' buste paga o cedolini non sono ancora su Google Drive'}</b>`
+/* v27 P2b: anche i PDF delle fatture in attesa (03 F19) */
+const fattureInAttesa=()=>Object.values(D().fatture||{}).filter(x=>x&&x.daCaricare&&!x.deleted&&x.stato!=='bozza').length;
+async function confermaFileInAttesa(){const nb=fileInAttesa(),nf=fattureInAttesa(),n=nb+nf;if(!n)return true;const uno=n===1;
+  const tit=!nf?(uno?'1 busta paga o cedolino non è ancora su Google Drive':n+' buste paga o cedolini non sono ancora su Google Drive'):!nb?(uno?'1 PDF di una fattura non è ancora su Google Drive':n+' PDF delle fatture non sono ancora su Google Drive'):n+' file non sono ancora su Google Drive';
+  const html=`<b class="dlgt">${tit}</b>`
     +`<span class="dlgp">${uno?'Se esci ora, viene cancellato da questo telefono e non lo ritrovi più.':'Se esci ora, vengono cancellati da questo telefono e non li ritrovi più.'}</span>`
     +`<span class="dlgp">${uno?'Per non perderlo':'Per non perderli'}, resta collegato finché il caricamento non è finito, poi esci.</span>`;
   const m=$('dlg'),fuori=e=>{if(e.target===m){const b=$('dlgBtns').querySelector('[data-i="0"]');if(b)b.click();}};m.addEventListener('click',fuori);

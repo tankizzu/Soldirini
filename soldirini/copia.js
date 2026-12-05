@@ -79,6 +79,8 @@
     for (const [k, b] of Object.entries(d.buste || {})) if (piano(b) && !b.deleted && b.daCaricare) chiavi.push(k);
     for (const [m, c] of Object.entries(d.cedolini || {})) if (piano(c) && !c.deleted && c.daCaricare) chiavi.push('ced|' + m);
     for (const [id, l] of Object.entries(d.lavori || {})) if (piano(l) && !l.deleted && l.contrattoFile && l.contrattoFile.daCaricare) chiavi.push('contr|' + id);
+    // v27 P2b (03 F20): i PDF delle fatture entrano sempre nella copia, anche quelli già su Drive
+    for (const id of Object.keys(d.fatture || {})) if (fatturaConPdf(d, id)) chiavi.push('fatt|' + id);
     const out = [];
     for (const k of chiavi) {
       let f = null; try { f = await g.soldiriniFile.fget(k); } catch (e) { }
@@ -136,9 +138,13 @@
     if (Array.isArray(o.storico)) d.storico = o.storico.filter(x => piano(x) && typeof x.id === 'string' && Number.isFinite(+x.t)).slice(-400);
     return d;
   }
-  // V8: solo i file di buste, cedolini e contratti presenti nei dati e ancora da caricare
+  // v27: fattura salvata (non bozza, non cancellata) che ha il suo PDF
+  const fatturaConPdf = (d, id) => haChiave(d.fatture, id) && piano(d.fatture[id]) && !d.fatture[id].deleted && ['emessa', 'pagata', 'scartata'].includes(d.fatture[id].stato);
+  const MAX_PDF = 5 * 1024 * 1024;
+  // V8: solo i file di buste, cedolini e contratti presenti nei dati e ancora da caricare; v27: i PDF delle fatture salvate
   function fileAtteso(d, k) {
     let m;
+    if ((m = /^fatt\|(.+)$/.exec(k))) return fatturaConPdf(d, m[1]);
     if ((m = /^ced\|(\d{4}-\d{2})$/.exec(k))) return haChiave(d.cedolini, m[1]) && !d.cedolini[m[1]].deleted && !!d.cedolini[m[1]].daCaricare;
     if ((m = /^contr\|(.+)$/.exec(k))) return haChiave(d.lavori, m[1]) && !d.lavori[m[1]].deleted && !!(d.lavori[m[1]].contrattoFile && d.lavori[m[1]].contrattoFile.daCaricare);
     if (/^[^|]+\|\d{4}-\d{2}$/.test(k)) return haChiave(d.buste, k) && !d.buste[k].deleted && !!d.buste[k].daCaricare;
@@ -198,15 +204,37 @@
     let o; try { o = parseSicuro(dec.decode(bd)); } catch (e) { throw new CopiaErr('rovinato'); }
     const dati = pulisci(o);
     let data = ''; try { const r = JSON.parse(dec.decode(await pezzo('riepilogo.json') || new Uint8Array())); if (piano(r) && /^\d{4}-\d{2}-\d{2}$/.test(r.data || '')) data = r.data; } catch (e) { }
-    const file = [], be = await pezzo('file/elenco.json');
+    const file = [], be = await pezzo('file/elenco.json'); let saltati = 0;
     let L = []; try { L = be ? JSON.parse(dec.decode(be)) : []; } catch (e) { L = []; }
     if (Array.isArray(L)) for (const x of L.slice(0, 2000)) {
       if (!piano(x) || typeof x.chiave !== 'string' || typeof x.nome !== 'string' || !TIPI[x.tipo] || !Number.isInteger(x.n) || x.n < 0) continue;
       if (!fileAtteso(dati, x.chiave) || file.some(f => f.chiave === x.chiave)) continue;
+      const fa = x.chiave.startsWith('fatt|');
+      if (fa) {
+        const fz = zi.file(`file/${x.n}.bin`), f = g.Fatture && g.Fatture.leggiFattura(x.chiave.slice(5), dati.fatture[x.chiave.slice(5)]);
+        if (!fz || !f || x.tipo !== 'application/pdf') { saltati++; continue; }
+        let b; try { b = await leggiFino(fz, MAX_PDF); } catch (e) { saltati++; continue; } // più di 5 MB o rovinato: si salta
+        tot += b.length; if (tot > MAX_ESTRATTO) throw new CopiaErr('grande');
+        if (![0x25, 0x50, 0x44, 0x46, 0x2d].every((v, i) => b[i] === v)) { saltati++; continue; }
+        file.push({ chiave: x.chiave, nome: g.FattPdf.nomeFile(f), tipo: 'application/pdf', buf: b }); continue;
+      }
       const b = await pezzo(`file/${x.n}.bin`); if (!b || !TIPI[x.tipo].every((v, i) => b[i] === v)) continue;
       file.push({ chiave: x.chiave, nome: x.nome.slice(0, 200), tipo: x.tipo, buf: b });
     }
-    return { dati, file, data, protetta: info.protetta, vecchia: false };
+    return { dati, file, data, protetta: info.protetta, vecchia: false, saltati };
+  }
+
+  // 03 F22: quanti PDF delle fatture della copia non andavano (testo provvisorio)
+  const saltatiTesto = c => !c || !c.saltati ? '' : c.saltati === 1 ? '\n1 file di una fattura non era valido: non l’ho ripreso.' : `\n${c.saltati} file delle fatture non erano validi: non li ho ripresi.`;
+  // 03 F21, specifica §2.12 (T22): avviso prima di salvare la copia se ci sono fatture
+  const fattureVive = () => Object.values(D().fatture || {}).filter(f => piano(f) && !f.deleted && ['emessa', 'pagata', 'scartata'].includes(f.stato)).length;
+  const avvisoFatture = senza => !fattureVive() ? '' : `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene i dati dei tuoi clienti: proteggila con la password.${senza ? ' <b>Senza password chi apre il file vede anche i tuoi clienti.</b>' : ''}</div><div class="cpdim" id="cpDim"></div>`;
+  const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB';
+  async function dimensioni() {
+    const box = $('cpDim'); if (!box) return;
+    const dati = enc.encode(JSON.stringify(D())).length, F = (await fileInAttesa(D())).filter(f => f.chiave.startsWith('fatt|')), pdf = F.reduce((a, f) => a + f.buf.length, 0);
+    if (!$('cpDim')) return;
+    box.innerHTML = `<div class="kv"><span>Dati dell’app</span><b>${kb(dati)}</b></div><div class="kv"><span>File delle fatture (${F.length})</span><b>${kb(pdf)}</b></div><div class="kv"><span>Copia</span><b>circa ${kb(dati + pdf)}</b></div>`;
   }
 
   // ---------- unione e sostituzione ----------
@@ -214,7 +242,7 @@
     let n = 0;
     for (const f of file || []) {
       if (!fileAtteso(D(), f.chiave)) continue;
-      try { if (await g.soldiriniFile.fget(f.chiave)) continue; await g.soldiriniFile.fset(f.chiave, { nome: f.nome, tipo: f.tipo, blob: new Blob([f.buf], { type: f.tipo }) }); n++; } catch (e) { }
+      try { if (await g.soldiriniFile.fget(f.chiave)) continue; await g.soldiriniFile.fset(f.chiave, { nome: f.nome, tipo: f.tipo, blob: new Blob([f.buf], { type: f.tipo }) }); if (!f.chiave.startsWith('fatt|')) n++; } catch (e) { }
     }
     return n;
   }
@@ -306,8 +334,9 @@
       <div role="radiogroup" aria-label="Password della copia">
       <button type="button" class="cpopt on" role="radio" aria-checked="true" data-pw="1"><b>🔒 Sì, con password <span class="tag">Consigliato</span></b><span class="pro">Il file è protetto anche se finisce in mani sbagliate.</span><span class="con">Se dimentichi la password, la copia non si apre più. Nessuno può recuperarla, nemmeno l’autore dell’app.</span></button>
       <button type="button" class="cpopt" role="radio" aria-checked="false" data-pw="0"><b>🔓 No, senza password</b><span class="con">Chi apre il file vede tutti i tuoi dati.</span></button></div>
-      <div class="foot"><button class="btn" data-cp="continua">Imposta la password</button></div>
+      ${avvisoFatture(false)}<div class="foot"><button class="btn" data-cp="continua">Imposta la password</button></div>
       <p class="muted sm">Con "Sì" la password ti viene chiesta ogni volta che salvi una copia: Soldirini non la conserva. Puoi cambiare la scelta in Impostazioni → Dati e copie di sicurezza → Copia di sicurezza.</p>`, true);
+    dimensioni();
   }
   // 13 · password (prima volta) o "Password per questa copia"
   function chiediPassword() {
@@ -317,15 +346,17 @@
       <label>Scrivila di nuovo<input type="password" id="cpP2" autocomplete="new-password"></label>
       <label class="check"><input type="checkbox" id="cpMostra"> Mostra la password</label>
       ${prima ? '<div class="cpwarn"><b>⚠ Non dimenticarla</b> Soldirini non la salva da nessuna parte e te la chiederà a ogni copia. Senza password la copia non si apre più. Scrivila in un posto sicuro.</div>' : '<p class="muted sm">Per riprendere questa copia servirà la password che scrivi adesso.</p>'}
-      <p class="err" id="cpErr" role="alert" hidden></p>
+      ${avvisoFatture(false)}<p class="err" id="cpErr" role="alert" hidden></p>
       <div class="foot"><button class="btn ghost" data-cp="${primaVolta ? 'indietro' : 'annulla'}">${primaVolta ? 'Indietro' : 'Annulla'}</button><button class="btn" data-cp="salvapw">Salva la copia</button></div>`, true);
+    dimensioni();
   }
   // 13 in basso · senza password
   function senzaPassword() {
     passo = 'senza';
     mostra('Il file non sarà protetto', `<p style="margin-top:0">Chi lo apre vede tutti i tuoi dati. Tienilo in un posto sicuro e non mandarlo in chat.</p>
-      <p class="err" id="cpErr" role="alert" hidden></p>
+      ${avvisoFatture(true)}<p class="err" id="cpErr" role="alert" hidden></p>
       <div class="foot"><button class="btn ghost" data-cp="${primaVolta ? 'indietro' : 'annulla'}">${primaVolta ? 'Indietro' : 'Annulla'}</button><button class="btn" data-cp="salvano">Salva senza password</button></div>`, true);
+    dimensioni();
   }
   function salvaUnaCopia() { if (C().password === undefined) domanda(); else if (C().password) chiediPassword(); else senzaPassword(); }
   async function scrivi(pw, btn) {
@@ -368,9 +399,9 @@
     } catch (e) { fine(btn); if (!(e instanceof CopiaErr)) console.warn(e); errore(e instanceof CopiaErr ? e.message : MSG.rovinato); if (e.tipo === 'password') { const i = $('cpPwIn'); if (i) { i.classList.add('manca'); i.focus(); } } }
   }
   async function unisciTutto() {
-    const r = unisci(aperta), k = await rimettiFile(aperta.file); changed(); occupato = false; dalPrimo = false; chiudi();
+    const ap = aperta, r = unisci(ap), k = await rimettiFile(ap.file); changed(); occupato = false; dalPrimo = false; chiudi();
     if (g.Primo) Primo.dopoCopia(); else render();
-    toast('✓ Copia ripresa: ' + (r.agg === 1 ? '1 voce aggiunta.' : r.agg + ' voci aggiunte.'), '', 6000);
+    toast('✓ Copia ripresa: ' + (r.agg === 1 ? '1 voce aggiunta.' : r.agg + ' voci aggiunte.') + saltatiTesto(ap), '', 6000);
   }
   // 21b · riepilogo e scelta (24c.55, Ste 09/12: anche le entrate extra, solo quando ce n'è almeno una, come la pensione)
   function scelta() {
@@ -459,10 +490,10 @@
     if (a === 'usa') {
       const modo = $('cpBody').querySelector('.cpopt.on').dataset.modo;
       if (modo === 'sostituisci') { confermaSostituisci(); return; }
-      const r = unisci(aperta), k = await rimettiFile(aperta.file); changed(); occupato = false; chiudi(); render();
+      const ap = aperta, r = unisci(ap), k = await rimettiFile(ap.file); changed(); occupato = false; chiudi(); render();
       // V4 di 02: con Drive, quante buste o cedolini della copia verranno caricati
       const fileDrive = k && DB.meta.account ? (k === 1 ? '\n1 busta paga o cedolino verrà caricato su Google Drive.' : `\n${k} buste paga o cedolini verranno caricati su Google Drive.`) : '';
-      toast((r.agg || r.mod ? `✓ Copia ripresa: ${r.agg === 1 ? '1 voce aggiunta' : r.agg + ' voci aggiunte'}, ${r.mod === 1 ? '1 aggiornata' : r.mod + ' aggiornate'}.` : '✓ Copia ripresa: su questo telefono c’era già tutto.') + fileDrive, '', 6000);
+      toast((r.agg || r.mod ? `✓ Copia ripresa: ${r.agg === 1 ? '1 voce aggiunta' : r.agg + ' voci aggiunte'}, ${r.mod === 1 ? '1 aggiornata' : r.mod + ' aggiornate'}.` : '✓ Copia ripresa: su questo telefono c’era già tutto.') + fileDrive + saltatiTesto(ap), '', 6000);
       return;
     }
     if (a === 'sostituisci' || a === 'rimettisi') {
@@ -474,7 +505,7 @@
       occupato = false; chiudi();
       const testo = rim ? `✓ Rimessi i dati messi da parte il ${dItc(P.il)}` : `✓ Dati sostituiti con la copia ${P.data ? 'del ' + dItc(P.data) : 'scelta'}`;
       // 02, tornata 29 §2 testo 6: senza Drive o con Drive già aggiornato, "Rimetti" dice dove sono finiti i dati di prima
-      toast(testo + (r.inviata ? (rim ? '. Quelli che c’erano prima ora sono messi da parte.' : '.') : inAttesaDrive), '', r.inviata ? 6000 : 9000); return;
+      toast(testo + (r.inviata ? (rim ? '. Quelli che c’erano prima ora sono messi da parte.' : '.') : inAttesaDrive) + (rim ? '' : saltatiTesto(P)), '', r.inviata ? 6000 : 9000); return;
     }
     if (a === 'prendi') { prendiDrive(b); return; }
   }

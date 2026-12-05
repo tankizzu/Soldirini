@@ -215,12 +215,14 @@
   function salvaDefinitiva() {
     leggiTutto(); if (!controllaTutto()) { chiudiPrev(); return; }
     salvaPivaUtente();
-    const stato = E.scartata ? 'scartata' : 'emessa', o = FX().salvaFattura(record(stato));
+    const em = emittente(); if (!em.piva) em.piva = pivaUtente();
+    const stato = E.scartata ? 'scartata' : 'emessa', o = FX().salvaFattura(Object.assign(record(stato), { emittente: em }));
     if (o.collegata && o.tipoDoc === 'copia-cortesia') { const P = FX().FT()[o.collegata]; if (P) FX().FT()[o.collegata] = Object.assign({}, P, { collegata: o.id, updatedAt: Date.now() }); }
     if (typeof logStorico === 'function') logStorico('Fattura', `${FX().titolo(FX().leggiFattura(o.id, o))} salvata`);
     changed(); chiudiPrev(); render();
     toast(o.tipoDoc === 'pro-forma' ? `✓ Pro-forma PF ${o.numero}/${o.anno} salvato.` : E.scartata ? `✓ Fattura ${o.numero}/${o.anno} corretta.` : `✓ Fattura ${o.numero}/${o.anno} salvata.`);
     dettaglio(o.id);
+    if (g.FattPdf) g.FattPdf.dopoSalvataggio(o.id); // P2b: PDF nella coda verso Drive (02 §5.7)
   }
   function leggiTutto() {
     const box = $('faBody'); if (!box || !E) return;
@@ -238,9 +240,10 @@
 
   // ======================= documento A4 (02 §7, modelli F1 e F2) =======================
   const riga2 = c => [c.via, [c.cap, c.comune].filter(Boolean).join(' ') + (c.prov ? ` (${c.prov})` : ''), c.naz && c.naz !== 'IT' ? c.naz : ''].filter(x => x && x.trim()).join(', ');
+  const idCliente = c => c.tipo === 'azienda' ? (c.piva ? 'P.IVA ' + c.piva : '') : c.tipo === 'persona' ? (c.cf ? 'C.F. ' + c.cf : '') : (c.ivaEstero ? 'VAT ' + c.ivaEstero : '');
   function docHtml(f, em0) {
-    const em = em0 || emittente(), c = f.cliente, t = f.totali, pfx = f.tipoDoc === 'pro-forma', num = pfx ? `PF ${f.numero}/${f.anno}` : `${f.numero}/${f.anno}`;
-    const idCl = c.tipo === 'azienda' ? (c.piva ? 'P.IVA ' + c.piva : '') : c.tipo === 'persona' ? (c.cf ? 'C.F. ' + c.cf : '') : (c.ivaEstero ? 'VAT ' + c.ivaEstero : '');
+    const em = em0 || f.emittente || emittente(), c = f.cliente, t = f.totali, pfx = f.tipoDoc === 'pro-forma', num = pfx ? `PF ${f.numero}/${f.anno}` : `${f.numero}/${f.anno}`;
+    const idCl = idCliente(c);
     const n2 = v => (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
     const righe = f.righe.map(r => `<tr><td>${esc(r.desc)}</td><td class="r">${esc(String(r.q).replace('.', ','))}</td><td class="r">${n2(r.prezzo)}</td><td class="r">${n2(FC().importoRiga(r))}</td></tr>`).join('');
     const tot = [['Compenso', t.compenso], ...(t.rivalsa ? [['Rivalsa INPS 4%', t.rivalsa]] : []), ...(t.bollo ? [[pfx ? 'Imposta di bollo (sarà sulla fattura)' : 'Imposta di bollo', t.bollo]] : [])]
@@ -295,6 +298,7 @@
       if (p && f.mesi.length) h += `<p class="sm muted">Segna «Entrati» anche i compensi di ${esc(elencoMesi(f.mesi))} di ${esc(p.nome)}, con la stessa data: i soldi si contano una volta sola.</p>`;
       h += '</div>';
     }
+    if (g.FattPdf) h += g.FattPdf.scheda(f);
     if (pfx && f.stato === 'pagata' && !copia) h += `<div class="note fat7">Ora fai la fattura elettronica con il tuo programma, entro il ${gm(FC().entro12(f.dataIncasso))} (12 giorni dal pagamento).</div><div class="acts"><button type="button" class="btn" data-fd="hofatto">Ho fatto la fattura elettronica</button></div>`;
     if (pfx && copia) h += `<div class="acts"><button type="button" class="btn ghost" data-faapri="${esc(copia.id)}">Apri la fattura ${esc(FX().nome(copia))}</button></div>`;
     if (f.stato === 'scartata') h += `<div class="note fascart" role="note">${SCARTATA}</div><div class="acts"><button type="button" class="btn" data-fd="correggi">Correggi i dati</button><button type="button" class="btn ghost" data-fd="rimandata">L’ho rimandata</button></div>`;
@@ -319,6 +323,8 @@
     if (a === 'annulladata') { DETDATA = false; disegnaDet(); return; }
     if (a === 'togli') { FX().togliPagamento(f.id); disegnaDet(); toast('Pagamento tolto: la fattura è di nuovo da incassare.'); return; }
     if (a === 'doc') { apriPrev(f, false); return; }
+    if (a === 'invia') { g.FattPdf.invia(f.id); return; }
+    if (a === 'apripdf') { g.FattPdf.apri(f.id); return; }
     if (a === 'hofatto') { nuova({ daPF: f.id }); return; }
     if (a === 'correggi') { nuova({ id: f.id }); return; }
     if (a === 'rimandata') { FX().cambiaStato(f.id, 'emessa'); disegnaDet(); toast(`✓ Fattura ${FX().nome(f)} di nuovo da incassare.`); return; }
@@ -383,5 +389,6 @@
   $('pjCat')?.addEventListener('change', bottoneProgetto);
   pjBox.addEventListener('click', e => { if (e.target.id !== 'pjFattura') return; const id = pe.p.id; if (typeof closeProj === 'function') closeProj(); nuova({ pid: id }); });
 
-  g.FattNuova = { nuova, apri: dettaglio, dettaglio, docHtml, emittente, chiudi: chiudiModal, stato: () => ({ E, DET }) };
+  g.FattNuova = { nuova, apri: dettaglio, dettaglio, docHtml, emittente, chiudi: chiudiModal, stato: () => ({ E, DET }), ridisegna: () => { if (DET) disegnaDet(); },
+    TESTI: { T3, T4, T5, T6 }, riga2, idCliente, ibanGruppi };
 })(window);

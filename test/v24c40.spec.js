@@ -132,7 +132,7 @@ test.describe('24c.40 · versione e informativa', () => {
     expect(await page.evaluate(() => APP_VERSIONE)).toBe('27');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-27';");
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('(versione 26)'); // v26: informativa con la partita IVA expect(t).not.toContain('730');
+    expect(t).toContain('(versione 27)'); // v27: informativa con le fatture; v26: partita IVA expect(t).not.toContain('730');
     expect(errori).toEqual([]);
   });
 });
