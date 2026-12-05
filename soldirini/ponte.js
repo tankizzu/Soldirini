@@ -183,7 +183,9 @@
     g.addEventListener('online', disegna); g.addEventListener('offline', disegna);
   }
   // R-T1, 02 t87 §2 (7): la riga che spiega «Non sincronizza» quando la scritta si tocca
-  const spiegaFormato = () => 'Su Drive ci sono dati di una versione più nuova di Soldirini. ' + (ATTIVO ? 'Apri Soldirini dal nuovo indirizzo.' : 'Chiudi e riapri l’app per aggiornarla.');
+  // 25 (C2 di 03 t92, testo provvisorio di 03 da rivedere con 02): a ponte spento, due frasi che dicono cosa fare e che niente si perde
+  const spiegaFormato = () => ATTIVO ? 'Su Drive ci sono dati di una versione più nuova di Soldirini. Apri Soldirini dal nuovo indirizzo.'
+    : 'Su Google Drive ci sono dati di una versione più nuova di Soldirini. Riapri l’app con internet per aggiornarla: le modifiche fatte qui non si perdono.';
   g.Ponte = {
     attivo: ATTIVO, nuovo: NUOVO, spiegaFormato, stato: () => ATTIVO ? stato() : null, blocco: () => ATTIVO ? blocco() : null,
     // R-T2: con il ponte acceso, dopo «Passa» (con Drive) niente sincronizzazione da sola su questo telefono

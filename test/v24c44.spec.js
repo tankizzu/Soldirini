@@ -86,7 +86,8 @@ test.describe('R-T1 · formato dei dati', () => {
     const f = datoFile(drive); f.appProperties.soldirini_formato = '2'; const corpo = f.corpo;
     await fisso(page); await sincronizza(page);
     expect(f.corpo).toBe(corpo); await expect(page.locator('#sync')).toHaveText('Non sincronizza');
-    await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Drive ci sono dati di una versione più nuova di Soldirini. Chiudi e riapri l’app per aggiornarla.');
+    await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Google Drive ci sono dati di una versione più nuova di Soldirini. Riapri l’app con internet per aggiornarla: le modifiche fatte qui non si perdono.'); // 25: C2 di 03 t92
+    await expect(page.locator('#toast')).toHaveAttribute('role', 'alert'); expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Google Drive: non sincronizza da qui');
     await expect(page.locator('#ponte')).toBeHidden(); await expect(page.locator('nav.tabs')).toBeVisible();
     // la versione dopo (formato 2) toglie il segno e sincronizza
     await ctx.route(BASE + 'config.js', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG(false).replace('FORMATO_DATI:1', 'FORMATO_DATI:2') }));
