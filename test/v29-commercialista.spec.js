@@ -136,6 +136,9 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     // XK10: nessun nome, email o cliente nelle proprietà
     expect(x.core).not.toMatch(/Laura|Esempio|Cliente|creator|lastModifiedBy|@/);
     expect(x.app).not.toMatch(/Laura|Esempio|Cliente|Openpyxl/);
+    // D-012, 03 K16: il nome dell'app non c'è in nessuna parte dell'xlsx mandato al commercialista
+    expect(x.tutto).not.toMatch(/soldirini/i);
+    expect(x.app).toMatch(/<Application><\/Application>|<Application\/>/);
   });
 
   test('PC4, PC6, PC8 nello zip: resoconto, elenco e i file delle fatture emesse, nomi rifatti; senza la 21, il PF 4 e la 11', async () => {
