@@ -156,8 +156,11 @@ const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)
 // ================= Google: accesso =================
 let TOK=(()=>{try{return JSON.parse(localStorage.getItem('soldirini-tok')||'null');}catch(e){return null;}})();
 let tokenClient=null,tokWait=null;
-const loadScript=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)){const t=setInterval(()=>{if(src.includes('gsi')?window.google?.accounts?.oauth2:window.gapi){clearInterval(t);res();}},50);setTimeout(()=>{clearInterval(t);rej(new Error('caricamento'))},15000);return;}
-  const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>{s.remove();rej(new Error('Non riesco a caricare '+src));};document.head.appendChild(s);});
+/* v30: se lo script è già nella pagina (un altro caricamento in corso) si aspetta l'oggetto di quel file, non gapi per tutti */
+const PRONTO={'lib/pdf-lib.min.js':()=>window.PDFLib,'lib/pdf.min.js':()=>window.pdfjsLib,'https://accounts.google.com/gsi/client':()=>window.google?.accounts?.oauth2,'https://apis.google.com/js/api.js':()=>window.gapi};
+const loadScript=src=>new Promise((res,rej)=>{const c=document.querySelector(`script[src="${src}"]`),ok=()=>PRONTO[src]?!!PRONTO[src]():!!(c&&c.dataset.caricato);
+  if(c){if(ok())return res();const t=setInterval(()=>{if(ok()){clearInterval(t);res();}},50);c.addEventListener('error',()=>{clearInterval(t);rej(new Error('Non riesco a caricare '+src));});setTimeout(()=>{clearInterval(t);rej(new Error('caricamento'))},15000);return;}
+  const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>{s.dataset.caricato='1';res();};s.onerror=()=>{s.remove();rej(new Error('Non riesco a caricare '+src));};document.head.appendChild(s);});
 function gisReady(){return !!window.google?.accounts?.oauth2;}
 // v25 (V12, V16 di 03): lo script di Google si scarica solo con un account collegato o dopo la scelta di Google Drive
 // (forza=true: un tocco che porta all'accesso). Chi ha scelto «Solo su questo telefono» non contatta Google.

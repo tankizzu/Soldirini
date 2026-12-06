@@ -54,8 +54,8 @@ async function sanitario(page) {
 }
 const sp = s => s.replace(/[ \t]+/g, ' ');
 function pdfTesto(buf) { const f = path.join(os.tmpdir(), `v30-${process.pid}-${Math.random().toString(36).slice(2)}.pdf`); fs.writeFileSync(f, buf); try { return { t: sp(execFileSync('pdftotext', ['-layout', f, '-']).toString()), info: execFileSync('pdfinfo', [f]).toString() }; } finally { fs.unlinkSync(f); } }
-// pdf-lib già in caricamento (anteprima o salvataggio): si aspetta che finisca, perché loadScript di app.js aspetterebbe gapi (problema di prima, nel report)
-const pdfDi = async (page, id, o = {}) => (await page.waitForFunction(() => window.PDFLib || !document.querySelector('script[src="lib/pdf-lib.min.js"]')), pdfTesto(Buffer.from(await page.evaluate(async ([id, o]) => Array.from(await FattPdf.crea(Fatture.fattura(id), today(), o)), [id, o]))));
+// anche con pdf-lib ancora in caricamento (anteprima o salvataggio appena fatti): dalla correzione di loadScript il secondo PDF aspetta il primo
+const pdfDi = async (page, id, o = {}) => pdfTesto(Buffer.from(await page.evaluate(async ([id, o]) => Array.from(await FattPdf.crea(Fatture.fattura(id), today(), o)), [id, o])));
 
 // ======================= 1 · scartata dallo SdI (04 t98 §1 e §10) =======================
 test.describe('v30 · scartata dallo SdI (SC1-SC5, RE4)', () => {
@@ -672,5 +672,21 @@ test('v30 · versione 30, FORMATO_DATI 2, CSP uguale; senza partita IVA niente d
   expect(html).toContain(`content="default-src 'self'`);
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
   expect(t).toContain('(versione 30)'); expect(t).toContain('fatture su carta</b> (solo per i sanitari) <b>e note di credito'); expect(t).toContain('Sistema Tessera Sanitaria');
+  expect(errori).toEqual([]); await ctx.close();
+});
+
+// ======================= 11 · loadScript (problema di prima, chiesto da 00 nella verifica di P5) =======================
+test('v30 · due pdfLib() e due pdfJs() insieme: il secondo aspetta l’oggetto giusto, niente errore «caricamento»; un file che non si carica dà errore a tutti e due', async ({ browser }) => {
+  const { ctx, page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
+  const r = await page.evaluate(async () => {
+    const t0 = Date.now(), L = await Promise.all([pdfLib(), pdfLib(), pdfJs(), pdfJs()]);
+    return { lib: L[0] === window.PDFLib && L[1] === window.PDFLib && !!L[0].PDFDocument, js: L[2] === window.pdfjsLib && L[3] === window.pdfjsLib, ms: Date.now() - t0,
+      script: document.querySelectorAll('script[src="lib/pdf-lib.min.js"]').length };
+  });
+  expect(r.lib).toBe(true); expect(r.js).toBe(true); expect(r.script).toBe(1); expect(r.ms).toBeLessThan(10000);
+  // file che non si carica: anche chi aspetta riceve l'errore, subito (non dopo 15 s)
+  await page.route('**/lib/nonce.js', r => r.abort());
+  const e = await page.evaluate(async () => (await Promise.allSettled([loadScript('lib/nonce.js'), loadScript('lib/nonce.js')])).map(x => x.status + ':' + (x.reason ? x.reason.message : '')));
+  expect(e).toEqual(['rejected:Non riesco a caricare lib/nonce.js', 'rejected:Non riesco a caricare lib/nonce.js']);
   expect(errori).toEqual([]); await ctx.close();
 });
