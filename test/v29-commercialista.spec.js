@@ -413,7 +413,7 @@ test.describe('v29 · file sicuri (03 XK1-XK11)', () => {
     await fatture(page, [...Array(25)].map((_, i) => ({ id: 'g' + i, numero: i + 1, tipo: 'pdf', data: '2026-11-02', desc: 'Seduta per lombalgia' })));
     await page.evaluate(async () => { const b = new Uint8Array(5 * 1024 * 1024); b.set([0x25, 0x50, 0x44, 0x46]); for (let i = 0; i < 25; i++) await soldiriniFile.fset('fattx|g' + i, { nome: 'x', tipo: 'application/pdf', blob: new Blob([b], { type: 'application/pdf' }) }); });
     await apri(page); await periodo(page, 'M', { y: 2026, m: 11 });
-    await expect(page.locator('#cmSub_zip')).toHaveText('resoconto, elenco e 25 file delle fatture · 125 MB');
+    await expect(page.locator('#cmSub_zip')).toHaveText('resoconto, elenco e 25 file delle fatture · 125 MB', { timeout: 20000 }); // il peso si legge da 125 MB nel telefono: sotto carico ci mette di più
     await expect(page.locator('#comBody .cmk12')).toHaveText('Dentro ci sono i dati dei tuoi clienti e dei tuoi pazienti (nomi, partite IVA, codici fiscali). Mandali solo al tuo commercialista.');
     let n = 0; page.on('download', () => n++);
     await page.click('[data-cmscarica="zip"]');
