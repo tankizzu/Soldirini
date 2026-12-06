@@ -552,7 +552,7 @@ test.describe('v29 · testi di 02 e cose che non cambiano', () => {
     expect(errori).toEqual([]); expect(B.errori).toEqual([]);
   });
 
-  test('versione 29, FORMATO_DATI 2, CSP uguale, informativa versione 29 con «Per il commercialista»; modello dell’elenco nel service worker', async ({ browser }) => {
+  test('versione 30, FORMATO_DATI 2, CSP uguale, informativa versione 30 con «Per il commercialista»; modello dell’elenco nel service worker', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
     expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE])).toEqual([2, '30']);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));

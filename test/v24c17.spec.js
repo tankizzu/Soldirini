@@ -293,7 +293,7 @@ test.describe('24c.17 · D-160 file della banca dopo «Importa»', () => {
     const lic = await page.evaluate(async () => (await fetch('licenze/index.html')).text());
     expect(lic).toContain('<b>pdf-lib 1.17.1</b>');
     const pr = await page.evaluate(async () => (await fetch('privacy.html')).text());
-    expect(pr).toMatch(/\(versione (24c\.(1[7-9]|[2-9]\d)|2[6-9])\)/); // 24c.20: la versione cambia con i rilasci che toccano l'informativa
+    expect(pr).toMatch(/\(versione (24c\.(1[7-9]|[2-9]\d)|2[6-9]|3\d)\)/); // 24c.20: la versione cambia con i rilasci che toccano l'informativa
     expect(pr).not.toContain('Il file non viene caricato su Google Drive, né altrove, e non viene conservato.');
     expect(pr).toContain('Con «Archivia su Drive» l’app mette una copia del file, così com’è, nella cartella “Soldirini/Movimenti banca” del <b>tuo</b> Google Drive.');
     expect(pr).toContain('(con buste paga, cedolini, foto degli scontrini delle note spese, la cartella <b>“Partita IVA”</b> con fatture e pro-forma, “Copie di sicurezza” e “Movimenti banca”)'); // 24c.21: «Cancellare i dati» di 03; v27 P2b: cartella Partita IVA (03 G, C.4)
