@@ -27,6 +27,7 @@
     EG: 'Il file è troppo grande o contiene troppe fatture.' // 03 t95 XA2 (oltre 200.000 elementi): testo di 03, non nell'elenco di 02
   };
   const SCRIVI = ['E6', 'E7', 'E8', 'E10'];
+  const NON_NOTA = 'Questo file non è una nota di credito: scegli il file della nota.';
   // E1-E14 nella riga della fattura di un lotto: senza «Puoi scrivere tu i dati» (02 t95 §2.1)
   // motivo breve nella riga «La fattura {i} di {N} non si può importare: {motivo}.» (02 t95 P3-7); testi da confermare con 02
   const MOTIVO = { E6: 'ha più di 500 righe', E7: 'Soldirini non riesce a leggerla', E10: 'non è in euro', E11: 'non è stata emessa con la tua partita IVA', E12: 'non è un incasso', E13: 'il totale è zero o meno' };
@@ -49,7 +50,8 @@
   const mime = t => t === 'pdf' ? 'application/pdf' : t === 'p7m' ? 'application/pkcs7-mime' : 'application/xml';
   const ext = t => t === 'pdf' ? 'pdf' : t === 'p7m' ? 'xml.p7m' : 'xml';
   // «Fattura 13-2026.xml» (03 XH13); un numero che finisce già con l'anno («13/2026», «FPR 13/2026») non lo ripete
-  const nomeStd = (num, anno, t) => { const n = FC().numeroAll(num) || 'senza-numero'; return `Fattura ${n.endsWith('-' + anno) ? n : `${n}-${anno}`}.${ext(t)}`; };
+  // P5: la nota «Nota di credito 5-2026.xml» (06 §2.7, 03 t98 Z21)
+  const nomeStd = (num, anno, t, pre = 'Fattura') => { const n = FC().numeroAll(num) || 'senza-numero'; return `${pre} ${n.endsWith('-' + anno) ? n : `${n}-${anno}`}.${ext(t)}`; };
   // importi scritti: «1000», «1000,50», «1.000,50», anche negativi per le righe (sconti); fino a 8 decimali per prezzi e quantità
   function leggiNum(s, dec = 2, neg = false) {
     s = String(s ?? '').replace(/[€\s]/g, ''); if (!s) return null;
@@ -89,7 +91,7 @@
     dopoLettura(r, per);
   });
   function errore(cod, per) {
-    if (per && per.aCopia) { toastErr(cod); return; } // dal dettaglio: il messaggio nella pagina che si vede
+    if (per && (per.aCopia || per.notaPer)) { toastErr(cod); return; } // dal dettaglio: il messaggio nella pagina che si vede
     ERRF = { cod }; if (typeof tab !== 'undefined' && tab !== 'fat' && FX().apriPagina) { FX().apriPagina(); ERRF = { cod }; }
     if (g.FattNuova && $('faModal') && !$('faModal').hidden) g.FattNuova.chiudi();
     ridisegnaPagina(); requestAnimationFrame(() => $('fzErr')?.scrollIntoView({ block: 'center' }));
@@ -123,6 +125,20 @@
   function dopoLettura(r, per) {
     ERRF = null; ridisegnaPagina();
     const file = { tipo: r.tipo, nome: r.nome, size: r.size, bytes: r.bytes };
+    // P5: la nota di credito (TD04, o un PDF scelto da «Allega la nota di credito») va nella sua finestra (fattnota.js)
+    if (per && per.notaPer) {
+      if (r.tipo === 'pdf') return g.FattNota.apriImport({ file, dati: null, per });
+      const L0 = r.letti.fatture, k = L0.findIndex(x => x.ok);
+      if (k < 0) return toastErr(L0[0].err);
+      if (!L0[k].dati.nota) return toast(NON_NOTA, 'err');
+      return g.FattNota.apriImport({ file, dati: L0[k].dati, per });
+    }
+    if (r.tipo !== 'pdf') {
+      const L0 = r.letti.fatture;
+      // un file con una sola nota: «Nota di credito da importare»; in un lotto le note non si importano (E12, come prima)
+      if (L0.length === 1 && L0[0].ok && L0[0].dati.nota && !(per && (per.aCopia || per.daPF || per.corregge))) return g.FattNota.apriImport({ file, dati: L0[0].dati, per: per || {} });
+      for (const x of L0) if (x.ok && x.dati.nota) { x.ok = false; x.err = 'E12'; delete x.dati; }
+    }
     if (r.tipo === 'pdf') {
       if (per && per.aCopia) return toastErr('E1');
       if (per && per.pdfPer && X && X.modo === 'mano') { X.file = file; X.sporco = true; disegna(); return; }
@@ -490,7 +506,7 @@
   });
 
   g.FattAllega = {
-    pulsante, sottoPulsante, scegli, apri, chiudi, leggi, ERR, nomeStd, mime, ext, avvisiTrattenute, etTratt, RITENUTA, leggiNum, mostra,
+    pulsante, sottoPulsante, scegli, apri, chiudi, leggi, ERR, kb, clienteUguale, nomeStd, mime, ext, avvisiTrattenute, etTratt, RITENUTA, leggiNum, mostra,
     // dal dettaglio (fattnuova.js): [Allega l'XML] di una copia o di un pro-forma pagato, [Allega l'XML corretto] di una scartata
     allegaXml: id => { const f = FX().fattura(id); if (!f) return; scegli(FX().pf(f) ? { daPF: id } : f.tipoDoc === 'copia-cortesia' ? { aCopia: id } : { corregge: id }); },
     correggiAMano: id => { const f = FX().fattura(id); if (!f) return; apri({ modo: f.allegato && f.allegato.tipo === 'pdf' ? 'pdf' : 'mano', per: { corregge: id }, file: null }); },

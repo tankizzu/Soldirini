@@ -11,7 +11,10 @@
   // P3 (03 t95 XA10): il file allegato (XML, .p7m o PDF) resta intero sul telefono con la chiave «fattx|<id>»
   const chiaveAll = id => 'fattx|' + id;
   const MIME_ALL = { xml: 'application/xml', p7m: 'application/pkcs7-mime', pdf: 'application/pdf' };
-  const nomeAll = f => g.FattAllega.nomeStd(f.numTesto || f.numero, f.anno, f.allegato ? f.allegato.tipo : 'xml');
+  // P5: una nota di credito ha il suo nome («Nota di credito N1-2026.xml», 03 Z5)
+  const nomeAll = f => g.FattAllega.nomeStd(f.numTesto || f.numero, f.anno, f.allegato ? f.allegato.tipo : 'xml', FX().nota(f) ? 'Nota di credito' : 'Fattura');
+  // P5: documenti che hanno solo il file allegato (fattura allegata, nota di credito presa dal suo programma): mai un PDF rifatto
+  const soloFile = f => FX().allegata(f) || (FX().nota(f) && f.forma === 'all');
   const n2 = v => (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
   const e2 = v => n2(v) + ' €';
   const gm = d => FX().gm(d);
@@ -19,17 +22,20 @@
   // 03 F14 · specifica §2.12: solo tipo, numero e anno (mai il cliente); numero e anno ripuliti
   function nomeFile(f) {
     const n = FC().numeroFile(f.numero), a = FC().numeroFile(f.anno);
+    if (FX().nota(f)) return f.forma === 'carta' ? `Nota di credito NC ${n}-${a}.pdf` : `Nota di credito ${FC().numeroAll(f.numTesto) || n}-${a}.pdf`;
     return FX().pf(f) ? `Pro-forma PF ${n}-${a}.pdf` : `Fattura ${n}-${a}.pdf`;
   }
 
   // ---------- disegno ----------
-  async function crea(f, oggi) {
+  // o.copia (P5, 04 R-P5-19): la copia della fattura su carta che resta al professionista (nel riquadro della marca: «Imposta di bollo assolta sull'originale»)
+  async function crea(f, oggi, o = {}) {
     const L = await pdfLib(); const { PDFDocument, StandardFonts, rgb } = L;
     const doc = await PDFDocument.create({ updateMetadata: false });
     const R = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold);
     const ok = new Set(R.getCharacterSet());
     // un carattere che il font non ha si sostituisce (03 F16), mai un errore al salvataggio
-    const pulito = s => [...String(s ?? '').normalize('NFC').replace(/[   ]/g, ' ')].map(c => ok.has(c.codePointAt(0)) ? c : '?').join('');
+    // P5: il segno meno (U+2212) delle note non c'è in Helvetica WinAnsi: diventa il trattino
+    const pulito = s => [...String(s ?? '').normalize('NFC').replace(/[   ]/g, ' ').replace(/\u2212/g, '-')].map(c => ok.has(c.codePointAt(0)) ? c : '?').join('');
     const col = c => rgb(c[0], c[1], c[2]);
     const T = FN().TESTI, pfx = FX().pf(f), em = f.emittente || FN().emittente(), c = f.cliente, t = f.totali;
     const num = pfx ? `PF ${f.numero}/${f.anno}` : `${f.numero}/${f.anno}`;
@@ -53,6 +59,68 @@
     const rett = (x, yy, w, h, o) => pg.drawRectangle(Object.assign({ x, y: yy, width: w, height: h }, o));
     const spazio = h => { if (y - h < MB + 20) { nuova(); return true; } return false; };
     nuova();
+    if (FN().nuovi(f)) {
+      // P5 (02 t98 §8): note di credito (F1 con il meno, F5), fatture su carta (F3), copie per l'estero (F4) dal modello comune con l'anteprima
+      const I = await doc.embedFont(StandardFonts.HelveticaOblique), m = FN().modello(f, em, o), GR = [0.42, 0.42, 0.42];
+      // etichetta in italiano e, dopo, la traduzione in corsivo grigio (F4)
+      const due = (a, x, yy, font, size) => { testo(a[0], x, yy, font, size, NERO); if (a[1]) { const w = larg(a[0], font, size) + 5; testo(a[1], x + w, yy, I, size - 1, GR); } };
+      const largDue = (a, font, size) => larg(a[0], font, size) + (a[1] ? 5 + larg(a[1], I, size - 1) : 0);
+      if (m.riquadro) {
+        const lt = avvolgi(m.riquadro, B, 9, W - 20), ht = lt.length * 12 + 12;
+        rett(ML, y - ht, W, ht, { borderColor: col(NERO), borderWidth: 1.5 });
+        lt.forEach((r, i) => testo(r, ML + (W - larg(r, B, 9)) / 2, y - 15 - i * 12, B, 9, NERO));
+        y -= ht + 22;
+      }
+      for (const r of avvolgi(m.titolo[0], B, 15, W)) { testo(r, ML, y - 13, B, 15, NERO); y -= 19; }
+      if (m.titolo[1]) for (const r of avvolgi(m.titolo[1], I, 10, W)) { testo(r, ML, y - 9, I, 10, GR); y -= 13; }
+      for (const x of m.sotto) for (const r of avvolgi(x, B, 10, W)) { testo(r, ML, y - 11, B, 10, NERO); y -= 14; }
+      y -= 8;
+      for (const x of m.emRighe) for (const r of avvolgi(x, R, 9, W)) { testo(r, ML, y - 9, R, 9); y -= 11.5; }
+      y -= 12;
+      const lc = m.cl.righe.flatMap(x => avvolgi(x, R, 10, W - 16)), hc = lc.length * 13 + 22;
+      rett(ML, y - hc, W, hc, { borderColor: col(GRIGIO), borderWidth: 1 });
+      due([m.cl.et[0].toUpperCase(), m.cl.et[1]], ML + 8, y - 11, R, 6.5); lc.forEach((r, i) => testo(r, ML + 8, y - 25 - i * 13, R, 10));
+      y -= hc + 16;
+      // righe: colonne del modello (larghezze in frazioni della pagina)
+      const cw = m.cols.map(c => c.w * W), cx = cw.map((_, i) => ML + cw.slice(0, i).reduce((a, b) => a + b, 0)), hh = m.en ? 28 : 18;
+      const testata = () => {
+        rett(ML, y - hh, W, hh, { color: col(NERO), borderColor: col(NERO), borderWidth: 1 });
+        m.cols.forEach((c, i) => {
+          const sx = s => c.al ? cx[i] + cw[i] - 5 - larg(s, B, 9) : cx[i] + 5;
+          testo(c.t[0], sx(c.t[0]), y - 12.5, B, 9, [1, 1, 1]);
+          if (c.t[1]) testo(c.t[1], c.al ? cx[i] + cw[i] - 5 - larg(c.t[1], I, 8) : cx[i] + 5, y - 23, I, 8, [0.85, 0.85, 0.85]);
+        });
+        y -= hh;
+      };
+      testata();
+      for (const r of m.righe) {
+        const ld = avvolgi(r[0] || ' ', R, 9.5, cw[0] - 10), h = ld.length * 12 + 8;
+        if (spazio(h)) testata();
+        cw.forEach((w, i) => rett(cx[i], y - h, w, h, { borderColor: col(GRIGIO), borderWidth: 0.75 }));
+        ld.forEach((s, i) => testo(s, cx[0] + 5, y - 13 - i * 12, R, 9.5));
+        for (let i = 1; i < r.length; i++) destra(r[i], cx[i] + cw[i] - 5, y - 13, R, 9.5);
+        y -= h;
+      }
+      y -= 14;
+      const tw = m.en ? 330 : 250, tx = ML + W - tw; spazio(m.totali.length * 16 + 24);
+      for (const [a, v] of m.totali) { due(a, tx + 6, y - 11, R, 9.5); destra(v, tx + tw - 6, y - 11, R, 9.5); y -= 16; }
+      rett(tx, y - 20, tw, 20, { color: col(FONDO), borderColor: col(NERO), borderWidth: 1 });
+      due(m.fin[0], tx + 6, y - 14, B, 10.5); destra(m.fin[1], tx + tw - 6, y - 14, B, 10.5, NERO);
+      y -= 38;
+      for (const d of m.dic) {
+        const l = avvolgi(d[0], R, 8.5, W), le = d[1] ? avvolgi(d[1], I, 8, W) : [];
+        spazio(l.length * 11 + le.length * 10 + 4);
+        l.forEach(s => { testo(s, ML, y, R, 8.5, [0.2, 0.2, 0.2]); y -= 11; }); le.forEach(s => { testo(s, ML, y, I, 8, GR); y -= 10; }); y -= 4;
+      }
+      // riquadro tratteggiato 30 × 25 mm in basso a destra per la marca da bollo (F3, F5)
+      if (m.marca) {
+        const mw = 30 * 72 / 25.4, mh = 25 * 72 / 25.4; spazio(mh + 10);
+        const mx = ML + W - mw, my = Math.min(y - 6, MB + 40 + mh) - mh;
+        rett(mx, my, mw, mh, { borderColor: col(NERO), borderWidth: 1, borderDashArray: [4, 3] });
+        const lm = avvolgi(m.marca === 'copia' ? FN().TESTI.ASSOLTA : 'Marca da bollo', R, 8, mw - 10);
+        lm.forEach((s, i) => testo(s, mx + (mw - larg(s, R, 8)) / 2, my + mh / 2 + (lm.length - 1) * 5 - 3 - i * 10, R, 8, GR));
+      }
+    } else {
 
     // riquadro in alto: pieno (copia di cortesia, T3) o tratteggiato (pro-forma, T6)
     const lt = avvolgi(pfx ? T.T6 : T.T3, B, 9, W - 20), ht = lt.length * 12 + 12;
@@ -105,6 +173,7 @@
     // diciture: T5 (forfettario); T4 solo con il bollo sulla copia di cortesia; pagamento se c'è l'IBAN
     const dic = [...T.T5, ...(!pfx && t.bollo ? [T.T4] : []), ...(em.iban ? ['Pagamento: bonifico su ' + FN().ibanGruppi(em.iban)] : [])];
     for (const d of dic) { const l = avvolgi(d, R, 8.5, W); spazio(l.length * 11 + 4); l.forEach(s => { testo(s, ML, y, R, 8.5, [0.2, 0.2, 0.2]); y -= 11; }); y -= 4; }
+    }
 
     pagine.forEach((p, i) => { pg = p; destra(`Pagina ${i + 1} di ${pagine.length}`, ML + W, MB - 22, R, 8, [0.4, 0.4, 0.4]); });
 
@@ -118,7 +187,7 @@
   // ---------- file sul telefono ----------
   async function blob(id) {
     const f = FX().fattura(id); if (!f || f.stato === 'bozza') return null;
-    if (FX().allegata(f)) { const x = f.allegato && f.allegato.tipo === 'pdf' ? await fileAllegato(id).catch(() => null) : null; return x ? { nome: x.nome, blob: x.blob } : null; } // P3: mai un PDF rifatto
+    if (soloFile(f)) { const x = f.allegato && f.allegato.tipo === 'pdf' ? await fileAllegato(id).catch(() => null) : null; return x ? { nome: x.nome, blob: x.blob } : null; } // P3: mai un PDF rifatto
     let x = null; try { x = await g.soldiriniFile.fget(chiave(id)); } catch (e) { }
     if (x && x.blob) return { nome: nomeFile(f), blob: x.blob };
     // altro telefono o fattura di prima: lo stesso documento rifatto dai dati salvati (la fattura non cambia negli importi)
@@ -127,7 +196,7 @@
   }
   // dopo «Salva la fattura / il pro-forma» (02 §5.7): PDF nella coda verso Drive
   async function dopoSalvataggio(id) {
-    const f = FX().fattura(id); if (!f || FX().allegata(f)) return;
+    const f = FX().fattura(id); if (!f || soloFile(f)) return;
     try {
       const b = await crea(f); await g.soldiriniFile.fset(chiave(id), { nome: nomeFile(f), tipo: 'application/pdf', blob: new Blob([b], { type: 'application/pdf' }) });
       const r = FX().FT()[id]; if (!r) return;
@@ -193,7 +262,7 @@
 
   // ---------- scheda «File» (02 §6.1) ----------
   function percorso(f) {
-    if (FX().allegata(f)) {
+    if (soloFile(f)) {
       if (f.allegato && f.allegato.id) return `Drive › Soldirini › Partita IVA › ${f.anno}`;
       if (!DB.meta.account) return 'Sul telefono · nella copia di sicurezza';
       return f.allDaCaricare ? '⏳ in attesa di invio' : '';
@@ -206,15 +275,19 @@
     if (f.stato === 'bozza') return '';
     const riga = (nome, perc) => `<p class="fafn"><b>${esc(nome)}</b>${perc ? `<br><span class="sm muted">${esc(perc)}</span>` : ''}</p>`;
     // P3 (02 t95 §5.1): fattura allegata. XML: solo [Scarica il file] (il cliente l'ha già dallo SdI); PDF: come P2; senza file: «Nessun file»
-    if (FX().allegata(f)) {
+    if (soloFile(f)) {
       if (!f.allegato) return `<div class="card facard fafile"><h3>File</h3><p class="fafn muted">Nessun file</p></div>`;
       const pdf = f.allegato.tipo === 'pdf';
       return `<div class="card facard fafile"><h3>File</h3>${riga(nomeAll(f), percorso(f))}<div class="acts">${pdf ? '<button type="button" class="btn" data-fd="invia">Invia al cliente</button><button type="button" class="btn ghost" data-fd="apripdf">Apri il PDF</button>' : '<button type="button" class="btn ghost" data-fd="scaricaxml">Scarica il file</button>'}</div></div>`;
     }
     // copia di cortesia: il PDF di Soldirini e, se c'è, l'XML allegato (02 t95 §5.2)
     const xml = f.tipoDoc === 'copia-cortesia' && f.allegato && f.allegato.tipo !== 'pdf';
+    // P5 (02 t98 §6): su carta il PDF è l'originale per il paziente
+    const su = FX().carta(f) || (FX().nota(f) && f.forma === 'carta');
+    const bt = su ? '<button type="button" class="btn" data-fd="apripdf">Apri il PDF per stamparlo</button><button type="button" class="btn ghost" data-fd="invia">Invia al paziente</button>'
+      : '<button type="button" class="btn" data-fd="invia">Invia al cliente</button><button type="button" class="btn ghost" data-fd="apripdf">Apri il PDF</button>';
     return `<div class="card facard fafile"><h3>File</h3>${riga(nomeFile(f), percorso(f))}
-      <div class="acts"><button type="button" class="btn" data-fd="invia">Invia al cliente</button><button type="button" class="btn ghost" data-fd="apripdf">Apri il PDF</button></div>` +
+      <div class="acts">${bt}</div>` +
       (f.tipoDoc === 'copia-cortesia' ? (xml ? `${riga(nomeAll(f), f.allegato.id ? `Drive › Soldirini › Partita IVA › ${f.anno}` : !DB.meta.account ? 'Sul telefono · nella copia di sicurezza' : f.allDaCaricare ? '⏳ in attesa di invio' : '')}<div class="acts"><button type="button" class="btn ghost" data-fd="scaricaxml">Scarica il file</button></div>`
         : '<div class="acts"><button type="button" class="btn ghost" data-fd="allegaxml">Allega l’XML</button></div>') : '') + '</div>';
   }
@@ -253,5 +326,5 @@
   }
 
   g.FattPdf = { crea, nomeFile, blob, dopoSalvataggio, carica, caricaPendenti, pulisciCestino, scheda, percorso, invia, apri, chiave,
-    chiaveAll, nomeAll, caricaAllegato, fileAllegato, scaricaAllegato, MIME_ALL };
+    chiaveAll, nomeAll, soloFile, caricaAllegato, fileAllegato, scaricaAllegato, MIME_ALL };
 })(window);

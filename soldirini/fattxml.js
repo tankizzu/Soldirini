@@ -95,10 +95,11 @@
     // 3. chi l'ha emessa: IT + la partita IVA dell'utente (X7: nel rifiuto nessun dato dell'altro)
     const ced = via(head, 'CedentePrestatore/DatiAnagrafici'), cid = via(ced, 'IdFiscaleIVA');
     if (String(txt(cid, 'IdPaese') ?? '').trim().toUpperCase() !== 'IT' || String(txt(cid, 'IdCodice') ?? '').replace(/\s/g, '') !== opz.piva) throw new Rifiuto('E11');
-    // 4. tipo (domanda 46): TD04 «Nota di credito» arriva con P5, fino ad allora rifiutata come gli altri
+    // 4. tipo (domanda 46): da P5 (v30) il TD04 «Nota di credito» si legge (04 t98 R-P5-10, ex XI4); gli altri tipi restano rifiutati
     const td = String(txt(dg, 'TipoDocumento') ?? '').trim();
     if (!/^TD\d{2}$/.test(td)) throw new Rifiuto('E7');
-    if (!TD_FATT.includes(td) && !TD_ACC.includes(td)) throw new Rifiuto('E12');
+    const nc = td === 'TD04';
+    if (!TD_FATT.includes(td) && !TD_ACC.includes(td) && !nc) throw new Rifiuto('E12');
     const bad = {};
     // 5. righe e importi
     const bs = via(b, 'DatiBeniServizi'), DL = figli(bs, 'DettaglioLinee');
@@ -121,15 +122,18 @@
     }
     const bolloRighe = r2(righe.filter(r => r.bollo).reduce((a, r) => a + r.importo, 0));
     const ib = imp2(txt(dg, 'DatiBollo/ImportoBollo'));
-    const bollo = ok(ib) && ib > 0 ? ib : bolloRighe; // ImportoBollo non si somma una seconda volta (XI26)
-    const compenso = r2(righe.filter(r => !r.bollo).reduce((a, r) => a + r.importo, 0));
+    // R-P5-13: nella nota gli importi sono di solito positivi; se il programma li scrive negativi si prende il valore assoluto
+    const ab = v => nc && ok(v) ? Math.abs(v) : v;
+    const bollo = ok(ib) && Math.abs(ib) > 0 ? ab(ib) : ab(bolloRighe); // ImportoBollo non si somma una seconda volta (XI26)
+    const compenso = ab(r2(righe.filter(r => !r.bollo).reduce((a, r) => a + r.importo, 0)));
+    if (nc) rivalsa = Math.abs(rivalsa);
     // 6. totale (domanda 52): confronto con il riepilogo (imponibile + imposta) più l'arrotondamento del documento
     const RIP = figli(bs, 'DatiRiepilogo'); if (!RIP.length || RIP.length > 100) throw new Rifiuto('E7');
     let riepilogo = 0;
     for (const r of RIP) { const a = imp2(txt(r, 'ImponibileImporto')), i = imp2(txt(r, 'Imposta')); if (!ok(a) || !ok(i)) throw new Rifiuto('E7'); riepilogo += a + i; }
     const arr = imp2(txt(dg, 'Arrotondamento')); if (ok(arr)) riepilogo += arr;
-    riepilogo = r2(riepilogo);
-    const tf = imp2(txt(dg, 'ImportoTotaleDocumento'));
+    riepilogo = ab(r2(riepilogo));
+    const tf = ab(imp2(txt(dg, 'ImportoTotaleDocumento')));
     let totale, totAvviso = '';
     if (tf === null) { totale = riepilogo; totAvviso = 'manca'; }
     else if (!ok(tf)) { totale = null; bad.totale = true; }
@@ -145,7 +149,7 @@
     });
     const ritenuta = r2(trattenute.reduce((a, r) => a + r.importo, 0));
     const ricevuto = totale == null ? null : r2(totale - ritenuta);
-    if (ricevuto != null && !(ricevuto > 0)) throw new Rifiuto('E7'); // X5, XI27e
+    if (!nc && ricevuto != null && !(ricevuto > 0)) throw new Rifiuto('E7'); // X5, XI27e
     let pagamento = null, pagN = 0, pagBad = false;
     for (const dp of figli(b, 'DatiPagamento')) for (const x of figli(dp, 'DettaglioPagamento')) {
       if (++pagN > MAX_RIP) throw new Rifiuto('E7');
@@ -160,7 +164,15 @@
     let numero = T(txt(dg, 'Numero'), 21); if (numero.length > 20) numero = ''; if (!numero) bad.numero = true;
     const dRaw = String(txt(dg, 'Data') ?? '').trim(), data = FC().dataValida(dRaw) && dRaw <= opz.oggi ? dRaw : '';
     if (!data) bad.data = true;
+    // P5 (03 t98 Z19/Z20): la fattura nominata dalla nota serve solo a PROPORRE il collegamento; oltre 20 blocchi o un
+    // IdDocumento di più di 20 caratteri non si usano (si sceglie a mano)
+    let collegate = [];
+    if (nc) {
+      const DFC = figli(via(b, 'DatiGenerali'), 'DatiFattureCollegate');
+      if (DFC.length <= MAX_RIP) collegate = DFC.map(x => { const id = T(txt(x, 'IdDocumento'), 21), d = String(txt(x, 'Data') ?? '').trim(); return id && id.length <= 20 ? { id, data: FC().dataValida(d) ? d : '' } : null; }).filter(Boolean);
+    }
     return {
+      nota: nc, collegate,
       td, acconto: TD_ACC.includes(td), numero, data, cliente: cl.c, clienteBad: cl.bad,
       righe: righe.map(r => ({ desc: r.desc, q: r.q, prezzo: r.prezzo, importo: r.importo, qBad: r.qBad, pBad: r.pBad, bollo: r.bollo })),
       compenso, rivalsa, rivalsaNome: rivalsa ? rivalsaNome || 'Rivalsa INPS' : '', bollo, bolloVirtuale: bollo > 0, cassaBad,

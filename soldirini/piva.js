@@ -3,7 +3,8 @@
 // Disegno e testi: consegne/02-piva-p1-t91.md (§1-§5); regole: consegne/04-piva-p1-regole-t91.md; calcoli in pivacalc.js.
 // Dati (sincronizzati, raccolta D().piva, una voce per argomento così due telefoni non si sovrascrivono a vicenda):
 //   conf      = {attiva, regime:'forf'|'ord', anno:'AAAA', att, ateco, aliq:15|5, prev:'gs'|'art'|'com'|'cassa', altraPrev, rid35,
-//                rivalsa, bollo, updatedAt}          (rivalsa e bollo: valori di partenza per P2, D-124 n. 4; qui non si vedono)
+//                rivalsa, bollo, sanitaria, updatedAt} (rivalsa e bollo: valori di partenza per P2, D-124 n. 4; qui non si vedono;
+//                sanitaria: P5, «Attività sanitaria verso pazienti», 02 t98 §6.1)
 //   y<AAAA>   = {versati, impPrec, redPrec, updatedAt}   dati scritti per l'anno AAAA (contributi pagati nell'anno, imposta e reddito dell'anno prima)
 //   s<AAAA>   = {v:{chiave:true}, updatedAt}              spunte «Pagato» delle scadenze dell'anno AAAA (decisione A di 06, D-188 n. 18)
 //   fatt      = {piva, iban, updatedAt}                  P2 (v27): numero di partita IVA e IBAN per le fatture (scheda «Per le fatture», 02 t93 §2)
@@ -12,7 +13,7 @@
 (function (g) {
   const PC = () => g.PivaCalc;
   const P = () => D().piva || (D().piva = {});
-  const CONF0 = { attiva: false, regime: 'forf', anno: '', att: '', ateco: '', aliq: 15, prev: '', altraPrev: null, rid35: false, rivalsa: true, bollo: true };
+  const CONF0 = { attiva: false, regime: 'forf', anno: '', att: '', ateco: '', aliq: 15, prev: '', altraPrev: null, rid35: false, rivalsa: true, bollo: true, sanitaria: false };
   const conf = () => Object.assign({}, CONF0, P().conf || {});
   const datiAnno = y => Object.assign({ versati: null, impPrec: null, redPrec: null }, P()['y' + y] || {});
   const spunte = y => Object.assign({}, (P()['s' + y] || {}).v || {});
@@ -123,7 +124,14 @@
       <label for="pvIban">IBAN (facoltativo)</label><input id="pvIban" maxlength="42" autocomplete="off" autocapitalize="characters" value="${esc(ibanVisto())}" aria-describedby="pvIbanNota pvIbanErr">${errP('pvIban')}
       <p class="sm muted" id="pvIbanNota">Lo stampo in fondo a fatture e pro-forma. Resta solo nei tuoi dati.</p>
       ${c.prev === 'gs' ? sw('pvRiv', 'Rivalsa INPS 4% a carico del cliente', 'Si aggiunge al compenso. Puoi spegnerla in una singola fattura.', c.rivalsa !== false) : ''}
-      ${sw('pvBollo', 'Bollo da 2 € a carico del cliente', 'Si aggiunge alle fatture sopra 77,47 €. Puoi spegnerlo in una singola fattura.', c.bollo !== false)}</section>`;
+      ${sw('pvBollo', 'Bollo da 2 € a carico del cliente', 'Si aggiunge alle fatture sopra 77,47 €. Puoi spegnerlo in una singola fattura.', c.bollo !== false)}
+      ${sw('pvSan', 'Attività sanitaria verso pazienti', 'Per i pazienti Soldirini prepara la fattura su carta. Le prestazioni sanitarie alle persone non vanno in fattura elettronica.', c.sanitaria === true)}
+      ${notaPin(c)}</section>`;
+  }
+  // 03 t98 Z9: con i nomi dei pazienti sul telefono, invito non bloccante al PIN (non si vede se il PIN è già acceso)
+  function notaPin(c) {
+    const pin = typeof lockCfg === 'function' && !!lockCfg();
+    return `<div class="note" id="pvPinNota"${c.sanitaria === true && !pin ? '' : ' hidden'}><p style="margin:0 0 4px">Ci saranno i nomi dei tuoi pazienti: se altri usano questo telefono, accendi il PIN.</p><button type="button" class="btn ghost sm" id="pvApriPin">Apri il PIN</button></div>`;
   }
   function erroreFatt(id) {
     const v = String(id === 'pvPiva' ? F._piva : F._iban || '').replace(/\s/g, '').toUpperCase(); if (!v) return '';
@@ -168,6 +176,7 @@
     if (q('#pvIban') && q('#pvIban').value !== PF().ibanCorto(F._iban)) F._iban = q('#pvIban').value.trim();
     if (q('#pvRiv')) F.rivalsa = q('#pvRiv').checked;
     if (q('#pvBollo')) F.bollo = q('#pvBollo').checked;
+    if (q('#pvSan')) F.sanitaria = q('#pvSan').checked;
   }
   function disegna(fuoco) {
     const box = $('pivaBox'); if (!box) return; if (!F) nuovoF();
@@ -202,7 +211,7 @@
     // la proposta del 24% vale come risposta solo se resta scelta (si salva quello che si legge, 02 §2.5)
     if (c.prev === 'gs' && c.altraPrev == null && $('pivaBox').querySelector('input[name=pvAltra][value=si]:checked')) c.altraPrev = true;
     const v = {}; for (const k of Object.keys(CONF0)) v[k] = c[k];
-    v.attiva = true; v.aliq = +c.aliq === 5 ? 5 : 15;
+    v.attiva = true; v.aliq = +c.aliq === 5 ? 5 : 15; v.sanitaria = c.sanitaria === true;
     P().conf = Object.assign({}, v, { updatedAt: Date.now() });
     if ($('pvVersati') || $('pvImpPrec')) {
       const d = { versati: leggiImporto(c._versati).v, impPrec: leggiImporto(c._impPrec).v, redPrec: $('pvRedPrec') ? leggiImporto(c._redPrec).v : datiAnno(Y()).redPrec };
@@ -351,11 +360,13 @@
     box.addEventListener('click', e => {
       const id = e.target.closest('button')?.id;
       if (id === 'pvAccendi') accendi(); else if (id === 'pvSalva') salva(); else if (id === 'pvSpegni') spegni();
+      else if (id === 'pvApriPin') { const s = $('sicBox'); if (s) { s.scrollIntoView({ block: 'center' }); (s.querySelector('#pinSet') || s.querySelector('button'))?.focus(); } }
       else if (id === 'pvTuoiDati') { const d = $('accDati'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); $('pf-cognome')?.focus(); } }
     });
     box.addEventListener('input', e => { if (F) F._sporco = true; const id = e.target.id; if (errori[id] && ['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'].includes(id)) controllaCampo(id); }); // l'errore va via appena il campo è giusto
     box.addEventListener('change', e => {
       const t = e.target; if (F) F._sporco = true; leggiForm();
+      if (t.id === 'pvSan') { const n = $('pvPinNota'); if (n) n.outerHTML = notaPin(F); }
       if (t.id === 'pvRegime' || ['pvPrev', 'pvAliq', 'pvAtt', 'pvAltra'].includes(t.name)) { if (t.name === 'pvAtt') errori.pvAtt = ''; if (t.name === 'pvPrev') errori.pvPrev = ''; if (t.name === 'pvAltra') $('pvProposta')?.remove(); if (t.id === 'pvRegime' || t.name !== 'pvAtt') disegna(); else { const p = $('pvAttErr'); if (p) p.hidden = true; } }
     });
     // l'anno cambia solo le parti che dipendono da lui: niente ridisegno di tutto mentre il dito tocca un'altra scelta

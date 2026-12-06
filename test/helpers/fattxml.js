@@ -7,7 +7,7 @@ const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>
 const tag = (n, v) => v == null ? '' : `<${n}>${v}</${n}>`;
 
 // o = {td, divisa, numero, data, righe:[{desc, q, prezzo, tot, natura}], riepilogo:[{imp, iva, natura}], totale, cassa:[{tipo, al, importo}],
-//      bollo, ritenute:[{tipo, importo}], pagamenti:[importo], allegati, arrotondamento, extraBody}
+//      bollo, ritenute:[{tipo, importo}], pagamenti:[importo], allegati, arrotondamento, extraBody, collegate:[{id, data}] (P5, TD04)}
 function body(o = {}) {
   const righe = o.righe || [{ desc: 'Progettazione grafica', q: '1.00', prezzo: '1000.00', tot: '1000.00' }];
   const rip = o.riepilogo || [{ imp: '1000.00', iva: '0.00', natura: 'N2.2' }];
@@ -18,7 +18,7 @@ function body(o = {}) {
   const bollo = o.bollo ? `<DatiBollo><BolloVirtuale>SI</BolloVirtuale><ImportoBollo>${o.bollo}</ImportoBollo></DatiBollo>` : '';
   const pag = o.pagamenti ? `<DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento>${o.pagamenti.map(p => `<DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento><ImportoPagamento>${p}</ImportoPagamento><IBAN>${o.iban || 'IT60X0542811101000000123456'}</IBAN></DettaglioPagamento>`).join('')}</DatiPagamento>` : '';
   const all = Array.from({ length: o.allegati || 0 }, (_, i) => `<Allegati><NomeAttachment>allegato${i + 1}.pdf</NomeAttachment><Attachment>${o.allegatoB64 || 'JVBERi0xLjQK'}</Attachment></Allegati>`).join('');
-  return `<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento>${tag('TipoDocumento', o.td === undefined ? 'TD01' : o.td)}${tag('Divisa', o.divisa === undefined ? 'EUR' : o.divisa)}${tag('Data', o.data === undefined ? '2026-11-02' : o.data)}${tag('Numero', o.numero === undefined ? '13' : e(o.numero))}${rit}${bollo}${cassa}${tag('ImportoTotaleDocumento', o.totale === undefined ? '1000.00' : o.totale)}${tag('Arrotondamento', o.arrotondamento)}</DatiGeneraliDocumento></DatiGenerali><DatiBeniServizi>${linee}${riep}</DatiBeniServizi>${pag}${all}${o.extraBody || ''}</FatturaElettronicaBody>`;
+  return `<FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento>${tag('TipoDocumento', o.td === undefined ? 'TD01' : o.td)}${tag('Divisa', o.divisa === undefined ? 'EUR' : o.divisa)}${tag('Data', o.data === undefined ? '2026-11-02' : o.data)}${tag('Numero', o.numero === undefined ? '13' : e(o.numero))}${rit}${bollo}${cassa}${tag('ImportoTotaleDocumento', o.totale === undefined ? '1000.00' : o.totale)}${tag('Arrotondamento', o.arrotondamento)}</DatiGeneraliDocumento>${(o.collegate || []).map(c => `<DatiFattureCollegate>${tag('IdDocumento', c.id == null ? null : e(c.id))}${tag('Data', c.data)}</DatiFattureCollegate>`).join('')}</DatiGenerali><DatiBeniServizi>${linee}${riep}</DatiBeniServizi>${pag}${all}${o.extraBody || ''}</FatturaElettronicaBody>`;
 }
 // h = {cedente, regime, cliente:{piva|cf|estero, nome, nomeP, cognome, indirizzo, cap, comune, prov, naz, pec, email, tel}, testa (prima della radice)}
 function xml(o = {}, h = {}) {

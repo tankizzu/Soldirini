@@ -235,13 +235,13 @@ test.describe('v27 · ritocchi di 03 t94 (d1, d3) e testi di 02 t94', () => {
     await conFattura(page, { id: 'fp', numero: 1, serie: 'PF', tipoDoc: 'pro-forma', pdf: { id: 'fileDrive2', link: '' } });
     await conFattura(page, { id: 'fn', numero: 16 });
     const drive = ' Il PDF resta nella cartella Partita IVA del tuo Drive: lo togli tu, se vuoi.';
-    await page.evaluate(() => FattNuova.dettaglio('fd')); await page.click('[data-fd="corr"]'); await page.click('#dlgBtns [data-i="1"]');
+    await page.evaluate(() => FattNuova.dettaglio('fd')); await page.click('[data-fd="corr"]'); await page.click('#dlgMsg [data-o="2"]'); // v30: scelte in righe (02 t98 §1)
     await expect(page.locator('#dlgMsg')).toHaveText('Tolgo la 15/2026 da Soldirini? La fattura elettronica nel tuo programma non cambia.' + drive);
     await page.click('#dlgBtns [data-i="1"]'); await expect(page.locator('#toast')).toHaveText('Fattura tolta da Soldirini: la recuperi dal cestino per 30 giorni.');
     await page.evaluate(() => FattNuova.dettaglio('fp')); await page.click('[data-fd="elpf"]');
     await expect(page.locator('#dlgMsg')).toHaveText('Elimino il pro-forma PF 1/2026? Il numero PF 1 non si riusa.' + drive);
     await page.click('#dlgBtns [data-i="1"]'); await expect(page.locator('#toast')).toHaveText('Pro-forma nel cestino: lo recuperi per 30 giorni.');
-    await page.evaluate(() => FattNuova.dettaglio('fn')); await page.click('[data-fd="corr"]'); await page.click('#dlgBtns [data-i="1"]');
+    await page.evaluate(() => FattNuova.dettaglio('fn')); await page.click('[data-fd="corr"]'); await page.click('#dlgMsg [data-o="2"]');
     await expect(page.locator('#dlgMsg')).toHaveText('Tolgo la 16/2026 da Soldirini? La fattura elettronica nel tuo programma non cambia.');
     expect(errori).toEqual([]);
   });
@@ -267,12 +267,12 @@ test.describe('v27 · ritocchi di 03 t94 (d1, d3) e testi di 02 t94', () => {
 test.describe('v27 · informativa (03 t93 G)', () => {
   test('parte C ridotta a P2: partita IVA con pro-forma e copie di cortesia, IBAN, SdI, clienti e pazienti, base giuridica, cartella «Partita IVA», niente XML né Sistema Tessera Sanitaria', async () => {
     const t = fs.readFileSync(path.join(SITO, 'privacy.html'), 'utf8');
-    expect(t).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 29)</i>');
-    for (const s of ['i documenti che crei: <b>pro-forma e copie di cortesia</b>', 'L’<b>IBAN</b> è facoltativo', 'Soldirini <b>non invia niente al Sistema di Interscambio</b> (SdI)',
+    expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 30)</i>');
+    for (const s of ['i documenti che crei: <b>pro-forma, copie di cortesia, fatture su carta</b> (solo per i sanitari) <b>e note di credito</b>', // v30 (03 t98 §F) 'L’<b>IBAN</b> è facoltativo', 'Soldirini <b>non invia niente al Sistema di Interscambio</b> (SdI)',
       '<h2>Dati dei tuoi clienti e pazienti</h2>', 'per quei dati sei tu il titolare del trattamento', 'è un <b>dato sulla salute</b>',
       'la base giuridica è quella della tua attività', '<b>“Soldirini / Partita IVA”</b>', '<b>mai il nome del cliente o del paziente</b>', 'la cartella <b>“Partita IVA”</b> con fatture e pro-forma',
       'Soldirini non è un sistema di conservazione a norma']) expect(t).toContain(s);
-    for (const s of ['Tessera Sanitaria', // v28: gli XML allegati sono nell'informativa (03 t95 F)
-      'note di credito', 'fatture su carta', 'non il numero di partita IVA']) expect(t).not.toContain(s);
+    for (const s of [/* v30: Sistema Tessera Sanitaria, note di credito e fatture su carta sono nell'informativa (03 t98 §F) */ 'non il numero di partita IVA']) expect(t).not.toContain(s);
+    expect(t).toContain('Soldirini non invia niente al Sistema Tessera Sanitaria');
   });
 });

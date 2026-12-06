@@ -33,11 +33,12 @@
   // ---------- numeri (04 §1.2) ----------
   // fatture = elenco delle voci salvate {id, anno, numero, serie, data, stato, tipoDoc, deleted}
   // contano nei controlli: non pro-forma, non bozze, non cancellate (le annullate di P5 sì: il numero non si riusa)
-  const contaNumero = f => f && !f.deleted && f.serie !== 'PF' && f.tipoDoc !== 'pro-forma' && f.stato !== 'bozza' && Number.isInteger(+f.numero) && +f.numero > 0;
+  // P5 (04 t98 R-P5-9, R-P5-20): le note di credito hanno una serie a parte (NC per la carta); la fattura su carta è nella serie unica
+  const contaNumero = f => f && !f.deleted && f.serie !== 'PF' && f.tipoDoc !== 'pro-forma' && f.tipoDoc !== 'nota-credito' && f.stato !== 'bozza' && Number.isInteger(+f.numero) && +f.numero > 0;
   // P3 (03 t95 §C.1): il numero di una fattura fatta altrove è un testo («FPR 13/2026»); il doppione si confronta sul testo
   // in maiuscolo senza spazi, nello stesso anno, tra i documenti che non sono pro-forma (copie di cortesia e fatture allegate)
   const chiaveNum = f => String((f && (f.numTesto || f.numero)) ?? '').toUpperCase().replace(/\s+/g, '');
-  const contaDoc = f => f && !f.deleted && f.serie !== 'PF' && f.tipoDoc !== 'pro-forma' && f.stato !== 'bozza' && chiaveNum(f) !== '' && chiaveNum(f) !== '0';
+  const contaDoc = f => f && !f.deleted && f.serie !== 'PF' && f.tipoDoc !== 'pro-forma' && f.tipoDoc !== 'nota-credito' && f.stato !== 'bozza' && chiaveNum(f) !== '' && chiaveNum(f) !== '0';
   function numeriAnno(fatture, anno, salvo) { return fatture.filter(f => contaNumero(f) && +f.anno === +anno && f.id !== salvo); }
   // numero proposto: l'ultimo salvato nell'anno + 1, oppure 1
   function prossimoNumero(fatture, anno) { const L = numeriAnno(fatture, anno); return L.length ? Math.max(...L.map(f => +f.numero)) + 1 : 1; }
@@ -66,6 +67,26 @@
     for (let i = 1; i < v.length; i++) if (v[i] - v[i - 1] > 1) { iv.push([v[i - 1] + 1, v[i] - 1]); tot += v[i] - v[i - 1] - 1; }
     return { tot, iv };
   }
+
+  // ---------- P5 · note di credito (04 t98 R-P5-5…9) ----------
+  // note su carta: serie NC n/anno, proposta e controllata come le fatture ma a parte; note delle copie e degli allegati: numero
+  // del programma (testo), solo il controllo del doppione nello stesso anno
+  const contaNC = f => f && !f.deleted && f.tipoDoc === 'nota-credito' && f.serie === 'NC' && Number.isInteger(+f.numero) && +f.numero > 0;
+  function prossimoNC(fatture, anno) { const L = fatture.filter(f => contaNC(f) && +f.anno === +anno); return L.length ? Math.max(...L.map(f => +f.numero)) + 1 : 1; }
+  function mancantiNC(fatture, anno) {
+    const v = [...new Set(fatture.filter(f => contaNC(f) && +f.anno === +anno).map(f => +f.numero))].sort((a, b) => a - b), out = [];
+    for (let i = 1; i < v.length; i++) for (let k = v[i - 1] + 1; k < v[i] && out.length < 50; k++) out.push(k);
+    return out;
+  }
+  // numero della nota già usato nello stesso anno (testo in maiuscolo senza spazi, NC compresa)
+  const chiaveNota = f => (f.serie === 'NC' ? 'NC' : '') + chiaveNum(f);
+  const notaDoppia = (fatture, x) => fatture.find(f => f && !f.deleted && f.tipoDoc === 'nota-credito' && f.id !== x.id && +f.anno === +x.anno && chiaveNota(f) === chiaveNota(x)) || null;
+  // R-P5-12: totale se uguale a compenso + rivalsa, oppure al totale con il bollo
+  const notaTotale = (fattura, importo) => { const t = fattura.totali, v = cent(Math.abs(importo)); return v === cent(t.compenso + t.rivalsa) || v === cent(t.totale); };
+  // R-P5-6: bollo della nota sopra 77,47 €
+  const bolloNotaDovuto = importo => cent(Math.abs(importo)) > SOGLIA_BOLLO;
+  // ---------- P5 · Sistema Tessera Sanitaria (04 t98 R-P5-23): 31/01 dell'anno dopo, sabato e domenica al lunedì ----------
+  function scadenzaTS(anno) { const t = new Date(+anno + 1, 0, 31), d = t.getDay(); if (d === 6) t.setDate(t.getDate() + 2); else if (d === 0) t.setDate(t.getDate() + 1); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; }
 
   // ---------- controlli dei dati (03 F2, F8): mai indovinare ----------
   // testo senza caratteri di controllo né quelli che girano il testo (come veloce.js), spazi uniti, al massimo n caratteri
@@ -102,5 +123,6 @@
   const numeroAll = s => numeroFile(String(s ?? '').replace(/[\/\\ .]+/g, '-')).replace(/^-+|-+$/g, '');
 
   g.FattCalc = { r2, importoRiga, totali, dataValida, piuGiorni, entro12, contaNumero, prossimoNumero, prossimoPF, controlla, buchi, mancanti,
-    testo, pivaOk, cfOk, ibanPulito, ibanOk, ibanCorto, capOk, provOk, nazOk, numeroFile, numeroAll, chiaveNum, contaDoc, SOGLIA_BOLLO: 77.47, BOLLO };
+    testo, pivaOk, cfOk, ibanPulito, ibanOk, ibanCorto, capOk, provOk, nazOk, numeroFile, numeroAll, chiaveNum, contaDoc, SOGLIA_BOLLO: 77.47, BOLLO,
+    contaNC, prossimoNC, mancantiNC, notaDoppia, notaTotale, bolloNotaDovuto, scadenzaTS, cent };
 })(window);

@@ -1,5 +1,5 @@
 // Aiuti delle prove di P4 (v29, «Per il commercialista»). Dati inventati (D-089): casi di 04 t97 §5 (3° trimestre 2026),
-// senza la nota di credito N1 (arriva con P5): la 18/2026 è una copia emessa e non pagata (00, 06/12).
+// P5 (v30): con nota() e N1 la 18/2026 torna annullata dalla nota N1 (04 t98 RE1, RE2).
 'use strict';
 const { PIVA_C } = require('./fatture');
 const OGGI_P4 = '2026-12-06T10:00:00+01:00';
@@ -44,4 +44,19 @@ const T3 = [
   { id: 'f21', numero: 21, tipo: 'senza', data: '2026-09-28', comp: 300, riv: 12 },
   { id: 'pf4', numero: 4, tipo: 'pf', data: '2026-09-15', comp: 500, riv: 20 }
 ];
-module.exports = { OGGI_P4, fatture, fileAll, T3 };
+// P5 (v30): nota di credito scritta nei dati come la salva l'app; o = {id, num, data, rif, eff:'c1'|'c2', forma:'copia'|'all'|'carta', comp, riv, bollo, file:'xml'|'pdf'|null}
+async function nota(page, o) {
+  return page.evaluate(o => {
+    const f = o.rif ? Fatture.fattura(o.rif) : null, comp = o.comp ?? (f ? f.totali.compenso : 1000), riv = o.riv ?? (f ? f.totali.rivalsa : 0), tot = FattCalc.r2(comp + riv), carta = o.forma === 'carta';
+    const bollo = o.bollo ?? tot > 77.47;
+    D().fatture[o.id] = Object.assign({ id: o.id, tipoDoc: 'nota-credito', serie: carta ? 'NC' : '', numero: carta ? o.num : (/^\d+$/.test(o.num) ? +o.num : null), numTesto: carta ? '' : String(o.num), anno: +o.data.slice(0, 4), data: o.data, stato: 'emessa',
+      forma: o.forma || 'copia', effetto: o.eff || 'c1', parziale: !!o.parziale, rif: o.rif || '', rifNome: f ? Fatture.nome(f) : '', rifData: f ? f.data : '',
+      cliente: f ? Object.assign({}, f.cliente) : Object.assign({ id: 'c1' }, Fatture.pulisciCliente(D().clienti.c1)), righe: f ? f.righe.map(r => ({ desc: r.desc, q: r.q, prezzo: r.prezzo })) : [],
+      totali: { compenso: -comp, rivalsa: -riv, imponibile: -tot, bollo: 0, totale: -tot, bolloDaVersare: bollo && !carta ? 2 : 0, bolloDovuto: bollo }, createdAt: Date.now(), updatedAt: Date.now() },
+      o.file ? { allegato: { tipo: o.file, id: '', link: '' } } : {});
+    changed(); render();
+  }, o);
+}
+// RE1 di 04 t98: la 18/2026 annullata con la nota N1 del 10/09/2026 (−1.040,00, bollo sì), copia di cortesia
+const N1 = { id: 'n1', num: 'N1', data: '2026-09-10', rif: 'f18', eff: 'c1', forma: 'copia' };
+module.exports = { OGGI_P4, fatture, fileAll, T3, nota, N1 };

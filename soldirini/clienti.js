@@ -9,13 +9,17 @@
   const ER = {
     nome: 'Scrivi il nome del cliente.', pivaL: 'La partita IVA ha 11 cifre.', pivaC: 'Controlla la partita IVA: l’ultima cifra non torna.',
     cfL: 'Il codice fiscale ha 16 caratteri.', cfC: 'Controlla il codice fiscale: l’ultimo carattere non torna.', cap: 'Il CAP ha 5 cifre.',
-    prov: 'Scrivi la sigla della provincia, per esempio MI.', naz: 'Scrivi la nazione con 2 lettere, per esempio DE.'
+    prov: 'Scrivi la sigla della provincia, per esempio MI.', naz: 'Scrivi la nazione con 2 lettere, per esempio DE.',
+    cfPaz: 'Scrivi il codice fiscale del paziente: va sulla fattura.' // P5 (02 t98 §6.2)
   };
+  // P5 (02 t98 §5.3): «Altra dicitura» del cliente estero, scritta una volta e messa su ogni sua copia
+  const AIUTO_DIC = 'Per esempio «Inversione contabile – art. 7-ter DPR 633/1972» per un’impresa dell’Unione europea, o «Operazione non soggetta – art. 7-ter DPR 633/1972» fuori dall’Unione. Se non sai quale, chiedi al commercialista.';
+  const sanitaria = () => !!(g.Piva && g.Piva.conf && g.Piva.conf().sanitaria === true);
   const NAZ_IT = /^(it|italia|italy)$/i;
 
   // ======================= elenco (02 §4.1) =======================
   function quante(c) {
-    const L = FX().vive().filter(f => f.cliente.id === c.id && f.stato !== 'bozza');
+    const L = FX().vive().filter(f => f.cliente.id === c.id && f.stato !== 'bozza' && !FX().nota(f)); // P5: le note di credito non si contano
     const n = L.filter(f => !FX().pf(f)).length, p = L.length - n;
     return n ? (n === 1 ? '1 fattura' : `${n} fatture`) : p ? (p === 1 ? '1 pro-forma' : `${p} pro-forma`) : '';
   }
@@ -68,6 +72,7 @@
     h += campo('clVia', 'Via e numero', c.via, ' maxlength="80"');
     h += `<div class="g2"><div>${campo('clCap', 'CAP', c.cap, t === 'estero' ? ' maxlength="12"' : ' inputmode="numeric" maxlength="5"')}</div>${t === 'estero' ? '' : `<div>${campo('clProv', 'Provincia', c.prov, ' maxlength="2" autocapitalize="characters"')}</div>`}</div>`;
     h += campo('clComune', 'Comune', c.comune, ' maxlength="60"') + campo('clNaz', 'Nazione', c.naz, ' maxlength="20"');
+    if (t === 'estero') h += `<label for="clDic">Altra dicitura (te la dà il commercialista)</label><textarea id="clDic" rows="2" maxlength="200" aria-describedby="clDicAiuto">${esc(c.dicitura || '')}</textarea><p class="sm muted" id="clDicAiuto">${esc(AIUTO_DIC)}</p>`;
     h += '<p class="sm muted">Telefono ed email non servono: per mandare la fattura usi «Invia» del telefono.</p>';
     h += `<div class="acts"><button type="button" class="btn" data-clsalva="">${S.soloDati ? 'Usa questi dati' : 'Salva il cliente'}</button><button type="button" class="btn ghost" data-clann="">Annulla</button>${S.id ? '<button type="button" class="btn danger" data-clelim="">Elimina</button>' : ''}</div>`;
     $('clBody').innerHTML = h;
@@ -75,7 +80,7 @@
   function leggi() {
     const q = id => $(id) ? $(id).value : null, c = S.c, r = $('clBody').querySelector('input[name=clTipo]:checked');
     if (r) c.tipo = r.value;
-    for (const [id, k] of [['clNome', 'nome'], ['clPiva', 'piva'], ['clCf', 'cf'], ['clIva', 'ivaEstero'], ['clVia', 'via'], ['clCap', 'cap'], ['clProv', 'prov'], ['clComune', 'comune'], ['clNaz', 'naz']]) if (q(id) != null) c[k] = q(id);
+    for (const [id, k] of [['clNome', 'nome'], ['clPiva', 'piva'], ['clCf', 'cf'], ['clIva', 'ivaEstero'], ['clVia', 'via'], ['clCap', 'cap'], ['clProv', 'prov'], ['clComune', 'comune'], ['clNaz', 'naz'], ['clDic', 'dicitura']]) if (q(id) != null) c[k] = q(id);
   }
   // un campo: '' se va bene, altrimenti il messaggio (mai un valore indovinato, 03 F2)
   function errore(id) {
@@ -83,7 +88,7 @@
     switch (id) {
       case 'clNome': return FC().testo(c.nome, 80) ? '' : ER.nome;
       case 'clPiva': { const x = v(c.piva); return !/^\d{11}$/.test(x) ? ER.pivaL : FC().pivaOk(x) ? '' : ER.pivaC; }
-      case 'clCf': { const x = v(c.cf).toUpperCase(); return /^\d{11}$/.test(x) ? (FC().pivaOk(x) ? '' : ER.cfC) : x.length !== 16 ? ER.cfL : FC().cfOk(x) ? '' : ER.cfC; }
+      case 'clCf': { const x = v(c.cf).toUpperCase(); if (!x && sanitaria()) return ER.cfPaz; return /^\d{11}$/.test(x) ? (FC().pivaOk(x) ? '' : ER.cfC) : x.length !== 16 ? ER.cfL : FC().cfOk(x) ? '' : ER.cfC; }
       case 'clCap': { const x = String(c.cap ?? '').trim(); return !x ? '' : t === 'estero' ? (/^[A-Za-z0-9 -]{2,12}$/.test(x) ? '' : ER.cap) : /^\d{5}$/.test(x) ? '' : ER.cap; }
       case 'clProv': { const x = String(c.prov ?? '').trim(); return !x || /^[A-Za-z]{2}$/.test(x) ? '' : ER.prov; }
       case 'clNaz': { const x = String(c.naz ?? '').trim(); return !x || NAZ_IT.test(x) || /^[A-Za-z]{2}$/.test(x) ? '' : ER.naz; }
@@ -98,7 +103,7 @@
     const v = FX().pulisciCliente({
       tipo: t, nome: c.nome, piva: t === 'azienda' ? c.piva : '', cf: t === 'persona' ? c.cf : '', ivaEstero: t === 'estero' ? c.ivaEstero : '',
       via: c.via, cap: String(c.cap || '').trim().toUpperCase(), comune: c.comune, prov: t === 'estero' ? '' : String(c.prov || '').trim().toUpperCase(),
-      naz: NAZ_IT.test(naz) ? 'IT' : naz.toUpperCase()
+      naz: NAZ_IT.test(naz) ? 'IT' : naz.toUpperCase(), ...(t === 'estero' ? { dicitura: c.dicitura, lingua: c.lingua } : {})
     });
     if (t === 'estero') v.cap = FC().testo(String(c.cap || '').toUpperCase().replace(/[^A-Z0-9 -]/g, ''), 12);
     if (S.soloDati) { const poi = S.poi; chiudi(); if (poi) poi(v); return; }

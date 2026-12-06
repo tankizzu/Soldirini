@@ -13,7 +13,7 @@
 (function (g) {
   // Versioni di Termini e informativa accettate col primo avvio: cambiale solo con un cambiamento importante (V5);
   // una prova controlla che siano quelle scritte in cima a termini.html e privacy.html.
-  const TERMINI = '24c.21', PRIVACY = '29'; // v29: «Per il commercialista» (03 t97 §E); v28: fatture allegate (03 t95 F); v27: informativa con le fatture (03 t93 G); v26: partita IVA (03 t92 A)
+  const TERMINI = '24c.21', PRIVACY = '30'; // v30: fatture su carta, note di credito, Sistema TS (03 t98 §F); v29: «Per il commercialista» (03 t97 §E); v28: fatture allegate (03 t95 F); v27: informativa con le fatture (03 t93 G); v26: partita IVA (03 t92 A)
   const PASSI = ['benv', 'guadagni', 'salva', 'cartella', 'copia', 'rapido'];
   const S = { guadagni: null, reso: null, err: '', occupato: false, lavori: 1, accesso: false }; // accesso: un accesso a Google partito da qui, finché non si chiude il primo avvio
   const M = () => DB.meta;

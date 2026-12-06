@@ -359,11 +359,13 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     await base(page);
     const id = await conFattura(page, { numero: 15 });
     await page.evaluate(id => FattNuova.apri(id), id);
-    await page.click('[data-fd="corr"]'); await expect(page.locator('#dlgMsg')).toHaveText('Devi correggere questa fattura?');
-    await expect(page.locator('#dlgBtns button')).toHaveText(['Lo SdI l’ha scartata', 'L’ho salvata per sbaglio', 'Annulla']);
-    await page.click('#dlgBtns [data-i="0"]');
-    await expect(page.locator('#dlgMsg')).toHaveText('Segno la 15/2026 come scartata? Potrai correggerla con lo stesso numero e la stessa data.');
-    await expect(page.locator('#dlgBtns [data-i="1"]')).toHaveText('Segna scartata'); await page.click('#dlgBtns [data-i="1"]');
+    // v30 (02 t98 §1-§2): scelte in righe, poi la data della notifica di scarto
+    await page.click('[data-fd="corr"]'); await expect(page.locator('#dlgMsg .dlgt')).toHaveText('Devi correggere questa fattura?');
+    await expect(page.locator('#dlgMsg [data-o] b')).toHaveText(['Lo SdI l’ha scartata', 'Annulla con una nota di credito', 'L’ho salvata per sbaglio']);
+    await expect(page.locator('#dlgBtns button')).toHaveText(['Annulla']);
+    await page.click('#dlgMsg [data-o="0"]');
+    await expect(page.locator('#dlgMsg .dlgt')).toHaveText('La 15/2026 è stata scartata dallo SdI?'); await expect(page.locator('#faScD')).toHaveValue('2026-11-19');
+    await expect(page.locator('#dlgBtns [data-i="0"]')).toHaveText('Segna scartata'); await page.click('#dlgBtns [data-i="0"]');
     await expect(page.locator('#faBody .fatag.err')).toHaveText('Scartata dallo SdI');
     await expect(page.locator('#faBody .fascart')).toHaveText('Una fattura scartata non è emessa. Correggila nel tuo programma e rimandala entro 5 giorni dalla notifica di scarto, con lo stesso numero e la stessa data. Poi correggi qui gli stessi dati.');
     expect(await page.evaluate(() => Fatture.totDaInc())).toBe(1042); // decisione B: resta da incassare
@@ -372,8 +374,8 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     await page.fill('#faP0', '900'); await page.click('[data-favedi]'); await page.click('[data-fasalva]');
     await expect(page.locator('#toast')).toHaveText('✓ Fattura 15/2026 corretta.');
     expect(await page.evaluate(id => [D().fatture[id].stato, D().fatture[id].numero, D().fatture[id].data, D().fatture[id].totali.totale], id)).toEqual(['scartata', 15, '2026-11-19', 938]);
-    await page.click('[data-fd="rimandata"]'); await expect(page.locator('#toast')).toHaveText('✓ Fattura 15/2026 di nuovo da incassare.');
-    await page.click('[data-fd="corr"]'); await page.click('#dlgBtns [data-i="1"]');
+    await page.click('[data-fd="rimandata"]'); await expect(page.locator('#toast')).toHaveText('✓ La 15/2026 è di nuovo emessa.'); // v30: testo di 02 t98 P5-2
+    await page.click('[data-fd="corr"]'); await page.click('#dlgMsg [data-o="2"]');
     await expect(page.locator('#dlgMsg')).toHaveText('Tolgo la 15/2026 da Soldirini? La fattura elettronica nel tuo programma non cambia.');
     await expect(page.locator('#dlgBtns [data-i="1"]')).toHaveText('Togli da Soldirini'); await page.click('#dlgBtns [data-i="1"]');
     await expect(page.locator('#toast')).toHaveText('Fattura tolta da Soldirini: la recuperi dal cestino per 30 giorni.');

@@ -246,7 +246,10 @@
   const saltatiAllTesto = c => !c || !c.saltatiAll ? '' : c.saltatiAll === 1 ? '\n1 file allegato a una fattura non si leggeva, quindi Soldirini non l’ha ripreso. Se è su Google Drive, lo riprendi con «Scarica il file» nella fattura.' : `\n${c.saltatiAll} file allegati alle fatture non si leggevano, quindi Soldirini non li ha ripresi. Se sono su Google Drive, li riprendi con «Scarica il file» in ogni fattura.`;
   // 03 F21, specifica §2.12 (T22): avviso prima di salvare la copia se ci sono fatture
   const fattureVive = () => Object.values(D().fatture || {}).filter(f => piano(f) && !f.deleted && ['emessa', 'pagata', 'scartata'].includes(f.stato)).length;
-  const avvisoFatture = senza => !fattureVive() ? '' : `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene i dati dei tuoi clienti: proteggila con la password.${senza ? ' <b>Senza password chi apre il file vede anche i dati dei tuoi clienti.</b>' : ''}</div><div class="cpdim" id="cpDim"></div>`;
+  // P5 (03 t98 Z6, 02 t98 §6.4): con una fattura su carta la frase nomina anche i pazienti
+  const conPazienti = () => Object.values(D().fatture || {}).some(f => piano(f) && !f.deleted && f.tipoDoc === 'fattura-carta' && f.stato !== 'bozza');
+  const avvisoFatture = senza => { if (!fattureVive()) return ''; const chi = conPazienti() ? 'i dati dei tuoi clienti e i nomi dei tuoi pazienti' : 'i dati dei tuoi clienti';
+    return `<div class="cpwarn cpfatt"><b>Le fatture sono dentro la copia.</b> Contiene ${chi}: proteggila con la password.${senza ? ` <b>Senza password chi apre il file vede anche ${chi}.</b>` : ''}</div><div class="cpdim" id="cpDim"></div>`; };
   const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB';
   async function dimensioni() {
     const box = $('cpDim'); if (!box) return;

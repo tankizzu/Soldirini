@@ -4,6 +4,8 @@
 // Funzioni pure sulle fatture lette (Fatture.vive()): niente DOM, niente salvataggi. Le date sono testi 'AAAA-MM-GG'.
 // Tre totali con tre date che non si mescolano: Emesse per data della fattura, Incassate per data di incasso (i ricavi del periodo,
 // al lordo delle ritenute), Da incassare alla fine del periodo. I pro-forma stanno sempre a parte.
+// P5 (v30, 04 t98 §7.2, 02 t98 §9): note di credito a parte (per la loro data), annullate dentro Emesse («di cui»), scartate fuori da
+// Emesse e bolli ma dentro Da incassare, fatture su carta dentro i totali e fuori dal conto dei bolli (marca), riga del Sistema TS.
 (function (g) {
   const FC = () => g.FattCalc, FX = () => g.Fatture;
   const r2 = n => Math.round((+n + Number.EPSILON) * 100) / 100;
@@ -70,8 +72,15 @@
 
   // ---------- documenti ----------
   const pf = f => f.tipoDoc === 'pro-forma';
-  const doc = f => f && !f.deleted && !f.guasta && !pf(f) && f.stato !== 'bozza'; // copie di cortesia e fatture allegate
-  const emessa = f => doc(f) && (f.stato === 'emessa' || f.stato === 'pagata'); // la scartata non è emessa (decisione B)
+  const doc = f => f && !f.deleted && !f.guasta && !pf(f) && !FX().nota(f) && f.stato !== 'bozza'; // copie di cortesia, fatture allegate e su carta
+  // la scartata non è emessa (decisione B), anche se era già pagata (SC3: stato «pagata» con la data dello scarto)
+  const emessa = f => doc(f) && !FX().scartata(f) && (f.stato === 'emessa' || f.stato === 'pagata');
+  // P5: note di credito vive; c1 = annulla la fattura (dentro «Note di credito»), c2 = solo allegato (in «Da controllare», fuori dai totali)
+  const notaViva = f => f && !f.deleted && !f.guasta && FX().nota(f) && !!f.data;
+  // la nota elettronica oltre 77,47 € ha il suo bollo virtuale (04 R-P5-6); quella su carta ha la marca, fuori dal conto
+  const notaBollo = f => notaViva(f) && f.forma !== 'carta' && +f.totali.bolloDaVersare > 0;
+  // annullata alla data «al»: la fattura esce da Da incassare solo dalla data della nota (NC5)
+  const annullataAl = (f, al) => { const n = FX().notaDi(f); return !!n && n.data <= al; };
   const dentro = (d, P) => !!d && d >= P.da && d <= P.a;
   // bollo (04 §2.1): quello del documento; per la copia di cortesia anche il bollo pagato da te (F4), mai per una scartata o un pro-forma
   const bolloDi = f => { const t = f.totali || {}; const v = t.bolloDaVersare != null ? +t.bolloDaVersare : +t.bollo || 0; return v > 0 ? 2 : 0; };
@@ -104,7 +113,7 @@
   // ---------- bolli di un trimestre (04 §2.1, §2.3) ----------
   function bolliTrim(tutte, y, q) {
     const P = periodo('T', { y, q });
-    const L = ordina(tutte.filter(f => emessa(f) && dentro(f.data, P) && bolloDi(f) > 0));
+    const L = ordina(tutte.filter(f => (emessa(f) && bolloDi(f) > 0 || notaBollo(f)) && dentro(f.data, P)));
     const fine = `${y}-${pad(q * 3)}-${pad(ultimo(y, q * 3) - 2)}`; // ultimi 3 giorni del trimestre
     return { y, q, n: L.length, imp: r2(L.length * 2), fatture: L, fine3: L.filter(f => f.data >= fine), fineTrim: P.a, scad: scadenza(y, q) };
   }
@@ -119,11 +128,13 @@
   // tutte = Fatture.vive() (non cancellate); oggi = 'AAAA-MM-GG'
   function resoconto(tutte, P, oggi) {
     const em = ordina(tutte.filter(f => emessa(f) && dentro(f.data, P)));
-    const sc = ordina(tutte.filter(f => doc(f) && f.stato === 'scartata' && dentro(f.data, P)));
+    const sc = ordina(tutte.filter(f => doc(f) && FX().scartata(f) && dentro(f.data, P)));
+    const note = ordina(tutte.filter(f => notaViva(f) && dentro(f.data, P))), nc1 = note.filter(n => n.effetto === 'c1'), nc2 = note.filter(n => n.effetto !== 'c1');
+    const ann = em.filter(f => FX().annullata(f)), carta = em.filter(f => FX().carta(f));
     const inc = ordina(tutte.filter(f => doc(f) && f.stato === 'pagata' && dentro(f.dataIncasso, P)));
     const prima = inc.filter(f => !(f.data >= P.da)); // incassate ora, emesse prima del periodo
     const al = P.a < oggi ? P.a : oggi; // situazione alla fine del periodo (o a oggi, se non è finito)
-    const daInc = ordina(tutte.filter(f => doc(f) && f.data && f.data <= al && (f.stato === 'emessa' || f.stato === 'scartata' || (f.stato === 'pagata' && f.dataIncasso > al))));
+    const daInc = ordina(tutte.filter(f => doc(f) && f.data && f.data <= al && (f.stato === 'emessa' || f.stato === 'scartata' || (f.stato === 'pagata' && f.dataIncasso > al)) && !annullataAl(f, al)));
     const PF = proForma(tutte, P);
     const pfInc = PF_IN_INCASSATE ? PF.pagatiSenza.map(x => x.f) : [];
     // il pro-forma pagato conta con il suo totale, come nella stima P1 (incassiAnno, PC9); l'importo arrivato va in Ricevute
@@ -131,31 +142,41 @@
     const ritenute = somma(inc, ritenutaDi), contributi = somma(inc, contributiDi);
     const ricevute = r2(somma(inc, f => FX().incasso(f)) + somma(pfInc, f => FX().incasso(f)));
     // elenco (02 §4.3): emesse e scartate del periodo, poi le incassate ora ed emesse prima; ordine per data, poi numero
-    const righe = ordina([...em, ...sc, ...prima]).map(f => ({
+    const righe = ordina([...em, ...sc, ...prima, ...note]).map(f => ({
       f, nome: FX().nome(f), data: f.data, cliente: f.cliente || {}, compenso: +f.totali.compenso || 0, rivalsa: +f.totali.rivalsa || 0,
       bollo: +f.totali.bollo || 0, bolloTuo: bolloTuo(f), totale: +f.totali.totale || 0, ritenuta: ritenutaDi(f), contributi: contributiDi(f),
       ricevuto: f.stato === 'pagata' ? FX().incasso(f) : null, stato: f.stato, incasso: f.stato === 'pagata' ? f.dataIncasso : '',
       tipo: FX().tipoTesto(f), prima: !(f.data >= P.da), trimEm: f.data ? sigleTrim(f.data) : '', trimInc: f.stato === 'pagata' && f.dataIncasso ? sigleTrim(f.dataIncasso) : '',
-      file: haFile(f)
+      file: haFile(f), nota: FX().nota(f), annullata: !FX().nota(f) && FX().annullata(f), scartata: FX().scartata(f),
+      // «Collegata a» (02 t98 §9): la nota porta la sua fattura, la fattura annullata la sua nota
+      collegata: FX().nota(f) ? (f.rifNome || '') : FX().annullata(f) ? FX().nome(FX().notaDi(f)) : ''
     }));
     const quarters = P.tipo === 'T' ? [P.ref.q] : P.tipo === 'A' ? [1, 2, 3, 4] : [];
     const bolli = quarters.map(q => bolliTrim(tutte, P.anno, q));
-    const conBollo = em.filter(f => bolloDi(f) > 0);
-    const senzaFile = [...em, ...sc].filter(f => !haFile(f));
+    const conBollo = [...em.filter(f => bolloDi(f) > 0), ...note.filter(notaBollo)];
+    const senzaFile = ordina([...em, ...sc, ...note].filter(f => !haFile(f)));
     const senzaBollo = em.filter(f => FX().allegata(f) && f.allegato && +f.totali.totale > FC().SOGLIA_BOLLO && !(bolloDi(f) > 0)); // A5
     return {
       P, oggi, al, finito: P.a < oggi,
       emesse: { n: em.length, tot: somma(em, f => f.totali.totale) }, incassate, ritenute, contributi, ricevute,
       daIncassare: { n: daInc.length, tot: somma(daInc, f => FX().incasso(f)), al }, bolliN: conBollo.length, bolliImp: r2(conBollo.length * 2),
+      annullate: { n: ann.length, tot: somma(ann, f => f.totali.totale) }, note: { n: nc1.length, tot: somma(nc1, f => f.totali.totale), L: nc1 }, noteC2: nc2, noteL: note,
+      scartateR: { n: sc.length, tot: somma(sc, f => f.totali.totale) }, carta: { n: carta.length, tot: somma(carta, f => f.totali.totale) },
+      ts: P.tipo === 'A' || (P.tipo === 'T' && P.ref.q === 4) ? ts(tutte, P.anno) : null, sc3: sc.filter(f => f.stato === 'pagata'),
       pf: PF, righe, emesseL: em, scartate: sc, incassateL: inc,
       totRighe: { compenso: somma(em, f => f.totali.compenso), rivalsa: somma(em, f => f.totali.rivalsa), bollo: somma(em, f => f.totali.bollo), totale: somma(em, f => f.totali.totale), ritenuta: somma(em, ritenutaDi), contributi: somma(em, contributiDi) },
       bolli, proposta: quarters.length && (P.tipo === 'A' || P.ref.q <= 3) ? proposta(tutte, P.anno, oggi) : null,
-      numeri: numeri(tutte, P.anno, P.a), senzaFile, senzaBollo, vuoto: !em.length && !sc.length && !inc.length,
-      soloPF: !em.length && !sc.length && !inc.length && (PF.aperti.length + PF.pagatiSenza.length) > 0
+      numeri: numeri(tutte, P.anno, P.a), mancantiNC: FC().mancantiNC(tutte.filter(f => !f.data || f.data <= P.a), P.anno), senzaFile, senzaBollo, vuoto: !em.length && !sc.length && !inc.length && !note.length,
+      soloPF: !em.length && !sc.length && !inc.length && !note.length && (PF.aperti.length + PF.pagatiSenza.length) > 0
     };
   }
-  // ha un file: la copia di cortesia sempre (il PDF si rifà dai dati), la fattura allegata solo con il suo allegato
-  const haFile = f => !FX().allegata(f) || !!f.allegato;
+  // ha un file: la copia di cortesia sempre (il PDF si rifà dai dati), la fattura allegata (o la nota presa dal programma) solo con il suo allegato
+  const haFile = f => !(FX().allegata(f) || (FX().nota(f) && f.forma === 'all')) || !!f.allegato;
+  // Sistema Tessera Sanitaria (02 t98 §9): fatture su carta pagate nell'anno, da comunicare entro il 31/01 dell'anno dopo (spostato se festivo)
+  function ts(tutte, y) {
+    const L = tutte.filter(f => doc(f) && FX().carta(f) && f.stato === 'pagata' && String(f.dataIncasso || '').startsWith(y + '-'));
+    return L.length ? { anno: y, n: L.length, tot: somma(L, f => f.totali.totale), entro: FC().scadenzaTS(y) } : null;
+  }
 
   // ---------- nomi dei file (specifica §2.12, 03 K2) ----------
   const nomi = P => ({ pdf: `Resoconto P.IVA ${P.sigla}.pdf`, xlsx: `Elenco P.IVA ${P.sigla}.xlsx`, zip: `Documenti P.IVA ${P.sigla}.zip`, cartella: `Documenti P.IVA ${P.sigla}` });
@@ -167,5 +188,5 @@
   }
 
   g.CommCalc = { periodo, iniziale, sposta, puoAvanti, diTipo, sigleTrim, trimDi, scadenza, lavorativo, pasqua, bolliTrim, proposta, numeri,
-    resoconto, nomi, unico, gm, ggmm, MESI, bolloDi, ritenutaDi, contributiDi, haFile, PF_IN_INCASSATE };
+    resoconto, nomi, unico, gm, ggmm, MESI, bolloDi, ritenutaDi, contributiDi, haFile, PF_IN_INCASSATE, ts, notaBollo };
 })(window);

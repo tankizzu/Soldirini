@@ -75,12 +75,12 @@ test.describe('v28 · lettura dei file (04 XI, 03 XH)', () => {
     expect([f.totale, f.bollo]).toEqual([502, 2]);
   });
 
-  test('XI3, XI4 (prima di P5), XI13, XI14, XI6, XI16, XI17, XI19, XI27e: rifiuti con il loro codice', async () => {
+  test('XI3, XI13, (XI4 tolta con P5: la TD04 ora si legge come nota di credito), XI14, XI6, XI16, XI17, XI19, XI27e: rifiuti con il loro codice', async () => {
     const r = {};
-    for (const [k, o, h] of [['XI3', { td: 'TD17' }], ['XI4', { td: 'TD04' }], ['XI13', { td: 'TD28' }], ['XI14', { td: 'TD29' }], ['XI6', {}, { cedente: '11111111115' }], ['XI16', { divisa: 'USD' }],
+    for (const [k, o, h] of [['XI3', { td: 'TD17' }], ['XI13', { td: 'TD28' }], ['XI14', { td: 'TD29' }], ['XI6', {}, { cedente: '11111111115' }], ['XI16', { divisa: 'USD' }],
       ['XI17a', { divisa: null }], ['XI17b', { divisa: 'eur' }], ['XI19', { righe: [{ desc: 'Lavoro', q: '1.00', prezzo: '1000.00', tot: '1000.00' }, { desc: 'Sconto', q: '1.00', prezzo: '-1000.00', tot: '-1000.00' }], riepilogo: [{ imp: '0.00', iva: '0.00' }], totale: '0.00' }],
       ['XI27e', { ritenute: [{ tipo: 'RT01', importo: '1200.00' }] }]]) r[k] = (await leggi(page, xml(o, h)))[0];
-    expect(r).toEqual({ XI3: 'E:E12', XI4: 'E:E12', XI13: 'E:E12', XI14: 'E:E12', XI6: 'E:E11', XI16: 'E:E10', XI17a: 'E:E7', XI17b: 'E:E7', XI19: 'E:E13', XI27e: 'E:E7' });
+    expect(r).toEqual({ XI3: 'E:E12', XI13: 'E:E12', XI14: 'E:E12', XI6: 'E:E11', XI16: 'E:E10', XI17a: 'E:E7', XI17b: 'E:E7', XI19: 'E:E13', XI27e: 'E:E7' });
   });
 
   test('XI7, XI8 (attività sanitaria), XI10, XI11, XI12 (regime), XI27f', async () => {
@@ -363,7 +363,7 @@ test.describe('v28 · allegare una fattura (02 t95)', () => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI }); await base(page);
     await allega(page, xml({ numero: '15', data: '2026-11-19' })); await salvata(page);
     const id = await page.evaluate(() => Fatture.vive()[0].id);
-    await page.click('[data-fd="corr"]'); await page.click('#dlgBtns button:has-text("Lo SdI l’ha scartata")'); await page.click('#dlgBtns button:has-text("Segna scartata")');
+    await page.click('[data-fd="corr"]'); await page.click('#dlgMsg [data-o]:has-text("Lo SdI l’ha scartata")'); await page.click('#dlgBtns button:has-text("Segna scartata")'); // v30: scelte in righe
     await expect(page.locator('#faBody [data-fd="allegaxml"]')).toHaveText('Allega l’XML corretto');
     await expect(page.locator('#faBody [data-fd="correggi"]')).toHaveCount(0);
     await allegaDa(page, '[data-fd="allegaxml"]', xml({ numero: '16', data: '2026-11-19', totale: '1100.00' }));
@@ -584,7 +584,7 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
 test.describe('v28 · cosa non cambia', () => {
   test('chi non ha la partita IVA non vede niente di nuovo; FORMATO_DATI resta 2; CSP uguale; versione 29 (dalla P4)', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '29', false, true]);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '30', false, true]);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));

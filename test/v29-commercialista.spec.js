@@ -1,6 +1,6 @@
 // v29 · P4 Partita IVA: «Per il commercialista» (compito 01-sviluppo-piva-p4, t97).
 // Casi di 04 t97 (PC1-PC12, con §6 sui pro-forma pagati), prove ostili di 03 t97 (XK1-XK15), testi ed errori di 02 t97 v2.1.
-// Senza P5 (note di credito, annullate, carta): la 18/2026 è una copia emessa e non pagata (00, 06/12). Dati tutti inventati (D-089).
+// Con P5 (v30) la parte 1 ha di nuovo la nota N1 che annulla la 18/2026: PC1 e PC2 con i numeri di RE1 e RE2 di 04 t98. Dati tutti inventati (D-089).
 // PDF letto come testo con pdftotext, Excel e zip aperti con JSZip e DOMParser nella pagina.
 const { test, expect } = require('./helpers/prova');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 const { nuovoDispositivo, DriveFinto, accedi, accediEsistente, aspettaSync } = require('./helpers/app');
 const { PIVA_C, base } = require('./helpers/fatture');
 const { xml } = require('./helpers/fattxml');
-const { OGGI_P4, fatture, fileAll, T3 } = require('./helpers/comm');
+const { OGGI_P4, fatture, fileAll, T3, nota, N1 } = require('./helpers/comm');
 
 // ---------- aiuti ----------
 const XML16 = '<?xml version="1.0"?><p:FatturaElettronica versione="FPR12">sedici</p:FatturaElettronica>';
@@ -57,28 +57,28 @@ const nomiZip = L => L.map(x => x.nome).sort();
 test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () => {
   test.describe.configure({ mode: 'serial' }); // le prove usano lo stesso telefono, una dopo l'altra
   let page, errori;
-  test.beforeAll(async ({ browser }) => { ({ page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 })); await conT3(page); });
+  test.beforeAll(async ({ browser }) => { ({ page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 })); await conT3(page); await nota(page, N1); }); // RE1: la 18 annullata da N1
   test.afterAll(() => expect(errori).toEqual([]));
 
-  test('pulsante in Fatture; PC1, PC2, PC6, PC7, PC8 nella pagina: totali, controlli, bolli e file', async () => {
+  test('pulsante in Fatture; PC1, PC2 (= RE1, RE2 con la nota N1), PC6, PC7, PC8 nella pagina: totali, controlli, bolli e file', async () => {
     await page.evaluate(() => { tab = 'fat'; render(); });
     await expect(page.locator('#v-fat .faacts button')).toHaveText(['+ Nuova fattura', '📂 Allega una fattura', 'Clienti', 'Per il commercialista']);
     await page.click('#v-fat [data-comm="apri"]');
     await expect(page.locator('#v-com')).toBeVisible();
     await expect(page.locator('#comBody .cmtit')).toHaveText('3° trimestre 2026luglio – settembre');
-    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '7 · 5.036,80 €'], ['Incassate', '6 · 3.942,80 €'], ['· di cui ritenute', '200,00 €'], ['Ricevute (soldi arrivati)', '3.742,80 €'],
-      ['Da incassare al 30/09/2026', '2 · 1.356,00 €'], ['Bolli', '6 · 12,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]);
+    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '7 · 5.036,80 €'], ['· di cui annullate con nota', '1 · 1.042,00 €'], ['Note di credito', '1 · − 1.040,00 €'], ['Incassate', '6 · 3.942,80 €'], ['· di cui ritenute', '200,00 €'], ['Ricevute (soldi arrivati)', '3.742,80 €'],
+      ['Da incassare al 30/09/2026', '1 · 314,00 €'], ['Bolli', '7 · 14,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]);
     expect(await testi(page, '#comBody .cmctl .cmav > p')).toEqual(['⚠ Numeri mancanti nel 2026: 20. Se le hai fatte con un altro programma, allegale.', '⚠ Senza file: 21/2026. Allega il PDF o l’XML: nello zip manca.',
       'Ritenute subite nel periodo: 200,00 €. Chiedi ai clienti la certificazione (di solito la CU): servono al commercialista.']);
     await expect(page.locator('#comBody .cmctl [data-faallega]')).toHaveText('Allega una fattura');
     await expect(page.locator('#comBody .cmctl [data-cmapri]')).toHaveText('Apri la 21/2026');
     await expect(page.locator('#comBody .cmok')).toHaveCount(0);
-    expect(await righe(page, '#comBody .cmbolli .kv')).toEqual([['Bolli del 3° trimestre', '6 · 12,00 €']]);
+    expect(await righe(page, '#comBody .cmbolli .kv')).toEqual([['Bolli del 3° trimestre', '7 · 14,00 €']]); // RE2: 14, 15, 16, 18 annullata, 19, 21 e la nota N1
     expect(await testi(page, '#comBody .cmbolli p')).toEqual(['Scadenza del 3° trimestre: 30/11/2026 · codice tributo 2523.', 'Scadenza passata.',
       'È un controllo: l’importo ufficiale lo calcola l’Agenzia nel tuo cassetto fiscale (Fatture e Corrispettivi).', '⚠ La fattura 21/2026 del 28/09/2026 potrebbe contare nel trimestre dopo, se lo SdI l’ha consegnata dopo il 30/09.']);
     await expect(page.locator('#comBody .cmfn')).toHaveText(['Resoconto P.IVA 2026-T3.pdf', 'Elenco P.IVA 2026-T3.xlsx', 'Documenti P.IVA 2026-T3.zip']);
     await expect(page.locator('#cmSub_pdf')).toHaveText('1 pagina · totali, elenco, bolli e controlli');
-    await expect(page.locator('#cmSub_zip')).toHaveText('resoconto, elenco e 6 file delle fatture'); // senza peso: i PDF delle copie non sono sul telefono (si rifanno dai dati)
+    await expect(page.locator('#cmSub_zip')).toHaveText('resoconto, elenco e 7 file delle fatture'); // senza peso: i PDF delle copie non sono sul telefono (si rifanno dai dati)
     await expect(page.locator('#comBody .cmk12')).toHaveText('Dentro ci sono i dati dei tuoi clienti (nomi, partite IVA, codici fiscali). Mandali solo al tuo commercialista.');
     await expect(page.locator('[data-cminvia]')).toHaveText('Invia al commercialista');
     // [Apri la 21/2026] apre il dettaglio; ‹ indietro torna a Fatture
@@ -96,10 +96,11 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     expect(nome).toBe('Resoconto P.IVA 2026-T3.pdf');
     const { t, info } = pdfTesto(buf);
     for (const s of ['Resoconto fatture · 3° trimestre 2026', 'dal 01/07/2026 al 30/09/2026', 'Laura Esempio · P.IVA 01234567897 · C.F. BNCLRA85M41L219X · Regime forfettario · creato il 06/12/2026',
-      '1 · Totali', 'Emesse nel periodo 7 5.036,80', 'Incassate nel periodo 6 3.942,80', '· di cui ritenute subite 200,00', 'Ricevute (incassate meno ritenute) 3.742,80', 'Da incassare al 30/09/2026 2 1.356,00',
+      '1 · Totali', 'Emesse nel periodo 7 5.036,80', '· di cui annullate con nota di credito 1 1.042,00', 'Note di credito 1 -1.040,00', 'Incassate nel periodo 6 3.942,80', '· di cui ritenute subite 200,00', 'Ricevute (incassate meno ritenute) 3.742,80', 'Da incassare al 30/09/2026 1 314,00',
+      '18/2026 01/09/2026 Cliente Esempio Srl 1.000,00 40,00 2,00 1.042,00 annullata copia di cortesia annullata: N1 sì', 'N1 10/09/2026 Cliente Esempio Srl -1.000,00 -40,00 2,00* -1.040,00 nota di credito annulla la 18/2026 sì',
       'Pro-forma aperti (non sono fatture) 1 522,00', '2 · Elenco dei documenti', '11/2026 28/06/2026 Cliente Esempio Srl 250,00 10,00 2,00 262,00 03/07/2026 copia di cortesia emessa nel 2° trim. sì',
       '16/2026 20/07/2026', 'XML allegato', '19/2026 12/09/2026 Cliente Esempio Srl 1.000,00 2,00 1.002,00 200,00 20/09/2026', '21/2026 28/09/2026', 'senza file', 'manca',
-      'Totale 4.870,00 154,80 12,00 5.036,80 200,00', 'Il totale comprende solo le fatture emesse nel periodo.', '3 · Bolli', 'Bolli del 3° trimestre: 6 · 12,00 €', 'Scadenza del 3° trimestre: 30/11/2026 · codice tributo 2523.',
+      'Totale 4.870,00 154,80 12,00 5.036,80 200,00', 'Il totale comprende solo le fatture emesse nel periodo; le note di credito sono a parte.', '3 · Bolli', 'Bolli del 3° trimestre: 7 · 14,00 €', 'Scadenza del 3° trimestre: 30/11/2026 · codice tributo 2523.',
       'La fattura 21/2026 del 28/09/2026 potrebbe contare nel trimestre dopo', '4 · Controlli', 'Numeri mancanti nel 2026: 20.', 'Fatture senza file:', '21/2026 · nessun file',
       'Ritenute subite nel periodo: 200,00 €. Chiedi ai clienti la certificazione', 'Pro-forma aperti', 'PF 4/2026 15/09/2026 Cliente Esempio Srl 522,00', 'Laura Esempio · Resoconto 2026-T3', 'pagina 1 di 1']) expect(t).toContain(s);
     expect(t).not.toContain('Soldirini'); // D-012
@@ -117,21 +118,24 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     const x = await leggiXlsx(page, buf);
     expect([x.rotti, x.f, x.link, x.ss, x.fogli]).toEqual([[], 0, 0, false, ['Fatture 2026-T3', 'Totali 2026-T3']]);
     const C = x.celle[0];
-    expect([C.A1, C.B1, C.K1, C.L1, C.Q1]).toEqual(['Tipo', 'Numero', 'Totale', 'Ricevuto', 'File']);
-    expect(colonna(C, 'B')).toEqual(['11/2026', '14/2026', '15/2026', '16/2026', '17/2026', '18/2026', '19/2026', '21/2026', 'PF 4/2026', 'emesse: 7']);
-    expect(colonna(C, 'A')).toEqual(['copia di cortesia', 'copia di cortesia', 'copia di cortesia', 'XML allegato', 'copia di cortesia', 'copia di cortesia', 'XML allegato', 'senza file', 'Pro-forma (escluso)', 'Totale']);
-    expect(colonna(C, 'K')).toEqual([262, 1042, 522, 1042, 72.8, 1042, 1002, 314, 522, 5036.8]);
-    expect(colonna(C, 'I')).toEqual([0, 0, 0, 0, 0, 0, 200, 0, 200]); // ritenuta della 19 e totale
-    expect(colonna(C, 'L')).toEqual([262, 1042, 522, 1042, 72.8, 802]);
-    expect(colonna(C, 'M')).toEqual(['incassata', 'incassata', 'incassata', 'incassata', 'incassata', 'da incassare', 'incassata', 'da incassare', 'pro-forma aperto']);
-    expect(colonna(C, 'O')).toEqual(['2026-T2', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3']);
-    expect(colonna(C, 'Q')).toEqual(['sì', 'sì', 'sì', 'sì', 'sì', 'sì', 'sì', 'manca', 'sì']);
-    expect(colonna(C, 'E')[0]).toBe(PIVA_C);
-    expect(typeof C.C2).toBe('number'); // data come data (numero di serie con formato)
+    // v30: colonna «Collegata a» (C) dopo il numero; le altre spostate di una (A-R)
+    expect([C.A1, C.B1, C.C1, C.L1, C.M1, C.R1]).toEqual(['Tipo', 'Numero', 'Collegata a', 'Totale', 'Ricevuto', 'File']);
+    expect(colonna(C, 'B')).toEqual(['11/2026', '14/2026', '15/2026', '16/2026', '17/2026', '18/2026', 'N1', '19/2026', '21/2026', 'PF 4/2026', 'emesse: 7']);
+    expect(colonna(C, 'A')).toEqual(['copia di cortesia', 'copia di cortesia', 'copia di cortesia', 'XML allegato', 'copia di cortesia', 'copia di cortesia', 'nota di credito', 'XML allegato', 'senza file', 'Pro-forma (escluso)', 'Totale']);
+    expect([C.C7, C.C8]).toEqual(['N1', '18/2026']); // la 18 porta la nota, la nota la 18
+    expect(colonna(C, 'L')).toEqual([262, 1042, 522, 1042, 72.8, 1042, -1040, 1002, 314, 522, 5036.8]);
+    expect(colonna(C, 'G').slice(5, 7)).toEqual([1000, -1000]); expect(colonna(C, 'I').slice(5, 7)).toEqual([2, 2]); // la nota: compenso negativo, il suo bollo positivo
+    expect(colonna(C, 'J')).toEqual([0, 0, 0, 0, 0, 0, 0, 200, 0, 200]); // ritenuta della 19 e totale
+    expect(colonna(C, 'M')).toEqual([262, 1042, 522, 1042, 72.8, 802]);
+    expect(colonna(C, 'N')).toEqual(['incassata', 'incassata', 'incassata', 'incassata', 'incassata', 'annullata', 'annulla la fattura', 'incassata', 'da incassare', 'pro-forma aperto']);
+    expect(colonna(C, 'P')).toEqual(['2026-T2', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3', '2026-T3']);
+    expect(colonna(C, 'R')).toEqual(['sì', 'sì', 'sì', 'sì', 'sì', 'sì', 'sì', 'sì', 'manca', 'sì']);
+    expect(colonna(C, 'F')[0]).toBe(PIVA_C);
+    expect(typeof C.D2).toBe('number'); // data come data (numero di serie con formato)
     const T = x.celle[1];
     expect([T.A1, T.A2]).toEqual(['Laura Esempio · P.IVA 01234567897 · C.F. BNCLRA85M41L219X · Regime forfettario', 'Resoconto fatture · 3° trimestre 2026 · dal 01/07/2026 al 30/09/2026']);
-    expect(colonna(T, 'A').slice(2)).toEqual(['Emesse nel periodo', 'Incassate nel periodo', '· di cui ritenute subite', 'Ricevute (incassate meno ritenute)', 'Da incassare al 30/09/2026', 'Pro-forma aperti (non sono fatture)', 'Bolli del 3° trimestre']);
-    expect([T.B5, T.C5, T.B6, T.C6, T.C7, T.C8, T.B9, T.C9, T.B11, T.C11, T.E11]).toEqual([7, 5036.8, 6, 3942.8, 200, 3742.8, 2, 1356, 6, 12, '2523']);
+    expect(colonna(T, 'A').slice(2)).toEqual(['Emesse nel periodo', '· di cui annullate con nota di credito', 'Note di credito', 'Incassate nel periodo', '· di cui ritenute subite', 'Ricevute (incassate meno ritenute)', 'Da incassare al 30/09/2026', 'Pro-forma aperti (non sono fatture)', 'Bolli del 3° trimestre']);
+    expect([T.B5, T.C5, T.B6, T.C6, T.B7, T.C7, T.B8, T.C8, T.C9, T.C10, T.B11, T.C11, T.B13, T.C13, T.E13]).toEqual([7, 5036.8, 1, 1042, 1, -1040, 6, 3942.8, 200, 3742.8, 1, 314, 7, 14, '2523']);
     expect(x.tutto).not.toMatch(/Progettazione grafica|Soldirini ha|<f>/);
     // XK10: nessun nome, email o cliente nelle proprietà
     expect(x.core).not.toMatch(/Laura|Esempio|Cliente|creator|lastModifiedBy|@/);
@@ -147,7 +151,7 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     await expect(page.locator('#toast')).toHaveText('✓ Zip scaricato.');
     expect(nome).toBe('Documenti P.IVA 2026-T3.zip');
     const L = await leggiZip(page, buf), d = 'Documenti P.IVA 2026-T3/';
-    expect(nomiZip(L)).toEqual([d + 'Elenco P.IVA 2026-T3.xlsx', d + 'Fattura 14-2026.pdf', d + 'Fattura 15-2026.pdf', d + 'Fattura 16-2026.xml', d + 'Fattura 17-2026.pdf', d + 'Fattura 18-2026.pdf', d + 'Fattura 19-2026.xml', d + 'Resoconto P.IVA 2026-T3.pdf']);
+    expect(nomiZip(L)).toEqual([d + 'Elenco P.IVA 2026-T3.xlsx', d + 'Fattura 14-2026.pdf', d + 'Fattura 15-2026.pdf', d + 'Fattura 16-2026.xml', d + 'Fattura 17-2026.pdf', d + 'Fattura 18-2026.pdf', d + 'Fattura 19-2026.xml', d + 'Nota di credito N1-2026.pdf', d + 'Resoconto P.IVA 2026-T3.pdf']);
     expect([L.find(x => x.nome.endsWith('16-2026.xml')).testo, L.find(x => x.nome.endsWith('19-2026.xml')).testo]).toEqual([XML16, XML19]);
     await expect(page.locator('#comBody .cmfile .faavv')).toHaveCount(0); // nessun file che manca (la 21 non ha file: è nei controlli)
     // il PDF dentro lo zip è lo stesso resoconto
@@ -187,8 +191,8 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     await page.fill('#cmAl', '2026-09-30'); await page.locator('#cmAl').blur();
     await expect(page.locator('#cmAlErr')).toBeHidden();
     await expect(page.locator('#comBody .cmfn')).toHaveText(['Resoconto P.IVA 2026-07-15 2026-09-30.pdf', 'Elenco P.IVA 2026-07-15 2026-09-30.xlsx', 'Documenti P.IVA 2026-07-15 2026-09-30.zip']);
-    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '5 · 3.472,80 €'], ['Incassate', '4 · 2.638,80 €'], ['· di cui ritenute', '200,00 €'], ['Ricevute (soldi arrivati)', '2.438,80 €'],
-      ['Da incassare al 30/09/2026', '2 · 1.356,00 €'], ['Bolli', '4 · 8,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]); // dal 15/07: senza la 14, la 15 (10/07) e la 11 (incassata il 03/07)
+    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '5 · 3.472,80 €'], ['· di cui annullate con nota', '1 · 1.042,00 €'], ['Note di credito', '1 · − 1.040,00 €'], ['Incassate', '4 · 2.638,80 €'], ['· di cui ritenute', '200,00 €'], ['Ricevute (soldi arrivati)', '2.438,80 €'],
+      ['Da incassare al 30/09/2026', '1 · 314,00 €'], ['Bolli', '5 · 10,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]); // dal 15/07: senza la 14, la 15 (10/07) e la 11 (incassata il 03/07); con la nota N1
     await expect(page.locator('#comBody .cmbolli')).toHaveCount(0); // la scheda dei bolli è solo per trimestri e anni
     const { t } = pdfTesto((await scarica(page, 'pdf')).buf);
     expect(t).toContain('Resoconto fatture\n'); expect(t).toContain('dal 15/07/2026 al 30/09/2026');
@@ -199,11 +203,11 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     const r = await res(page, 'A', { y: 2026 }), stima = await page.evaluate(() => Fatture.incassiAnno(2026).inc);
     expect(r.inc[1]).toBe(stima);
     expect(r.inc).toEqual([18, 4566.8]); // 12 da 52,00 + 11 (262) + 14 + 15 + 16 + 17 + 19
-    expect(await righe(page, '#comBody .cmbolli .kv')).toEqual([['Bolli del 1° trimestre', '0 · 0,00 €'], ['Bolli del 2° trimestre', '1 · 2,00 €'], ['Bolli del 3° trimestre', '6 · 12,00 €'], ['Bolli del 4° trimestre', '0 · 0,00 €'], ['Totale', '7 · 14,00 €']]);
+    expect(await righe(page, '#comBody .cmbolli .kv')).toEqual([['Bolli del 1° trimestre', '0 · 0,00 €'], ['Bolli del 2° trimestre', '1 · 2,00 €'], ['Bolli del 3° trimestre', '7 · 14,00 €'], ['Bolli del 4° trimestre', '0 · 0,00 €'], ['Totale', '8 · 16,00 €']]);
     expect(await testi(page, '#comBody .cmbolli p.prox')).toEqual(['Scadenza del 1° trimestre: 01/06/2026 · codice tributo 2521.', 'Scadenza del 2° trimestre: 30/09/2026 · codice tributo 2522.',
       'Scadenza del 3° trimestre: 30/11/2026 · codice tributo 2523.', 'Scadenza del 4° trimestre: 01/03/2027 · codice tributo 2524.']);
     const { t } = pdfTesto((await scarica(page, 'pdf')).buf);
-    for (const s of ['Resoconto fatture · anno 2026', 'Incassate nel periodo 18 4.566,80', '1° trimestre 0 0,00 01/06/2026 2521', '4° trimestre 0 0,00 01/03/2027 2524', 'Totale 7 14,00']) expect(t).toContain(s);
+    for (const s of ['Resoconto fatture · anno 2026', 'Incassate nel periodo 18 4.566,80', '1° trimestre 0 0,00 01/06/2026 2521', '4° trimestre 0 0,00 01/03/2027 2524', 'Totale 8 16,00']) expect(t).toContain(s);
     // PC5: la 19 da sola (ritenuta 200,00): incassata 1.002,00, ricevuta 802,00
     const d = await res(page, 'D', { da: '2026-09-20', a: '2026-09-20' });
     expect([d.inc, d.rit, d.ric]).toEqual([[1, 1002], 200, 802]);
@@ -212,8 +216,8 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
   test('PC12: PF 5 pagato il 20/09 senza fattura è dentro Incassate («di cui») e Ricevute; PC12b: con la copia 24 Incassate non cambia', async () => {
     await fatture(page, [{ id: 'pf5', numero: 5, tipo: 'pf', data: '2026-09-15', comp: 500, riv: 20, inc: '2026-09-20' }]);
     await apri(page);
-    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '7 · 5.036,80 €'], ['Incassate', '7 · 4.464,80 €'], ['· di cui ritenute', '200,00 €'], ['· di cui pro-forma pagati senza fattura', '1 · 522,00 €'],
-      ['Ricevute (soldi arrivati)', '4.264,80 €'], ['Da incassare al 30/09/2026', '2 · 1.356,00 €'], ['Bolli', '6 · 12,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]);
+    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '7 · 5.036,80 €'], ['· di cui annullate con nota', '1 · 1.042,00 €'], ['Note di credito', '1 · − 1.040,00 €'], ['Incassate', '7 · 4.464,80 €'], ['· di cui ritenute', '200,00 €'], ['· di cui pro-forma pagati senza fattura', '1 · 522,00 €'],
+      ['Ricevute (soldi arrivati)', '4.264,80 €'], ['Da incassare al 30/09/2026', '1 · 314,00 €'], ['Bolli', '7 · 14,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]);
     await expect(page.locator('#comBody .cmctl .cmav > p').nth(2)).toHaveText('⚠ Manca la fattura elettronica per PF 5/2026: andava fatta entro il 02/10/2026.');
     await expect(page.locator('#comBody .cmctl [data-cmapri]').nth(1)).toHaveText('Apri il PF 5/2026');
     const a = await res(page, 'A', { y: 2026 }); expect(a.inc[1]).toBe(await page.evaluate(() => Fatture.incassiAnno(2026).inc)); // PC9 torna anche con il pro-forma pagato
@@ -223,7 +227,7 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
       'Manca la fattura elettronica per PF 5/2026: andava fatta entro il 02/10/2026.', 'I pro-forma pagati sono già ricavi: il commercialista ha bisogno delle fatture elettroniche.']) expect(t).toContain(s);
     // zip ed elenco: il PF 5 non è un file dello zip; nell'elenco ha la sua riga
     const L = await leggiZip(page, (await scarica(page, 'zip')).buf);
-    expect(L.length).toBe(8);
+    expect(L.length).toBe(9); // con la nota N1
     const x = await leggiXlsx(page, (await scarica(page, 'xlsx')).buf);
     expect(colonna(x.celle[0], 'A').slice(-3)).toEqual(['Pro-forma (escluso)', 'Pro-forma pagato senza fattura', 'Totale']);
     expect(colonna(x.celle[1], 'A')).toContain('· di cui pro-forma pagati senza fattura');
@@ -231,8 +235,8 @@ test.describe('v29 · resoconto del 3° trimestre 2026 (04 PC1-PC9, PC12)', () =
     await page.evaluate(() => { D().fatture.pf5.collegata = 'f24'; });
     await fatture(page, [{ id: 'f24', numero: 24, data: '2026-09-20', comp: 500, riv: 20, inc: '2026-09-20', collegata: 'pf5' }]);
     await apri(page);
-    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '8 · 5.558,80 €'], ['Incassate', '7 · 4.464,80 €'], ['· di cui ritenute', '200,00 €'], ['Ricevute (soldi arrivati)', '4.264,80 €'],
-      ['Da incassare al 30/09/2026', '2 · 1.356,00 €'], ['Bolli', '7 · 14,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]);
+    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '8 · 5.558,80 €'], ['· di cui annullate con nota', '1 · 1.042,00 €'], ['Note di credito', '1 · − 1.040,00 €'], ['Incassate', '7 · 4.464,80 €'], ['· di cui ritenute', '200,00 €'], ['Ricevute (soldi arrivati)', '4.264,80 €'],
+      ['Da incassare al 30/09/2026', '1 · 314,00 €'], ['Bolli', '8 · 16,00 €'], ['Pro-forma aperti (a parte)', '1 · 522,00 €']]);
     await expect(page.locator('#comBody .cmctl')).not.toContainText('PF 5/2026');
     expect(await page.evaluate(() => Fatture.incassiAnno(2026).inc)).toBe(5088.8); // stima P1 invariata
     await page.evaluate(() => { delete D().fatture.pf5; delete D().fatture.f24; changed(); });
@@ -347,12 +351,12 @@ test.describe('v29 · bolli e date (04 PC2b, PC3, PC10, PC11)', () => {
     expect([q1.inc, q2.inc, a.inc[1], q1.bolli, q2.bolli]).toEqual([[1, 300], [1, 700], 1000, [1, 2], [1, 2]]);
     await apri(page); await page.click('[data-cmpasso="1"]');
     await expect(page.locator('#comBody .cmtit b')).toHaveText('4° trimestre 2026');
-    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '0 · 0,00 €'], ['Incassate', '0 · 0,00 €'], ['Da incassare al 06/12/2026', '1 · 1.042,00 €'], ['Bolli', '0 · 0,00 €']]);
+    expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '0 · 0,00 €'], ['Incassate', '0 · 0,00 €'], ['Da incassare al 06/12/2026', '1 · 1.042,00 €'], ['Scartate da rimandare', '1 · 1.042,00 €'], ['Bolli', '0 · 0,00 €']]); // v30: riga «Scartate da rimandare» (RE4)
     await expect(page.locator('#comBody .cmctl')).toContainText('⚠ La 23/2026 è scartata dallo SdI: nel resoconto è da incassare e fuori dai bolli finché non la rimandi.');
     expect(await righe(page, '#comBody .cmbolli .kv')).toEqual([]);
     await expect(page.locator('#comBody .cmbolli p').first()).toHaveText('Nessuna fattura con il bollo nel 4° trimestre.');
     const x = await leggiXlsx(page, (await scarica(page, 'xlsx')).buf);
-    expect([colonna(x.celle[0], 'B'), colonna(x.celle[0], 'M')]).toEqual([['23/2026', 'emesse: 0'], ['scartata']]);
+    expect([colonna(x.celle[0], 'B'), colonna(x.celle[0], 'N')]).toEqual([['23/2026', 'emesse: 0'], ['scartata']]);
     await page.evaluate(() => { D().fatture.x23.stato = 'emessa'; changed(); Comm.renderPagina(); }); // «Rimandata»
     expect(await righe(page, '#comBody .cmdentro .kv')).toEqual([['Emesse', '1 · 1.042,00 €'], ['Incassate', '0 · 0,00 €'], ['Da incassare al 06/12/2026', '1 · 1.042,00 €'], ['Bolli', '1 · 2,00 €']]);
     await expect(page.locator('#comBody .cmctl')).not.toContainText('scartata');
@@ -371,7 +375,7 @@ test.describe('v29 · file sicuri (03 XK1-XK11)', () => {
     await apri(page); await periodo(page, P.tipo, P.ref);
     const x = await leggiXlsx(page, (await scarica(page, 'xlsx')).buf);
     expect([x.rotti, x.f, x.link]).toEqual([[], 0, 0]);
-    expect(colonna(x.celle[0], 'D')).toEqual(nomi);
+    expect(colonna(x.celle[0], 'E')).toEqual(nomi);
     // XK2 e XK3 sul solo scrittore dell'elenco
     const y = await page.evaluate(async P => {
       const r = CommCalc.resoconto(Fatture.vive(), CommCalc.periodo(P.tipo, P.ref), today());
@@ -380,8 +384,8 @@ test.describe('v29 · file sicuri (03 XK1-XK11)', () => {
     }, P);
     const z = await leggiXlsx(page, Buffer.from(y));
     expect(z.rotti).toEqual([]);
-    expect([z.celle[0].F2, typeof z.celle[0].F2]).toEqual([-12.5, 'number']);
-    expect(z.celle[0].D3).toBe('ABC D<b>x</b>'); // U+202E diventa uno spazio (FattCalc.testo), il resto si toglie
+    expect([z.celle[0].G2, typeof z.celle[0].G2]).toEqual([-12.5, 'number']);
+    expect(z.celle[0].E3).toBe('ABC D<b>x</b>'); // U+202E diventa uno spazio (FattCalc.testo), il resto si toglie
     expect(z.celle[0].A4).toBe('tipo');
     expect(z.tutto).not.toMatch(/[￾￿‮\u0007]/);
     // il PDF con gli stessi nomi: testo vero, si legge
@@ -470,9 +474,9 @@ test.describe('v29 · file sicuri (03 XK1-XK11)', () => {
     const xa = await leggiXlsx(A.page, (await scarica(A.page, 'xlsx')).buf);
     // l'elenco di B ricorda i file che mancavano allo zip di prima
     const xb = await leggiXlsx(B.page, (await scarica(B.page, 'xlsx')).buf);
-    const senzaQ = C => Object.fromEntries(Object.entries(C).filter(([k]) => !k.startsWith('Q')));
+    const senzaQ = C => Object.fromEntries(Object.entries(C).filter(([k]) => !k.startsWith('R'))); // colonna File (R dalla v30)
     expect(senzaQ(xb.celle[0])).toEqual(senzaQ(xa.celle[0]));
-    expect([colonna(xa.celle[0], 'Q'), colonna(xb.celle[0], 'Q')]).toEqual([['sì', 'sì', 'sì', 'sì'], ['sì', 'manca', 'manca', 'sì']]);
+    expect([colonna(xa.celle[0], 'R'), colonna(xb.celle[0], 'R')]).toEqual([['sì', 'sì', 'sì', 'sì'], ['sì', 'manca', 'manca', 'sì']]);
     // XK6: senza rete anche d1 resta fuori; c'è [Riprova]
     await B.page.context().setOffline(true); drive.guasto = () => 503; // le richieste finte passano anche «offline»: Drive non risponde
     await apri(B.page); await periodo(B.page, 'M', M);
@@ -550,14 +554,14 @@ test.describe('v29 · testi di 02 e cose che non cambiano', () => {
 
   test('versione 29, FORMATO_DATI 2, CSP uguale, informativa versione 29 con «Per il commercialista»; modello dell’elenco nel service worker', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE])).toEqual([2, '29']);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE])).toEqual([2, '30']);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('Aggiornata l’11 dicembre 2026 (versione 29)');
+    expect(t).toContain('Aggiornata il 10 dicembre 2026 (versione 30)');
     expect(t).toContain('Con «Per il commercialista» Soldirini prepara sul tuo dispositivo un resoconto (PDF), un elenco (Excel) e uno zip con i file delle fatture del periodo. Non li conserva e non li invia: li mandi tu, con il menu del telefono, a chi scegli.');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text()));
-    for (const s of ["'soldirini-29'", 'commcalc.js', 'comm.js', 'tpl/elenco.xlsx']) expect(sw).toContain(s);
+    for (const s of ["'soldirini-30'", 'commcalc.js', 'comm.js', 'tpl/elenco.xlsx']) expect(sw).toContain(s);
     expect(errori).toEqual([]);
   });
 });

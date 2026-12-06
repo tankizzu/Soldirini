@@ -12,7 +12,14 @@
 //                  allegato:{tipo:'xml'|'p7m'|'pdf', id, link}, allDaCaricare (file intero sul telefono in soldirini-file «fattx|<id>»).
 //                  Una copia di cortesia può avere anche l'allegato XML. Pro-forma pagato: ricevuto = importo arrivato (04 t95 §4).
 //                  Le versioni prima (v27) non conoscono 'fattura': non la mostrano e non la cancellano (03 t95 §C).
+//   P5 (v30): tipoDoc 'fattura-carta' = fattura su carta dei sanitari (l'originale, PDF F3; bollo con la marca: bolloDaVersare 0);
+//                  tipoDoc 'nota-credito' = nota di credito {serie:'NC' solo su carta, numero (carta) o numTesto, rif: id della fattura,
+//                  rifNome, rifData, effetto:'c1' (annulla la fattura) | 'c2' (solo allegato), forma:'copia'|'all'|'carta', parziale,
+//                  totali negativi con bolloDaVersare della nota}. «Annullata» non è uno stato: si ricava dalla nota c1 (nota.rif).
+//                  Scartata: dataScarto (notifica dello SdI). Copia per l'estero: lingua 'it'|'it-en'. Le versioni prima (v29) non
+//                  conoscono i due tipi nuovi: non li mostrano e non li cancellano (03 t98 Z8); vedono l'annullata come emessa.
 //   clienti[id]  = {id, tipo:'azienda'|'persona'|'estero', nome, piva, cf, ivaEstero, via, cap, comune, prov, naz, pid, updatedAt, deleted, deletedAt}
+//                  P5: per l'estero lingua ('it'|'it-en', l'ultima scelta) e dicitura («Altra dicitura», 02 t98 §5.3)
 //   piva.fatt    = {piva, iban, updatedAt}  numero di partita IVA e IBAN (voce a parte: la P1 riscrive conf solo con le sue chiavi)
 // Chi non accende la partita IVA non vede niente di nuovo e le cifre non cambiano.
 (function (g) {
@@ -23,7 +30,7 @@
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   const gm = d => FC().dataValida(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '';
   const gmCorta = d => FC().dataValida(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '';
-  const STATI = ['bozza', 'emessa', 'pagata', 'scartata'], TIPI = ['copia-cortesia', 'pro-forma', 'fattura'], TIPI_ALL = ['xml', 'p7m', 'pdf'], TIPI_CL = ['azienda', 'persona', 'estero'];
+  const STATI = ['bozza', 'emessa', 'pagata', 'scartata'], TIPI = ['copia-cortesia', 'pro-forma', 'fattura', 'fattura-carta', 'nota-credito'], TIPI_ALL = ['xml', 'p7m', 'pdf'], TIPI_CL = ['azienda', 'persona', 'estero'];
   const attive = () => !!(g.Piva && g.Piva.attiva());
 
   // ======================= lettura (03 F2: i dati da Drive o da una copia non sono fidati; valore rovinato → campo vuoto) =======================
@@ -36,7 +43,9 @@
     return {
       tipo, nome: T(r.nome, 80), piva: FC().pivaOk(piva) ? piva : '', cf: FC().cfOk(cf) ? cf : '',
       ivaEstero: T(r.ivaEstero, 30).toUpperCase().replace(/[^A-Z0-9]/g, ''), via: T(r.via, 80), cap: FC().capOk(r.cap) ? String(r.cap) : '',
-      comune: T(r.comune, 60), prov: FC().provOk(prov) ? prov : '', naz: FC().nazOk(naz) ? naz : (tipo === 'estero' ? '' : 'IT')
+      comune: T(r.comune, 60), prov: FC().provOk(prov) ? prov : '', naz: FC().nazOk(naz) ? naz : (tipo === 'estero' ? '' : 'IT'),
+      // P5 (02 t98 §5): solo per l'estero; «Altra dicitura» è un testo dell'utente (come la descrizione, fino a 200 caratteri)
+      ...(tipo === 'estero' ? { lingua: r.lingua === 'it' ? 'it' : 'it-en', dicitura: T(r.dicitura, 200) } : {})
     };
   }
   function leggiCliente(id, r) {
@@ -48,8 +57,35 @@
     return { nome: T(e.nome, 80), via: T(e.via, 80), comune: T(e.comune, 60), cf: T(e.cf, 16).toUpperCase().replace(/[^A-Z0-9]/g, ''), piva: FC().pivaOk(piva) ? piva : '', iban: FC().ibanOk(iban) ? iban : '' };
   }
   const num = (v, min, max) => { const x = +v; return Number.isFinite(x) && x >= min && x <= max ? x : null; };
+  // P5: nota di credito (04 t98 R-P5-5…9): importi negativi, collegata per id alla fattura, con i dati della fattura copiati
+  const neg = v => -Math.abs(FC().r2(+v || 0));
+  function leggiNota(id, r) {
+    const guasta = () => r.deleted ? { id, deleted: true, deletedAt: +r.deletedAt || 0, anno: +r.anno || 0, numero: 0, serie: r.serie === 'NC' ? 'NC' : '', tipoDoc: 'nota-credito', stato: 'emessa', guasta: true } : null;
+    const data = FC().dataValida(r.data) ? r.data : '', forma = ['copia', 'all', 'carta'].includes(r.forma) ? r.forma : 'all', carta = forma === 'carta';
+    const numero = Number.isInteger(+r.numero) && +r.numero > 0 && +r.numero < 1e6 ? +r.numero : null, numTesto = carta ? '' : T(r.numTesto, 20);
+    const S = obj(r.totali) ? r.totali : {}, tot = Number.isFinite(+S.totale) ? +S.totale : NaN;
+    if (!data || (carta ? !numero : !numTesto) || !(tot < 0) || tot < -1e9 || typeof r.rif !== 'string' || (!r.rif && r.effetto === 'c1')) return guasta();
+    const compenso = neg(S.compenso), rivalsa = neg(S.rivalsa), bv = !carta && +S.bolloDaVersare > 0 ? FC().BOLLO : 0;
+    const marca = carta && (S.bolloDovuto === true || +S.bolloDaVersare > 0); // nota su carta: marca da bollo sull'originale, fuori dal conto dei bolli (04 R-P5-6)
+    const C = obj(r.cliente) ? r.cliente : {};
+    const allegato = !carta && obj(r.allegato) && TIPI_ALL.includes(r.allegato.tipo)
+      ? { tipo: r.allegato.tipo, id: typeof r.allegato.id === 'string' && /^[\w-]{1,200}$/.test(r.allegato.id) ? r.allegato.id : '', link: /^https:\/\/(drive|docs)\.google\.com\//.test(r.allegato.link || '') ? r.allegato.link : '' } : null;
+    return {
+      id, tipoDoc: 'nota-credito', serie: carta ? 'NC' : '', numero: carta ? numero : (/^\d{1,6}$/.test(numTesto) ? +numTesto : null), numTesto, anno: +data.slice(0, 4), data, stato: 'emessa',
+      forma, rif: r.rif, rifNome: T(r.rifNome, 30), rifData: FC().dataValida(r.rifData) ? r.rifData : '', effetto: r.effetto === 'c1' ? 'c1' : 'c2', parziale: r.parziale === true, ritenuteFile: r.ritenuteFile === true,
+      cliente: Object.assign(pulisciCliente(C) || {}, { id: typeof C.id === 'string' ? C.id : '' }), pid: '', mesi: [],
+      righe: (Array.isArray(r.righe) ? r.righe : []).slice(0, 100).filter(obj).map(x => ({ desc: T(x.desc, 200), q: num(x.q, -1e6, 1e6) ?? 0, prezzo: num(x.prezzo, -1e7, 1e7) ?? 0 })),
+      regole: { rivalsa: false, bollo: false, prev: 'gs' },
+      totali: { compenso, rivalsa, imponibile: FC().r2(compenso + rivalsa), bollo: 0, totale: FC().r2(tot), daIncassare: 0, ricevuto: 0, ritenuta: 0, bolloDaVersare: bv, bolloDovuto: bv > 0 || marca },
+      dataIncasso: '', collegata: '', createdAt: +r.createdAt || 0, updatedAt: +r.updatedAt || 0, deleted: !!r.deleted, deletedAt: +r.deletedAt || 0,
+      ...(obj(r.emittente) ? { emittente: leggiEmittente(r.emittente) } : {}),
+      pdf: obj(r.pdf) && typeof r.pdf.id === 'string' && /^[\w-]{1,200}$/.test(r.pdf.id) ? { id: r.pdf.id, link: /^https:\/\/(drive|docs)\.google\.com\//.test(r.pdf.link || '') ? r.pdf.link : '' } : null,
+      daCaricare: r.daCaricare === true, allegato, allDaCaricare: !!allegato && r.allDaCaricare === true
+    };
+  }
   function leggiFattura(id, r) {
     if (!obj(r) || typeof id !== 'string') return null;
+    if (r.tipoDoc === 'nota-credito') return leggiNota(id, r);
     const stato = STATI.includes(r.stato) ? r.stato : null, tipoDoc = TIPI.includes(r.tipoDoc) ? r.tipoDoc : null;
     if (!stato || !tipoDoc) return r.deleted ? { id, deleted: true, deletedAt: +r.deletedAt || 0, anno: +r.anno || 0, numero: +r.numero || 0, serie: r.serie === 'PF' ? 'PF' : '', tipoDoc: tipoDoc || '', stato: stato || '', guasta: true } : null;
     const data = FC().dataValida(r.data) ? r.data : '';
@@ -87,6 +123,9 @@
     return {
       id, anno, numero, ...(all ? { numTesto, acconto: r.acconto === true, trattenute } : {}), serie: pf ? 'PF' : '', data, tipoDoc, stato: stato === 'pagata' && !dataIncasso ? 'emessa' : stato,
       pagamentoEntro: pf && FC().dataValida(r.pagamentoEntro) ? r.pagamentoEntro : '',
+      // P5: data della notifica di scarto (04 t98 R-P5-4), lingua della copia per l'estero (R-P5-15)
+      // SC3: una fattura già pagata e poi scartata resta «pagata» (i soldi sono arrivati) con la data dello scarto
+      dataScarto: (stato === 'scartata' || (stato === 'pagata' && dataIncasso)) && FC().dataValida(r.dataScarto) ? r.dataScarto : '', lingua: r.lingua === 'it-en' ? 'it-en' : 'it',
       cliente: Object.assign(pulisciCliente(C) || {}, { id: typeof C.id === 'string' ? C.id : '' }),
       pid: typeof r.pid === 'string' ? r.pid : '', mesi: (Array.isArray(r.mesi) ? r.mesi : []).filter(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)).slice(0, 24),
       righe, regole, totali, dataIncasso: stato === 'pagata' ? dataIncasso : '', collegata: typeof r.collegata === 'string' ? r.collegata : '',
@@ -110,17 +149,28 @@
   // ======================= stati e conti =======================
   const pf = f => f.tipoDoc === 'pro-forma';
   const numAll = f => f.numTesto ? (f.numTesto.includes('/') ? f.numTesto : `${f.numTesto}/${f.anno}`) : `${f.numero}/${f.anno}`;
-  const nome = f => pf(f) ? `PF ${f.numero}/${f.anno}` : f.tipoDoc === 'fattura' ? numAll(f) : `${f.numero}/${f.anno}`;
-  const titolo = f => f.stato === 'bozza' ? (pf(f) ? 'Bozza di pro-forma' : 'Bozza di fattura') : pf(f) ? `Pro-forma PF ${f.numero}/${f.anno}` : `Fattura ${nome(f)}`;
+  // P5: la nota si chiama con il numero come l'ha scritto l'utente («N1»), su carta «NC 1/2026» (02 t98 §3)
+  const nota = f => !!f && f.tipoDoc === 'nota-credito', carta = f => !!f && f.tipoDoc === 'fattura-carta';
+  const nome = f => pf(f) ? `PF ${f.numero}/${f.anno}` : nota(f) ? (f.serie === 'NC' ? `NC ${f.numero}/${f.anno}` : f.numTesto) : f.tipoDoc === 'fattura' ? numAll(f) : `${f.numero}/${f.anno}`;
+  // la nota che annulla una fattura (c1, 04 t98 R-P5-5) e le note solo allegate (c2): si cercano nei dati grezzi, poi si leggono
+  const noteDi = (f, eff) => { if (!f || nota(f)) return []; return Object.entries(FT()).filter(([, r]) => r && r.tipoDoc === 'nota-credito' && !r.deleted && r.rif === f.id && (eff === 'c1' ? r.effetto === 'c1' : r.effetto !== 'c1'))
+    .map(([id, r]) => leggiNota(id, r)).filter(n => n && !n.deleted && !n.guasta).sort((a, b) => a.data.localeCompare(b.data)); };
+  const notaDi = f => noteDi(f, 'c1')[0] || null;
+  const annullata = f => !!notaDi(f);
+  // scartata: «rimandala entro il {notifica + 5}» (giorni di calendario, 04 t98 R-P5-4); null senza la data (fatture di prima)
+  const scartata = f => !!f && (f.stato === 'scartata' || (f.stato === 'pagata' && !!f.dataScarto));
+  const entroScarto = f => scartata(f) && f.dataScarto ? FC().piuGiorni(f.dataScarto, 5) : null;
+  const titolo = f => f.stato === 'bozza' ? (pf(f) ? 'Bozza di pro-forma' : 'Bozza di fattura') : pf(f) ? `Pro-forma PF ${f.numero}/${f.anno}` : nota(f) ? `Nota di credito ${nome(f)}` : `Fattura ${nome(f)}`;
   const allegata = f => f && f.tipoDoc === 'fattura';
-  // tipo nella riga e nel dettaglio (02 t95 P3-18)
-  const tipoTesto = f => pf(f) ? 'pro-forma' : !allegata(f) ? 'copia di cortesia' : !f.allegato ? 'senza file' : (f.allegato.tipo === 'pdf' ? 'PDF allegato' : 'XML allegato') + (f.acconto ? ' · acconto' : ''); // 02 A5: anche nella riga dell'archivio
+  // tipo nella riga e nel dettaglio (02 t95 P3-18; P5: nota di credito, su carta)
+  const tipoTesto = f => pf(f) ? 'pro-forma' : nota(f) ? 'nota di credito' : carta(f) ? 'su carta' : !allegata(f) ? 'copia di cortesia' : !f.allegato ? 'senza file' : (f.allegato.tipo === 'pdf' ? 'PDF allegato' : 'XML allegato') + (f.acconto ? ' · acconto' : ''); // 02 A5: anche nella riga dell'archivio
   // la copia di cortesia fatta da un pro-forma pagato (specifica §2.6): il pro-forma «è diventato fattura»
   const copiaDi = p => { if (!p.collegata) return null; const c = fattura(p.collegata); return c && !pf(c) && c.stato !== 'bozza' && c.collegata === p.id ? c : null; };
   // da incassare: copie emesse o scartate (decisione B), pro-forma aperti (mai una bozza)
-  const aperta = f => !f.deleted && !f.guasta && (f.stato === 'emessa' || f.stato === 'scartata') && !(pf(f) && copiaDi(f));
+  // P5: le note non si incassano; l'annullata con nota esce da «Da incassare» (04 t98 R-P5-5)
+  const aperta = f => !f.deleted && !f.guasta && !nota(f) && (f.stato === 'emessa' || f.stato === 'scartata') && !(pf(f) && copiaDi(f)) && !annullata(f);
   // i soldi di un pagamento si contano una volta sola: la copia, oppure il pro-forma pagato che non ha ancora la copia
-  const contata = f => !f.deleted && !f.guasta && f.stato === 'pagata' && !!f.dataIncasso && !(pf(f) && copiaDi(f));
+  const contata = f => !f.deleted && !f.guasta && !nota(f) && f.stato === 'pagata' && !!f.dataIncasso && !(pf(f) && copiaDi(f));
   const chiavi = f => f.pid ? f.mesi.map(m => `${f.pid}|${m}|o`) : [];
   function coperte() { const s = new Set(); for (const f of vive()) if (aperta(f)) for (const k of chiavi(f)) s.add(k); return s; }
   const coperto = key => attive() && coperte().has(key);
@@ -170,6 +220,10 @@
     changed(); render();
   }
   function cambiaStato(id, stato) { const f = fattura(id); if (!f) return; salvaFattura(Object.assign({}, FT()[id], { stato })); changed(); render(); }
+  // P5 (04 t98 R-P5-3/4): scartata con la data della notifica; «L'ho rimandata» torna com'era (stesso numero e data), pagata se lo era
+  // (SC3: la fattura già pagata resta «pagata» con dataScarto, così soldi e stima non cambiano)
+  function segnaScartata(id, data) { const f = fattura(id); if (!f) return; salvaFattura(Object.assign({}, FT()[id], { stato: f.stato === 'pagata' ? 'pagata' : 'scartata', dataScarto: data })); changed(); render(); }
+  function rimandata(id) { const f = fattura(id); if (!f) return; const r = Object.assign({}, FT()[id]); delete r.dataScarto; salvaFattura(Object.assign(r, { stato: f.stato === 'pagata' ? 'pagata' : 'emessa' })); changed(); render(); }
   function nelCestino(id) {
     const f = fattura(id); if (!f) return; const now = Date.now();
     FT()[id] = Object.assign({}, FT()[id], { deleted: true, deletedAt: now, updatedAt: now });
@@ -208,35 +262,59 @@
       if (f.stato === 'pagata') { const c = copiaDi(f); return c ? `<span class="fatag mut">Diventato fattura ${esc(nome(c))}</span>` : '<span class="fatag warn">Manca la fattura elettronica</span>'; }
       return `<span class="fatag mut">Pro-forma</span>${f.pagamentoEntro ? ` <span class="fasub">pagamento entro il ${gm(f.pagamentoEntro)}</span>` : ''}`;
     }
+    // P5 (02 t98 §3.4): nota, annullata, scartata con la data
+    if (nota(f)) return f.effetto === 'c1' ? '<span class="fatag mut">Nota di credito</span>' : '<span class="fatag warn">Da vedere con il commercialista</span>';
+    if (scartata(f)) { const e = entroScarto(f); return `<span class="fatag err">Scartata dallo SdI</span> <span class="fasub">${!e ? 'rimandala entro 5 giorni' : today() > e ? 'più di 5 giorni: chiedi al commercialista' : `rimandala entro il ${gm(e)}`}</span>`; }
+    const n = notaDi(f); if (n) return `<span class="fatag mut">Annullata · ${esc(nome(n))}</span>`;
     if (f.stato === 'pagata') return `<span class="fatag ok">Pagata il ${gmCorta(f.dataIncasso)}</span>`;
-    if (f.stato === 'scartata') return '<span class="fatag err">Scartata dallo SdI</span> <span class="fasub">rimandala entro 5 giorni</span>';
     return '<span class="fatag warn">Da incassare</span>';
   }
+  const meno = v => '− ' + eur(Math.abs(v));
+  // riga «⚠ C'è una nota di credito allegata (4/2026)…» (02 t98 §4) sotto una fattura con una nota c2
+  const avvisoC2 = f => { const L = noteDi(f, 'c2'); return L.length ? `⚠ C’è una nota di credito allegata (${L.map(nome).join(', ')}): da vedere con il commercialista.` : ''; };
   function riga(f) {
-    const n = f.stato === 'bozza' ? 'Bozza' : pf(f) ? nome(f) : 'N. ' + nome(f);
+    const n = f.stato === 'bozza' ? 'Bozza' : pf(f) ? nome(f) : nota(f) ? (f.effetto === 'c1' ? 'Nota di credito ' : 'Nota ') + nome(f) : 'N. ' + nome(f);
     const ric = allegata(f) && f.totali.ritenuta > 0 ? ` · ricevuti ${eur(f.totali.ricevuto)}` : '';
     const attesa = ((f.daCaricare && f.stato !== 'bozza') || f.allDaCaricare) && DB.meta.account;
-    return `<button type="button" class="fariga" data-faapri="${esc(f.id)}"><span class="far1"><b>${esc(n)} · ${esc(f.cliente.nome || 'senza cliente')}</b><b class="amt">${eur(f.totali.totale)}</b></span>
-      <span class="far2">${[gm(f.data), tipoTesto(f) + ric].filter(Boolean).join(' · ')} ${etichetta(f)}${attesa ? ' <span class="fatag mut">⏳ in attesa di invio</span>' : ''}</span></button>`;
+    const ann = !nota(f) && annullata(f), c2 = nota(f) || pf(f) ? '' : avvisoC2(f);
+    const amt = nota(f) ? `<b class="amt${f.effetto === 'c1' ? '' : ' famut'}">${meno(f.totali.totale)}</b>` : `<b class="amt${ann ? ' fabarr' : ''}">${eur(f.totali.totale)}</b>`;
+    const sotto = nota(f) ? [gm(f.data), (f.effetto === 'c1' ? 'annulla la ' : 'riferita alla ') + (f.rifNome || '')] : [gm(f.data), tipoTesto(f) + ric];
+    return `<button type="button" class="fariga" data-faapri="${esc(f.id)}"><span class="far1"><b>${esc(n)} · ${esc(f.cliente.nome || 'senza cliente')}</b>${amt}</span>
+      <span class="far2">${esc(sotto.filter(Boolean).join(' · '))} ${etichetta(f)}${attesa ? ' <span class="fatag mut">⏳ in attesa di invio</span>' : ''}</span>${c2 ? `<span class="sm faavv">${esc(c2)}</span>` : ''}</button>`;
+  }
+  // ---------- P5 · promemoria del Sistema Tessera Sanitaria (02 t98 §7, 04 t98 R-P5-23/24, 03 t98 Z10: senza nomi né importi) ----------
+  const LS_TS = () => (D().piva || {}).ts || {};
+  const tsFatto = y => LS_TS()[String(y)] === true;
+  const cartaPagate = y => vive().filter(f => carta(f) && f.stato === 'pagata' && f.dataIncasso && f.dataIncasso.startsWith(String(y)));
+  const fraseTS = y => `Ricorda: le spese sanitarie pagate nel ${y} vanno comunicate al Sistema Tessera Sanitaria entro il ${gm(FC().scadenzaTS(y))}. Soldirini non le invia.`;
+  function htmlTS(y) {
+    const oggi = today(), a = +oggi.slice(0, 4) - 1; let su = '', giu = '';
+    // dal 02/01 alla scadenza: la frase dell'anno prima in cima, in evidenza, con [L'ho fatto] (poi torna una riga)
+    const inEv = oggi >= `${a + 1}-01-02` && oggi <= FC().scadenzaTS(a) && cartaPagate(a).length;
+    if (inEv && !tsFatto(a)) su = `<div class="note fats" role="note"><p>${fraseTS(a)}</p><p class="sm">Se non sai se devi inviarle, chiedi al commercialista o al tuo Ordine.</p><button type="button" class="btn sm" data-fats="${a}">L’ho fatto</button></div>`;
+    else if (inEv) giu += `<p class="sm fatsr">${fraseTS(a)}</p>`;
+    if (y !== a || !inEv) if (cartaPagate(y).length && oggi <= FC().scadenzaTS(y)) giu += `<p class="sm fatsr">${fraseTS(y)}</p>`;
+    return { su, giu };
   }
   function renderPagina() {
     const box = $('fatBody'); if (!box) return;
     if (vista === 'clienti' && g.Clienti) { $('fatBack').hidden = true; box.innerHTML = g.Clienti.htmlElenco(); return; }
     $('fatBack').hidden = false;
     const y = Y(), L = vive().filter(f => +f.anno === y);
-    const copie = L.filter(f => !pf(f) && f.stato !== 'bozza');
-    const pag = copie.filter(f => f.stato === 'pagata'), da = L.filter(aperta), pfa = L.filter(f => pf(f) && aperta(f)), sc = copie.filter(f => f.stato === 'scartata');
+    const copie = L.filter(f => !pf(f) && !nota(f) && f.stato !== 'bozza');
+    const pag = copie.filter(f => f.stato === 'pagata'), da = L.filter(aperta), pfa = L.filter(f => pf(f) && aperta(f)), sc = copie.filter(scartata), ann = copie.filter(annullata), NT = L.filter(nota);
     const s = L2 => eur(FC().r2(L2.reduce((a, f) => a + incasso(f), 0))); // caselle in testa: soldi (ricevuto), 02 t95 §5.1
     const cas = (t, n, v) => `<div class="facas"><small>${t}</small><b>${n}</b>${v ? `<span>${v}</span>` : ''}</div>`;
     let h = `<div class="monthbar faanno"><h2>Fatture</h2><button class="ib" data-faanno="-1" aria-label="Anno prima">‹</button><span class="faan" aria-live="polite">${y}</span><button class="ib" data-faanno="1" aria-label="Anno dopo">›</button></div>`;
-    h += `<div class="testa fatesta" style="--sez:#776a52"><div class="fat"><b>Fatture ${y}</b><div class="facasl">${cas('Pagate', pag.length, s(pag))}${cas('⏳ Da incassare', da.length, s(da))}${cas('Pro-forma aperti', pfa.length)}${sc.length ? cas('Scartate', sc.length) : ''}</div></div></div>`;
+    h += `<div class="testa fatesta" style="--sez:#776a52"><div class="fat"><b>Fatture ${y}</b><div class="facasl">${cas('Pagate', pag.length, s(pag))}${cas('⏳ Da incassare', da.length, s(da))}${cas('Pro-forma aperti', pfa.length)}${sc.length ? cas('Scartate', sc.length) : ''}${ann.length ? cas('Annullate', ann.length) : ''}</div></div></div>`;
+    const TS = htmlTS(y); h += TS.su + TS.giu;
     h += t1Letto() && !t1Aperto ? `<p class="sm fat1c">Soldirini non invia niente allo SdI. <button type="button" class="ib fainfo" data-fat1="apri" aria-label="Leggi l’avviso per intero">ⓘ</button></p>`
       : `<div class="note fat1" role="note"><p>${T1}</p><button type="button" class="btn sm" data-fat1="letto">Ho capito</button></div>`;
     h += `<div class="acts faacts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button>${g.FattAllega ? g.FattAllega.pulsante() : ''}<button type="button" class="btn ghost" data-faclienti="">Clienti</button>${g.Comm ? g.Comm.pulsante() : ''}</div>`; // v29: [Per il commercialista] (02 t97 §1)
     if (g.FattAllega) h += g.FattAllega.sottoPulsante();
     const tutteY = vive().filter(f => +f.anno === y && f.stato !== 'bozza');
     if (tutteY.length) {
-      h += `<div class="fafil" role="group" aria-label="Filtro">${[['tutte', 'Tutte'], ['da', 'Da incassare'], ['pagate', 'Pagate'], ['pf', 'Pro-forma']].map(([k, t]) => `<button type="button" class="fapill${filtro === k ? ' on' : ''}" data-fafil="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>`;
+      h += `<div class="fafil" role="group" aria-label="Filtro">${[['tutte', 'Tutte'], ['da', 'Da incassare'], ['pagate', 'Pagate'], ['pf', 'Pro-forma'], ...(NT.length ? [['note', 'Note di credito']] : [])].map(([k, t]) => `<button type="button" class="fapill${filtro === k ? ' on' : ''}" data-fafil="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>`;
       // avvisi sopra la lista: numeri che saltano (P2-4) e numeri doppi da due telefoni (03 F25)
       // T9 (P3): «puoi allegarla» con [Allega] sulla riga (02 t95 §0)
       // 02 B1: una riga sola per tutti i numeri che mancano, con gli intervalli; [Allega] su una riga sua
@@ -250,7 +328,7 @@
       const per = {}; for (const f of vive()) if (FC().contaDoc(f) && +f.anno === y) { const k = FC().chiaveNum(f); (per[k] || (per[k] = [])).push(f); }
       for (const F of Object.values(per)) if (F.length > 1) h += `<p class="sm faavv">⚠ Controlla: ${F.length === 2 ? 'due' : F.length} fatture hanno il numero ${esc(nome(F[0]))}, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».</p>`; /* 02 t94 A4 */
     }
-    const sel = L.filter(f => filtro === 'tutte' ? true : filtro === 'da' ? aperta(f) : filtro === 'pagate' ? !pf(f) && f.stato === 'pagata' : pf(f) && f.stato !== 'bozza')
+    const sel = L.filter(f => filtro === 'tutte' ? true : filtro === 'da' ? aperta(f) : filtro === 'pagate' ? !pf(f) && f.stato === 'pagata' : filtro === 'note' ? nota(f) : pf(f) && f.stato !== 'bozza')
       .sort((a, b) => (b.data || '9999').localeCompare(a.data || '9999') || (b.numero || 0) - (a.numero || 0));
     if (!L.length) h += `<div class="card favuoto"><p>Nessuna fattura nel ${y}. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma${g.FattAllega ? '; con «Allega una fattura» archivi quelle fatte con un altro programma' : ''}.</p><div class="acts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button></div></div>`;
     else h += `<div class="card falista">${sel.map(riga).join('') || '<p class="muted sm">Nessuna fattura con questo filtro.</p>'}</div>`;
@@ -311,12 +389,14 @@
     if (b.dataset.fat1 === 'letto') { try { localStorage.setItem(LS_T1, '1'); } catch (x) { } t1Aperto = false; renderPagina(); $('fatBody').querySelector('[data-fat1="apri"]')?.focus(); return; }
     if (b.dataset.fat1 === 'apri') { t1Aperto = true; renderPagina(); $('fatBody').querySelector('[data-fat1="letto"]')?.focus(); return; }
     if (b.hasAttribute('data-fanuova')) { g.FattNuova && g.FattNuova.nuova(); return; }
+    if (b.dataset.fats) { const P = D().piva || (D().piva = {}); P.ts = Object.assign({}, P.ts || {}, { [b.dataset.fats]: true, updatedAt: Date.now() }); changed(); renderPagina(); return; }
     if (b.hasAttribute('data-faclienti')) { vista = 'clienti'; renderPagina(); scrollTo(0, 0); return; }
     if (b.hasAttribute('data-faelenco')) { vista = 'elenco'; renderPagina(); scrollTo(0, 0); return; }
   });
   $('faVai')?.addEventListener('click', apriPagina);
 
   g.Fatture = {
+    nota, carta, noteDi, notaDi, annullata, scartata, entroScarto, segnaScartata, rimandata, avvisoC2, meno, fraseTS, cartaPagate, leggiNota,
     attive, tutte, vive, fattura, incasso, allegata, tipoTesto, clienti, cliente, leggiCliente, leggiFattura, pulisciCliente, salvaFattura, pf, nome, titolo, copiaDi, aperta, contata, chiavi,
     coperto, coperte, totDaInc, righeDaInc, mesiOccupati, incassiAnno, chiaviContate, segnaPagata, togliPagamento, cambiaStato, nelCestino, valoreCompenso,
     gm, renderPagina, apriPagina, vista: v => { if (v) vista = v; return vista; }, FT, CL
