@@ -219,7 +219,8 @@
         : '<div class="acts"><button type="button" class="btn ghost" data-fd="allegaxml">Allega l’XML</button></div>') : '') + '</div>';
   }
   // il file allegato intero: dal telefono o, da un altro telefono, da Drive. Si scarica, mai aperto in una scheda (03 XA8).
-  async function fileAllegato(id) {
+  // salva:false (resoconto per il commercialista, 03 XK14): il file scaricato da Drive non resta nella memoria del telefono
+  async function fileAllegato(id, o = {}) {
     const f = FX().fattura(id); if (!f || !f.allegato) return null;
     let x = null; try { x = await g.soldiriniFile.fget(chiaveAll(id)); } catch (e) { }
     if (x && x.blob) return { nome: nomeAll(f), blob: x.blob, tipo: MIME_ALL[f.allegato.tipo] };
@@ -229,7 +230,7 @@
     // 03 d1: anche il file di Drive passa dagli stessi controlli della copia di sicurezza prima di andare nella memoria del telefono
     if (!g.FattXml || !g.FattXml.forma(new Uint8Array(await b.arrayBuffer()), f.allegato.tipo)) return null;
     const blob = new Blob([b], { type: MIME_ALL[f.allegato.tipo] });
-    try { await g.soldiriniFile.fset(chiaveAll(id), { nome: nomeAll(f), tipo: MIME_ALL[f.allegato.tipo], blob }); } catch (e) { }
+    if (o.salva !== false) try { await g.soldiriniFile.fset(chiaveAll(id), { nome: nomeAll(f), tipo: MIME_ALL[f.allegato.tipo], blob }); } catch (e) { }
     return { nome: nomeAll(f), blob, tipo: MIME_ALL[f.allegato.tipo] };
   }
   async function scaricaAllegato(id) {

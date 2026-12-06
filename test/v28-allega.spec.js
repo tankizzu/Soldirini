@@ -582,9 +582,9 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
 
 // ======================= parte 5 · cose che non cambiano =======================
 test.describe('v28 · cosa non cambia', () => {
-  test('chi non ha la partita IVA non vede niente di nuovo; FORMATO_DATI resta 2; CSP uguale; versione 28', async ({ browser }) => {
+  test('chi non ha la partita IVA non vede niente di nuovo; FORMATO_DATI resta 2; CSP uguale; versione 29 (dalla P4)', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '28', false, true]);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '29', false, true]);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));

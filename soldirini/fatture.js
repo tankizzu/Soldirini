@@ -232,7 +232,7 @@
     h += `<div class="testa fatesta" style="--sez:#776a52"><div class="fat"><b>Fatture ${y}</b><div class="facasl">${cas('Pagate', pag.length, s(pag))}${cas('⏳ Da incassare', da.length, s(da))}${cas('Pro-forma aperti', pfa.length)}${sc.length ? cas('Scartate', sc.length) : ''}</div></div></div>`;
     h += t1Letto() && !t1Aperto ? `<p class="sm fat1c">Soldirini non invia niente allo SdI. <button type="button" class="ib fainfo" data-fat1="apri" aria-label="Leggi l’avviso per intero">ⓘ</button></p>`
       : `<div class="note fat1" role="note"><p>${T1}</p><button type="button" class="btn sm" data-fat1="letto">Ho capito</button></div>`;
-    h += `<div class="acts faacts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button>${g.FattAllega ? g.FattAllega.pulsante() : ''}<button type="button" class="btn ghost" data-faclienti="">Clienti</button></div>`;
+    h += `<div class="acts faacts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button>${g.FattAllega ? g.FattAllega.pulsante() : ''}<button type="button" class="btn ghost" data-faclienti="">Clienti</button>${g.Comm ? g.Comm.pulsante() : ''}</div>`; // v29: [Per il commercialista] (02 t97 §1)
     if (g.FattAllega) h += g.FattAllega.sottoPulsante();
     const tutteY = vive().filter(f => +f.anno === y && f.stato !== 'bozza');
     if (tutteY.length) {

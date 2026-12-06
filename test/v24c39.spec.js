@@ -230,6 +230,6 @@ test.describe('24c.39 · Google Calendar e informativa (03 t83 B3, riga 19)', ()
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(t).toContain('giorni di ferie, permesso, ore recuperate dalla banca ore, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale, cassa integrazione o lavoro chiuso,');
     expect(t).toContain('I giorni di malattia, infortunio e maternità possono rivelare dati sulla salute');
-    expect(t).toContain('(versione 28)'); // v27: informativa con le fatture; v26: partita IVA
+    expect(t).toContain('(versione 29)'); // v27: informativa con le fatture; v26: partita IVA
   });
 });

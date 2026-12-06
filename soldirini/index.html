@@ -46,7 +46,7 @@
 #fzBody input.bad,#fzBody .bad{border-color:var(--err)}#fzBody .pvfs{border:0;padding:0;margin:0;min-width:0}
 .fzerr{margin:8px 0 12px;padding:10px 12px;border:1.5px solid var(--err);border-radius:12px;background:color-mix(in srgb,var(--err) 7%,var(--card))}.fzerr .err-t{margin:0 0 6px}
 .err-t{color:var(--err);font-weight:650}.fzbad{border-color:var(--warn)!important}.fztesta{margin:0 0 10px}.fzbig{font-size:16px!important}.fzlotto{margin:0 0 8px}
-.fzcl{margin:0 0 6px;overflow-wrap:anywhere}#fzBody .kv b{white-space:nowrap}.faavva{margin:0 0 8px}#fzBody .lnk{background:none;border:0;padding:0;font:inherit;font-weight:650;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}.fzrit{margin:10px 0}.faallnota{margin:-6px 0 12px}
+.fzcl{margin:0 0 6px;overflow-wrap:anywhere}#fzBody .kv b{white-space:nowrap}#comBody .kv b{white-space:nowrap;font-variant-numeric:tabular-nums}#comBody .kv.cminc span,#comBody .kv.cminc b{font-weight:750;color:var(--ink)}#comBody .kv.cmsub{font-size:13px}#comBody .kv.cmpf{opacity:.85}.cmsep,.cmdash{border-top:1px dashed var(--line);margin:10px 0}.cmok{color:var(--ok);font-weight:650}.cmsel{justify-content:space-between;margin:4px 0 0}.cmtit{display:flex;flex-direction:column;align-items:center;text-align:center}.cmtit small{color:var(--mut);font-size:13px}.cmav{margin:0 0 8px}.cmav p{margin:0}.cmava{margin:4px 0 0}.cmfrow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line)}.cmfc{display:flex;gap:10px;align-items:flex-start;min-height:44px;flex:1;min-width:0;cursor:pointer}.cmfc input{width:22px;height:22px;margin:2px 0 0;flex:none}.cmfn{overflow-wrap:anywhere;font-size:13px}.cmk12{margin:10px 0 0}.cmnota{margin:8px 0 0}.faavva{margin:0 0 8px}#fzBody .lnk{background:none;border:0;padding:0;font:inherit;font-weight:650;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}.fzrit{margin:10px 0}.faallnota{margin:-6px 0 12px}
 .pvswf{font-weight:400}.fapfn{margin:0 0 6px}.fafine{margin-bottom:24px}.fat7{margin:10px 0}.fascart{margin:10px 0}.fafn{margin:0 0 8px;overflow-wrap:anywhere}.cpfatt{margin:10px 0}.cpdim{margin:0 0 10px}.cpdim .kv{padding:4px 0}
 .a4{width:100%;aspect-ratio:794/1123;background:#fff;color:#111;padding:6%;font:7pt/1.35 system-ui,Arial,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.18);position:relative;margin:0 0 14px;overflow:hidden}
 .a4 .tipo{border:1.5px solid #2a2c30;color:#2a2c30;font-weight:700;text-align:center;padding:5px;margin-bottom:12px}.a4 .tipo.pf{border-style:dashed}
@@ -962,6 +962,12 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
   <section id="v-fat" class="pagrie" hidden>
     <button type="button" class="back indietro" id="fatBack" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
     <div id="fatBody"></div>
+  </section>
+
+  <!-- v29 · P4 Partita IVA (02 t97 §2): «Per il commercialista», contenuto in comm.js -->
+  <section id="v-com" class="pagrie" hidden>
+    <button type="button" class="back indietro" id="comBack" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
+    <div id="comBody"></div>
   </section>
 
   <section id="v-ris" hidden>

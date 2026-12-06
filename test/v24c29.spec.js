@@ -240,7 +240,7 @@ test.describe('24c.29 · informativa (03 t74)', () => {
   test('righe del TFR, del lavoro chiuso, degli scontrini e di «Rileggi le buste»; versione 24c.29', async ({ browser }) => {
     const { page } = await telefono(browser);
     const p = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(p).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 28)</i>');
+    expect(p).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 29)</i>');
     expect(p).toContain('<li>il TFR del mese (maturato oppure, se te lo pagano ogni mese, pagato nella busta) e quello maturato in totale, e la quota del mese versata al fondo pensione;</li>');
     expect(p).toContain('giorni di ferie, permesso, ore recuperate dalla banca ore, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale, cassa integrazione o lavoro chiuso, l’app li conserva');
     expect(p).toContain('foto degli scontrini delle spese giornaliere (lette sul dispositivo e non conservate, vedi sotto)');
