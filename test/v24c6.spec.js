@@ -137,7 +137,7 @@ test.describe('24c.6 · finestra della busta', () => {
     await expect(page.locator('#v-dlav .lavcard').first()).toContainText('netto 1.260,00 € · lordo 1.680,00 €');
     await page.evaluate(lid => Entrate.apri(`lav|${lid}|2026-10`), lid);
     await expect(page.locator('#enImp')).toHaveValue('1260');
-    await expect(page.locator('#enImpNota')).toHaveText('Proposto dal netto della busta. Correggilo se in banca è diverso.');
+    await expect(page.locator('#enImpNota')).toHaveText('Netto della busta. Per cambiarlo, correggi la busta.');
     await page.locator('#enData').fill('2026-11-10'); await page.locator('#enSave').click();
     expect(await page.evaluate(() => contiMese('2026-11').lav.v)).toBe(1260);
     expect(errori).toEqual([]);

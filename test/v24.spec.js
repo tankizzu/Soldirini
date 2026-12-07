@@ -79,7 +79,8 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
     const m = page.locator('#enModal');
     await expect(m.locator('#enTit')).toHaveText('Stipendio di ottobre');
     await expect(m.locator('#enImp')).toHaveValue('1500');
-    await expect(m.locator('#enImpNota')).toHaveText('Proposto dal netto della busta. Correggilo se in banca è diverso.');
+    await expect(m.locator('#enImpNota')).toHaveText('Netto della busta. Per cambiarlo, correggi la busta.');
+    await expect(m.locator('#enImp')).toHaveJSProperty('readOnly', true); // 24c.45: con la busta conta la busta
     await expect(m.locator('#enData')).toHaveValue('2026-11-17');
     await m.locator('#enData').fill('2026-11-20');
     await expect(m.locator('#enDataMsg')).toHaveText('La data non può essere nel futuro: i soldi devono essere già arrivati.');
@@ -87,18 +88,54 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
     await m.locator('#enData').fill('2026-09-30');
     await expect(m.locator('#enDataMsg')).toHaveText('⚠ Data insolita: è prima di ottobre, il mese dello stipendio. Se è giusta, salva pure.');
     await expect(m.locator('#enSave')).toBeEnabled();
-    await m.locator('#enData').fill('2026-11-10'); await m.locator('#enImp').fill('1452');
+    await m.locator('#enData').fill('2026-11-10');
     await m.locator('#enSave').click();
     await expect(page.locator('#toast')).toHaveText('Entrato il 10/11/2026: conta nei soldi di novembre 2026.');
-    expect(await page.evaluate(lid => [D().entrate[`lav|${lid}|2026-10`], contiMese('2026-11').lav.v], lid)).toEqual([expect.objectContaining({ entrato: true, data: '2026-11-10', importo: 1452 }), 1452]);
-    // T-S7: la busta dice 1.500, segnato 1.452
+    expect(await page.evaluate(lid => [D().entrate[`lav|${lid}|2026-10`], contiMese('2026-11').lav.v], lid)).toEqual([expect.objectContaining({ entrato: true, data: '2026-11-10', importo: 1500 }), 1500]);
+    // T-S7 cambiato nella 24c.45 (Ste, 07/12/2026): segnato prima con un'altra cifra (1.452), la busta (1.500) vince e niente avviso
+    await page.evaluate(lid => { D().entrate[`lav|${lid}|2026-10`].importo = 1452; changed(); }, lid);
+    expect(await page.evaluate(() => contiMese('2026-11').lav.v)).toBe(1500);
     await page.evaluate(lid => Entrate.apri(`lav|${lid}|2026-10`), lid);
-    await expect(m.locator('#enImpAvv')).toHaveText('⚠ La busta dice 1.500,00 €. Conta quello che hai scritto: correggilo se serve.');
+    await expect(m.locator('#enImp')).toHaveValue('1500');
+    await expect(m.locator('#enImpAvv')).toHaveText('');
     await expect(m.locator('#enNo')).toBeVisible();
     await m.locator('#enNo').click();
     await expect(page.locator('#toast')).toHaveText('Tolto: ora è tra quelli in arrivo.');
     expect(await page.evaluate(lid => [D().entrate[`lav|${lid}|2026-10`].entrato, contiMese('2026-11').lav.v], lid)).toEqual([false, 0]);
     await expect(page.locator('#lavIn .ir').filter({ hasText: 'Stipendio di ottobre' })).toHaveCount(1);
+    expect(errori).toEqual([]);
+  });
+
+  // 24c.45 (Ste, 07/12/2026): stipendio segnato «Entrato» con la stima, poi caricata la busta con un netto diverso → conta la busta
+  test('24c.45: segnato con la stima, poi la busta: Riepilogo, riga «Entrato» e finestra con il netto della busta', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    const lid = await page.evaluate(DATI);
+    await page.evaluate(lid => { delete D().buste[`${lid}|2026-10`]; changed(); }, lid);
+    const stima = await page.evaluate(lid => Entrate.voce(`lav|${lid}|2026-11`).pr, lid);
+    expect(stima.fonte).toBe('stima');
+    await page.evaluate(([lid, imp]) => { D().entrate[`lav|${lid}|2026-11`] = { entrato: true, data: '2026-11-17', importo: imp, updatedAt: 1 }; changed(); }, [lid, stima.imp]);
+    expect(await page.evaluate(() => contiMese('2026-11').lav.v)).toBe(stima.imp);
+    // arriva la busta di novembre: 1.700 (diverso dalla stima)
+    expect(stima.imp).not.toBe(1700);
+    await page.evaluate(lid => Stip15.apriBusta(lid, '2026-11'), lid); await page.click('#bpManuale');
+    await page.fill('#bp-netto', '1.700,00'); await page.click('#bpSave');
+    await expect(page.locator('#bpModal')).toBeHidden();
+    expect(await page.evaluate(lid => D().buste[lid + '|2026-11'].netto, lid)).toBe('1700');
+    expect(await page.evaluate(() => contiMese('2026-11').lav.v)).toBe(1700);
+    await vaiPag(page, 'dlav');
+    await expect(page.locator('#v-dlav .lavcard .enst.ok').first()).toContainText('Busta ✓');
+    await expect(page.locator('#v-dlav .lavcard .enst.ok').first()).toContainText('1.700,00 €');
+    await vaiRie(page);
+    await expect(page.locator('#rieTot .hero .rim .det')).toContainText('Entrate 1.700,00 €');
+    // la finestra propone il netto della busta, bloccato, e salva quello
+    await page.evaluate(lid => Entrate.apri(`lav|${lid}|2026-11`), lid);
+    await expect(page.locator('#enImp')).toHaveValue('1700');
+    await expect(page.locator('#enImp')).toHaveJSProperty('readOnly', true);
+    await page.locator('#enSave').click();
+    expect(await page.evaluate(lid => D().entrate[`lav|${lid}|2026-11`].importo, lid)).toBe(1700);
+    // senza busta il campo torna libero
+    await page.evaluate(lid => Entrate.apri(`lav|${lid}|2026-09`), lid);
+    await expect(page.locator('#enImp')).toHaveJSProperty('readOnly', false);
     expect(errori).toEqual([]);
   });
 

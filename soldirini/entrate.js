@@ -70,14 +70,17 @@ function voce(key){const m=/^(lav)\|([^|]+)\|(\d{4}-\d{2})$/.exec(key)||/^(pen)\
   if(m[1]==='pen'){const ym=m[2];const pr=propostaPen(ym)||{imp:null,fonte:null};return {key,tipo:'pen',ym,titolo:`Pensione di ${MESE(ym)}`,fonteNome:'Pensione',pr,ent:leggi(EN()[key])};}
   const pk=key.slice(5);const d=dovuti().find(x=>x.key===pk);const [pid,ym,t]=pk.split('|');const p=prog(pid);if(!p)return null;
   return {key,tipo:'prog',t,ym,pid,titolo:`${t==='r'?'Rimborsi':'Compensi'} di ${MESE(ym)}`,fonteNome:p.nome,pr:{imp:d?d.imp:null,fonte:'calcolo'},previsto:meseIncasso(pid,ym,t),ent:leggiPag(pagamenti()[pk])};}
-const importoDi=v=>v.ent?(v.ent.importo!=null?v.ent.importo:(v.pr.imp||0)):0;
+// 24c.45 (Ste, 07/12/2026): con la busta del mese che ha il netto conta la busta, sempre: anche se lo stipendio era già
+// segnato «Entrato» con la stima o con un'altra cifra (prima restava la cifra segnata e la busta dava solo un avviso, T-S7)
+const dallaBusta=pr=>!!pr&&pr.fonte==='busta'&&pr.imp!=null;
+const importoDi=v=>v.ent?(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:v.ent.importo!=null?v.ent.importo:(v.pr.imp||0)):0;
 
 // ---------- soldi entrati per mese della data di entrata (E-2) ----------
 // Una sola lettura di tutti i dati: contiAnno la usa per i 12 mesi.
 function indice(){const I={};const add=(ym,k,v)=>{const x=I[ym]||(I[ym]={lav:0,pen:0,prog:0});x[k]=r2(x[k]+v);};const E=EN();
   for(const [k,r] of Object.entries(E)){const e=leggi(r);if(!e)continue;
     let m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);
-    if(m){const l=lavoroDi(m[1]);if(!l)continue;const imp=e.importo!=null?e.importo:(propostaLav(l,m[2])||{}).imp||0;add(e.mese,'lav',imp);continue;}
+    if(m){const l=lavoroDi(m[1]);if(!l)continue;const pr=propostaLav(l,m[2]);const imp=dallaBusta(pr)?pr.imp:e.importo!=null?e.importo:(pr||{}).imp||0;add(e.mese,'lav',imp);continue;}
     m=/^pen\|(\d{4}-\d{2})$/.exec(k);if(m){const imp=e.importo!=null?e.importo:(propostaPen(m[1])||{}).imp||0;add(e.mese,'pen',imp);}}
   for(const d of dovuti()){const e=leggiPag(d.pag);if(!e)continue;add(e.mese,'prog',e.importo!=null?e.importo:d.imp);}
   return I;}
@@ -88,7 +91,7 @@ const parole=v=>v.tipo==='pen'?{q:'Quanto è entrata',w:'Quando è entrata',si:'
   :v.tipo==='prog'?{q:'Quanto è entrato',w:'Quando sono entrati',si:'Entrati',no:'Non entrati',del:v.t==='r'?'dei rimborsi':'dei compensi'}
   :{q:'Quanto è entrato',w:'Quando è entrato',si:'Entrato',no:'Non entrato',del:'dello stipendio'};
 function notaImporto(v){const f=v.pr.fonte;
-  if(v.tipo==='lav'){if(f==='busta')return v.pr.imp!=null?'Proposto dal netto della busta. Correggilo se in banca è diverso.':'Nella busta salvata manca il netto: scrivi quanto è entrato in banca, oppure completa la busta.';if(f==='stima')return 'Stima: correggila con quello che vedi in banca.';
+  if(v.tipo==='lav'){if(f==='busta')return v.pr.imp!=null?'Netto della busta. Per cambiarlo, correggi la busta.':'Nella busta salvata manca il netto: scrivi quanto è entrato in banca, oppure completa la busta.';if(f==='stima')return 'Stima: correggila con quello che vedi in banca.';
     if(f==='lordo')return 'C’è solo il lordo: il netto lo trovi sull’estratto conto.';return 'Scrivi quanto è entrato in banca.';}
   if(v.tipo==='pen')return f==='cedolino'?'Proposto dal netto del cedolino. Correggilo se in banca è diverso.':'Stima: correggila con quello che vedi in banca.';
   return (v.t==='r'?'Totale dei rimborsi':'Netto dei compensi')+' calcolato da Soldirini. Correggilo se in banca è diverso. La data decide anche l’anno per le tasse.';}
@@ -98,10 +101,11 @@ function apri(key){const v=voce(key);if(!v){toast('Questa voce non c’è più.'
   $('enImpL').firstChild.textContent=P.q;$('enDataL').firstChild.textContent=P.w;
   const imp=v.ent?importoDi(v):v.pr.imp;$('enImp').value=imp!=null?String(r2(imp)).replace('.',','):'';
   $('enImp').placeholder=(v.pr.fonte==='lordo'||(v.pr.fonte==='busta'&&v.pr.imp==null))&&!v.ent?'scrivi quanto è entrato':'0,00';
+  $('enImp').readOnly=v.tipo==='lav'&&dallaBusta(v.pr); // 24c.45: con la busta la cifra è quella della busta
   $('enImpNota').textContent=notaImporto(v);
   $('enData').value=v.ent?v.ent.data:today();$('enData').max=today();
   $('enNo').hidden=!v.ent;$('enNo').textContent=P.no;
-  controlla();$('enModal').hidden=false;document.body.classList.add('noscroll');setTimeout(()=>$('enImp').focus(),50);}
+  controlla();$('enModal').hidden=false;document.body.classList.add('noscroll');setTimeout(()=>($('enImp').readOnly?$('enData'):$('enImp')).focus(),50);}
 function chiudi(){$('enModal').hidden=true;aperta=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
 function controlla(){const v=aperta;if(!v)return false;const P=parole(v);const d=$('enData').value;const imp=num($('enImp').value);
   const md=$('enDataMsg');md.className='sm';md.textContent='';$('enData').classList.remove('bad');let ok=true;
@@ -109,12 +113,12 @@ function controlla(){const v=aperta;if(!v)return false;const P=parole(v);const d
   else if(d>today()){md.className='sm err';md.textContent='La data non può essere nel futuro: i soldi devono essere già arrivati.';$('enData').classList.add('bad');ok=false;}
   else if(d.slice(0,7)<v.ym){md.className='sm warn';md.textContent=`⚠ Data insolita: è prima di ${MESE(v.ym)}, il mese ${P.del}. Se è giusta, salva pure.`;}
   if(!(imp>0))ok=false;
-  // T-S7: busta o cedolino arrivati dopo con un netto diverso da quello segnato
+  // T-S7: cedolino arrivato dopo con un netto diverso da quello segnato (la busta invece vince sempre, 24c.45)
   const w=$('enImpAvv');w.textContent='';
-  if(v.ent&&v.ent.importo!=null&&(v.pr.fonte==='busta'||v.pr.fonte==='cedolino')&&v.pr.imp!=null&&Math.abs(v.pr.imp-v.ent.importo)>=0.005)
+  if(v.ent&&v.ent.importo!=null&&v.pr.fonte==='cedolino'&&v.pr.imp!=null&&Math.abs(v.pr.imp-v.ent.importo)>=0.005)
     w.textContent=`⚠ ${v.pr.fonte==='busta'?'La busta':'Il cedolino'} dice ${eur(v.pr.imp)}. Conta quello che hai scritto: correggilo se serve.`;
   $('enSave').disabled=!ok;return ok;}
-function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').value;const imp=r2(num($('enImp').value));const now=Date.now();
+function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').value;const imp=r2(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:num($('enImp').value));const now=Date.now();
   // 24c.11 (D-152): se la data non cambia resta il mese in cui conta deciso dall'importazione della banca
   const vec=v.tipo==='prog'?pagamenti()[v.key.slice(5)]:EN()[v.key];const mc=vec&&vec.data===d&&meseContoDi(d,vec.meseConto)!==d.slice(0,7)?{meseConto:vec.meseConto}:{};
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:true,data:d,importo:imp,...mc,updatedAt:now}; // T-P6: l'importo si salva sempre
