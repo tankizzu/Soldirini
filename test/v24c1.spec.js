@@ -23,7 +23,7 @@ const rgb = hex => { let h = hex.slice(1); if (h.length === 3) h = h.replace(/./
 
 // un lavoro senza buste (stipendio di novembre "in arrivo", stima), un progetto con un compenso da incassare, una pensione
 const DATI = () => {
-  const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Reparto'; l.dal = '2026-11-01';
+  const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.nome = 'Reparto'; l.dal = '2026-11-01';
   for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
   l.paga = { tipo: 'mensile', importo: '2000', divisore: '' }; l.tratt = '26'; D().lavori = { [l.id]: l }; D().buste = {};
   const p = nuovoProgetto(); p.nome = 'Squadra'; p.ore.attivo = true; D().progetti = { [p.id]: p };
@@ -174,8 +174,8 @@ for (const t of ['light', 'dark']) {
 
     test('D-110 (testi di 02, tornata 30): campo "Ore di una giornata" dopo i tipi di turno, riquadro arancio per lavoro, testo 1e a tre varianti', async ({ browser }) => {
       const { page, errori } = await telefono(browser); await tema(page, t);
-      await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lt'; l.nome = 'Turni <b>A</b>'; l.paga.importo = '10';
-        const f = Stip15.nuovoLavoro('fisso'); f.id = 'lf'; f.nome = 'Ufficio'; f.settimana = { 1: { da: '09:00', a: '17:00', pausa: '60' } };
+      await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Turni <b>A</b>'; l.paga.importo = '10';
+        const f = Stip15.nuovoLavoro('fisso'); f.pagaMese = 'stesso'; f.id = 'lf'; f.nome = 'Ufficio'; f.settimana = { 1: { da: '09:00', a: '17:00', pausa: '60' } };
         const fe = l.tipi.find(x => x.cat === 'ferie').id, ma = l.tipi.find(x => x.cat === 'malattia').id;
         D().lavori = { lt: l, lf: f }; D().turni = { t1: { id: 't1', lid: 'lt', data: '2026-11-04', tipo: fe, updatedAt: 1 }, t2: { id: 't2', lid: 'lt', data: '2026-11-05', tipo: ma, updatedAt: 1 } };
         D().entrate = { 'v24|risposta': { risposta: 'no', updatedAt: 1 } }; changed(); });

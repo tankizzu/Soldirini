@@ -9,7 +9,7 @@ async function telefono(browser) {
   await d.page.waitForFunction(() => window.Entrate && window.Stip15 && window.Pensione); return d;
 }
 const LAVORO = page => page.evaluate(() => {
-  const lf = Stip15.nuovoLavoro('fisso'); lf.id = 'lf'; lf.nome = 'Ufficio'; lf.paga = { tipo: 'oraria', importo: '10', divisore: 168 };
+  const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ufficio'; lf.paga = { tipo: 'oraria', importo: '10', divisore: 168 };
   for (const d of [1, 2, 3, 4, 5]) lf.settimana[d] = { da: '09:00', a: '18:00', pausa: '60' };
   lf.magg = { stra: '25', nott: '20', fest: '50', dom: '30', altro: 'resta' }; D().lavori = { lf }; changed();
 });

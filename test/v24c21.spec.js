@@ -11,7 +11,7 @@ async function telefono(browser) {
 }
 // lavoro a orario fisso, paga mensile 1.600 €; facoltativi: contratto scritto, mensilità, buste di agosto-ottobre (resto 25 €)
 const LAVORO = (page, x = {}) => page.evaluate(x => {
-  const lf = Stip15.nuovoLavoro('fisso'); lf.id = 'lf'; lf.nome = 'Ufficio Esempio'; lf.dal = '2025-01-01'; lf.paga = { tipo: 'mensile', importo: '1600', divisore: 168 };
+  const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ufficio Esempio'; lf.dal = '2025-01-01'; lf.paga = { tipo: 'mensile', importo: '1600', divisore: 168 };
   for (const d of [1, 2, 3, 4, 5]) lf.settimana[d] = { da: '09:00', a: '17:00', pausa: '' };
   if (x.contratto) lf.contratto = x.contratto; if (x.mens) lf.mens = x.mens; D().lavori = { lf };
   if (x.buste) { D().buste = {}; for (const m of ['2026-08', '2026-09', '2026-10']) D().buste[`lf|${m}`] = { lid: 'lf', mese: m, lordo: '1600', netto: '1392,18', trattenute: '207,82', updatedAt: 1 }; }
@@ -166,7 +166,7 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
 
   test('turni a paga oraria: gennaio senza turni «previsto · dalla media» con la frase; con la busta del mese vince la busta e nessuna riga della stima', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lt'; l.nome = 'Reparto Esempio'; l.dal = '2025-01-01'; l.paga = { tipo: 'oraria', importo: '10', divisore: 168 };
+    await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Reparto Esempio'; l.dal = '2025-01-01'; l.paga = { tipo: 'oraria', importo: '10', divisore: 168 };
       const tipo = l.tipi.find(t => t.nome === 'Mattina').id; D().lavori = { lt: l }; D().turni = {};
       for (const g of ['2026-10-05', '2026-10-06', '2026-11-03', '2026-11-04', '2026-12-01', '2026-12-02']) { const id = uid(); D().turni[id] = { id, lid: 'lt', data: g, tipo, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; }
       D().buste = { 'lt|2026-10': { lid: 'lt', mese: '2026-10', lordo: '160', netto: '150,00', updatedAt: 1 } }; changed(); });
@@ -189,7 +189,7 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
 
   test('24c.21b · D-195: paga mensile con le notti, gennaio senza turni «previsto · dalla media» e la frase; un solo mese con turni «previsto · dal contratto»', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lm'; l.nome = 'Reparto Mensile'; l.dal = '2025-01-01'; l.paga = { tipo: 'mensile', importo: '1500', divisore: 168 };
+    await page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.id = 'lm'; l.nome = 'Reparto Mensile'; l.dal = '2025-01-01'; l.paga = { tipo: 'mensile', importo: '1500', divisore: 168 };
       l.magg = Object.assign({}, l.magg, { nott: '20' }); delete l.mens;
       const tipo = l.tipi.find(t => t.nome === 'Notte').id; D().lavori = { lm: l }; D().turni = {};
       for (const g of ['2026-10-05', '2026-10-06', '2026-10-07', '2026-11-03', '2026-11-04']) { const id = uid(); D().turni[id] = { id, lid: 'lm', data: g, tipo, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; }
@@ -249,8 +249,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-24c.45';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.45');
+    expect(sw).toContain("const VERSIONE = 'soldirini-24c.46';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.46');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

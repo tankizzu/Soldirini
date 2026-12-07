@@ -16,7 +16,7 @@ const vaiPag = (page, t, ym = '2026-11', modo = 'mese') => page.evaluate(([t, ym
 
 // dati con un lavoro (busta di ottobre 1.500), uscite fisse di esempio e due spese di novembre
 const DATI = () => {
-  const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Reparto'; l.dal = '2026-11-01';
+  const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.nome = 'Reparto'; l.dal = '2026-11-01';
   for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
   l.paga = { tipo: 'mensile', importo: '2000', divisore: '' }; l.tratt = '26'; D().lavori = { [l.id]: l };
   D().buste = { [`${l.id}|2026-10`]: { lid: l.id, mese: '2026-10', lordo: '', trattenute: '', netto: '1500', updatedAt: 1 } };
@@ -392,7 +392,7 @@ test.describe('v24 · uscite fisse', () => {
 test.describe('v24 · primo avvio (E-10, D-051, D-071)', () => {
   // dati come li ha un telefono con la v23: busta di ottobre, lavoro di settembre con solo il lordo (T-M4), compensi di settembre non segnati (T-M5)
   const DATI_V23 = () => {
-    const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Reparto'; l.dal = '2026-09-01';
+    const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.nome = 'Reparto'; l.dal = '2026-09-01';
     for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
     l.paga = { tipo: 'mensile', importo: '1900', divisore: '' }; l.tratt = ''; D().lavori = { [l.id]: l };
     D().buste = { [`${l.id}|2026-10`]: { lid: l.id, mese: '2026-10', lordo: '', trattenute: '', netto: '1500', updatedAt: 1 } };

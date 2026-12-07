@@ -54,6 +54,13 @@ function mesiPen(){const P=window.Pensione;const p=P&&P.profilo?P.profilo():null
   if(p&&p.dal&&RE_YM.test(String(p.dal).slice(0,7)))c.push(String(p.dal).slice(0,7));
   for(const k of Object.keys(D().cedolini||{}))if(RE_YM.test(k)&&D().cedolini[k]&&!D().cedolini[k].deleted)c.push(k);
   return c.length?mesiDa(c.sort()[0],ymOra()):[];}
+// 24c.46 (D-253, Ste 07/12/2026): ogni mese mostra lo stipendio che entra in quel mese. Di base arriva il mese dopo
+// (busta di novembre → soldi di dicembre); con «Lo stesso mese» nel lavoro, nello stesso mese. Il TFR di fine contratto ha già
+// il suo mese (quello dopo «Al») e non si sposta. Solo per mostrare: i conti contano sempre quando è segnato «Entrato».
+const pagaDopo=l=>!l||l.pagaMese!=='stesso';
+const meseLavoroIn=(l,ym)=>pagaDopo(l)?addMese(ym,-1):ym; // mese di lavoro (della busta) dello stipendio che entra in ym
+const tfrVoce=v=>!!(v.pr&&v.pr.st&&v.pr.st.tfrFine&&v.pr.fonte==='stima');
+const mesePaga=v=>v.tipo==='lav'&&pagaDopo(v.l)&&!tfrVoce(v)?addMese(v.ym,1):v.ym; // mese in cui si mostra la voce
 // tutte le voci fino al mese `fino` compreso
 function voci(fino){fino=fino||ymOra();const out=[];const E=EN();
   for(const l of lavori()){for(const ym of mesiDa(primoMeseLavoro(l),fino)){const pr=propostaLav(l,ym);if(!pr)continue;const k=`lav|${l.id}|${ym}`;
@@ -158,7 +165,7 @@ function renderInArrivo(){
   let box=$('rieIn');if(!box){box=document.createElement('div');box.id='rieIn';box.className='cards';}
   if(tot.nextElementSibling!==box)tot.after(box);
   const lav=contenitore('lavIn',$('rieLav')),pen=contenitore('penIn',$('riePen'));
-  const ora=ymOra();const tutte=rieMode==='anno'||cur!==ora?[]:voci(ora).filter(v=>!v.ent&&(v.pr.imp!=null||v.pr.fonte==='lordo'||v.pr.fonte==='busta')).sort((a,b)=>a.ym.localeCompare(b.ym)||a.titolo.localeCompare(b.titolo));
+  const ora=ymOra();const tutte=rieMode==='anno'||cur!==ora?[]:voci(ora).filter(v=>!v.ent&&mesePaga(v)<=ora&&(v.pr.imp!=null||v.pr.fonte==='lordo'||v.pr.fonte==='busta')).sort((a,b)=>a.ym.localeCompare(b.ym)||a.titolo.localeCompare(b.titolo));
   const di=t=>tutte.filter(v=>v.tipo===t),somma=L=>eur(r2(L.reduce((a,v)=>a+(v.pr.imp||0),0)));
   const P=di('prog');
   box.innerHTML=P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora)}</section>`:'';
@@ -194,5 +201,5 @@ const _renderRieEn=renderRiepilogo;renderRiepilogo=function(){_renderRieEn();ren
 const _syncEn=sync;sync=async function(){const r=await _syncEn.apply(this,arguments);if(!chiesto)try{await forseChiedi();}catch(e){console.warn(e);}return r;};
 setTimeout(()=>{if(!DB.meta.account)forseChiedi();},800);
 
-window.Entrate={voci,voce,indice,apri,rigaStato,leggi,leggiPag,dataValida,forseChiedi,importoDi};
+window.Entrate={voci,voce,indice,apri,rigaStato,leggi,leggiPag,dataValida,forseChiedi,importoDi,mesePaga,meseLavoroIn,pagaDopo};
 })();

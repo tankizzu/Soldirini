@@ -118,7 +118,7 @@ async function telefono(browser, ora = OGGI) {
   await d.page.waitForFunction(() => window.Entrate && window.Stip15 && window.Archivio && Archivio.avviata);
   return d;
 }
-const LAVORO = () => { const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta di prova'; l.dal = '2026-01-01';
+const LAVORO = () => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.nome = 'Ditta di prova'; l.dal = '2026-01-01';
   for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
   l.paga = { tipo: 'mensile', importo: '2000', divisore: '' }; l.tratt = '25'; (D().lavori || (D().lavori = {}))[l.id] = l; changed(); return l.id; };
 
@@ -244,7 +244,7 @@ test.describe('24c.6 · dati rovinati e entrate future nella pagina', () => {
   test('CM21 (R-D3): stipendio con la data dopo oggi vale "non ancora entrato" fino a quel giorno', async ({ browser }) => {
     for (const [ora, atteso] of [[OGGI, 0], ['2026-12-05T10:00:00+01:00', 1500]]) {
       const { page, errori } = await telefono(browser, ora);
-      const v = await page.evaluate(() => { const lid = (() => { const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta'; l.dal = '2026-01-01'; l.paga = { tipo: 'mensile', importo: '1500', divisore: '' }; D().lavori[l.id] = l; return l.id; })();
+      const v = await page.evaluate(() => { const lid = (() => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.nome = 'Ditta'; l.dal = '2026-01-01'; l.paga = { tipo: 'mensile', importo: '1500', divisore: '' }; D().lavori[l.id] = l; return l.id; })();
         D().entrate = { [`lav|${lid}|2026-11`]: { entrato: true, data: '2026-12-05', importo: 1500, updatedAt: 1 } };
         const p = nuovoProgetto(); p.nome = 'Squadra'; D().progetti[p.id] = p; pagamenti()[`${p.id}|2026-11|o`] = { pagato: true, data: '2026-12-05', importo: 200, updatedAt: 1 };
         changed(); const vo = Entrate.voce(`lav|${lid}|2026-11`);

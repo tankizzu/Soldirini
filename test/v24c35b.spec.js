@@ -15,7 +15,7 @@ async function telefono(browser) {
 }
 // lavoro «lg» a giornata (troupe), dal 3 novembre al 19 dicembre; turni solo a dicembre; buste = {mese: campi}
 async function lavoro(page, buste = {}) {
-  await page.evaluate(B => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lg'; l.nome = 'Troupe Esempio'; l.dal = '2026-11-03'; l.al = '2026-12-19';
+  await page.evaluate(B => { const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.id = 'lg'; l.nome = 'Troupe Esempio'; l.dal = '2026-11-03'; l.al = '2026-12-19';
     l.paga = { tipo: 'giornaliera', importo: '101.37', divisore: 8 }; D().lavori = { lg: l }; D().turni = {}; D().buste = {};
     const tipo = l.tipi.find(t => t.cat === 'lavoro').id;
     for (const g of ['2026-12-01', '2026-12-02']) { const id = uid(); D().turni[id] = { id, lid: 'lg', data: g, tipo, da: '09:00', a: '17:00', pausa: '', ore: '', nota: '', updatedAt: 1 }; }

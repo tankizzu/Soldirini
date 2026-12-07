@@ -78,7 +78,7 @@ function apriLavoro(l,isNew){
   $('lvNottDa').value=x.nott?.da||'';$('lvNottA').value=x.nott?.a||'';
   $('lvLocali').value=x.locali||'';$('lvFerieU').value=x.ferie.unita;$('lvFerieA').value=x.ferie.anno;$('lvFerieR').value=x.ferie.residuo;
   document.querySelectorAll('[name=lvCalMostra]').forEach(r=>r.checked=r.value===calMostra(x));$('lvPermU').value=x.perm.unita;$('lvPermA').value=x.perm.anno;apriTratt(x,isNew);$('lvContratto').value=x.contratto||'';
-  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);apriPct(x);apriBo(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
+  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);$('lvPagaMese').value=x&&x.pagaMese==='stesso'?'stesso':'dopo';apriPct(x);apriBo(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
   $('lvContrFile').innerHTML=x.contrattoFile?(x.contrattoFile.file?.link?`Contratto su Drive: <a href="${esc(x.contrattoFile.file.link)}" target="_blank" rel="noopener">${esc(x.contrattoFile.nome)} ↗</a>`:`Contratto “${esc(x.contrattoFile.nome)}” da caricare su Drive`):'';
   renderSett();renderTipi();aggiornaModo();apri('lvModal');
 }
@@ -315,6 +315,7 @@ function leggiLavoro(){
   else if(lv.malInps&&!lv.malToccata&&$('lvAp-malattia').value==='si')x.assPagate.malattia='inps'; // 24c.35: nascosta dal tipo, resta salvata
   leggiTipo(x);leggiPct(x);leggiBo(x);
   x.tfrPaga=TFR_V.includes($('lvTfr').value)?$('lvTfr').value:'fine'; // D-206, 24c.36 «Al fondo pensione»
+  if($('lvPagaMese').value==='stesso')x.pagaMese='stesso';else delete x.pagaMese; // 24c.46 (D-253): di base il mese dopo
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
 }
@@ -699,8 +700,8 @@ function cardTfr(l,ym,T,busta){const kv=(a,b)=>`<div class="kv"><span>${a}</span
     <div class="kv big" data-tfrfine><span>TFR di fine contratto <span class="stima">stima</span></span><b>${eur(T.totale)}</b></div>
     <p class="muted sm">${frase}</p>${det}
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
-    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':BTN_BUSTA[tp]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;}
-function cardMese(l,ym){
+    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}" data-bpmese="${esc(ym)}">${busta?'Sostituisci busta':BTN_BUSTA[tp]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;}
+function cardMese(l,ym,inM){
   const {M,S,busta,saldi}=datiMese(l,ym);if(S&&S.tfrFine)return cardTfr(l,ym,S.tfrFine,busta);const T=M.T;const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
   const ore=[`${nOre(T.lav)} ore lavorate`,T.stra?`${nOre(T.stra)} di straordinario`:'',T.nott?`${nOre(T.nott)} notturne`:'',T.fest?`${nOre(T.fest)} festive`:'',T.dom?`${nOre(T.dom)} di domenica`:'',T.festePag?`${nOre(T.festePag)} di feste pagate`:''].filter(Boolean);
   const ass=[T.ferie?`${T.ferie} ${T.ferie===1?'giorno':'giorni'} di ferie`:'',T.perm?`${nOre(T.perm)} ore di permesso`:'',T.mal?`${nOre(T.mal)} ore di malattia`:'',T.chiuso?`${T.chiuso} ${T.chiuso===1?'giorno':'giorni'} di lavoro chiuso`:'',T.nonretr?`${nOre(T.nonretr)} ore non pagate`:'',T.banca?`${oreBo(T.banca)} dalla banca ore`:''].filter(Boolean);
@@ -710,7 +711,7 @@ function cardMese(l,ym){
   const sal=[saldi.ferie?`Ferie: ${nOre(saldi.ferie.saldo)} ${saldi.ferie.unita}`:'',saldi.rol?`Permessi: ${nOre(saldi.rol.saldo)} ${saldi.rol.unita}`:'',saldi.exfest?`Ex festività: ${nOre(saldi.exfest.saldo)} ${saldi.exfest.unita}`:'',salBo(M)].filter(Boolean).map(esc);
   const bL=busta?bn(busta.lordo):null,bN=busta?bn(busta.netto):null;
   const diff=busta&&M.lordo!=null&&bL!=null?r2(bL-M.lordo):null;
-  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>
+  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>${inM&&inM!==ym?`<p class="sm mpaga" data-mesepaga>Stipendio di ${MESI[+ym.slice(5)-1]} · entra a ${MESI[+inM.slice(5)-1]}</p>`:''}
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}${voce('Banca ore pagata',E.banca)}
       <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)+rigaCassa(l,M)+righeBoMese(M)}
@@ -720,7 +721,7 @@ function cardMese(l,ym){
     ${sal.length?`<p class="muted sm">Saldi: ${sal.join(' · ')}</p>`:''}${avvisoSaldi(saldi)}${righeBoSaldo(l,ym,M)}
     <p class="muted sm">${NOTA_STIMA[C.tipoRapportoDi(l)]||'È una stima: lo stipendio vero è quello della busta.'}</p>
     ${(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):'')}
-    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}">${busta?'Sostituisci busta':BTN_BUSTA[C.tipoRapportoDi(l)]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
+    <div class="acts"><button class="btn sm" data-bpnew="${esc(l.id)}" data-bpmese="${esc(ym)}">${busta?'Sostituisci busta':BTN_BUSTA[C.tipoRapportoDi(l)]||'Carica busta paga'}</button><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}${l.modo==='turni'?`<button class="btn ghost sm" data-ftopen="${esc(l.id)}">📷 Turni da foto</button>`:''}</div></div>`;
 }
 // 24c.27 (D-213): il pulsante c'è solo se almeno una busta del lavoro ha il file su Drive
 const btnRileggi=l=>conFileDrive(l.id).length?`<button class="btn ghost sm rilbtn" data-bpril="${esc(l.id)}">🔄 Rileggi le buste</button>`:'';
@@ -736,7 +737,7 @@ function cardAnno(l,y){
 // netto del mese di un lavoro: dalla busta se c'è, altrimenti la stima (netto, o lordo se manca il netto)
 function nettoMese(l,ym){const {M,S,netto,busta}=datiMese(l,ym);const bN=busta?bn(busta.netto):null;if(bN!=null)return S&&S.tfrFine?{v:r2(bN+S.totale),fonte:'stima'}:{v:bN,fonte:'busta'};if(netto!=null)return {v:netto,fonte:'stima'};if(M.lordo)return {v:M.lordo,fonte:'lordo'};return {v:0,fonte:null};}
 function totaleLavoro(periodo){const L=lavori();let v=0,stima=false;
-  for(const l of L){const mesi=periodo.length===4?Array.from({length:12},(_,i)=>`${periodo}-${pad(i+1)}`):[periodo];
+  for(const l of L){const mesi=periodo.length===4?Array.from({length:12},(_,i)=>`${periodo}-${pad(i+1)}`):[window.Entrate?Entrate.meseLavoroIn(l,periodo):periodo]; // 24c.46
     for(const ym of mesi){const n=nettoMese(l,ym);v+=n.v;if(n.fonte&&n.fonte!=='busta')stima=true;}}return {v:r2(v),stima};}
 window.totaleLavoro=totaleLavoro;
 const _renderRie15=renderRiepilogo;
@@ -747,7 +748,12 @@ renderRiepilogo=function(){_renderRie15();const L=lavori();let box=$('rieLav');
   // 24c.1 (02, tornata 30 §2): riquadro arancio per ogni lavoro a turni con assenze contate 0 ore nel mese (punto 8 di R-TURNI-1)
   const avvisi=anno?'':L.filter(l=>l.modo==='turni').map(l=>{const n=C.calcolaMese(l,turniDi(l.id),cur).T.senzaOre;if(!n)return '';
     return `<div class="vcavv avvore" role="note" data-avvore="${esc(l.id)}"><b>⚠ ${n===1?'1 giorno di assenza contato 0 ore':n+' giorni di assenza contati 0 ore'}</b><p class="sm">Nel lavoro «${esc(l.nome||'Lavoro')}» manca quante ore vale una giornata. Finché manca, ferie, malattia e altre assenze senza ore non entrano nella stima né nei saldi.</p><button type="button" class="btn ghost sm" data-oregiorno="${esc(l.id)}" aria-label="Scrivi le ore di una giornata per il lavoro ${esc(l.nome||'Lavoro')}">Scrivi le ore di una giornata</button></div>`;}).join('');
-  box.innerHTML=avvisi+L.map(l=>{const h=anno?cardAnno(l,y):cardMese(l,cur);const n=anno?null:nettoMese(l,cur);
+  box.innerHTML=avvisi+L.map(l=>{
+    // 24c.46 (D-253): nel mese cur la scheda è quella dello stipendio che entra in cur (di base il mese prima). Il TFR di fine contratto
+    // resta nel suo mese: se cade in cur si aggiunge la sua scheda; nel mese dopo non si ripete
+    const m=anno||!window.Entrate?cur:Entrate.meseLavoroIn(l,cur);const tfrIn=x=>!!(datiMese(l,x).S||{}).tfrFine;
+    let h=anno?cardAnno(l,y):(m!==cur&&tfrIn(m)?'':cardMese(l,m,cur));if(!anno&&m!==cur&&tfrIn(cur))h+=cardMese(l,cur,cur);
+    if(!h)h=cardMese(l,cur,cur);const n=anno?null:nettoMese(l,m);
     return h.replace('<div class="card lavcard"',`<div class="card lavcard" data-fid="lav-${esc(l.id)}" data-sum="${n&&n.v?eur(n.v):''}"`);}).join('');
   foldify(box,'lav');
   // totali generali: progetti + lavoro dipendente
@@ -1141,7 +1147,7 @@ function bind15(){
   // buste
   document.addEventListener('click',e=>{const og=e.target.closest('[data-oregiorno]');if(og){const l=lav(og.dataset.oregiorno);if(!l)return;
       apriLavoro(l,false);const d=$('lvOreGiornoBox').closest('details');if(d)d.open=true;requestAnimationFrame(()=>{$('lvOreGiorno').focus();$('lvOreGiornoBox').scrollIntoView({block:'center'});});return;}
-    const n=e.target.closest('[data-bpnew]');if(n){apriBusta(n.dataset.bpnew,cur);return;}
+    const n=e.target.closest('[data-bpnew]');if(n){apriBusta(n.dataset.bpnew,/^\d{4}-\d{2}$/.test(n.dataset.bpmese||'')?n.dataset.bpmese:cur);return;} // 24c.46: il mese della scheda
     const a=e.target.closest('[data-bparch]');if(a){apriArchivio(a.dataset.bparch);return;}
     const bp=e.target.closest('[data-bopag]');if(bp){apriBoPag(bp.dataset.bopag);return;} // 24c.39
     const ril=e.target.closest('[data-bpril]');if(ril){rileggiBuste(ril.dataset.bpril);return;} // 24c.27 (D-213)

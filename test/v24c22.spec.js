@@ -63,7 +63,7 @@ test.describe('24c.22 · lettura della busta ALAPAGWIN (D-196, consegna 00 e reg
 });
 
 test.describe('24c.22 · finestra della busta: «Altri dati» (02 §23, mockup A1-A7) e dati salvati (03 D1-D9)', () => {
-  const LAV = page => page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lg'; l.nome = 'Troupe Esempio'; l.dal = '2026-03-01'; l.al = '';
+  const LAV = page => page.evaluate(() => { const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.id = 'lg'; l.nome = 'Troupe Esempio'; l.dal = '2026-03-01'; l.al = '';
     l.paga = { tipo: 'giornaliera', importo: '101.37', divisore: 168 }; D().lavori = { lg: l }; D().turni = {}; D().buste = {};
     const tipo = l.tipi.find(t => t.cat === 'lavoro').id; let n = 0;
     for (let g = 1; g <= 31 && n < 18; g++) { const iso = `2026-10-${String(g).padStart(2, '0')}`; if (new Date(iso + 'T12:00:00Z').getUTCDay() % 6 === 0) continue; const id = uid(); D().turni[id] = { id, lid: 'lg', data: iso, tipo, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; n++; }
@@ -135,7 +135,7 @@ test.describe('24c.22 · finestra della busta: «Altri dati» (02 §23, mockup A
 test.describe('24c.22 · conguaglio nella pagina del lavoro (02 §21 e aggiunta t68, 04 tornata 68 §1)', () => {
   // lavoro a orario fisso, paga mensile 1.600, metalmeccanici (solo la 13ª); buste di agosto-ottobre (resto 25 €)
   const LAVORO = (page, x = {}) => page.evaluate(x => {
-    const lf = Stip15.nuovoLavoro('fisso'); lf.id = 'lf'; lf.nome = 'Ufficio Esempio'; lf.dal = '2025-01-01'; lf.al = x.al || ''; lf.paga = { tipo: 'mensile', importo: '1600', divisore: 168 };
+    const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ufficio Esempio'; lf.dal = '2025-01-01'; lf.al = x.al || ''; lf.paga = { tipo: 'mensile', importo: '1600', divisore: 168 };
     for (const d of [1, 2, 3, 4, 5]) lf.settimana[d] = { da: '09:00', a: '17:00', pausa: '' }; lf.mens = { c: 'metalmeccanici' }; D().lavori = { lf }; D().buste = {};
     for (const m of ['2026-08', '2026-09', '2026-10']) D().buste[`lf|${m}`] = Object.assign({ lid: 'lf', mese: m, lordo: '1600', netto: '1392.18', updatedAt: 1 }, (x.tasse || {})[m] || {});
     changed(); }, x);

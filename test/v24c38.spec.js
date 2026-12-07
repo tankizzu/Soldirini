@@ -9,7 +9,7 @@ async function conCalendar(browser, larghezza) {
   const calendar = new CalendarFinto();
   const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), calendar, ora: OGGI, telefono: true, contesto: larghezza ? { viewport: { width: larghezza, height: 800 } } : undefined });
   const { page } = d; await accedi(page); await page.waitForFunction(() => window.Stip15 && Archivio.avviata); await dopoAvvio(page);
-  await page.evaluate(GIORNI => { const l = Stip15.nuovoLavoro('turni'); l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.dal = '2026-01-01'; D().lavori = { lt: l }; D().turni = {};
+  await page.evaluate(GIORNI => { const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.dal = '2026-01-01'; D().lavori = { lt: l }; D().turni = {};
     const mal = l.tipi.find(t => t.cat === 'malattia').id;
     for (const [data, k] of Object.entries(GIORNI)) { const id = uid(); D().turni[id] = { id, lid: 'lt', data, tipo: k === 'malattia' ? mal : k, da: '', a: '', pausa: '', ore: '', nota: 'nota di prova ' + k, updatedAt: 1 }; }
     changed(); }, GIORNI);
@@ -84,7 +84,7 @@ async function telefono(browser) {
 const SETT = '{"1":{"da":"09:00","a":"17:00","pausa":""},"2":{"da":"09:00","a":"17:00","pausa":""},"3":{"da":"09:00","a":"17:00","pausa":""},"4":{"da":"09:00","a":"17:00","pausa":""},"5":{"da":"09:00","a":"17:00","pausa":""}}';
 // lavoro «lt» a orario fisso (8 ore al giorno), 1.800 € al mese con divisore 168; giorni = {tipo: [date]}, ore = {data: ore}
 async function lavoroC(page, x = {}, giorni = {}, ore = {}) {
-  await page.evaluate(([x, sett, giorni, ore]) => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
+  await page.evaluate(([x, sett, giorni, ore]) => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
     l.settimana = JSON.parse(sett); l.assPagate = { ferie: true, permessi: true, malattia: true, chiuso: false };
     Object.assign(l, x); D().lavori = { lt: l }; D().turni = {};
     for (const [k, date] of Object.entries(giorni)) for (const d of date) { const tipo = (l.tipi.find(t => t.cat === k) || { id: k }).id; const id = uid(); D().turni[id] = { id, lid: 'lt', data: d, tipo, da: '', a: '', pausa: '', ore: ore[d] || '', nota: '', updatedAt: 1 }; }

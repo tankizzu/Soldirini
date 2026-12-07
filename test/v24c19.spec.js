@@ -114,7 +114,7 @@ async function oggi27(browser) {
   return d;
 }
 const turni = (page, giorni) => page.evaluate(giorni => {
-  const l = Stip15.nuovoLavoro('turni'); l.nome = 'Reparto di prova'; l.dal = '2026-01-01'; l.paga = { tipo: 'oraria', importo: '10', divisore: 168 };
+  const l = Stip15.nuovoLavoro('turni'); l.pagaMese = 'stesso'; l.nome = 'Reparto di prova'; l.dal = '2026-01-01'; l.paga = { tipo: 'oraria', importo: '10', divisore: 168 };
   D().lavori = { [l.id]: l }; D().turni = {};
   const tipo = l.tipi.find(t => t.nome === 'Mattina').id;
   for (const g of giorni) { const id = uid(); D().turni[id] = { id, lid: l.id, data: g, tipo, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; }

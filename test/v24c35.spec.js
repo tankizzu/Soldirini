@@ -12,7 +12,7 @@ async function telefono(browser) {
 const SETT = '{"1":{"da":"09:00","a":"17:00","pausa":""},"2":{"da":"09:00","a":"17:00","pausa":""},"3":{"da":"09:00","a":"17:00","pausa":""},"4":{"da":"09:00","a":"17:00","pausa":""},"5":{"da":"09:00","a":"17:00","pausa":""}}';
 // un lavoro «lt» a orario fisso, 1.400 € al mese, con 13ª, TFR in busta e le assenze pagate; x = campi in più
 async function lavoro(page, x = {}, malattia) {
-  await page.evaluate(([x, sett, mal]) => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1400', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
+  await page.evaluate(([x, sett, mal]) => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1400', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
     l.settimana = JSON.parse(sett); l.mens = { c: 'altro', t13: 'si', t14: 'no', m14: '' }; l.tfrPaga = 'mese'; l.assPagate = { ferie: true, permessi: true, malattia: true, chiuso: true };
     Object.assign(l, x); D().lavori = { lt: l }; D().turni = {};
     if (mal) { const tm = l.tipi.find(t => t.cat === 'malattia'); for (const d of mal) { const id = uid(); D().turni[id] = { id, lid: 'lt', data: d, tipo: tm.id, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; } }

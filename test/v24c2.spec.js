@@ -11,9 +11,9 @@ async function telefono(browser) {
 }
 // due lavori: "lt" a turni (Ore di una giornata 8, con l'Assenza non pagata) e "lf" a orario fisso
 const LAVORI = page => page.evaluate(() => {
-  const lt = Stip15.nuovoLavoro('turni'); lt.id = 'lt'; lt.nome = 'Reparto'; lt.oreGiorno = '8';
+  const lt = Stip15.nuovoLavoro('turni'); lt.pagaMese = 'stesso'; lt.id = 'lt'; lt.nome = 'Reparto'; lt.oreGiorno = '8';
   lt.tipi.push({ id: 'nr', nome: 'Assenza non pagata', sigla: 'NP', icona: '', cat: 'nonretr', colore: '#8a8f98', pausa: '', ore: '' });
-  const lf = Stip15.nuovoLavoro('fisso'); lf.id = 'lf'; lf.nome = 'Ufficio'; lf.ordine = 1;
+  const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ufficio'; lf.ordine = 1;
   D().lavori = { lt, lf }; D().turni = {}; changed();
 });
 const turniDel = (page, lid) => page.evaluate(lid => Object.values(D().turni || {}).filter(t => t.lid === lid && !t.deleted)
@@ -64,7 +64,7 @@ test.describe('24c.2 · D-118: Permesso e Assenza non pagata senza ore a turni',
 
   test('note grafiche (D-106): importi con il punto delle migliaia; "· lavoro dipendente" accanto al nome, non su una riga a sé', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    await page.evaluate(() => { const lf = Stip15.nuovoLavoro('fisso'); lf.id = 'lf'; lf.nome = 'Ospedale civile di prova, reparto'; lf.paga = { tipo: 'mensile', importo: '1680', divisore: 168 };
+    await page.evaluate(() => { const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ospedale civile di prova, reparto'; lf.paga = { tipo: 'mensile', importo: '1680', divisore: 168 };
       for (const d of [1, 2, 3, 4, 5]) lf.settimana[d] = { da: '09:00', a: '18:00', pausa: '60' }; D().lavori = { lf }; changed();
       cur = '2026-11'; rieMode = 'mese'; tab = 'rie'; render(); vaiA('dlav'); });
     expect(await page.evaluate(() => [eur(1500), eur(15000), eur(950), eur(-1234.5)])).toEqual(['1.500,00 €', '15.000,00 €', '950,00 €', '-1.234,50 €']);

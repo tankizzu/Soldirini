@@ -300,6 +300,7 @@ nav.tabs button{display:flex;align-items:center;justify-content:center;gap:6px}
 .trow{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}.trh,.trb{display:flex;gap:6px;align-items:center}.trb{margin-top:6px;flex-wrap:wrap}.trb>*{flex:1 1 90px}
 .trh .ico{width:52px;flex:none;text-align:center}.trh .sig{width:62px;flex:none}.trh input[type=color]{width:44px;flex:none;padding:2px;height:40px}.trh .x{flex:none}
 .lavcard h3 i{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block;margin-right:6px}
+.lavcard .mpaga{margin:-2px 0 8px;color:var(--mut);font-weight:650} /* 24c.46: «Stipendio di novembre · entra a dicembre» */
 .warn{color:var(--err)}
 input.manca,input.nonvale{border-color:var(--err)}
 .bpbar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin:12px 0 6px}.bpbar span{display:block;height:100%;width:0;background:var(--pri);transition:width .3s}
@@ -972,7 +973,9 @@ body.ponte-solo nav.tabs,body.ponte-solo main>section,body.ponte-solo #welcome,b
       <div id="lvDocRis"></div><p class="muted sm" id="lvDocFile"></p></div></details>
     <details class="card fold" id="lvPagaBox"><summary><span class="st">💰 Paga</span><span class="sum" id="lvPagaSum"></span></summary><div class="fbody"><div class="g2"><label>Tipo<select id="lvPagaTipo"><option value="mensile">Mensile (lorda)</option><option value="giornaliera">Giornaliera (lorda)</option><option value="oraria">Oraria (lorda)</option></select></label><label>Importo lordo €<input id="lvPaga" type="number" inputmode="decimal" step="0.01" placeholder="vuoto = solo ore"></label>
       <label class="s2" id="lvDivBox">Ore al mese per la paga oraria (divisore del contratto)<input id="lvDiv" type="number" inputmode="numeric" placeholder="168"></label></div>
-      <p class="muted sm">Lo trovi in busta paga o nel contratto. Se lo lasci vuoto, Soldirini conta solo le ore.</p></div></details>
+      <p class="muted sm">Lo trovi in busta paga o nel contratto. Se lo lasci vuoto, Soldirini conta solo le ore.</p>
+      <label>Quando arriva lo stipendio?<select id="lvPagaMese"><option value="dopo">Il mese dopo (novembre arriva a dicembre)</option><option value="stesso">Lo stesso mese</option></select></label>
+      <p class="muted sm">Ogni mese Soldirini ti mostra lo stipendio che entra in quel mese.</p></div></details>
     <details class="card fold" id="lvFissoBox"><summary><span class="st">🗓️ Orario settimanale</span></summary><div class="fbody"><p class="muted sm" style="margin-top:0">Il mese si riempie da solo con questo orario: nel calendario segni solo le eccezioni.</p>
       <div id="lvSett"></div><p class="muted sm lvpausa" id="lvPausaN">Pausa in minuti: scrivi solo la pausa non pagata. Se è pagata, lascia 0.</p><div class="acts"><button type="button" class="btn ghost sm" id="lvCopia">Copia il lunedì su mar–ven</button></div>
       <fieldset class="lvcal"><legend>Nel calendario mostra</legend><label class="check"><input type="radio" name="lvCalMostra" value="diversi"> Solo i giorni diversi dal solito</label><label class="check"><input type="radio" name="lvCalMostra" value="tutti"> Tutti i giorni di lavoro</label><p class="muted sm">I giorni diversi sono ferie, permessi, malattia, straordinari e orari cambiati.</p></fieldset>

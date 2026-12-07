@@ -12,7 +12,7 @@ const SETT = '{"1":{"da":"09:00","a":"17:00","pausa":""},"2":{"da":"09:00","a":"
 // lavoro «lt» a orario fisso (8 ore al giorno), 1.680 € al mese con divisore 168 (10 €/ora), straordinario al 25%.
 // giorni = [[tipo, data, ore]]: tipo 'stra' = il tipo «Straordinario» del lavoro, una categoria = il tipo del lavoro, altrimenti l'id fisso
 async function lavoro(page, x = {}, giorni = []) {
-  await page.evaluate(([x, sett, giorni]) => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1680', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
+  await page.evaluate(([x, sett, giorni]) => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1680', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
     l.settimana = JSON.parse(sett); l.magg = { stra: '25' }; l.assPagate = { ferie: true, permessi: true, malattia: true, chiuso: false };
     Object.assign(l, x); D().lavori = { lt: l }; D().turni = {}; D().buste = {};
     for (const [k, data, ore, nota] of giorni) { const tipo = k === 'stra' ? l.tipi.find(t => t.aggiunta).id : (l.tipi.find(t => t.cat === k) || { id: k }).id;

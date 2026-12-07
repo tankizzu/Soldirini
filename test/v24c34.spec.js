@@ -208,7 +208,7 @@ test.describe('24c.34 · testi della 24c.31 (02 t77)', () => {
 test.describe('24c.34 · «Malattia pagata» nella finestra e nella pagina del lavoro (D-222 punto 1)', () => {
   const SETT = '{"1":{"da":"09:00","a":"17:00","pausa":""},"2":{"da":"09:00","a":"17:00","pausa":""},"3":{"da":"09:00","a":"17:00","pausa":""},"4":{"da":"09:00","a":"17:00","pausa":""},"5":{"da":"09:00","a":"17:00","pausa":""}}';
   async function lavoro(page, mal) {
-    await page.evaluate(([mal, sett]) => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lm'; l.nome = 'Ufficio Esempio'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
+    await page.evaluate(([mal, sett]) => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.id = 'lm'; l.nome = 'Ufficio Esempio'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 }; l.dal = '2026-01-01'; l.al = '';
       l.settimana = JSON.parse(sett); if (mal === undefined) delete l.assPagate; else l.assPagate = { ferie: true, permessi: true, malattia: mal, chiuso: false };
       const tm = l.tipi.find(x => x.cat === 'malattia');
       D().lavori = { lm: l }; D().turni = {}; for (const d of ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06']) { const id = uid(); D().turni[id] = { id, lid: 'lm', data: d, tipo: tm.id, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; }

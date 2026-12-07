@@ -137,7 +137,7 @@ renderRiepilogo=function(){_renderRie18();
   // (stessa regola per tutte; per Lavoro dipendente e Pensione conta anche la voce del periodo: busta, cedolino, stima
   // o stipendio/pensione in arrivo, che stanno nella loro pagina). I calcoli non cambiano.
   const conVoce=tipo=>{if(!window.Entrate)return false;const fino=anno?(+y<+ora.slice(0,4)?y+'-12':ora):(cur<ora?cur:ora);
-    return Entrate.voci(fino).some(v=>v.tipo===tipo&&(anno?v.ym.startsWith(y+'-'):v.ym===cur||(cur===ora&&!v.ent)));};
+    return Entrate.voci(fino).some(v=>v.tipo===tipo&&(anno?v.ym.startsWith(y+'-'):(cur<=ora&&Entrate.mesePaga(v)===cur)||(cur===ora&&!v.ent&&Entrate.mesePaga(v)<=ora)));}; // 24c.46: mese in cui entra
   // 24c.1 (richiesta dell'utente confermata il 19/11, punto 4b): prima le entrate, poi le uscite in fondo
   // 24c.14 (D-168): una sola casella "Spese" = uscite fisse + spese giornaliere (lo stesso numero di "Uscite"); c'è se almeno una ha un valore
   // 24c.17 (02, tornata 55 §1.1 e §2.3): "Spese" senza nota, con l'aria-label delle due parti; "Messi da parte" oppure "Presi dai risparmi"
@@ -155,13 +155,13 @@ renderRiepilogo=function(){_renderRie18();
   const inArrivo=t=>!anno&&cur===ora&&!!window.Entrate&&Entrate.voci(ora).some(v=>v.tipo===t&&!v.ent);
   // 24c.36 (02 TFR §1.3, T8): se l'unica voce in arrivo è il TFR di fine contratto, «TFR in arrivo»
   const tfrV=v=>!!(v.pr&&v.pr.st&&v.pr.st.tfrFine);
-  const notaArrivoLav=()=>{const V=Entrate.voci(ora).filter(v=>v.tipo==='lav'&&!v.ent&&v.ym===ora);return V.length&&V.every(tfrV)?'TFR in arrivo':'stipendio in arrivo';};
+  const notaArrivoLav=()=>{const V=Entrate.voci(ora).filter(v=>v.tipo==='lav'&&!v.ent&&Entrate.mesePaga(v)===ora);return V.length&&V.every(tfrV)?'TFR in arrivo':'stipendio in arrivo';};
   // 24c.19 (D-185): mesi dopo quello di oggi (il mese mostrato, o quelli dell'anno mostrato) con turni o una stima: la casella c'è,
   // con la stima e la nota "stipendio previsto"/"pensione prevista". Solo da vedere: non entra nei soldi rimanenti né in Entrate
   // (D-009, D-071), che restano a 0 finché lo stipendio non è segnato entrato. Le caselle che c'erano già non cambiano.
   const futuri=!window.Entrate?[]:anno?Array.from({length:12},(_,i)=>`${y}-${pad(i+1)}`).filter(m=>m>ora):cur>ora?[cur]:[];
   // 24c.21 (D-187): la stima è calcolata con le regole di 04; solo le voci con un importo (oltre i 12 mesi da oggi non c'è, R-SP-9)
-  const Vprev=t=>!futuri.length?[]:t==='lav'?Entrate.voci(futuri[futuri.length-1]).filter(v=>v.tipo==='lav'&&futuri.includes(v.ym)&&v.pr&&v.pr.imp!=null):futuri.map(m=>Entrate.voce('pen|'+m)).filter(v=>v&&v.pr&&v.pr.fonte);
+  const Vprev=t=>!futuri.length?[]:t==='lav'?Entrate.voci(futuri[futuri.length-1]).filter(v=>v.tipo==='lav'&&futuri.includes(Entrate.mesePaga(v))&&v.pr&&v.pr.imp!=null):futuri.map(m=>Entrate.voce('pen|'+m)).filter(v=>v&&v.pr&&v.pr.fonte);
   const previsto=t=>{const V=Vprev(t);return V.length?r2(V.reduce((a,v)=>a+(v.pr.imp??v.pr.lordo??0),0)):null;};
   const lavP=lavV||(lavori().length&&conVoce('lav'))?null:previsto('lav'),penP=penV||conVoce('pen')?null:previsto('pen');
   // nota della casella (02, tornata 63 §2.1 e regole grafiche §21): prima la mensilità, poi senza buste, dalla media, dal contratto

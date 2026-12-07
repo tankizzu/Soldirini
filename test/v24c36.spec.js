@@ -13,7 +13,7 @@ async function telefono(browser) {
 const SETT = '{"1":{"da":"09:00","a":"17:00","pausa":""},"2":{"da":"09:00","a":"17:00","pausa":""},"3":{"da":"09:00","a":"17:00","pausa":""},"4":{"da":"09:00","a":"17:00","pausa":""},"5":{"da":"09:00","a":"17:00","pausa":""}}';
 // contratto a termine 2026 a orario fisso, 1.500 € al mese con la 13ª, TFR «Alla fine del contratto» (caso F1 di 04)
 async function lavoro(page, x = {}) {
-  await page.evaluate(([x, sett]) => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1500', divisore: 168 };
+  await page.evaluate(([x, sett]) => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '1500', divisore: 168 };
     l.dal = '2026-01-01'; l.al = '2026-12-31'; l.settimana = JSON.parse(sett); l.mens = { c: 'altro', t13: 'si', t14: 'no', m14: '' }; l.tfrPaga = 'fine';
     Object.assign(l, x); D().lavori = { lt: l }; D().turni = {}; D().buste = {}; changed(); tab = 'pro'; render(); }, [x, SETT]);
 }
