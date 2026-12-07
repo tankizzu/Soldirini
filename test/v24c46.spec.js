@@ -78,6 +78,10 @@ test.describe('24c.46 · lo stipendio nel mese in cui entra (D-253)', () => {
     await page.evaluate(id => { tab = 'pro'; render(); document.querySelector(`[data-lav="${id}"]`).click(); }, lid);
     const sel = page.locator('#lvPagaMese');
     await expect(sel).toHaveValue('stesso');
+    // 24c.47: testi di 02 (consegne/02-testi-24c46.md, S2, S3, S5)
+    expect(await sel.locator('option').allTextContents()).toEqual(['Il mese dopo', 'Lo stesso mese']);
+    await expect(page.locator('label').filter({ has: sel })).toContainText('Quando entra lo stipendio?');
+    await expect(page.locator('#lvPagaMese').locator('xpath=../following-sibling::p[1]')).toHaveText('Guarda sul conto quando entra lo stipendio di novembre: a dicembre è «Il mese dopo», entro novembre è «Lo stesso mese». Ogni mese Soldirini mostra lo stipendio che entra in quel mese.');
     await page.evaluate(() => { const d = $('lvPagaMese').closest('details'); if (d) d.open = true; });
     await sel.selectOption('dopo'); await page.click('#lvSave');
     expect(await page.evaluate(lid => D().lavori[lid].pagaMese, lid)).toBeUndefined();
