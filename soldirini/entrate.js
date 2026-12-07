@@ -175,13 +175,14 @@ function renderInArrivo(){
 // una sola volta per apertura dell'app, alla prima occasione (avvio o prima sincronizzazione): mai a metà dell'uso
 let chiesto=false;
 async function forseChiedi(){if(chiesto)return;chiesto=true;const E=EN();if(E['v24|risposta']&&(E['v24|risposta'].risposta==='si'||E['v24|risposta'].risposta==='no'))return;
-  const ora=ymOra();const passate=voci(addMese(ora,-1)).filter(v=>(v.tipo==='lav'||v.tipo==='pen')&&!v.ent&&!E[v.key]&&valoreV23(v)>0);
+  const ora=ymOra();// 24c.48 (D-253): solo le voci che entrano in un mese già passato; lo stipendio che entra nel mese in corso resta in attesa
+  const passate=voci(addMese(ora,-1)).filter(v=>(v.tipo==='lav'||v.tipo==='pen')&&!v.ent&&!E[v.key]&&mesePaga(v)<ora&&valoreV23(v)>0);
   if(!passate.length)return;
   const r=await ask(`<b>Novità: i soldi contano quando entrano</b><br>Da questa versione stipendio e pensione entrano nei soldi rimanenti <b>solo quando li segni come entrati</b>, nel mese in cui arrivano in banca.<br><br><b>Segno come entrati stipendi e pensioni dei mesi passati?</b><br><span class="muted sm">Così i mesi passati restano come li vedi oggi. ${esc(MESI[+ora.slice(5)-1].replace(/^./,c=>c.toUpperCase()))} resta in attesa: lo segni tu quando arriva. Puoi sempre correggere un mese dalla sua voce.</span>`,
     [{t:'No, li segno io',v:'no',cls:'ghost'},{t:'Sì, segnali come entrati',v:'si'}],true);
   if(r!=='si'&&r!=='no')return; // finestra chiusa senza scegliere: niente risposta salvata, la domanda torna al prossimo avvio
   const now=Date.now();let n=0;
-  if(r==='si')for(const v of passate){EN()[v.key]={entrato:true,data:`${v.ym}-${pad(lastDay(v.ym))}`,importo:r2(valoreV23(v)),updatedAt:now};n++;}
+  if(r==='si')for(const v of passate){const mp=mesePaga(v);EN()[v.key]={entrato:true,data:`${mp}-${pad(lastDay(mp))}`, /* 24c.48: ultimo giorno del mese in cui entra */importo:r2(valoreV23(v)),updatedAt:now};n++;}
   EN()['v24|risposta']={risposta:r,updatedAt:now};changed();render();
   if(r==='si')toast(`Segnati come entrati ${n} ${n===1?'mese':'mesi'} di stipendio e pensione.`);}
 // importo che la v23 contava per quel mese (anche il lordo, E-10)

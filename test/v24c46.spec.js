@@ -106,4 +106,19 @@ test.describe('24c.46 · lo stipendio nel mese in cui entra (D-253)', () => {
     await expect(page.locator('#v-dlav [data-tfrfine]')).toHaveCount(0);
     expect(errori).toEqual([]);
   });
+  test('24c.48 · domanda dei mesi passati (D-071): non segna lo stipendio di novembre (entra a dicembre); ottobre segnato al 30/11', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    const lid = await page.evaluate(() => {
+      const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta Esempio'; l.dal = '2026-10-01';
+      for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
+      l.paga = { tipo: 'mensile', importo: '1900', divisore: '' }; l.tratt = ''; D().lavori = { [l.id]: l };
+      D().buste = { [`${l.id}|2026-11`]: { lid: l.id, mese: '2026-11', lordo: '', trattenute: '', netto: '1700', updatedAt: 1 } };
+      D().entrate = {}; changed(); return l.id; });
+    await page.reload(); await page.waitForFunction(() => window.Entrate && window.Stip15);
+    await expect(page.locator('#dlgMsg')).toContainText('Segno come entrati stipendi e pensioni dei mesi passati?', { timeout: 5000 });
+    await page.getByRole('button', { name: 'Sì, segnali come entrati' }).click();
+    const r = await page.evaluate(lid => [D().entrate[`lav|${lid}|2026-10`], D().entrate[`lav|${lid}|2026-11`]], lid);
+    expect(r[0]).toEqual(expect.objectContaining({ entrato: true, data: '2026-11-30' }));
+    expect(r[1]).toBeUndefined(); // lo stipendio di novembre entra a dicembre: resta «In arrivo»
+  });
 });
