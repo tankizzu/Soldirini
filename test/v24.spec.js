@@ -584,6 +584,6 @@ test.describe('v24 · confronti con la 24csp pubblicata', () => {
     await sincronizza(A.page);
     expect(drive.datiJson().entrate[`lav|${lid}|2026-10`].importo).toBe(1452);
     await sincronizza(B.page);
-    expect(await B.page.evaluate(lid => [D().entrate[`lav|${lid}|2026-10`].importo, Object.keys(D().spesePers).length, contiMese('2026-11').lav.v], lid)).toEqual([1452, 3, 1452]);
+    expect(await B.page.evaluate(lid => [D().entrate[`lav|${lid}|2026-10`].importo, Object.keys(D().spesePers).length, contiMese('2026-11').lav.v], lid)).toEqual([1452, 3, 1500]); // 24c.45: la voce resta 1452, nei conti conta la busta di ottobre (netto 1500)
   });
 });
