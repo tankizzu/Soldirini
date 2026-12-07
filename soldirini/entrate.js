@@ -80,7 +80,9 @@ const importoDi=v=>v.ent?(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:v.ent.import
 function indice(){const I={};const add=(ym,k,v)=>{const x=I[ym]||(I[ym]={lav:0,pen:0,prog:0});x[k]=r2(x[k]+v);};const E=EN();
   for(const [k,r] of Object.entries(E)){const e=leggi(r);if(!e)continue;
     let m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);
-    if(m){const l=lavoroDi(m[1]);if(!l)continue;const pr=propostaLav(l,m[2]);const imp=dallaBusta(pr)?pr.imp:e.importo!=null?e.importo:(pr||{}).imp||0;add(e.mese,'lav',imp);continue;}
+    if(m){const l=lavoroDi(m[1]);if(!l)continue;
+      // leggere non crea raccolte in D(): la busta si guarda solo se c'è (v24c17:546)
+      const B=D().buste,pr=e.importo==null||(B&&B[`${m[1]}|${m[2]}`])?propostaLav(l,m[2]):null;const imp=dallaBusta(pr)?pr.imp:e.importo!=null?e.importo:(pr||{}).imp||0;add(e.mese,'lav',imp);continue;}
     m=/^pen\|(\d{4}-\d{2})$/.exec(k);if(m){const imp=e.importo!=null?e.importo:(propostaPen(m[1])||{}).imp||0;add(e.mese,'pen',imp);}}
   for(const d of dovuti()){const e=leggiPag(d.pag);if(!e)continue;add(e.mese,'prog',e.importo!=null?e.importo:d.imp);}
   return I;}
