@@ -256,3 +256,98 @@ test.describe('24c.50 · A1: imposta del 15% su notti, festivi e domeniche (R-A1
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.50 · A2: anno delle tasse per data di pagamento (D-260, R-A2-1…3)', () => {
+  // 07 A2-1: dal 01/03/2026, 2.000 al mese (contributi a 0 per leggere l'imponibile), tredicesima con la busta di dicembre
+  const lav = x => Object.assign({ id: 'L1', nome: 'Ufficio', modo: 'mensile', tipoRapporto: 'dip', paga: { tipo: 'mensile', importo: '2000', divisore: 168 },
+    mens: { c: 'altro', t13: 'si' }, dal: '2026-03-01', al: '', tratt: '', tipi: [] }, x);
+  const A = (lv, y = 2026, o = {}) => SC.SP.contesto(lv, Object.assign({ turni: [], buste: [], oggi: '2026-12-04' }, o)).anno(y, 0);
+  const ent = (data, x = {}) => ({ 'lav|L1|2026-12': Object.assign({ entrato: true, data, importo: 1800, updatedAt: 7 }, x) });
+  test('A2-1 · «No»: 2026 = 18.000 (marzo-novembre), 306 giorni, cuneo 4,8%; nel 730 netta 1.771,35 e cuneo 864,00; dicembre e 13ª nel 2027', () => {
+    const a = A(lav({ dic12: 'no' }));
+    expect([a.R, a.giorni, a.dicDopo, a.dic, a.pct]).toEqual([18000, 306, true, 3666.67, 0.048]);
+    const r = S730({ lavori: [{ tipo: 'dip', R: 18000, dal: '2026-03-01' }] });
+    expect([r.netta, r.cuneo.spetta]).toEqual([1771.35, 864]);
+    // nel 2027 entrano dicembre 2026 e la sua tredicesima; esce dicembre 2027 (11 × 2.000 + 2.000 + 1.666,67)
+    const b = A(lav({ dic12: 'no' }), 2027);
+    expect([b.R, b.dicPrima, b.giorni]).toEqual([25666.67, 3666.67, 365]);
+  });
+  test('A2-2, A2-3, A2-6 · «Sì», «Lo stesso mese», «Varia» o nessuna risposta: 21.666,67 come prima', () => {
+    for (const x of [{ dic12: 'si' }, { pagaMese: 'stesso', dic12: 'no' }, { dic12: 'varia' }, {}]) {
+      const a = A(lav(x)); expect([a.R, a.dicDopo, a.pct]).toEqual([21666.67, false, 0]);
+    }
+    expect(SC.SP.dicDopo(lav({}), 2026, {}, '2026-12-04')).toEqual({ dopo: false, fonte: null, data: null });
+    expect(SC.SP.dicDopo(lav({ dic12: 'varia' }), 2026, {}, '2026-12-04').fonte).toBe('varia');
+  });
+  test('A2-7, A2-8 · la data vera di «È entrato» vince sulla risposta; una data dopo oggi non conta ancora', () => {
+    expect(A(lav({ dic12: 'varia' }), 2026, { entrate: ent('2027-01-18'), oggi: '2027-01-20' }).R).toBe(18000);   // A2-7
+    expect(A(lav({ dic12: 'varia' }), 2026, { entrate: ent('2027-01-18'), oggi: '2027-01-15' }).R).toBe(21666.67);
+    expect(A(lav({ dic12: 'no' }), 2026, { entrate: ent('2027-01-09'), oggi: '2027-01-20' }).R).toBe(21666.67);   // A2-8
+    expect(A(lav({ dic12: 'si' }), 2026, { entrate: ent('2027-01-12'), oggi: '2027-01-20' }).R).toBe(21666.67);   // il 12 è ancora dentro
+    expect(A(lav({ dic12: 'si' }), 2026, { entrate: ent('2027-01-13'), oggi: '2027-01-20' }).R).toBe(18000);
+    // la data messa dalla domanda del primo avvio della v24 (ultimo giorno del mese, stessa updatedAt della risposta) non è vera
+    const v24 = Object.assign(ent('2027-01-31', { updatedAt: 5 }), { 'v24|risposta': { risposta: 'si', updatedAt: 5 } });
+    expect(A(lav({ dic12: 'si' }), 2026, { entrate: v24, oggi: '2027-02-20' }).R).toBe(21666.67);
+  });
+  test('A2-4 · dal 01/12/2025 con la busta pagata dopo il 12 gennaio: 2025 = 0 con 31 giorni; il 2026 la conta', () => {
+    const l = lav({ dal: '2025-12-01', mens: null, dic12: 'no' });
+    const a = A(l, 2025), b = A(l, 2026), c = A(lav({ dal: '2025-12-01', mens: null }), 2026);
+    expect([a.R, a.giorni]).toEqual([0, 31]); expect(b.R).toBe(24000); expect(c.R).toBe(24000); // 2026: 11 mesi + dicembre 2025 = 12 mesi come «Sì»
+    expect(A(lav({ dal: '2025-12-01', mens: null }), 2025).R).toBe(2000);
+  });
+  test('il 15% del 2026 non si consuma con il dicembre che passa al 2027', () => {
+    const n8 = { da: '22:00', a: '06:00', pausa: '' };
+    const l = x => Object.assign({ id: 'L1', nome: 'Notti', modo: 'fisso', tipoRapporto: 'dip', paga: { tipo: 'oraria', importo: '2', divisore: 168 }, magg: { nott: '25' }, nott: { da: '22:00', a: '06:00' },
+      settimana: { 1: n8, 2: n8, 3: n8, 4: n8, 5: n8 }, tipi: [], oreMese: '', dal: '2026-01-01', al: '', tratt: '' }, x);
+    const q = lv => SC.SP.contesto(lv, { turni: [], buste: [], oggi: '2026-03-15', r2025: 30000 }).anno(2026, 0.0919).q15;
+    expect(q(l({ dic12: 'si' })).map['2026-12']).toBeGreaterThan(0); expect(q(l({ dic12: 'no' })).map['2026-12']).toBeUndefined();
+  });
+  test('nella finestra del lavoro: la domanda solo con «Il mese dopo», testi di 02 (T99-15…T99-19); nel lavoro e nel 730 T99-20 e T99-21', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await dati(page, { lavori: [['a', { dal: '2026-03-01', modo: 'turni', paga: { tipo: 'mensile', importo: '2202.40', divisore: 168 } }], ['b', { dal: '2026-01-01', al: '2026-02-28', modo: 'turni' }]] });
+    const lavoro = async () => { await page.evaluate(() => { tab = 'pro'; render(); document.querySelector('[data-lav="a"]').click(); document.querySelectorAll('#lvModal details').forEach(d => { d.open = true; }); }); };
+    await lavoro();
+    const box = page.locator('#lvDicBox');
+    await expect(box).toBeVisible();
+    await expect(box.locator('label')).toContainText('Lo stipendio di dicembre di solito arriva entro il 12 gennaio?');
+    expect(await page.locator('#lvDic option').allTextContents()).toEqual(['Scegli', 'Sì', 'No', 'Varia']);
+    await expect(page.locator('#lvDicInfo')).toHaveText('Serve per le tasse: se arriva entro il 12 gennaio conta nell’anno prima, se arriva dopo conta nell’anno nuovo. Quando segni «È entrato», Soldirini usa quella data.');
+    await expect(page.locator('#lvDicN')).toBeHidden();
+    await page.selectOption('#lvDic', 'varia');
+    await expect(page.locator('#lvDicN')).toHaveText('Soldirini guarda il giorno in cui segni «È entrato». Finché non lo segni, nella stima lo conta nel 2026.');
+    await page.selectOption('#lvPagaMese', 'stesso'); await expect(box).toBeHidden();
+    await page.selectOption('#lvPagaMese', 'dopo'); await page.selectOption('#lvDic', 'no');
+    await page.click('#lvSave');
+    expect(await page.evaluate(() => D().lavori.a.dic12)).toBe('no');
+    // T99-21 nel 730 (due redditi): la busta di dicembre passa al 2027
+    await page.evaluate(() => { tab = 'tas'; cur = '2026-12'; render(); });
+    const c = await apri(page);
+    await expect(c).toContainText('La busta di dicembre, pagata nel 2027, conta nel 2027.');
+    await expect(c).toContainText('Reddito del 2026 contato per le tasse:');
+    // T99-19: la data di «È entrato» dice il contrario della risposta (con oggi spostato non serve: la data è già passata nel 2025)
+    await page.evaluate(() => { D().lavori.a.dal = '2025-03-01'; D().entrate = D().entrate || {}; D().entrate['lav|a|2025-12'] = { entrato: true, data: '2026-01-09', importo: 1800, updatedAt: 9 }; changed(); });
+    await lavoro();
+    await expect(page.locator('#lvDicN')).toHaveText('Lo stipendio di dicembre 2025 è entrato il 09/01/2026: conta nelle tasse del 2025.');
+    await page.click('#lvClose');
+    // T99-20 senza risposta: nel 730 la frase grigia
+    await page.evaluate(() => { delete D().lavori.a.dic12; D().lavori.a.dal = '2026-03-01'; changed(); tab = 'tas'; render(); });
+    const c2 = await apri(page);
+    await expect(c2).toContainText('Se lo stipendio di dicembre arriva dopo il 12 gennaio, conta nelle tasse dell’anno dopo. Rispondi nel lavoro alla domanda «Lo stipendio di dicembre di solito arriva entro il 12 gennaio?».');
+    expect(errori).toEqual([]);
+  });
+  test('T99-22 · sotto il conguaglio stimato sulla busta di dicembre: «può arrivare anche con la busta di gennaio o di febbraio»', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => {
+      const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ufficio Esempio'; lf.dal = '2025-01-01'; lf.al = ''; lf.paga = { tipo: 'mensile', importo: '1600', divisore: 168 };
+      for (const d of [1, 2, 3, 4, 5]) lf.settimana[d] = { da: '09:00', a: '17:00', pausa: '' }; lf.mens = { c: 'metalmeccanici' }; D().lavori = { lf }; D().buste = {};
+      for (const m of ['2026-08', '2026-09', '2026-10']) D().buste[`lf|${m}`] = { lid: 'lf', mese: m, lordo: '1600', netto: '1392.18', updatedAt: 1 };
+      Object.assign(D().buste['lf|2026-10'], { p1: '14529.6', p4: '900', p6: '697.4' }); changed();
+      tab = 'rie'; rieMode = 'mese'; cur = '2026-12'; render(); vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
+    const c = page.locator('#rieLav details.lavcard');
+    await expect(c).toContainText('Il conguaglio è il pareggio delle tasse');
+    await expect(c).toContainText('Il conguaglio può arrivare anche con la busta di gennaio o di febbraio.');
+    await page.evaluate(() => { cur = '2026-11'; render(); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
+    await expect(c).not.toContainText('busta di gennaio o di febbraio');
+    expect(errori).toEqual([]);
+  });
+});

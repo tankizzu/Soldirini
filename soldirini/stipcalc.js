@@ -598,11 +598,23 @@
     if((B||[]).some(b=>b&&String(b.mese||'').slice(0,4)===String(y)&&numB(b.sostPct)===15&&sostDi(b)>0))return true;
     if(lv.sost15==='si')return true;if(lv.sost15==='no')return false;
     if(typeof r2025==='number'&&isFinite(r2025))return r2025<=40000;return lv.oltre40==='no';}
-  function contesto(lv,{turni,buste,oggi,cache,r2025}){
+  // 24c.50 · A2 (D-260, 04 t99 R-A2-1/2): lo stipendio di dicembre y (con la busta e la tredicesima pagate con lui) conta nell'anno y+1
+  // se è pagato dopo il 12 gennaio. Con «Lo stesso mese» mai. Vince la data vera di «È entrato» (non dopo oggi; non quella messa dalla
+  // domanda del primo avvio della v24, che è solo l'ultimo giorno del mese: stessa updatedAt della risposta); poi la risposta del lavoro
+  // (dic12: 'si' = entro il 12, 'no' = dopo, 'varia'); «Varia» o nessuna risposta = anno y, la scelta prudente (Q1 di 04, chiusa da 00).
+  // → {dopo, fonte: 'stesso'|'data'|'si'|'no'|'varia'|null, data}
+  function dicDopo(lv,y,entrate,oggi){if(!lv||lv.pagaMese==='stesso')return {dopo:false,fonte:'stesso',data:null};
+    const E=entrate&&typeof entrate==='object'?entrate:{};const r=E[`lav|${lv.id}|${y}-12`],v24=E['v24|risposta'];
+    const ok=r&&r.entrato===true&&typeof r.data==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.data)&&(!oggi||r.data<=String(oggi).slice(0,10))&&
+      !(v24&&v24.risposta==='si'&&r.updatedAt!=null&&r.updatedAt===v24.updatedAt);
+    if(ok)return {dopo:r.data>`${+y+1}-01-12`,fonte:'data',data:r.data};
+    const d=['si','no','varia'].includes(lv.dic12)?lv.dic12:null;return {dopo:d==='no',fonte:d,data:null};}
+  function contesto(lv,{turni,buste,oggi,cache,r2025,entrate}){
     const C=cache||new Map();const key=k=>'sp|'+(lv.id||'')+'|'+k;const memo=(k,f)=>{const kk=key(k);if(C.has(kk))return C.get(kk);const v=f();C.set(kk,v);return v;};
     const B=(Array.isArray(buste)?buste:Object.values(buste||{})).filter(b=>b&&!b.deleted&&ymOk(b.mese)&&numB(b.lordo)>0&&numB(b.netto)>0);
     const bustaDi=ym=>B.find(b=>b.mese===ym)||null;
     const ymOggi=String(oggi||'').slice(0,7);const tipoPaga=(lv.paga||{}).tipo;
+    const dopo=y=>memo('dd|'+y,()=>dicDopo(lv,y,entrate,oggi).dopo); // 24c.50 · A2
     const T=(turni||[]).filter(t=>t&&!t.deleted);
     const conTurni=M=>(M.T.lav||0)>0||(M.T.pagate||0)>0||(M.T.nonretr||0)>0;
     // 24c.26 (D-210, 04 t71 §2.3 A): nella media dei mesi futuri entrano solo i mesi con almeno un giorno di lavoro vero (un turno che non
@@ -649,7 +661,7 @@
     // fino al tetto; le buste con la sostitutiva al 15% consumano il tetto con la loro base. tot = stimato, piu = tutte le basi delle
     // sostitutive dell'anno (anche 5% e 1%: servono per la prova del trattamento integrativo, R-M2-1)
     const q15=(y,aliq)=>memo('q15|'+y+'|'+aliq,()=>{const map={};let resto=TETTO15,tot=0,piu=0;const ok=applica15(lv,y,B,r2025);
-      for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;const b=bustaDi(ym);
+      for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym)||(m===12&&dopo(y)))continue;const b=bustaDi(ym); // 24c.50 · A2
         if(b){piu+=baseSost(b);if(+y===ANNO15&&numB(b.sostPct)===15)resto=Math.max(0,rs(resto-baseSost(b)));continue;}
         if(!ok||!(resto>0))continue;const bm=baseMese(ym);const E=bm&&bm.M&&bm.M.E||{};const mg=(E.nott||0)+(E.fest||0)+(E.dom||0);if(!(mg>0))continue;
         const q=Math.min(resto,rs(mg*(1-aliq)));if(q>0){map[ym]=rs(q);tot+=q;resto=rs(resto-q);}}
@@ -661,16 +673,21 @@
     const REG={irpef:TR!=='dom',ult:conInps(TR),cuneo:conInps(TR),ti:TR!=='dom'};
     // R-SP-3 e R-SP-4 · reddito dell'anno e valori fiscali dell'anno (aliq = aliquota dei contributi da usare)
     const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;const Q=q15(y,a);
-      for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
-        if(b){const L=numB(b.lordo),c=numB(b.contribLav);R+=L-(c!=null?c:rs(L*a))-baseSost(b);continue;} // 24c.50: senza la base della sostitutiva
-        const bm=baseMese(ym);if(bm){R+=bm.lordo-rs(bm.lordo*a)-(Q.map[ym]||0);if(bm.M&&bm.M.cassa)R+=bm.M.cassa.netto;}} // 24c.50 · A1: senza le somme al 15% // 24c.38: la cassa (lordo − 5,84%) nel reddito dell'anno, come nel mese (R-CIG §1.3)
-      for(const x of mensAnno(y))R+=x.lordo-rs(x.lordo*a);
+      // 24c.50 · A2 (R-A2-3): reddito dell'anno fiscale. Dicembre pagato dopo il 12 gennaio passa all'anno dopo; mesi e giorni restano
+      // quelli dell'anno solare (detrazioni del mese, cuneo e integrativo con i giorni del rapporto nell'anno)
+      const dopoY=dopo(y),dalPrima=inContratto(lv,`${y-1}-12`)&&dopo(y-1);let dic=0,dicPrima=0;
+      const redMese=(ym,q)=>{const b=bustaDi(ym);
+        if(b){const L=numB(b.lordo),c=numB(b.contribLav);return L-(c!=null?c:rs(L*a))-baseSost(b);} // 24c.50: senza la base della sostitutiva
+        const bm=baseMese(ym);if(!bm)return 0;return bm.lordo-rs(bm.lordo*a)-(q||0)+(bm.M&&bm.M.cassa?bm.M.cassa.netto:0);}; // 24c.50 · A1: senza le somme al 15% // 24c.38: la cassa (lordo − 5,84%) nel reddito dell'anno, come nel mese (R-CIG §1.3)
+      for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const v=redMese(ym,Q.map[ym]);if(m===12&&dopoY)dic+=v;else R+=v;}
+      for(const x of mensAnno(y)){const v=x.lordo-rs(x.lordo*a);if(x.ym===`${y}-12`&&dopoY)dic+=v;else R+=v;}
+      if(dalPrima){dicPrima+=redMese(`${y-1}-12`,0);for(const x of mensAnno(y-1))if(x.ym===`${y-1}-12`)dicPrima+=x.lordo-rs(x.lordo*a);R+=dicPrima;}
       R=rs(R);const ga=giorniAnno(y),gg=giorniIn(lv,`${y}-01-01`,`${y}-12-31`);
       const a13=detrArt13(R),ult=REG.ult?ulteriore(R):0,a13g=gg?a13*gg/ga:0;
       const Dm=mesiC?rs((a13+ult)*gg/ga/mesiC):0;const teorico=gg?R*ga/gg:R;const pct=REG.cuneo?cuneoPerc(R,teorico):0;
       const lordaAnno=P.irpefLorda(R,y);let Tm=0;
       if(!REG.ti)Tm=0;else if(R<=15000)Tm=(Q.piu?P.irpefLorda(R+Q.piu,y):lordaAnno)>a13g-75?100:0;else if(R<=28000)Tm=rs(Math.min(1200,Math.max(0,a13g-lordaAnno))/12); // 24c.50 · A1: fino a 15.000 con le somme al 15%
-      return {y,R,giorni:gg,mesi:mesiC,art13:a13,ulteriore:ult,Dm,pct,Tm,aliq:a,regole:P.valori(y).regole,q15:Q};});
+      return {y,R,giorni:gg,mesi:mesiC,art13:a13,ulteriore:ult,Dm,pct,Tm,aliq:a,regole:P.valori(y).regole,q15:Q,dicDopo:dopoY,dic:rs(dic),dicPrima:rs(dicPrima)};});
     // conti di un mese con le regole: L = lordo, A = valori dell'anno; contributi C (se letti dalla busta) e resto
     // 24c.38 (R-CIG §1.3): cassa = {netto} della cassa integrazione del mese: niente contributi del 9,19%, si somma all'imponibile
     // già al netto del 5,84% e arriva nel netto del mese
@@ -750,7 +767,7 @@
         let cx=null;if(bx){L=numB(bx.lordo);c=numB(bx.contribLav);}else{const bm=baseMese(x);if(!bm)continue;L=bm.lordo;cx=bm.M&&bm.M.cassa;} // 24c.38: con la cassa del mese
         const k=contiMese(L,y,A,{C:c!=null?c:undefined,resto:0,cassa:cx,b15:bx?0:(A.q15&&A.q15.map[x])||0});R+=k.imponibile-k.b15-(bx?baseSost(bx):0);irpefDopo+=k.irpef-pf;cuneoDopo+=k.cuneo;tiDopo+=k.ti; // 24c.50 · A1
         for(const z of mensY.filter(z=>z.ym===x)){const kz=contiMese(z.lordo,y,A,{mensilita:true});R+=kz.imponibile;irpefDopo+=kz.irpef;cuneoDopo+=kz.cuneo;}}
-      R+=K.imponibile-(K.b15||0);for(const z of mensC)R+=z.imponibile;R=rs(R);
+      if(!(C.slice(5)==='12'&&dopo(y))){R+=K.imponibile-(K.b15||0);for(const z of mensC)R+=z.imponibile;}R=rs(R); // 24c.50 · A2: dicembre pagato dopo il 12 gennaio fuori dal reddito dell'anno
       const ga=giorniAnno(y),g=A.giorni||ga;
       const detr=(detrArt13(R)+(REG.ult?ulteriore(R):0))*g/ga+pf*12;
       const lorda=irpefGrezza(R,y);const irpefGiusta=Math.max(0,lorda-detr);
@@ -777,7 +794,7 @@
       if(sett==null)sett=ore*12/52;
       const quota=sett>24?q.oltre24:pEff<=q.f1?q.q[0]:pEff<=q.f2?q.q[1]:q.q[2];
       return {contributi:rs(ore*quota),ore:r2(ore),quota,sett:r2(sett),pagaEff:r2(pEff)};};
-    return {B,bustaDi,baseMese,mensAnno,anno,aliqBase,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio,TR,REG,contribDom};
+    return {B,bustaDi,baseMese,mensAnno,anno,aliqBase,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio,TR,REG,contribDom,dopo};
   }
 
   // 24c.26 (D-206, 04 t71 R-TFR-M1…M5): «Come ti pagano il TFR?». Valori ammessi 'fine' (di partenza) e 'mese'; altro = 'fine' (03 t71 R1)
@@ -980,7 +997,7 @@
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
       sost15:{base:in15,imposta:rs(in15*0.15),oltre:oltre15,tot:tot15}, // 24c.50 · A1 // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
-  const SP={sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
+  const SP={dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,aliqContributi};

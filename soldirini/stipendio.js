@@ -78,7 +78,7 @@ function apriLavoro(l,isNew){
   $('lvNottDa').value=x.nott?.da||'';$('lvNottA').value=x.nott?.a||'';
   $('lvLocali').value=x.locali||'';$('lvFerieU').value=x.ferie.unita;$('lvFerieA').value=x.ferie.anno;$('lvFerieR').value=x.ferie.residuo;
   document.querySelectorAll('[name=lvCalMostra]').forEach(r=>r.checked=r.value===calMostra(x));$('lvPermU').value=x.perm.unita;$('lvPermA').value=x.perm.anno;apriTratt(x,isNew);$('lvContratto').value=x.contratto||'';
-  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);$('lvPagaMese').value=x&&x.pagaMese==='stesso'?'stesso':'dopo';$('lvCong').value=x&&['si','no','nonso'].includes(x.conguaglio)?x.conguaglio:'';vistaCong();$('lvS15').value=x&&['si','no'].includes(x.sost15)?x.sost15:'nonso';$('lvO40').value=x&&['si','no'].includes(x.oltre40)?x.oltre40:'';apriPct(x);apriBo(x);apriTipo(x);vistaS15();docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
+  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);$('lvPagaMese').value=x&&x.pagaMese==='stesso'?'stesso':'dopo';$('lvDic').value=x&&['si','no','varia'].includes(x.dic12)?x.dic12:'';vistaDic();$('lvCong').value=x&&['si','no','nonso'].includes(x.conguaglio)?x.conguaglio:'';vistaCong();$('lvS15').value=x&&['si','no'].includes(x.sost15)?x.sost15:'nonso';$('lvO40').value=x&&['si','no'].includes(x.oltre40)?x.oltre40:'';apriPct(x);apriBo(x);apriTipo(x);vistaS15();docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
   $('lvContrFile').innerHTML=x.contrattoFile?(x.contrattoFile.file?.link?`Contratto su Drive: <a href="${esc(x.contrattoFile.file.link)}" target="_blank" rel="noopener">${esc(x.contrattoFile.nome)} ↗</a>`:`Contratto “${esc(x.contrattoFile.nome)}” da caricare su Drive`):'';
   renderSett();renderTipi();aggiornaModo();apri('lvModal');
 }
@@ -302,6 +302,16 @@ function renderTipi(){
 function leggiTipi(){document.querySelectorAll('#lvTipi .trow').forEach(r=>{const t=lv.l.tipi[+r.dataset.i];r.querySelectorAll('[data-k]').forEach(f=>{t[f.dataset.k]=f.type==='checkbox'?f.checked:f.value.trim();});});}
 // 24c.50 · A1 (04 t99 R-A1-4; 02 T99-1…T99-8, T99-14): la domanda del 15%. Una busta del 2026 con la sostitutiva al 15% la mette a Sì
 function bustaS15(id){return Object.values(busteDi(id)).filter(b=>String(b.mese).startsWith('2026')&&bn(b.sostPct)===15&&bn(b.sost)>0).sort((a,b)=>a.mese.localeCompare(b.mese))[0]||null;}
+// 24c.50 · A2 (D-260, 04 t99 R-A2-2, testi di 02 T99-15…T99-19): «Lo stipendio di dicembre di solito arriva entro il 12 gennaio?»,
+// solo con «Il mese dopo». Sotto, sempre T99-17; con «Varia» l'anno della stima (T99-18); se la data di «È entrato» di un dicembre dice
+// il contrario della risposta, quella data (T99-19)
+function vistaDic(){const box=$('lvDicBox');box.hidden=$('lvPagaMese').value==='stesso';if(box.hidden)return;
+  const v=$('lvDic').value,t=today(),yv=+t.slice(5,7)===1?+t.slice(0,4)-1:+t.slice(0,4);let n='';
+  if(v==='varia')n=`Soldirini guarda il giorno in cui segni «È entrato». Finché non lo segni, nella stima lo conta nel ${yv}.`;
+  else if((v==='si'||v==='no')&&lv.l&&!lv.isNew){const E=D().entrate;
+    for(const y of [+t.slice(0,4),+t.slice(0,4)-1]){const d=C.SP.dicDopo(Object.assign({},lv.l,{pagaMese:'dopo'}),y,E,t);
+      if(d.fonte==='data'&&d.dopo!==(v==='no')){n=`Lo stipendio di dicembre ${y} è entrato il ${d.data.slice(8)}/${d.data.slice(5,7)}/${d.data.slice(0,4)}: conta nelle tasse del ${d.dopo?y+1:y}.`;break;}}}
+  $('lvDicN').textContent=n;$('lvDicN').hidden=!n;}
 function vistaS15(){const tp=$('lvTipo')?$('lvTipo').value:'dip',id=lv.l&&lv.l.id;
   const box=$('lvS15Box');box.hidden=!((tp==='dip'||tp==='appr')&&$('lvMens').value!=='pubblico');if(box.hidden)return;
   const bu=id&&!lv.isNew?bustaS15(id):null;if(bu)$('lvS15').value='si';
@@ -330,6 +340,7 @@ function leggiLavoro(){
   leggiTipo(x);leggiPct(x);leggiBo(x);
   x.tfrPaga=TFR_V.includes($('lvTfr').value)?$('lvTfr').value:'fine'; // D-206, 24c.36 «Al fondo pensione»
   if($('lvPagaMese').value==='stesso')x.pagaMese='stesso';else delete x.pagaMese; // 24c.46 (D-253): di base il mese dopo
+  {const v=$('lvDic').value;if(x.pagaMese!=='stesso'&&['si','no','varia'].includes(v))x.dic12=v;else delete x.dic12;} // 24c.50 · A2: con «Lo stesso mese» non serve
   if(!$('lvS15Box').hidden){const v=$('lvS15').value;if(v==='si'||v==='no')x.sost15=v;else delete x.sost15; // 24c.50 · A1
     if(!$('lvO40Box').hidden){const o=$('lvO40').value;if(o==='si'||o==='no')x.oltre40=o;else delete x.oltre40;}}
   if(!$('lvCongBox').hidden){const v=$('lvCong').value;if(['si','no','nonso'].includes(v))x.conguaglio=v;else delete x.conguaglio;} // 24c.50 · A3: nascosta resta com'era
@@ -576,7 +587,7 @@ function stimaLav(l,ym){const k={D:D(),seq:DB.meta.seq,oggi:today()};
   // 24c.35: lo Sportivo dilettante conta nel contatore unico con i progetti sportivi e gli altri lavori sportivi (tasse.js vociSport)
   const sp=C.tipoRapportoDi(l)==='sport'?{sportAltri:y=>window.vociSport?vociSport(y,l.id):[],soglieSport:typeof soglia==='function'?{tasse:soglia('sport15'),contrib:soglia('sport5')}:null}:{};
   const r25=ym.startsWith('2026')?{r2025:reddito2025()}:{}; // 24c.50 · A1: solo i mesi del 2026 lo chiedono (niente giri a vuoto)
-  let S=null;try{S=C.stimaStipendio(l,ym,Object.assign({turni:turniDi(l.id),buste:busteDi(l.id),oggi:today(),cache:spCache},sp,r25));}catch(e){S=null;}
+  let S=null;try{S=C.stimaStipendio(l,ym,Object.assign({turni:turniDi(l.id),buste:busteDi(l.id),oggi:today(),cache:spCache,entrate:D().entrate},sp,r25));}catch(e){S=null;}
   spCache.set(ck,S);return S;}
 // 24c.50 · A1 (04 t99 R-A1-1): reddito di lavoro dipendente 2025 che l'app conosce: il punto 1 delle CU 2025 di lavoro dipendente, se ci
 // sono; altrimenti i lavori del 2025 come nel 730. null = non si sa (nessuna CU e nessun mese di lavoro nel 2025)
@@ -607,12 +618,17 @@ window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
       const B=busteDi(l.id);let R=0,mesi=0,aliq=null,b15=0;
       // 24c.50 · B1 (04 t99 R-B1-1): una busta senza contributi scritti usa l'aliquota del tipo di rapporto (come la stima), non sempre il 9,19%
       const aliqTipo=()=>aliq!=null?aliq:(aliq=C.aliqContributi(l,y,{turni:turniDi(l.id),buste:B,oggi:today()}));
-      for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const b=B[`${l.id}|${ym}`];
-        const L=b?bn(b.lordo):null;
-        if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:L*aliqTipo())-C.SP.baseSost(b);if(bn(b.sostPct)===15)b15+=C.SP.baseSost(b);mesi++;continue;} // 24c.50: senza la base della sostitutiva
-        const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))continue;
-        R+=S.imponibile-(S.b15||0)+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);b15+=S.b15||0;mesi++;} // 24c.50 · A1
-      if(mesi&&R>0)out.push({tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si',b15:C.r2(b15)});}catch(e){}}
+      const mese=(ym,con15)=>{const b=B[`${l.id}|${ym}`];const L=b?bn(b.lordo):null;
+        if(L>0){const c=bn(b.contribLav);mesi++;if(con15&&bn(b.sostPct)===15)b15+=C.SP.baseSost(b);return L-(c!=null&&c>=0?c:L*aliqTipo())-C.SP.baseSost(b);} // 24c.50: senza la base della sostitutiva
+        const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))return 0;mesi++;if(con15)b15+=S.b15||0;
+        return S.imponibile-(S.b15||0)+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);}; // 24c.50 · A1
+      // 24c.50 · A2 (D-260, 04 t99 R-A2-3): reddito dell'anno fiscale: dicembre pagato dopo il 12 gennaio conta nell'anno dopo
+      const E=D().entrate,dd=C.SP.dicDopo(l,y,E,today()),dp=C.SP.dicDopo(l,y-1,E,today());let dic=0;
+      for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;
+        if(m===12&&dd.dopo){const n=mesi;dic=mese(ym,false);mesi=n;continue;}R+=mese(ym,true);}
+      if(dp.dopo&&C.SP.inContratto(l,`${y-1}-12`))R+=mese(`${y-1}-12`,false);
+      const dicSenza=C.SP.inContratto(l,`${y}-12`)&&dd.fonte==null; // T99-20: nessuna risposta e nessuna data
+      if(mesi&&R>0)out.push({id:l.id,tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si',b15:C.r2(b15),dicDopo:dd.dopo&&C.SP.inContratto(l,`${y}-12`),dic:C.r2(dic),dicSenza});}catch(e){}}
   return {lavori:out,luglio,ritSport:C.r2(ritSport)};};
 function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
   return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
@@ -701,7 +717,8 @@ function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="
   // 24c.22 (R-SP-11): conguaglio stimato o «non stimabile» (testi di 02 §21; a fine contratto con il contenuto di 04, tornata 68 §1)
   if(cg&&cg.stato==='ok'){
     if(cg.busta&&cg.k<cg.n)out.push(p(`Il conguaglio è calcolato con le tue buste fino a ${esc(monthName(cg.busta).split(' ')[0])} (${cg.k} mesi su ${cg.n}); per i mesi dopo si usa la stima.`));
-    if(cg.valore)out.push(p('Il conguaglio è il pareggio delle tasse che il datore di lavoro fa a dicembre o, se il contratto finisce prima, nell’ultima busta: può darti qualcosa in più o toglierti qualcosa. Qui è una stima, fatta con le tasse già trattenute nelle tue buste di quest’anno.'));}
+    if(cg.valore)out.push(p('Il conguaglio è il pareggio delle tasse che il datore di lavoro fa a dicembre o, se il contratto finisce prima, nell’ultima busta: può darti qualcosa in più o toglierti qualcosa. Qui è una stima, fatta con le tasse già trattenute nelle tue buste di quest’anno.'));
+    if(cg.valore&&ym.slice(5)==='12')out.push(p('Il conguaglio può arrivare anche con la busta di gennaio o di febbraio.'));} // 24c.50 · A2 (04 t99 R-A2-3, 02 T99-22)
   else if(cg&&cg.stato==='non')out.push(p(fine?`Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di uno dei 3 mesi prima di ${esc(monthName(ym).split(' ')[0])}, con le tasse trattenute. Carica la più recente.`
     :'Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di settembre, ottobre o novembre con le tasse trattenute. Carica la più recente.'));
   // TFR nell'ultima busta (decisione 1 di 04 t68, consiglio A, provvisoria): non è nella stima
@@ -756,13 +773,20 @@ function cardMese(l,ym,inM){
 }
 // 24c.27 (D-213): il pulsante c'è solo se almeno una busta del lavoro ha il file su Drive
 const btnRileggi=l=>conFileDrive(l.id).length?`<button class="btn ghost sm rilbtn" data-bpril="${esc(l.id)}">🔄 Rileggi le buste</button>`:'';
+// 24c.50 · A2 (04 t99 R-A2-2/3, 02 T99-20 e T99-21): nell'anno del lavoro, quando la busta di dicembre passa all'anno dopo il reddito
+// contato per le tasse; senza risposta alla domanda di dicembre (e senza data di «È entrato») la frase grigia
+function righeDic(l,y){let x=null;try{x=(window.redditiLavori730(+y).lavori||[]).find(v=>v.id===l.id);}catch(e){}if(!x)return '';
+  if(x.dicDopo)return `<p class="muted sm">Reddito del ${y} contato per le tasse: ${eur(x.R)}. La busta di dicembre, pagata nel ${+y+1}, conta nel ${+y+1}.</p>`;
+  if(x.dicSenza)return `<p class="muted sm">${T99_20}</p>`;return '';}
+const T99_20='Se lo stipendio di dicembre arriva dopo il 12 gennaio, conta nelle tasse dell’anno dopo. Rispondi nel lavoro alla domanda «Lo stipendio di dicembre di solito arriva entro il 12 gennaio?».';
+window.T99_20=T99_20;
 function cardAnno(l,y){
   const righe=[];let tl=0,to=0,tb=0;const B=busteDi(l.id);
   for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;const M=C.calcolaMese(l,turniDi(l.id),ym);const b=B[`${l.id}|${ym}`];if(!M.T.lav&&!M.T.pagate&&!b)continue;
     const bN=b?bn(b.netto):null;tl+=M.lordo||0;to+=M.T.lav;tb+=bN!=null?bN:0;
     righe.push(`<div class="kv"><span>${MESI[m-1][0].toUpperCase()+MESI[m-1].slice(1)}</span><b>${nOre(M.T.lav)} ore${M.lordo!=null?' · '+eur(M.lordo):''}${bN!=null?' · busta '+eur(bN):''}</b></div>`+(ym<=today().slice(0,7)?(window.Entrate?Entrate.rigaStato(`lav|${l.id}|${ym}`):''):''));}
   return `<div class="card lavcard" style="--c:${colOk(l.colore)}"><h3><i></i>${esc(l.nome)} · ${y}</h3>${righe.join('')||'<p class="muted">Niente in questo anno.</p>'}
-    <div class="kv big"><span>Totale</span><b>${nOre(r2(to))} ore${tl?' · lordo stimato '+eur(r2(tl)):''}</b></div>${tb?`<div class="kv"><span>Netto dalle buste</span><b>${eur(r2(tb))}</b></div>`:''}
+    <div class="kv big"><span>Totale</span><b>${nOre(r2(to))} ore${tl?' · lordo stimato '+eur(r2(tl)):''}</b></div>${righeDic(l,y)}${tb?`<div class="kv"><span>Netto dalle buste</span><b>${eur(r2(tb))}</b></div>`:''}
     <div class="acts"><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;
 }
 // netto del mese di un lavoro: dalla busta se c'è, altrimenti la stima (netto, o lordo se manca il netto)
@@ -1147,6 +1171,7 @@ function bind15(){
   $('lvTfr').addEventListener('change',notaTfr);for(const id of ['lvAl','lvDal'])for(const ev of ['input','change'])$(id).addEventListener(ev,notaTfr); // 24c.36
   for(const ev of ['input','change'])$('lvAl').addEventListener(ev,vistaCong); // 24c.50 · A3
   for(const id of ['lvS15','lvTipo','lvMens'])$(id).addEventListener('change',vistaS15); // 24c.50 · A1
+  for(const id of ['lvPagaMese','lvDic'])$(id).addEventListener('change',vistaDic); // 24c.50 · A2
   $('boOk').onclick=salvaBoPag;$('boAnn').onclick=$('boClose').onclick=()=>chiudi('boModal');$('boOre').addEventListener('blur',()=>{if($('boOre').value.trim())controllaBoPag();});$('boMese').addEventListener('change',()=>{if(!$('boOreE').hidden)controllaBoPag();});
   $('lvBo').addEventListener('change',()=>{vistaBo();$('lvBoCambio').textContent=$('lvBo').value!==lv.boPrima?'Con la nuova scelta la stima dei mesi senza busta è cambiata. I mesi con la busta restano quelli della busta.':'';}); // 24c.39
   $('lvBoScad').addEventListener('change',vistaBo);$('lvBoMesi').addEventListener('blur',controllaBoMesi);$('lvBoIniz').addEventListener('blur',controllaBoIniz);$('lvBoIniz').addEventListener('input',()=>{vistaBo();if(!$('lvBoIE').hidden)controllaBoIniz();});

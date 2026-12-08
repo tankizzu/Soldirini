@@ -164,7 +164,11 @@ function card730(y){
   const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
   let h=`<div class="card" data-fid="730" data-sum="${R>0?'+'+eur(R):R<0?'−'+eur(-R):eur(0)}"><h3>Dichiarazione dell’anno (stima)</h3>
     <p class="muted sm" style="margin-top:0">${D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
-  h+=kv(`Redditi del ${y}`,eur(S.R))+kv('IRPEF sulla somma',eur(S.netta));
+  h+=kv(`Redditi del ${y}`,eur(S.R));
+  // 24c.50 · A2 (02 T99-21, T99-20): busta di dicembre che passa all'anno dopo; domanda di dicembre senza risposta
+  {const Lv=D7.dati.lavori||[];if(Lv.some(l=>l.dicDopo))h+=`<p class="muted sm">Reddito del ${y} contato per le tasse: ${eur(S.R)}. La busta di dicembre, pagata nel ${y1}, conta nel ${y1}.</p>`;
+   else if(Lv.some(l=>l.dicSenza)&&window.T99_20)h+=`<p class="muted sm">${window.T99_20}</p>`;}
+  h+=kv('IRPEF sulla somma',eur(S.netta));
   if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`);
   if(S.ritProgetti)h+=kv('Ritenute già trattenute',`− ${eur(S.ritProgetti)}`);
   if(diffTi)h+=kv(diffTi>0?'Trattamento integrativo da restituire':'Trattamento integrativo in più',diffTi>0?`+ ${eur(diffTi)}`:`− ${eur(-diffTi)}`);

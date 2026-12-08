@@ -1071,6 +1071,10 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
       <p class="muted sm">Lo trovi in busta paga o nel contratto. Se lo lasci vuoto, Soldirini conta solo le ore.</p>
       <label>Quando entra lo stipendio?<select id="lvPagaMese"><option value="dopo">Il mese dopo</option><option value="stesso">Lo stesso mese</option></select></label>
       <p class="muted sm">Guarda sul conto quando entra lo stipendio di novembre: a dicembre è «Il mese dopo», entro novembre è «Lo stesso mese». Ogni mese Soldirini mostra lo stipendio che entra in quel mese.</p>
+      <!-- 24c.50 · A2 (04 t99 R-A2-2, testi di 02 T99-15…T99-19): solo con «Il mese dopo»; stipendio.js (vistaDic) -->
+      <div id="lvDicBox"><label>Lo stipendio di dicembre di solito arriva entro il 12 gennaio?<select id="lvDic" aria-describedby="lvDicInfo lvDicN"><option value="">Scegli</option><option value="si">Sì</option><option value="no">No</option><option value="varia">Varia</option></select></label>
+        <p class="muted sm" id="lvDicInfo">Serve per le tasse: se arriva entro il 12 gennaio conta nell’anno prima, se arriva dopo conta nell’anno nuovo. Quando segni «È entrato», Soldirini usa quella data.</p>
+        <p class="muted sm" id="lvDicN" hidden></p></div>
       <!-- 24c.50 · A1 (04 t99 R-A1-4, testi di 02 T99-1…T99-8, T99-14): solo Dipendente e Apprendista, non «Pubblico impiego»; stipendio.js (vistaS15) -->
       <div id="lvS15Box" hidden><label>Il datore applica il 15% su notti, festivi e turni?<select id="lvS15" aria-describedby="lvS15Info lvS15N"><option value="nonso">Non so</option><option value="si">Sì</option><option value="no">No</option></select></label>
         <p class="muted sm" id="lvS15Info">Dal 2026 le maggiorazioni per notti, festivi, riposo e turni pagano il 15% al posto dell’IRPEF, fino a 1.500 € l’anno, se nel 2025 hai guadagnato fino a 40.000 €. Lo vedi nella busta, alla riga «Imposta sostitutiva».</p>
