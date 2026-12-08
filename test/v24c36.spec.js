@@ -40,7 +40,8 @@ test.describe('24c.36 · pagina del lavoro nel mese dopo «Al» (02 §1.1, §1.2
     await det.locator('summary').click();
     await expect(det.locator('.kv')).toHaveText(['Contrattodal 01/01/2026 al 31/12/2026 · 12 mesi', 'TFR maturato, prima delle tasse1.346,94 €', 'Tasse sul TFR− 309,80 €', 'TFR che ricevi, stima1.037,14 €']);
     await expect(det.locator('p')).toHaveText(['Le tasse sul TFR sono separate dallo stipendio: non cambiano il conguaglio né le altre trattenute.',
-      'È una stima un po’ più bassa del vero: non comprende la rivalutazione. Dopo, l’Agenzia delle Entrate ricontrolla le tasse e può chiederti o restituirti qualcosa.']);
+      'Ogni anno il TFR cresce dell’1,5% più tre quarti dell’inflazione. Con il contratto di meno di un anno non cresce.', // 24c.50 · M5 (02 T99-37, T99-34)
+      'Dopo qualche anno l’Agenzia delle Entrate ricalcola la tassa sul TFR: può chiederti una piccola differenza o rimborsarla.']);
     await expect(c.locator('[data-bpnew]')).toHaveText('Carica busta paga');
     // si ridisegna chiuso (D-010)
     const c2 = await scheda(page, '2027-01'); expect(await c2.locator('details[data-tfrdet]').evaluate(d => d.open)).toBe(false);
@@ -138,7 +139,7 @@ test.describe('24c.36 · lavoro domestico (D-227 n. 13, 02 §3.2)', () => {
     await expect(c).toContainText('Le tasse su questa somma le chiede dopo l’Agenzia delle Entrate. Quando carichi la busta che la contiene, vale la busta.');
     await c.locator('details[data-tfrdet] summary').click();
     await expect(c.locator('details[data-tfrdet] .kv')).toHaveText(['Contrattodal 01/01/2026 al 31/12/2026 · 12 mesi', 'TFR che ricevi, stima772,25 €']);
-    await expect(c.locator('details[data-tfrdet] p')).toHaveText(['È una stima un po’ più bassa del vero: non comprende la rivalutazione.']);
+    await expect(c.locator('details[data-tfrdet] p')).toHaveText(['Ogni anno il TFR cresce dell’1,5% più tre quarti dell’inflazione. Con il contratto di meno di un anno non cresce.']); // 24c.50 · M5
   });
   test('Collaborazione con «Al»: nessun TFR (F12)', async ({ browser }) => {
     const { page } = await telefono(browser); await lavoro(page, { tipoRapporto: 'cococo' });

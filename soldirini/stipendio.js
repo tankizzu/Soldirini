@@ -737,12 +737,17 @@ function cardTfr(l,ym,T,busta){const kv=(a,b)=>`<div class="kv"><span>${a}</span
     :`È la liquidazione del contratto finito a ${esc(meseRel(T.al,ym))}. Quando carichi la busta che la contiene, vale la busta.`;
   const par=T.partenza?`<p class="muted sm">${T.partenza.k===0?`Usa il TFR della tua busta di ${esc(monthName(T.partenza.mese))}.`
     :`Parte dal TFR della tua busta di ${esc(monthName(T.partenza.mese))} (${eur(T.partenza.tot)}) e aggiunge ${T.partenza.k===1?'1 mese stimato':T.partenza.k+' mesi stimati'}.`}</p>`:'';
+  // 24c.50 · M5 (D-259, 04 t99 §6, testi di 02 T99-34, T99-36, T99-37, R-M5-6): righe della rivalutazione di ogni anno; nel lavoro
+  // domestico senza l'imposta del 17% (la famiglia non la trattiene)
+  const RV=T.riv||{righe:[]};const riv=RV.righe.map(x=>kv(`Rivalutazione ${x.y}`,'+ '+eur(x.r))+(T.dom?'':kv('Imposta sulla rivalutazione (17%)','− '+eur(x.t)))).join('');
   const det=`<details class="extra" data-tfrdet="${esc(l.id)}"><summary>Vedi come è calcolato</summary>
       ${kv('Contratto',`dal ${esc(dataIt(T.dal))} al ${esc(dataIt(T.alG))} · ${T.mesi===1?'1 mese':T.mesi+' mesi'}`)}
-      ${T.dom?kv('TFR che ricevi, stima',eur(T.lordo))+par
-        :kv('TFR maturato, prima delle tasse',eur(T.lordo))+par+kv('Tasse sul TFR','− '+eur(T.imposta))+kv('TFR che ricevi, stima',eur(T.netto))}
-      ${T.dom?'<p class="muted sm">È una stima un po’ più bassa del vero: non comprende la rivalutazione.</p>'
-        :'<p class="muted sm">Le tasse sul TFR sono separate dallo stipendio: non cambiano il conguaglio né le altre trattenute.</p><p class="muted sm">È una stima un po’ più bassa del vero: non comprende la rivalutazione. Dopo, l’Agenzia delle Entrate ricontrolla le tasse e può chiederti o restituirti qualcosa.</p>'}</details>`;
+      ${T.dom?(riv?kv('TFR maturato',eur(T.lordo)):'')+par+riv+kv('TFR che ricevi, stima',eur(T.totale))
+        :kv('TFR maturato, prima delle tasse',eur(T.lordo))+par+kv('Tasse sul TFR','− '+eur(T.imposta))+riv+kv('TFR che ricevi, stima',eur(T.netto))}
+      ${T.dom?'':'<p class="muted sm">Le tasse sul TFR sono separate dallo stipendio: non cambiano il conguaglio né le altre trattenute.</p>'}
+      <p class="muted sm">Ogni anno il TFR cresce dell’1,5% più tre quarti dell’inflazione. Con il contratto di meno di un anno non cresce.</p>
+      ${RV.stima?'<p class="muted sm">La rivalutazione degli ultimi mesi è una stima: il valore vero lo pubblica l’ISTAT ogni mese.</p>':''}
+      ${T.dom?'':'<p class="muted sm">Dopo qualche anno l’Agenzia delle Entrate ricalcola la tassa sul TFR: può chiederti una piccola differenza o rimborsarla.</p>'}</details>`;
   return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">${NOME_CARD[tp]||'lavoro dipendente'}</small></span></h3>
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>`:''}
     <div class="kv big" data-tfrfine><span>TFR di fine contratto <span class="stima">stima</span></span><b>${eur(T.totale)}</b></div>

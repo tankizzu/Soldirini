@@ -814,6 +814,32 @@
   function tfrTassa(lordo,mesi,y){if(!(lordo>0)||!isFinite(lordo)||!(mesi>=1))return null;const rif=rs(lordo*144/mesi);if(!(rif>0)||!isFinite(rif))return null;
     const imposta=rs(lordo*irpefGrezza(rif,y)/rif),netto=rs(lordo-imposta);if(!isFinite(imposta)||!isFinite(netto))return null;
     return {lordo:rs(lordo),rif,imposta,netto,mesi};}
+  // ---- 24c.50 · M5 (D-259, 04 t99 §6 R-M5-3…7): rivalutazione ISTAT del TFR ----
+  // TABELLA UNICA da aggiornare (a gennaio il coefficiente di dicembre, ogni mese quello dell'anno in corso), in percentuale come la
+  // pubblica l'ISTAT. anni: coefficiente di dicembre, vale per il fondo al 31/12 dell'anno prima. mesi: coefficienti mensili dell'anno
+  // in corso, da gennaio. ultimaVar: variazione FOI dell'ultimo anno intero pubblicato, per gli anni futuri (R-M5-6).
+  // ⚠ 2019-2021 con una sola fonte secondaria (04 t99 §6): da confrontare con il «Rivaluta» ISTAT. 2026: fonti secondarie, uguali tra loro.
+  const TFR_RIV={anni:{2018:2.241840,2019:1.793830,2020:1.500000,2021:4.359238,2022:9.974576,2023:1.944162,2024:2.320017,2025:2.311148},
+    mesi:{2026:[0.363025,0.862716,1.437346,2.311728,2.661543,2.786543,3.136358,3.710988,4.285617,5.234938]},ultimaVar:1.081531};
+  // coefficiente (in %) dell'anno y fino al mese m (12 = anno intero). stima = valore non pubblicato o non in tabella
+  function coeffTfr(y,m){const T=TFR_RIV,M=T.mesi[y];
+    if(m===12&&T.anni[y]!=null)return {c:T.anni[y],stima:false};
+    if(M&&M.length){if(M[m-1]!=null)return {c:M[m-1],stima:false};if(m>M.length)return {c:M[M.length-1],stima:true};} // ultimo pubblicato, fermo
+    if(T.anni[y]!=null)return {c:rs6(T.anni[y]*m/12),stima:true}; // mese di un anno passato non in tabella: in proporzione
+    const ult=Math.max(...Object.keys(T.anni).map(Number));
+    if(y>ult)return {c:rs6((1.5+0.75*T.ultimaVar)*m/12),stima:true}; // anni futuri: l'ultimo anno intero, in proporzione ai mesi
+    return {c:rs6(1.5*m/12),stima:true};} // prima del 2018: solo l'1,5% (più basso del vero)
+  const rs6=v=>Math.round(v*1e6)/1e6;
+  // rivalutazioni dal fondo al 31/12 di ogni anno: quote = {anno: quota TFR dell'anno}; fondo0 = TFR già in busta (partenza) alla fine
+  // di y0. L'anno della fine usa il coefficiente del mese: dal 15 del mese al 14 del dopo (R-M5-5); prima del 15 di gennaio nessuno.
+  // Imposta del 17% sulla rivalutazione (R-M5-4). → {righe:[{y,r,t,stima}], lorda, netta, stima}
+  function rivTfr(quote,fondo0,y0,a){const yE=+a.slice(0,4),g=+a.slice(8,10),mE=+a.slice(5,7)-(g>=15?0:1);
+    let F=rs((fondo0||0)+(quote[y0]||0));const righe=[];
+    for(let y=y0+1;y<=yE;y++){const m=y===yE?mE:12;
+      if(m>=1){const k=coeffTfr(y,m);const r=rs(F*k.c/100),t=rs(r*0.17);if(r>0){righe.push({y,r,t,stima:k.stima});F=rs(F+r-t);}}
+      F=rs(F+(quote[y]||0));}
+    const lorda=rs(righe.reduce((s,x)=>s+x.r,0)),imp=rs(righe.reduce((s,x)=>s+x.t,0));
+    return {righe,lorda,imposta:imp,netta:rs(lorda-imp),stima:righe.some(x=>x.stima)};}
   // TFR lordo di una base: r(base ÷ 13,5) − r(base × 0,50%)
   const tfrDiBase=b=>b>0?rs(rs(b/13.5)-rs(b*0.005)):0;
   // mesi del contratto per la tassa: il primo e l'ultimo contano con almeno 15 giorni (04 §1.4); minimo 1
@@ -833,18 +859,23 @@
     const X=contesto(lv,opz);
     // con le buste: si parte dal «TOTALE T.F.R.» dell'ultima busta del contratto che lo ha (numero finito, ≥ 0, T3); un riquadro vuoto non conta
     let par=null;for(const b of tutte){if(b.mese<d7||b.mese>a7)continue;const t=numB(b.tfrTot);if(t!=null&&isFinite(t)&&t>=0&&(!par||b.mese>par.mese))par={mese:b.mese,tot:rs(t)};}
-    let base=0,k=0;const mens=new Map();
+    let base=0,k=0;const mens=new Map(),perAnno={};const piu=(ym,v)=>{const y=+ym.slice(0,4);perAnno[y]=(perAnno[y]||0)+v;}; // 24c.50 · M5: base di ogni anno
     for(let m=par?addYm(par.mese,1):d7;m<=a7;m=addYm(m,1)){k++;const b=X.bustaDi(m);let L=null;
       if(b)L=numB(b.lordo);
       else{const bm=X.baseMese(m);if(bm){L=bm.lordo;const mi=bm.M&&bm.M.malInps;if(mi&&mi.tolto>0)L+=mi.tolto;const ae=bm.M&&bm.M.assEnte;if(ae)for(const c of ['infortunio','maternita'])if(ae[c])L+=ae[c].tolto;if(bm.M&&bm.M.cassa)L+=bm.M.cassa.piena;}} // 24c.38: cassa a paga piena (R-CIG §1.4) // malattia (e 24c.37 infortunio e maternità): la paga piena (art. 2120 c. 3); il congedo parentale no (non è nell'articolo: base più bassa, prudente)
-      if(L>0&&isFinite(L))base+=L;
+      if(L>0&&isFinite(L)){base+=L;piu(m,L);}
       for(const x of X.mensAnno(+m.slice(0,4)))if(x.ym===m&&x.lordo>0)mens.set(x.ym+'|'+x.tipo,rs(x.lordo+(x.menoCassa||0)));} // 24c.38: 13ª/14ª a paga piena nella base (la riduzione per la cassa no, R-CIG §1.4)
-    for(const v of mens.values())base+=v;base=rs(base);
+    for(const [km,v] of mens){base+=v;piu(km.slice(0,7),v);}base=rs(base);
     const lordo=rs((par?par.tot:0)+tfrDiBase(base));
     const T=tfrTassa(lordo,mesiTfr(d,a),+a.slice(0,4));if(!T)return null;
     const dom=TR==='dom';
     const senza=tutte.find(b=>b.mese===ym);
-    return Object.assign(T,{ym,al:a7,dal:d,alG:a,base,dom,totale:dom?T.lordo:T.netto,partenza:par?{mese:par.mese,tot:par.tot,k}:null,bustaSenza:senza?ym:null});}
+    // 24c.50 · M5: la rivalutazione si aggiunge dopo la tassa separata (fatta sul TFR senza rivalutazioni); nel lavoro domestico la
+    // famiglia non trattiene il 17%: entra lorda, come il TFR
+    const quote={};for(const y in perAnno)quote[y]=tfrDiBase(rs(perAnno[y]));
+    const RV=rivTfr(quote,par?par.tot:0,+(par?par.mese:d7).slice(0,4),a);
+    if(RV.lorda>0){T.netto=rs(T.netto+RV.netta);}
+    return Object.assign(T,{riv:RV,ym,al:a7,dal:d,alG:a,base,dom,totale:dom?rs(T.lordo+RV.lorda):T.netto,partenza:par?{mese:par.mese,tot:par.tot,k}:null,bustaSenza:senza?ym:null});}
   // la voce del mese dopo «Al» come stima del mese (pagina del lavoro, «In arrivo», Riepilogo): solo il TFR
   function stimaTfr(lv,T){const y=+T.ym.slice(0,4);
     return {ym:T.ym,base:'tfr',lordo:0,netto:0,mensilita:[],tfr:null,totale:T.totale,conguaglio:null,tfrFine:T,tipoRapporto:tipoRapportoDi(lv),
@@ -997,7 +1028,7 @@
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
       sost15:{base:in15,imposta:rs(in15*0.15),oltre:oltre15,tot:tot15}, // 24c.50 · A1 // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
-  const SP={dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
+  const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,aliqContributi};

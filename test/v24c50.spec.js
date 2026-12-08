@@ -351,3 +351,52 @@ test.describe('24c.50 · A2: anno delle tasse per data di pagamento (D-260, R-A2
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.50 · M5: TFR, rivalutazione ISTAT e ricalcolo dell’Agenzia (D-259, 04 t99 §6 R-M5-3…7)', () => {
+  const Q = 1795.93; // 26.000 € l'anno: 26.000 ÷ 13,5 − 0,50% (casi di 04)
+  test('TR1 · 2023-2025: 2024 41,67 (imposta 7,08), 2025 83,81 (14,25); in tutto +104,15, imposte 21,33', () => {
+    expect(SC.SP.rivTfr({ 2023: Q, 2024: Q, 2025: Q }, 0, 2023, '2025-12-31')).toEqual({ righe: [{ y: 2024, r: 41.67, t: 7.08, stima: false }, { y: 2025, r: 83.81, t: 14.25, stima: false }],
+      lorda: 125.48, imposta: 21.33, netta: 104.15, stima: false });
+  });
+  test('TR2 · fine il 30/06/2026: coefficiente di giugno 2,786543% sul fondo 5.491,94 = 153,04, imposta 26,02 (fondo 6.516,92)', () => {
+    const R = SC.SP.rivTfr({ 2023: Q, 2024: Q, 2025: Q, 2026: 897.96 }, 0, 2023, '2026-06-30');
+    expect(R.righe[2]).toEqual({ y: 2026, r: 153.04, t: 26.02, stima: false });
+    expect(Math.round((3 * Q + 897.96 + R.netta) * 100) / 100).toBe(6516.92);
+    // fine il 14 luglio: ancora giugno; il 15: luglio (dal 15 del mese al 14 del dopo)
+    expect(SC.SP.rivTfr({ 2025: Q, 2026: 900 }, 0, 2025, '2026-07-14').righe[0].r).toBe(Math.round(Q * 2.786543) / 100);
+    expect(SC.SP.rivTfr({ 2025: Q, 2026: 900 }, 0, 2025, '2026-07-15').righe[0].r).toBe(Math.round(Q * 3.136358) / 100);
+    expect(SC.SP.rivTfr({ 2025: Q, 2026: 10 }, 0, 2025, '2026-01-10').righe).toEqual([]); // prima del 15 gennaio: niente nel 2026
+  });
+  test('TR3 · contratto di 6 mesi nel 2026: nessuna rivalutazione', () => {
+    expect(SC.SP.rivTfr({ 2026: 897.96 }, 0, 2026, '2026-06-30').lorda).toBe(0);
+  });
+  test('TR4 · fine il 31/03/2027: 2026 con ottobre fermo (stima), 2027 = 0,577787% (1,5% e 75% × 1,081531% per 3/12)', () => {
+    expect(SC.SP.coeffTfr(2026, 12)).toEqual({ c: 5.234938, stima: true });
+    expect(SC.SP.coeffTfr(2027, 3)).toEqual({ c: 0.577787, stima: true });
+    const R = SC.SP.rivTfr({ 2025: Q, 2026: Q, 2027: 400 }, 0, 2025, '2027-03-31');
+    expect(R.righe.map(x => [x.y, x.stima])).toEqual([[2026, true], [2027, true]]); expect(R.stima).toBe(true);
+  });
+  test('TR5 · indice in calo (2020): solo l’1,5%; tabella unica con i coefficienti di 04', () => {
+    expect(SC.SP.coeffTfr(2020, 12)).toEqual({ c: 1.5, stima: false });
+    expect(SC.SP.TFR_RIV.anni).toEqual({ 2018: 2.24184, 2019: 1.79383, 2020: 1.5, 2021: 4.359238, 2022: 9.974576, 2023: 1.944162, 2024: 2.320017, 2025: 2.311148 });
+    expect(SC.SP.coeffTfr(2017, 12)).toEqual({ c: 1.5, stima: true });
+  });
+  test('nella pagina: righe «Rivalutazione {anno}» e «Imposta sulla rivalutazione (17%)», frasi T99-37, stima e T99-34', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.pagaMese = 'stesso'; l.id = 'lt'; l.nome = 'Lavoro Esempio'; l.paga = { tipo: 'mensile', importo: '2000', divisore: 168 };
+      l.dal = '2024-01-01'; l.al = '2026-12-31'; for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '' }; l.mens = { c: 'altro', t13: 'si', t14: 'no', m14: '' }; l.tfrPaga = 'fine';
+      D().lavori = { lt: l }; D().turni = {}; D().buste = {}; changed(); cur = '2027-01'; rieMode = 'mese'; tab = 'rie'; render(); vaiA('dlav'); document.querySelectorAll('#rieLav details.lavcard').forEach(d => { d.open = true; }); });
+    const T = await page.evaluate(() => StipCalc.tfrFine(D().lavori.lt, { turni: [], buste: [], oggi: today() }));
+    // fondo 2024 1.795,93 × 2,311148% (2025) = 41,51; poi il 2026 con ottobre (stima)
+    expect(T.riv.righe.map(x => [x.y, x.r, x.stima])).toEqual([[2025, 41.51, false], [2026, T.riv.righe[1].r, true]]);
+    const c = page.locator('#rieLav details.lavcard'); await c.locator('details[data-tfrdet] summary').click();
+    const kv = await c.locator('details[data-tfrdet] .kv').allTextContents();
+    expect(kv.slice(3, 7)).toEqual(['Rivalutazione 2025+ 41,51 €', 'Imposta sulla rivalutazione (17%)− 7,06 €', `Rivalutazione 2026+ ${eurIt(T.riv.righe[1].r)}`, `Imposta sulla rivalutazione (17%)− ${eurIt(T.riv.righe[1].t)}`]);
+    expect(kv[7]).toBe('TFR che ricevi, stima' + eurIt(T.netto));
+    await expect(c.locator('details[data-tfrdet] p')).toHaveText(['Le tasse sul TFR sono separate dallo stipendio: non cambiano il conguaglio né le altre trattenute.',
+      'Ogni anno il TFR cresce dell’1,5% più tre quarti dell’inflazione. Con il contratto di meno di un anno non cresce.',
+      'La rivalutazione degli ultimi mesi è una stima: il valore vero lo pubblica l’ISTAT ogni mese.',
+      'Dopo qualche anno l’Agenzia delle Entrate ricalcola la tassa sul TFR: può chiederti una piccola differenza o rimborsarla.']);
+    expect(errori).toEqual([]);
+  });
+});

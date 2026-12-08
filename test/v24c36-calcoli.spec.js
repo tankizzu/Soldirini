@@ -56,8 +56,11 @@ test.describe('24c.36 · stima nel mese dopo «Al» (04 §1.1-1.2, D-227 n. 14)'
     expect(stima(lavoro({ al: '2026-10-12' }), '2026-11').ym).toBe('2026-11');
     expect(stima(lavoro({ al: '2026-03-31', dal: '2026-01-01' }), '2026-04').totale).toBeGreaterThan(0);
   });
-  test('F4: due anni da 4.000 € × 13 (secondo scaglione) → 5.279,75', () => {
-    expect(tfr(lavoro({ dal: '2025-01-01', paga: { tipo: 'mensile', importo: '4000', divisore: 168 } }))).toMatchObject({ base: 104000, mesi: 24, lordo: 7183.7, imposta: 1903.95, netto: 5279.75 });
+  test('F4: due anni da 4.000 € × 13 (secondo scaglione) → 5.279,75; 24c.50 · M5: più la rivalutazione 2026 netta (156,06) = 5.435,81', () => {
+    const T = tfr(lavoro({ dal: '2025-01-01', paga: { tipo: 'mensile', importo: '4000', divisore: 168 } }));
+    expect(T).toMatchObject({ base: 104000, mesi: 24, lordo: 7183.7, imposta: 1903.95, netto: 5435.81 });
+    // fondo al 31/12/2025 3.591,85 × 5,234938% (ottobre 2026, dicembre non ancora uscito: stima) = 188,03; imposta 17% 31,97
+    expect(T.riv).toEqual({ righe: [{ y: 2026, r: 188.03, t: 31.97, stima: true }], lorda: 188.03, imposta: 31.97, netta: 156.06, stima: true });
   });
   test('F5: si parte dal «TOTALE T.F.R.» della busta di settembre (2.400) e si aggiungono ottobre-dicembre → 2.103,30', () => {
     const lv = lavoro({ dal: '2025-01-01', paga: { tipo: 'mensile', importo: '1600', divisore: 168 }, mens: { c: 'altro', t13: 'no', t14: 'no' } });
