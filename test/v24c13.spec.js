@@ -177,7 +177,7 @@ test.describe('24c.13', () => {
     expect(await page.evaluate(() => [contiMese('2026-11').ext, Object.values(D().entrateExtra)[0].tipo])).toEqual([80, 'vendita']);
     // un giorno nel futuro: errore e niente salvato
     await page.evaluate(() => openEv(['2026-11-25']));
-    await expect(page.locator('#secExtra')).toHaveAttribute('open', ''); // 24c.49 · S3 (D-257): l'ultima sezione salvata si apre da sola
+    await page.locator('#secExtra > summary').click(); // 24c.52 · punto 5: sezioni sempre chiuse, si aprono col tocco
     await page.locator('#evExImp').fill('10');
     await page.click('#evSave');
     await expect(page.locator('#evExErr')).toHaveText('La data non può essere nel futuro: i soldi devono essere già arrivati.');
