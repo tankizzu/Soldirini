@@ -183,6 +183,8 @@ function card730(y){
   // 24c.50 · A3 (04 t99 R-A3-2, R-A3-4; testi di 02 T99-23…T99-27): con più redditi che nessuno ha sommato (o il lavoro domestico) la
   // dichiarazione va presentata se il risultato IRPEF (IRPEF netta − IRPEF e ritenute già trattenute, senza cuneo e integrativo, prima della
   // soglia dei 12 €) supera 10,33 €. Resta D-238: anche quando c'è da restituire integrativo o cuneo. Con un credito conviene presentarla
+  // 24c.50 · A1 (04 t99 R-A1-7, 02 T99-13): più datori con il 15% oltre il tetto di 1.500 € in tutto l'anno
+  if(S.sost15&&S.sost15.oltre>0)h+=`<div class="note"><b>Il 15% vale fino a 1.500 € in tutto l’anno.</b><br><span class="sm">I datori l’hanno applicato su ${eur(S.sost15.tot)}: la parte in più, ${eur(S.sost15.oltre)}, va a IRPEF nel 730.</span></div>`;
   const ri=r2(S.netta-S.irpefTratt-S.ritProgetti);
   if(ri>12||S.restituisce)h+=`<div class="note"><b>Con questo risultato la dichiarazione va presentata.</b>${D7.solo?'':'<br><span class="sm">Hai avuto più redditi nell’anno e nessun datore li ha sommati: le tasse trattenute non bastano.</span>'}</div>`;
   else if(ri>10.33)h+=`<div class="note"><b>La dichiarazione va presentata, anche se con questo importo non paghi niente.</b><br><span class="sm">Sotto 12 € non si paga, ma la dichiarazione serve lo stesso.</span></div>`;

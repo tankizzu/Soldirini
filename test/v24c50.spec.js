@@ -168,3 +168,91 @@ test.describe('24c.50 · M2, B2 e lettura dell’imposta sostitutiva (R-A1-6, R-
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.50 · A1: imposta del 15% su notti, festivi e domeniche (R-A1-1…R-A1-8)', () => {
+  test('A1-1 · 34.500 + 1.500 al 15%: sostitutiva 225,00, lorda 8.585,00, art. 13 1.410,60, ulteriore 687,50, netta 6.486,90 → 6.711,90', () => {
+    const r = S730({ lavori: [{ tipo: 'dip', R: 34500, b15: 1500 }] });
+    expect([r.lorda, r.detrazioni.c1, r.detrazioni.ult, r.netta, r.sost15.imposta]).toEqual([8585, 1410.6, 687.5, 6486.9, 225]);
+    expect(Math.round((r.netta + r.sost15.imposta) * 100) / 100).toBe(6711.9);
+  });
+  test('A1-4 · 900 al 15%: sostitutiva 135,00, reddito 35.100 → 7.012,05', () => {
+    const r = S730({ lavori: [{ tipo: 'dip', R: 35100, b15: 900 }] });
+    expect(Math.round((r.netta + r.sost15.imposta) * 100) / 100).toBe(7012.05);
+  });
+  test('A1-6 · 9.500 di cui 1.500 di notte: netta 0, integrativo 1.200 (con i 1.500 la lorda supera 1.880), cuneo 7,1% su 8.000 = 568', () => {
+    const r = S730({ lavori: [{ tipo: 'dip', R: 8000, b15: 1500 }] });
+    expect([r.netta, r.ti.spetta, r.cuneo.spetta, r.sost15.imposta]).toEqual([0, 1200, 568, 225]);
+    expect(S730({ lavori: [{ tipo: 'dip', R: 8000 }] }).ti.spetta).toBe(0); // senza aggiungerli: 1.840 < 1.880
+  });
+  test('A1-7 · due datori con 1.000 al 15% ciascuno: nel 730 1.500 restano al 15%, 500 tornano a IRPEF', () => {
+    const r = S730({ lavori: [{ tipo: 'dip', R: 20000, b15: 1000, al: '2026-06-30' }, { tipo: 'dip', R: 20000, b15: 1000, dal: '2026-07-01' }] });
+    expect([r.R, r.sost15.base, r.sost15.oltre, r.sost15.imposta]).toEqual([40500, 1500, 500, 225]);
+  });
+
+  // lavoro di notte (22-06, lunedì-venerdì), 10 € l'ora, notturno +25%
+  const n8 = { da: '22:00', a: '06:00', pausa: '' };
+  const notti = x => Object.assign({ id: 'L1', nome: 'Notti', modo: 'fisso', tipoRapporto: 'dip', paga: { tipo: 'oraria', importo: '10', divisore: 168 }, magg: { nott: '25' }, nott: { da: '22:00', a: '06:00' },
+    settimana: { 1: n8, 2: n8, 3: n8, 4: n8, 5: n8 }, tipi: [], oreMese: '', dal: '2026-01-01', al: '', tratt: '' }, x);
+  const q = (lv, o = {}) => SC.SP.contesto(lv, Object.assign({ turni: [], buste: [], oggi: '2026-03-15', r2025: 30000 }, o)).anno(2026, 0.0919).q15;
+  test('A1-5 · il tetto di 1.500 si consuma mese per mese: gennaio-marzo interi, aprile il resto, poi IRPEF; il mese ha le due righe', () => {
+    const Q = q(notti());
+    expect(Object.keys(Q.map)).toEqual(['2026-01', '2026-02', '2026-03', '2026-04']); expect(Q.tot).toBe(1500);
+    expect(Q.map['2026-04']).toBe(Math.round((1500 - Q.map['2026-01'] - Q.map['2026-02'] - Q.map['2026-03']) * 100) / 100);
+    const gen = SC.stimaStipendio(notti(), '2026-01', { turni: [], buste: [], oggi: '2026-03-15', r2025: 30000 });
+    expect([gen.b15, gen.sost15]).toEqual([Q.map['2026-01'], Math.round(Q.map['2026-01'] * 15) / 100]);
+    const senza = SC.stimaStipendio(notti({ sost15: 'no' }), '2026-01', { turni: [], buste: [], oggi: '2026-03-15', r2025: 30000 });
+    expect(gen.netto).toBeGreaterThan(senza.netto); expect(senza.b15).toBe(0);
+  });
+  test('chi ce l’ha: Sì/No, «Non so» con il reddito 2025 (≤ 40.000 sì), senza reddito la risposta in più; mai nel 2027, mai pubblico o collaborazione', () => {
+    expect(q(notti()).applica).toBe(true);
+    expect(q(notti({ sost15: 'no' })).applica).toBe(false);
+    expect(q(notti(), { r2025: 41000 }).applica).toBe(false);                         // A1-2
+    expect(q(notti({ sost15: 'si' }), { r2025: 41000 }).applica).toBe(true);
+    expect(q(notti(), { r2025: null }).applica).toBe(false);
+    expect(q(notti({ oltre40: 'no' }), { r2025: null }).applica).toBe(true);
+    expect(q(notti({ mens: { c: 'pubblico' } })).applica).toBe(false);              // A1-9
+    expect(q(notti({ tipoRapporto: 'cococo' })).applica).toBe(false);
+    expect(SC.SP.applica15(notti({ sost15: 'si' }), 2027, [], 30000)).toBe(false);  // R-A1-8
+  });
+  test('A1-8 · una busta del 2026 con «Imp. sost. 15%» vale Sì e consuma il tetto con la sua base', () => {
+    const b = { id: 'L1|2026-01', lid: 'L1', mese: '2026-01', lordo: '2000', contribLav: '183.80', netto: '1700', sost: '37.50', sostPct: '15' };
+    const Q = q(notti({ sost15: 'no' }), { buste: [b] });
+    expect(Q.applica).toBe(true); expect(Q.map['2026-01']).toBeUndefined(); expect(Q.tot).toBe(1250); expect(Q.piu).toBe(1500);
+  });
+
+  test('la domanda nel lavoro: testi di 02 (T99-3…T99-8); nascosta per il pubblico impiego e la collaborazione', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await dati(page, { lavori: [['a', { modo: 'turni' }]] });
+    const apri = async () => { await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); tab = 'pro'; render(); document.querySelector('[data-lav="a"]').click(); });
+      await page.locator('#lvPagaBox > summary').click(); };
+    await apri();
+    await expect(page.locator('#lvS15Box')).toBeVisible(); await expect(page.locator('#lvS15')).toHaveValue('nonso');
+    await expect(page.locator('#lvS15Info')).toHaveText('Dal 2026 le maggiorazioni per notti, festivi, riposo e turni pagano il 15% al posto dell’IRPEF, fino a 1.500 € l’anno, se nel 2025 hai guadagnato fino a 40.000 €. Lo vedi nella busta, alla riga «Imposta sostitutiva».');
+    // senza reddito 2025 (il lavoro inizia nel 2026, nessuna CU): la domanda in più
+    await expect(page.locator('#lvO40Box')).toBeVisible(); await expect(page.locator('#lvO40N')).toHaveText('Guarda il punto 1 della Certificazione Unica 2026. Se nel 2025 non lavoravi, rispondi No.');
+    await page.selectOption('#lvO40', 'no'); await page.click('#lvSave');
+    expect(await page.evaluate(() => [D().lavori.a.sost15, D().lavori.a.oltre40])).toEqual([undefined, 'no']);
+    // con una CU 2025 da 32.000: «lo conta come Sì»
+    await page.evaluate(() => { D().cu = { c1: { id: 'c1', anno: 2025, tipo: 'dipendente', comm: 'Ditta Esempio', p1: '32000', updatedAt: 1 } }; changed(); });
+    await apri(); await expect(page.locator('#lvS15N')).toHaveText('Soldirini lo conta come Sì: datore privato e reddito 2025 di 32.000,00 €.'); await expect(page.locator('#lvO40Box')).toBeHidden();
+    await page.evaluate(() => { D().cu.c1.p1 = '41000'; changed(); });
+    await apri(); await expect(page.locator('#lvS15N')).toHaveText('Soldirini lo conta come No: nel 2025 hai guadagnato più di 40.000 €.');
+    await page.selectOption('#lvS15', 'no'); await expect(page.locator('#lvS15N')).toHaveText('Se hai chiesto per scritto al datore di non applicarlo, rispondi No.');
+    await page.click('#lvSave'); expect(await page.evaluate(() => D().lavori.a.sost15)).toBe('no');
+    // A1-8: la busta di ottobre con la sostitutiva al 15% mette Sì
+    await page.evaluate(() => { D().buste['a|2026-10'] = { lid: 'a', mese: '2026-10', lordo: '1000', netto: '850', sost: '37.5', sostPct: '15', updatedAt: 1 }; changed(); });
+    await apri(); await expect(page.locator('#lvS15')).toHaveValue('si');
+    await expect(page.locator('#lvS15N')).toHaveText('Risposta messa a Sì dalla busta di ottobre, che ha la riga «Imposta sostitutiva».');
+    // A1-9 e gli altri tipi: niente domanda
+    await page.evaluate(() => { D().lavori.a.tipoRapporto = 'cococo'; changed(); }); await apri(); await expect(page.locator('#lvS15Box')).toBeHidden();
+    expect(errori).toEqual([]);
+  });
+  test('T99-13 · nel 730 con più datori oltre il tetto: il riquadro con le cifre', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await dati(page, { lavori: [['a', { al: '2026-06-30' }], ['b', { dal: '2026-07-01' }]] });
+    await page.evaluate(() => { const vera = StipCalc.stima730; StipCalc.stima730 = d => Object.assign(vera(d), { sost15: { base: 1500, imposta: 225, oltre: 500, tot: 2000 } }); render(); });
+    const c = await apri(page);
+    await expect(c.locator('.note').first()).toHaveText('Il 15% vale fino a 1.500 € in tutto l’anno.I datori l’hanno applicato su 2.000,00 €: la parte in più, 500,00 €, va a IRPEF nel 730.');
+    expect(errori).toEqual([]);
+  });
+});

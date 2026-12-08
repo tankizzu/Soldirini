@@ -577,8 +577,10 @@
   // trattamento integrativo giusto dell'anno (DL 3/2020 art. 1; 04 tornata 70 §3). Fino a 15.000: 1.200 × g/365 se l'imposta lorda supera
   // le detrazioni art. 13 − 75. Tra 15.000 e 28.000: detrazioni art. 13 c. 1 (senza i +65 del c. 1.1) × g/365 + familiari dell'anno (pf12)
   // − imposta lorda, al massimo 1.200 × g/365. L'ulteriore detrazione (L. 207/2024 c. 6) non conta.
-  function tiGiusto(R,g,ga,lorda,pf12){const f=ga?g/ga:1;
-    if(R<=15000)return lorda>detrArt13(R)*f-75?rs(1200*f):0;
+  // 24c.50 · A1 (04 t99 R-A1-5): lordaCon = imposta lorda con le somme al 15% (e le altre sostitutive): solo per vedere se fino a 15.000
+  // l'imposta supera la detrazione − 75; la soglia dei 15.000 / 28.000 resta sul reddito senza di loro
+  function tiGiusto(R,g,ga,lorda,pf12,lordaCon){const f=ga?g/ga:1;
+    if(R<=15000)return (lordaCon!=null?lordaCon:lorda)>detrArt13(R)*f-75?rs(1200*f):0;
     if(R<=28000){const a13=detrArt13(R)-(R>25000?65:0);return rs(Math.min(1200*f,Math.max(0,a13*f+(pf12||0)-lorda)));}
     return 0;}
   function cuneoPerc(R,teorico){if(!(R<=20000))return 0;return teorico<=8500?0.071:teorico<=15000?0.053:0.048;}
@@ -586,7 +588,17 @@
   const mediana=a=>{const s=a.slice().sort((x,y)=>x-y);if(!s.length)return null;const k=s.length>>1;return s.length%2?s[k]:rs((s[k-1]+s[k])/2);};
 
   // turni del lavoro, buste del lavoro (oggetto o elenco), oggi = 'AAAA-MM-GG'. cache: Map facoltativa (la riusa chi chiama più mesi)
-  function contesto(lv,{turni,buste,oggi,cache}){
+  // 24c.50 · A1 (04 t99 R-A1-1…R-A1-8): imposta del 15% su notti, festivi e domeniche (L. 199/2025 c. 10-11), solo nel 2026, solo
+  // Dipendente e Apprendista con datore privato (contratto diverso da «Pubblico impiego»). Risposta del lavoro sost15: 'si', 'no',
+  // 'nonso' (o niente) = sì se il reddito 2025 che l'app conosce (r2025) è fino a 40.000, altrimenti la risposta oltre40 ('no' = sì).
+  // Una busta del 2026 con l'imposta sostitutiva al 15% vale Sì (R-A1-4). Tetto 1.500 € di imponibile nell'anno
+  const TETTO15=1500,ANNO15=2026;
+  function applica15(lv,y,B,r2025){if(+y!==ANNO15)return false;const TR=tipoRapportoDi(lv);if(TR!=='dip'&&TR!=='appr')return false;
+    if(lv.mens&&lv.mens.c==='pubblico')return false;
+    if((B||[]).some(b=>b&&String(b.mese||'').slice(0,4)===String(y)&&numB(b.sostPct)===15&&sostDi(b)>0))return true;
+    if(lv.sost15==='si')return true;if(lv.sost15==='no')return false;
+    if(typeof r2025==='number'&&isFinite(r2025))return r2025<=40000;return lv.oltre40==='no';}
+  function contesto(lv,{turni,buste,oggi,cache,r2025}){
     const C=cache||new Map();const key=k=>'sp|'+(lv.id||'')+'|'+k;const memo=(k,f)=>{const kk=key(k);if(C.has(kk))return C.get(kk);const v=f();C.set(kk,v);return v;};
     const B=(Array.isArray(buste)?buste:Object.values(buste||{})).filter(b=>b&&!b.deleted&&ymOk(b.mese)&&numB(b.lordo)>0&&numB(b.netto)>0);
     const bustaDi=ym=>B.find(b=>b.mese===ym)||null;
@@ -633,29 +645,40 @@
       for(const x of mensAnno(y))L+=x.lordo;
       if(TR==='appr')return L>v.primaFascia?(L*v.aliqApprendista/100+(L-v.primaFascia)*v.aliqExtra/100)/L:v.aliqApprendista/100;
       const base=v.aliqDip/100;return L>v.primaFascia?P.contributiAttesi(L,y)/L:base;});
+    // 24c.50 · A1: imponibile al 15% di ogni mese dell'anno (maggiorazioni di notte, festivi e domeniche meno i contributi), mese per mese
+    // fino al tetto; le buste con la sostitutiva al 15% consumano il tetto con la loro base. tot = stimato, piu = tutte le basi delle
+    // sostitutive dell'anno (anche 5% e 1%: servono per la prova del trattamento integrativo, R-M2-1)
+    const q15=(y,aliq)=>memo('q15|'+y+'|'+aliq,()=>{const map={};let resto=TETTO15,tot=0,piu=0;const ok=applica15(lv,y,B,r2025);
+      for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;const b=bustaDi(ym);
+        if(b){piu+=baseSost(b);if(+y===ANNO15&&numB(b.sostPct)===15)resto=Math.max(0,rs(resto-baseSost(b)));continue;}
+        if(!ok||!(resto>0))continue;const bm=baseMese(ym);const E=bm&&bm.M&&bm.M.E||{};const mg=(E.nott||0)+(E.fest||0)+(E.dom||0);if(!(mg>0))continue;
+        const q=Math.min(resto,rs(mg*(1-aliq)));if(q>0){map[ym]=rs(q);tot+=q;resto=rs(resto-q);}}
+      return {map,tot:rs(tot),piu:rs(piu+tot),applica:ok};});
     // regole fiscali del tipo: ult = ulteriore detrazione (c. 6), cuneo = somma (c. 4), ti = trattamento integrativo, irpef = IRPEF trattenuta
     // Collaborazione: detrazione art. 13 e integrativo, niente cuneo e ulteriore (04 t78 §4). Stagista: detrazione art. 13 e integrativo,
     // niente contributi, cuneo e ulteriore (24c.50 · M1, 04 t99 R-M1-1: il DL 3/2020 comprende l'art. 50 lett. c, supera D-227 n. 20).
     // Lavoro domestico: niente IRPEF (la famiglia non è sostituto d'imposta)
     const REG={irpef:TR!=='dom',ult:conInps(TR),cuneo:conInps(TR),ti:TR!=='dom'};
     // R-SP-3 e R-SP-4 · reddito dell'anno e valori fiscali dell'anno (aliq = aliquota dei contributi da usare)
-    const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;
+    const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;const Q=q15(y,a);
       for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
         if(b){const L=numB(b.lordo),c=numB(b.contribLav);R+=L-(c!=null?c:rs(L*a))-baseSost(b);continue;} // 24c.50: senza la base della sostitutiva
-        const bm=baseMese(ym);if(bm){R+=bm.lordo-rs(bm.lordo*a);if(bm.M&&bm.M.cassa)R+=bm.M.cassa.netto;}} // 24c.38: la cassa (lordo − 5,84%) nel reddito dell'anno, come nel mese (R-CIG §1.3)
+        const bm=baseMese(ym);if(bm){R+=bm.lordo-rs(bm.lordo*a)-(Q.map[ym]||0);if(bm.M&&bm.M.cassa)R+=bm.M.cassa.netto;}} // 24c.50 · A1: senza le somme al 15% // 24c.38: la cassa (lordo − 5,84%) nel reddito dell'anno, come nel mese (R-CIG §1.3)
       for(const x of mensAnno(y))R+=x.lordo-rs(x.lordo*a);
       R=rs(R);const ga=giorniAnno(y),gg=giorniIn(lv,`${y}-01-01`,`${y}-12-31`);
       const a13=detrArt13(R),ult=REG.ult?ulteriore(R):0,a13g=gg?a13*gg/ga:0;
       const Dm=mesiC?rs((a13+ult)*gg/ga/mesiC):0;const teorico=gg?R*ga/gg:R;const pct=REG.cuneo?cuneoPerc(R,teorico):0;
       const lordaAnno=P.irpefLorda(R,y);let Tm=0;
-      if(!REG.ti)Tm=0;else if(R<=15000)Tm=lordaAnno>a13g-75?100:0;else if(R<=28000)Tm=rs(Math.min(1200,Math.max(0,a13g-lordaAnno))/12);
-      return {y,R,giorni:gg,mesi:mesiC,art13:a13,ulteriore:ult,Dm,pct,Tm,aliq:a,regole:P.valori(y).regole};});
+      if(!REG.ti)Tm=0;else if(R<=15000)Tm=(Q.piu?P.irpefLorda(R+Q.piu,y):lordaAnno)>a13g-75?100:0;else if(R<=28000)Tm=rs(Math.min(1200,Math.max(0,a13g-lordaAnno))/12); // 24c.50 · A1: fino a 15.000 con le somme al 15%
+      return {y,R,giorni:gg,mesi:mesiC,art13:a13,ulteriore:ult,Dm,pct,Tm,aliq:a,regole:P.valori(y).regole,q15:Q};});
     // conti di un mese con le regole: L = lordo, A = valori dell'anno; contributi C (se letti dalla busta) e resto
     // 24c.38 (R-CIG §1.3): cassa = {netto} della cassa integrazione del mese: niente contributi del 9,19%, si somma all'imponibile
     // già al netto del 5,84% e arriva nel netto del mese
-    const contiMese=(L,y,A,{C,resto=0,mensilita=false,cassa=null}={})=>{const P=PC();const c=C!=null?C:rs(L*A.aliq);const cn=cassa&&cassa.netto>0?cassa.netto:0;const I=rs(L-c+cn);
-      const lorda=REG.irpef?rs(irpefGrezza(I*12,y)/12):0;const irpef=rs(Math.max(0,mensilita?lorda:lorda-A.Dm));const S=rs(I*A.pct);const ti=mensilita?0:A.Tm;
-      return {lordo:L,contributi:c,imponibile:I,irpefLorda:lorda,irpef,cuneo:S,ti,resto:mensilita?0:resto,cassa:cn,netto:rs(L+cn-c-irpef+S+ti-(mensilita?0:resto))};};
+    // 24c.50 · A1: b15 = imponibile del mese al 15%: fuori dall'IRPEF e dal cuneo, paga il 15% (sost15)
+    const contiMese=(L,y,A,{C,resto=0,mensilita=false,cassa=null,b15=0}={})=>{const P=PC();const c=C!=null?C:rs(L*A.aliq);const cn=cassa&&cassa.netto>0?cassa.netto:0;const I=rs(L-c+cn);
+      const q=b15>0&&!mensilita?Math.min(b15,Math.max(0,I)):0,Ii=rs(I-q),sost15=rs(q*0.15);
+      const lorda=REG.irpef?rs(irpefGrezza(Ii*12,y)/12):0;const irpef=rs(Math.max(0,mensilita?lorda:lorda-A.Dm));const S=rs(Ii*A.pct);const ti=mensilita?0:A.Tm;
+      return {lordo:L,contributi:c,imponibile:I,irpefLorda:lorda,irpef,cuneo:S,ti,resto:mensilita?0:resto,cassa:cn,b15:q,sost15,netto:rs(L+cn-c-irpef+S+ti-(mensilita?0:resto)-sost15)};};
     // R-SP-5 · «resto» di una busta: addizionali e altre trattenute che le regole non conoscono
     // 24c.50 (R-A1-6): l'imposta sostitutiva è una voce sua, non nel resto; l'IRPEF del mese è sulla paga senza la sua base
     const restoBusta=(b,aliq)=>{const y=+b.mese.slice(0,4);const A=anno(y,aliq);const L=numB(b.lordo),N=numB(b.netto),c0=numB(b.contribLav);
@@ -725,15 +748,15 @@
       const mensY=mensAnno(y);let R=T0.p1,irpefDopo=0,cuneoDopo=0,tiDopo=0;
       for(let x=addYm(mb,1);x<C;x=addYm(x,1)){if(!inContratto(lv,x))continue;const bx=bustaDi(x);let L,c;
         let cx=null;if(bx){L=numB(bx.lordo);c=numB(bx.contribLav);}else{const bm=baseMese(x);if(!bm)continue;L=bm.lordo;cx=bm.M&&bm.M.cassa;} // 24c.38: con la cassa del mese
-        const k=contiMese(L,y,A,{C:c!=null?c:undefined,resto:0,cassa:cx});R+=k.imponibile;irpefDopo+=k.irpef-pf;cuneoDopo+=k.cuneo;tiDopo+=k.ti;
+        const k=contiMese(L,y,A,{C:c!=null?c:undefined,resto:0,cassa:cx,b15:bx?0:(A.q15&&A.q15.map[x])||0});R+=k.imponibile-k.b15-(bx?baseSost(bx):0);irpefDopo+=k.irpef-pf;cuneoDopo+=k.cuneo;tiDopo+=k.ti; // 24c.50 · A1
         for(const z of mensY.filter(z=>z.ym===x)){const kz=contiMese(z.lordo,y,A,{mensilita:true});R+=kz.imponibile;irpefDopo+=kz.irpef;cuneoDopo+=kz.cuneo;}}
-      R+=K.imponibile;for(const z of mensC)R+=z.imponibile;R=rs(R);
+      R+=K.imponibile-(K.b15||0);for(const z of mensC)R+=z.imponibile;R=rs(R);
       const ga=giorniAnno(y),g=A.giorni||ga;
       const detr=(detrArt13(R)+(REG.ult?ulteriore(R):0))*g/ga+pf*12;
       const lorda=irpefGrezza(R,y);const irpefGiusta=Math.max(0,lorda-detr);
       const irpefC=irpefGiusta-T0.p4-irpefDopo;
       const teorico=g?R*ga/g:R;const cuneoGiusto=REG.cuneo?rs(R*cuneoPerc(R,teorico)):0;const cuneoC=cuneoGiusto-T0.p6-cuneoDopo;
-      const tiC=(REG.ti?tiGiusto(R,g,ga,lorda,pf*12):0)-T0.p7-tiDopo; // 24c.23: familiari nella somma, tetto 1.200 × g/365 (04 t70 §3)
+      const piu=A.q15?A.q15.piu:0;const tiC=(REG.ti?tiGiusto(R,g,ga,lorda,pf*12,piu?irpefGrezza(R+piu,y):null):0)-T0.p7-tiDopo; // 24c.50 · A1 // 24c.23: familiari nella somma, tetto 1.200 × g/365 (04 t70 §3)
       const irpefMens=mensC.reduce((a,z)=>a+z.irpef,0),cuneoMens=mensC.reduce((a,z)=>a+z.cuneo,0);
       let v=rs((K.irpef-pf+irpefMens-irpefC)+(cuneoC-K.cuneo-cuneoMens)+(tiC-K.ti));
       if(Math.abs(v)<=1)v=0; // tra −1 € e +1 € si mostra 0, senza frase
@@ -838,11 +861,11 @@
     const S=X.scelta(ym);const A=X.anno(y,S.aliq);const dom=X.TR==='dom';
     // 24c.35 · R-TR-D: lavoro domestico senza aliquota dalle buste → contributi a ore dalla tabella INPS; con le buste come oggi
     const CD=dom&&S.aliq==null?X.contribDom(bm,y):null;
-    const K=X.contiMese(bm.lordo,y,A,{resto:S.resto,C:CD?CD.contributi:undefined,cassa:bm.M&&bm.M.cassa});
+    const K=X.contiMese(bm.lordo,y,A,{resto:S.resto,C:CD?CD.contributi:undefined,cassa:bm.M&&bm.M.cassa,b15:(A.q15&&A.q15.map[ym])||0}); // 24c.50 · A1
     // 24c.23 (04 t70 §1): contratto senza mesi prima di C nell'anno → nel mese C il trattamento integrativo è già quello giusto
     // (1.200 × g/365 se spetta, non 100 €): la busta del mese è anche quella del conguaglio, che esce 0
     if(ym===X.meseC(y)&&K.ti>0&&!X.mesiPrimaDi(ym).length){
-      K.ti=tiGiusto(A.R,A.giorni,giorniAnno(y),irpefGrezza(A.R,y),0);K.netto=rs(K.lordo-K.contributi-K.irpef+K.cuneo+K.ti-K.resto);}
+      const piu=A.q15?A.q15.piu:0;K.ti=tiGiusto(A.R,A.giorni,giorniAnno(y),irpefGrezza(A.R,y),0,piu?irpefGrezza(A.R+piu,y):null);K.netto=rs(K.lordo-K.contributi-K.irpef+K.cuneo+K.ti-K.resto-(K.sost15||0));}
     // 24c.35 (04 t78 §3.1, D3): nel lavoro domestico la tredicesima è netta = lorda (nessun contributo a parte, nessuna IRPEF)
     const M=mens.map(x=>Object.assign({},x,dom?{lordo:x.lordo,contributi:0,imponibile:x.lordo,irpefLorda:0,irpef:0,cuneo:0,ti:0,resto:0,netto:x.lordo}:X.contiMese(x.lordo,y,A,{mensilita:true}),{tipo:x.tipo,meta:x.meta}));
     const netto=Math.max(0,K.netto);let totale=rs(netto+M.reduce((a,x)=>a+x.netto,0));
@@ -910,18 +933,20 @@
     const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
     // 24c.50 · A3 (04 t99 R-A3-3): un lavoro finito prima di un altro con «conguaglio con la CU del vecchio» = Sì va nel conguaglio del
     // datore dopo (il primo che inizia dopo la fine): quel datore ha fatto le tasse sulla somma, con i giorni di tutti e due
-    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,unito:false}));
+    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,b15:Math.max(0,+l.b15||0),unito:false}));
     for(const i of lav.map((l,i)=>i).sort((a,b)=>lav[a].p[0]-lav[b].p[0])){if(!lav[i].cong)continue;let j=-1;
       lav.forEach((l,k)=>{if(k!==i&&l.p[0]>lav[i].p[1]&&(j<0||l.p[0]<lav[j].p[0]))j=k;});
-      if(j>=0){gr[j].R=rs(gr[j].R+gr[i].R);gr[j].g+=gr[i].g;gr[i].unito=true;}}
+      if(j>=0){gr[j].R=rs(gr[j].R+gr[i].R);gr[j].g+=gr[i].g;gr[j].b15=rs(gr[j].b15+gr[i].b15);gr[i].unito=true;}}
     // 1 · quello che ha fatto ogni datore di lavoro (o l'INPS) da solo, con il conguaglio di fine anno sul suo reddito
     const buste=gr.filter(l=>!l.unito).map(l=>{const r=REG730[l.tipo];
       if(l.tipo==='dom')return {tipo:l.tipo,R:l.R,g:l.g,irpef:0,cuneo:0,ti:0};
       const lorda=irpefGrezza(l.R,y);const detr=(detrArt13(l.R)+(r.ult?ulteriore(l.R):0))*l.g/ga;
-      return {tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,0):0};});
+      return {tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,0,l.b15?irpefGrezza(l.R+l.b15,y):null):0};});
     let penB=null;if(pen){const g=Math.max(0,pen.p[1]-pen.p[0]+1);penB={R:pen.R,g,irpef:rs(Math.max(0,irpefGrezza(pen.R,y)-(pen.senzaDetrazione?0:detrPens730(pen.R,g,y))))};}
+    // 24c.50 · A1 (04 t99 R-A1-7): le somme al 15% restano fuori dal reddito fino a 1.500 € in tutto l'anno; la parte oltre torna a IRPEF
+    const tot15=rs(gr.reduce((a,l)=>a+l.b15,0)),oltre15=rs(Math.max(0,tot15-TETTO15)),in15=rs(tot15-oltre15);
     // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
-    const R=rs(lav.reduce((a,l)=>a+l.R,0)+(pen?pen.R:0)+pr.R);
+    const R=rs(lav.reduce((a,l)=>a+l.R,0)+(pen?pen.R:0)+pr.R+oltre15);
     const gg=f=>unione(lav.filter(f).map(l=>l.p));
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
@@ -932,7 +957,7 @@
     const netta=rs(Math.max(0,lorda-c1-c3-ult-c5));
     const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.R,0));
     const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
-    const ti=gTi?tiGiusto(R,gTi,ga,lorda,0):0;
+    const ti=gTi?tiGiusto(R,gTi,ga,lorda,0,in15?irpefGrezza(R+in15,y):null):0;
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic));
@@ -952,9 +977,10 @@
     return {y,R,lorda,detrazioni:{c1,c3,ult,c5},giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
-      separati:buste.length+(penB?1:0)+(pr.R>0?1:0), // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
+      separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
+      sost15:{base:in15,imposta:rs(in15*0.15),oltre:oltre15,tot:tot15}, // 24c.50 · A1 // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
-  const SP={sostDi,baseSost,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
+  const SP={sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,aliqContributi};
