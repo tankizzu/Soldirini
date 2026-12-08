@@ -97,11 +97,13 @@ test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilog
     return cur;
   }, [sel, dx, dy]);
 
-  test('Riepilogo: si scorre anche fuori dai totali; a sinistra il mese dopo, a destra quello prima; in verticale niente', async ({ browser }) => {
+  test('Riepilogo: si scorre sulla barra del mese e sui totali (24c.52: non sul resto della pagina); a sinistra il mese dopo, a destra quello prima; in verticale niente', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await expect(page.locator('#rieTitle')).toBeVisible();
     expect(await scorri(page, '#rieTitle', -120)).toBe('2027-01');
-    expect(await scorri(page, '#v-rie .mbact', 120)).toBe('2026-12');
+    expect(await scorri(page, '#v-rie .mbact', 120)).toBe('2027-01'); // 24c.52: Mese/Anno non cambia mese
+    expect(await scorri(page, '#v-rie .subnav', 120)).toBe('2027-01'); // 24c.52: nemmeno i blocchi sotto
+    expect(await scorri(page, '#rieTot', 120)).toBe('2026-12');
     expect(await scorri(page, '#rieTot', 120)).toBe('2026-11'); // i totali come prima
     expect(await scorri(page, '#rieTitle', -50)).toBe('2026-11'); // troppo corto
     expect(await scorri(page, '#rieTitle', -90, 120)).toBe('2026-11'); // più in verticale che di lato
@@ -111,13 +113,14 @@ test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilog
     expect(errori).toEqual([]);
   });
 
-  test('pagine dei blocchi: il periodo cambia con il dito come con ‹ ›, anche nella vista Anno', async ({ browser }) => {
+  test('pagine dei blocchi: il periodo cambia con il dito sulla barra del periodo come con ‹ ›, anche nella vista Anno; sotto no (24c.52)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => vaiA('dlav'));
     await expect(page.locator('#v-dlav .pgper')).toBeVisible();
     expect(await scorri(page, '#v-dlav .pgper', -120)).toBe('2027-01');
     await expect(page.locator('#v-dlav .pgper')).toContainText('gennaio 2027');
-    expect(await scorri(page, '#v-dlav .inarr, #v-dlav .cards', 120)).toBe('2026-12');
+    expect(await scorri(page, '#v-dlav .inarr, #v-dlav .cards', 120)).toBe('2027-01'); // 24c.52: il contenuto non cambia periodo
+    expect(await scorri(page, '#v-dlav .pgper', 120)).toBe('2026-12');
     await page.evaluate(() => { rieMode = 'anno'; render(); });
     expect(await scorri(page, '#v-dlav .pgper', 120)).toBe('2025-12');
     await page.evaluate(() => { rieMode = 'mese'; cur = '2026-12'; vaiA('dsp'); });

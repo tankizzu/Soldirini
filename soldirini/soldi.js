@@ -331,8 +331,10 @@ function bind18(){
   try{occhio(localStorage.getItem('soldirini-occhio')==='1');}catch(e){}
   swipe($('v-cal'),()=>$('next').click(),()=>$('prev').click());
   // 24c.49 · S4 (02 §3, D-257): tutto il Riepilogo (prima solo i totali) e le pagine dei blocchi cambiano periodo con il dito, come il Calendario
-  swipe($('v-rie'),()=>$('rNext').click(),()=>$('rPrev').click());
-  document.querySelectorAll('.pagrie').forEach(p=>{const vai=c=>()=>{const per=p.querySelector('.per');if(per&&!per.hidden&&per.offsetParent)per.querySelector(c)?.click();};swipe(p,vai('.pgNext'),vai('.pgPrev'));});
+  // 24c.52 (segnalazione di Ste dell'08/12): su tutta la pagina il dito cambiava mese per sbaglio mentre si scorreva in giù; ora solo
+  // la barra del mese e i totali, come prima della 24c.49
+  for(const el of [document.querySelector('#v-rie .monthbar'),$('rieTot')])swipe(el,()=>$('rNext').click(),()=>$('rPrev').click());
+  document.querySelectorAll('.pagrie').forEach(p=>{const vai=c=>()=>{const per=p.querySelector('.per');if(per&&!per.hidden&&per.offsetParent)per.querySelector(c)?.click();};if(p.querySelector('.per'))swipe(p.querySelector('.per'),vai('.pgNext'),vai('.pgPrev'));});
   $('rieTot').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Incassato dai progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;} // 24b.1 (D-098)
     const h=e.target.closest('.hero');if(!h||!h.querySelector('#heroDet')||e.target.closest('[data-b]'))return;heroAperto=!heroAperto;heroStato(h);});
   // D-127: tornando al Riepilogo da un'altra scheda (Calendario, Impostazioni) il riquadro è di nuovo aperto; dalle sue pagine resta com'era.
