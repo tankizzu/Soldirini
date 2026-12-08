@@ -620,7 +620,9 @@ function renderSync(){
   else if(!navigator.onLine){txt='Offline'+(pendingCount()?' · '+pendingCount()+' da inviare':'');cls='off';}
   else if(syncing){txt=queueBusy?'Aggiorno: '+queueBusy:'Sincronizzo…';cls='busy';}
   else if(DB.meta.formatoNuovo||(window.Ponte&&Ponte.fermo())){txt='Non sincronizza';cls='pausa';} // 24c.44 (R-T1, R-T2; testo del mockup di 02 t34)
-  else if(needLogin){txt='Tocca per riconnettere';cls='warn';}
+  // 24c.52 · punto 6: «Tocca per riconnettere» sembrava un errore (e sul telefono si tagliava). L'accesso a Google è solo scaduto:
+  // i dati restano sul telefono e partono dopo l'accesso. La prima volta lo dice anche un avviso
+  else if(needLogin){txt='Accedi di nuovo';cls='warn';if(!renderSync.avvisato){renderSync.avvisato=true;setTimeout(()=>toast('L’accesso a Google è scaduto: i dati restano sul telefono. Tocca «Accedi di nuovo» in alto.'),0);}}
   else if(DB.meta.drivePausa){txt='Drive in pausa';cls='pausa';} // v24c (decisione 1 di 02; aspetto: 02, tornata 24 V3)
   else if(datiIllegibili){txt='File dati non si legge';cls='err';}
   // v21 (D-026): prima della prima sincronizzazione riuscita, scritte che dicono cosa manca; il giallo resta solo per ciò che è in corso
@@ -632,7 +634,7 @@ function renderSync(){
   else {txt='Sincronizzato';cls='ok';}
   c.textContent=txt;c.className='chip sync '+cls;
   // 24c.20 (03, 5a del 26/11): il lettore di schermo sente sempre lo stato, anche prima del primo disegno (nel file c'è solo «…»)
-  c.setAttribute('aria-label',txt==='Non sincronizza'?'Google Drive: non sincronizza da qui':cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
+  c.setAttribute('aria-label',txt==='Accedi di nuovo'?'Google: accesso scaduto. I dati restano sul telefono; tocca per accedere di nuovo':txt==='Non sincronizza'?'Google Drive: non sincronizza da qui':cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
 }
 function render(){
   renderSync();

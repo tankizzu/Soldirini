@@ -144,7 +144,7 @@ test.describe('Avviso del ponte con Google Drive (A, B, H; R-T2)', () => {
     await expect(why).toHaveCount(0); await expect(passa).not.toHaveAttribute('aria-disabled');
     // B4 con un errore di invio: tocca la scritta e riprova
     await page.evaluate(() => { needLogin = true; renderSync(); });
-    await expect(why).toContainText('Tocca la scritta «Tocca per riconnettere» in alto e accedi con Google.');
+    await expect(why).toContainText('Tocca la scritta «Accedi di nuovo» in alto e accedi con Google.');
     await page.evaluate(() => { needLogin = false; lastErr = 'Drive non risponde'; renderSync(); });
     await expect(why).toContainText('Tocca la scritta in alto: Soldirini riprova a inviare le modifiche.');
     expect(errori).toEqual([]); await ctx.close();

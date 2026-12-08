@@ -72,3 +72,17 @@ test.describe('24c.52 · 4: una spesa si modifica con un tocco', () => {
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.52 · 6: accesso a Google scaduto, scritta più tranquilla', () => {
+  test('«Accedi di nuovo» al posto di «Tocca per riconnettere», con un avviso solo la prima volta; i dati restano e si inviano dopo', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { needLogin = true; renderSync(); });
+    await expect(page.locator('#sync')).toHaveText('Accedi di nuovo');
+    await expect(page.locator('#sync')).toHaveAttribute('aria-label', /accesso scaduto\. I dati restano sul telefono/);
+    await expect(page.locator('#toast')).toContainText('L’accesso a Google è scaduto: i dati restano sul telefono.');
+    const w = await page.locator('#sync').evaluate(e => e.scrollWidth <= e.clientWidth + 1); expect(w).toBe(true); // non si taglia
+    await page.evaluate(() => { toast('altro'); renderSync(); renderSync(); });
+    await expect(page.locator('#toast')).toContainText('altro'); // l'avviso non torna a ogni disegno
+    expect(errori).toEqual([]);
+  });
+});
