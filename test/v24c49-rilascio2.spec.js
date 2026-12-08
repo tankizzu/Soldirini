@@ -86,3 +86,42 @@ test.describe('24c.49 · S3: «Nuova attività» apre la sezione usata di più (
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilogo e nei blocchi (D-257)', () => {
+  // un dito che scorre di dx (e dy) partendo dal centro dell'elemento
+  const scorri = (page, sel, dx, dy = 0) => page.evaluate(([sel, dx, dy]) => {
+    const el = document.querySelector(sel), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 20);
+    const t = (cx, cy) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: cy });
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x, y)], changedTouches: [t(x, y)] }));
+    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x + dx, y + dy)] }));
+    return cur;
+  }, [sel, dx, dy]);
+
+  test('Riepilogo: si scorre anche fuori dai totali; a sinistra il mese dopo, a destra quello prima; in verticale niente', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await expect(page.locator('#rieTitle')).toBeVisible();
+    expect(await scorri(page, '#rieTitle', -120)).toBe('2027-01');
+    expect(await scorri(page, '#v-rie .mbact', 120)).toBe('2026-12');
+    expect(await scorri(page, '#rieTot', 120)).toBe('2026-11'); // i totali come prima
+    expect(await scorri(page, '#rieTitle', -50)).toBe('2026-11'); // troppo corto
+    expect(await scorri(page, '#rieTitle', -90, 120)).toBe('2026-11'); // più in verticale che di lato
+    // dentro una riga che scorre di lato da sola il dito sposta la riga, non il mese
+    await page.evaluate(() => $('rieTot').insertAdjacentHTML('afterbegin', '<div id="zzRiga" style="overflow-x:auto;white-space:nowrap"><span style="display:inline-block;width:900px">riga lunga</span></div>'));
+    expect(await scorri(page, '#zzRiga span', -120)).toBe('2026-11');
+    expect(errori).toEqual([]);
+  });
+
+  test('pagine dei blocchi: il periodo cambia con il dito come con ‹ ›, anche nella vista Anno', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => vaiA('dlav'));
+    await expect(page.locator('#v-dlav .pgper')).toBeVisible();
+    expect(await scorri(page, '#v-dlav .pgper', -120)).toBe('2027-01');
+    await expect(page.locator('#v-dlav .pgper')).toContainText('gennaio 2027');
+    expect(await scorri(page, '#v-dlav .inarr, #v-dlav .cards', 120)).toBe('2026-12');
+    await page.evaluate(() => { rieMode = 'anno'; render(); });
+    expect(await scorri(page, '#v-dlav .pgper', 120)).toBe('2025-12');
+    await page.evaluate(() => { rieMode = 'mese'; cur = '2026-12'; vaiA('dsp'); });
+    expect(await scorri(page, '#v-dsp .pgper', 120)).toBe('2026-11');
+    expect(errori).toEqual([]);
+  });
+});

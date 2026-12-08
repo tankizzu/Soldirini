@@ -295,8 +295,11 @@ function filtriPop(){
     <label class="crow" style="--c:#8a8f98"><input type="checkbox" data-cv="sp" ${nascosti.has('sp')?'':'checked'}><i></i>🛒 Spese giornaliere</label>
     ${fissi().length?`<label class="crow" style="--c:#868e96"><input type="checkbox" data-cv="fx" ${nascosti.has('fx')?'':'checked'}><i></i>💳 Uscite fisse</label>`:''}</div>`:'');
 }
+// 24c.49 · S4: non parte su un campo o dentro una riga che scorre di lato da sola (lì il dito sposta la riga)
+function scorreDaSola(t,fino){for(let n=t;n&&n!==fino&&n.nodeType===1;n=n.parentNode){if(n.matches('input,textarea,select'))return true;
+  const ox=getComputedStyle(n).overflowX;if((ox==='auto'||ox==='scroll')&&n.scrollWidth>n.clientWidth+1)return true;}return false;}
 function swipe(el,avanti,indietro){let x0=null,y0=0,t0=0;
-  el.addEventListener('touchstart',e=>{if(e.touches.length!==1){x0=null;return;}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
+  el.addEventListener('touchstart',e=>{if(e.touches.length!==1||scorreDaSola(e.target,el)){x0=null;return;}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now();},{passive:true});
   el.addEventListener('touchend',e=>{if(x0==null||multi)return;const t=e.changedTouches[0];const dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
     if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6&&Date.now()-t0<700){(dx<0?avanti:indietro)();}},{passive:true});}
 
@@ -327,7 +330,9 @@ function bind18(){
   $('occhio').onclick=()=>occhio(!document.body.classList.contains('nascondi'));
   try{occhio(localStorage.getItem('soldirini-occhio')==='1');}catch(e){}
   swipe($('v-cal'),()=>$('next').click(),()=>$('prev').click());
-  swipe($('rieTot'),()=>$('rNext').click(),()=>$('rPrev').click());
+  // 24c.49 · S4 (02 §3, D-257): tutto il Riepilogo (prima solo i totali) e le pagine dei blocchi cambiano periodo con il dito, come il Calendario
+  swipe($('v-rie'),()=>$('rNext').click(),()=>$('rPrev').click());
+  document.querySelectorAll('.pagrie').forEach(p=>{const vai=c=>()=>{const per=p.querySelector('.per');if(per&&!per.hidden&&per.offsetParent)per.querySelector(c)?.click();};swipe(p,vai('.pgNext'),vai('.pgPrev'));});
   $('rieTot').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Incassato dai progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;} // 24b.1 (D-098)
     const h=e.target.closest('.hero');if(!h||!h.querySelector('#heroDet')||e.target.closest('[data-b]'))return;heroAperto=!heroAperto;heroStato(h);});
   // D-127: tornando al Riepilogo da un'altra scheda (Calendario, Impostazioni) il riquadro è di nuovo aperto; dalle sue pagine resta com'era.
