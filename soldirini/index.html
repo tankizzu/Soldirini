@@ -343,7 +343,7 @@ input.manca,input.nonvale{border-color:var(--err)}
 .eye{margin-left:auto;background:transparent;border:0;color:inherit;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;cursor:pointer}.eye .sbarra{display:none}body.nascondi .eye .sbarra{display:inline}
 #acc+.eye{margin-left:4px}
 body.nascondi :is(.hero b,.hero .rim b,.kv b,details.fold>summary .sum,#daySum b,.sprow b,.due b,.bai small,.ev.sp,.ev.fx,.rbar small,.obp b,.mnt,.gia .am){filter:blur(7px);user-select:none}
-.subfold{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.subfold>summary{cursor:pointer;font-weight:700;list-style:none;padding:6px 0}.subfold>summary::-webkit-details-marker{display:none}.subfold>summary::after{content:'›';float:right;transition:transform .2s}.subfold[open]>summary::after{transform:rotate(90deg)}
+.subfold{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.subfold>summary{cursor:pointer;font-weight:700;list-style:none;padding:11px 0;min-height:44px}.subfold>summary::-webkit-details-marker{display:none}.subfold>summary::after{content:'›';float:right;transition:transform calc(220ms*var(--t,.7)) ease}.subfold[open]>summary::after{transform:rotate(90deg)} /* 24c.51 · T2 (02 tocchi 44 px): sezioni riducibili alte 44 px (padding da 6 a 11 px); la › gira con la durata legata a --t (M8) */
 .subnav button[data-goto="ris"] .ico{background:#5c7d52}
 .hero .rim{grid-column:1/-1;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.14);margin-bottom:4px}.hero .rim b{font-size:34px}.hero .rim small.det{display:block;opacity:.8;margin-top:2px}
 .hero .neg b{color:#ffb4ab}
