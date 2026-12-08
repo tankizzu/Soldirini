@@ -75,7 +75,7 @@ test.describe('24c.28 · barra delle sezioni in basso (D-214)', () => {
     await expect(page.locator('body')).toHaveClass(/kbd/); await expect(page.locator('nav.tabs')).toBeHidden(); await expect(page.locator('#fab')).toBeHidden();
     await page.setViewportSize({ width: 390, height: 480 }); // la tastiera aperta rimpicciolisce la pagina (Android)
     await page.evaluate(() => document.getElementById('pf-cognome').scrollIntoView({ block: 'nearest' })); await page.waitForTimeout(150);
-    const c = await box(page, '#pf-cognome'); expect(c.y).toBeGreaterThanOrEqual(0); expect(c.y + c.height).toBeLessThanOrEqual(480);
+    const c = await box(page, '#pf-cognome'); expect(c.y).toBeGreaterThanOrEqual(0); expect(c.y + c.height).toBeLessThan(481); // 24c.51: lo scorrimento è a pixel interi, con i campi da 44 px il bordo può sporgere di mezzo pixel
     await page.locator('#pf-cognome').blur(); await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.locator('nav.tabs')).toBeVisible(); await expect(page.locator('body')).not.toHaveClass(/kbd/);
     // un menu o una data della pagina non nascondono la barra; un campo in una finestra nemmeno (la finestra copre già tutto)

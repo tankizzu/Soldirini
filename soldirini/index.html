@@ -119,7 +119,7 @@ table.tab{width:100%;border-collapse:collapse;background:var(--card);border-radi
 details.extra{margin-top:8px}details.extra summary{cursor:pointer;color:var(--pri);font-weight:600;padding:6px 0}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.g2 .s2{grid-column:span 2}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
-input,select,textarea{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px;font-size:15px;color:var(--ink);font-weight:400;min-width:0;width:100%}
+input,select,textarea{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px;font-size:15px;color:var(--ink);font-weight:400;min-width:0;width:100%;min-height:44px}input[type=checkbox],input[type=radio],input[type=color]{min-height:auto} /* 24c.51 · T1 (02 tocchi 44 px): campi da 42 a 44 px; spunte, scelte e colore hanno le loro misure */
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
 #enImp[readonly]{background:var(--bg);color:var(--mut)} /* 24c.45: netto preso dalla busta */
 .check{flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--ink);font-weight:650;padding:6px 0;cursor:pointer}
