@@ -53,7 +53,7 @@ for (const t of ['light', 'dark']) {
     test('§2 "Compensi non ancora entrati": testa come i pulsanti Tasse e Risparmi, clessidra a linea, "in tutto", [Entrati] da 44 px con etichetta', async ({ browser }) => {
       const { page, errori } = await telefono(browser); await tema(page, t); await page.evaluate(DATI);
       await vai(page, 'rie');
-      const sc = page.locator('#rieIn section.insub');
+      const sc = page.locator('#rieIn section.insub[aria-labelledby="inCmpT"]'); // 24c.52 · punto 2: c'è anche la scheda di stipendio e pensione
       await expect(sc).toHaveAttribute('aria-labelledby', 'inCmpT');
       await expect(sc.locator('#inCmpT')).toHaveText('Compensi non ancora entrati');
       await expect(sc.locator('.inhead small')).toHaveText('96,00 € in tutto · non contati nei soldi rimanenti');
@@ -82,9 +82,9 @@ for (const t of ['light', 'dark']) {
       // §4: lo stipendio di novembre non è entrato → casella a 0,00 € con la nota, senza importo
       await vai(page, 'rie'); await apri(page);
       const cl = page.locator('#heroDet > button.hcel').filter({ hasText: 'Lavoro dipendente' });
-      await expect(cl.locator('b')).toHaveText('0,00 €'); await expect(cl.locator('small.nota')).toHaveText('stipendio in arrivo');
+      await expect(cl.locator('b')).toHaveText('0,00 €'); await expect(cl.locator('small.nota')).toHaveText(/^[\d.]+,\d{2} € in arrivo$/) /* 24c.52 · punto 2: con la cifra attesa */;
       const cp = page.locator('#heroDet > button.hcel').filter({ hasText: 'Pensione' });
-      await expect(cp.locator('small.nota')).toHaveText('pensione in arrivo');
+      await expect(cp.locator('small.nota')).toHaveText(/^[\d.]+,\d{2} € in arrivo$/); /* 24c.52 · punto 2: con la cifra attesa */
       // §3: pagina Lavoro dipendente, subito sotto la testata
       await vai(page, 'dlav');
       expect(await page.evaluate(() => document.querySelector('#v-dlav .testa').nextElementSibling.id)).toBe('lavIn');

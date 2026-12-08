@@ -58,7 +58,7 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
       D().buste[`${l.id}|2026-08`] = { lid: l.id, mese: '2026-08', lordo: '', trattenute: '', netto: '300', updatedAt: 1 }; changed(); });
     await vaiRie(page);
     // 24b.2 (D-099 punto 1): nel Riepilogo solo i compensi; stipendio e pensione in arrivo in cima alla pagina Lavoro dipendente
-    await expect(page.locator('#rieIn')).not.toContainText('Stipendio');
+    await expect(page.locator('#rieIn section[aria-labelledby="inStT"]')).toContainText('Stipendio di ottobre'); // 24c.52 · punto 2: anche nel Riepilogo, con «È entrato»
     await vaiPag(page, 'dlav');
     const box = page.locator('#lavIn .inarr');
     const nov = box.locator('.ir').filter({ hasText: 'Stipendio di novembre' });

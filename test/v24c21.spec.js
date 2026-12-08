@@ -121,7 +121,7 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     expect(await page.evaluate(() => [contiMese('2026-12').entrate, contiMese('2026-12').lav.v])).toEqual([0, 0]);
     // novembre (con le buste, senza mensilità): «stipendio previsto» solo nei mesi futuri; il mese di oggi resta «in arrivo»
     await riep(page, '2026-11');
-    await expect(cas.locator('.nota')).toHaveText('stipendio in arrivo');
+    await expect(cas.locator('.nota')).toHaveText(/^[\d.]+,\d{2} € in arrivo$/) /* 24c.52 · punto 2: con la cifra attesa */;
     await riep(page, '2027-01');
     await expect(cas.locator('.nota')).toHaveText('stipendio previsto');
     await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, gennaio 2027: 1.392,18 €, stipendio previsto. Apri il lavoro.');

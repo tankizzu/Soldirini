@@ -137,7 +137,7 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     // novembre (oggi): come prima, 0,00 € con "stipendio in arrivo"
     await riep(page, '2026-11');
     await expect(casella(page, 'dlav').locator('b')).toHaveText('0,00 €');
-    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('stipendio in arrivo');
+    await expect(casella(page, 'dlav').locator('.nota')).toHaveText(/^[\d.]+,\d{2} € in arrivo$/) /* 24c.52 · punto 2: con la cifra attesa */;
     // dicembre: la stima con "stipendio previsto"; il riquadro resta a 0
     await riep(page, '2026-12');
     await expect(casella(page, 'dlav')).toContainText('Lavoro dipendente');

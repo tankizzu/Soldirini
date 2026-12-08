@@ -59,11 +59,11 @@ test.describe('24b.2 · "In arrivo" (D-099 punto 1)', () => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(DATI);
     await vai(page, 'rie');
-    const sc = page.locator('#rieIn .insub');
+    const sc = page.locator('#rieIn .insub[aria-labelledby="inCmpT"]'); // 24c.52 · punto 2: sopra c'è anche la scheda di stipendio e pensione
     await expect(sc.locator('.inhead b')).toHaveText('Compensi non ancora entrati');
     await expect(sc.locator('.inhead small')).toContainText('non contati nei soldi rimanenti');
     expect(await sc.locator('.ir .tx b').allTextContents()).toEqual(['Compensi di novembre']); // settembre è già entrato
-    await expect(page.locator('#rieIn')).not.toContainText('Pensione di');
+    await expect(page.locator('#rieIn section[aria-labelledby="inStT"]')).toContainText('Pensione di'); // 24c.52 · punto 2: ora anche nel Riepilogo
     // pensione: in cima alla pagina, con "È entrata"
     await vai(page, 'pen');
     const pi = page.locator('#penIn .inarr');

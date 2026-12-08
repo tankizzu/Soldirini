@@ -86,3 +86,23 @@ test.describe('24c.52 · 6: accesso a Google scaduto, scritta più tranquilla', 
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.52 · 2: stipendio in arrivo e «È entrato» direttamente nel Riepilogo (Ste: lo segno io)', () => {
+  test('la casella dice la cifra attesa; «È entrato» dal Riepilogo; poi conta nelle Entrate e la riga sparisce', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lx'; l.nome = 'Ditta Esempio'; l.pagaMese = 'dopo'; l.dal = '2026-11-01'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 };
+      for (const g of [1, 2, 3, 4, 5]) l.settimana[g] = { da: '09:00', a: '17:00', pausa: '' }; D().lavori = { lx: l }; D().entrate = { 'v24|risposta': { risposta: 'no', updatedAt: 1 } }; changed(); });
+    await page.click('nav.tabs button:has-text("Riepilogo")');
+    const sez = page.locator('#rieIn section', { hasText: 'Stipendio in arrivo' });
+    await expect(sez).toBeVisible(); await expect(sez).toContainText('Stipendio di novembre');
+    const imp = (await sez.locator('.ir .imp').first().textContent()).trim(); expect(imp).toMatch(/^1\.\d{3},\d{2} €$/);
+    await expect(page.locator('#rieTot')).toContainText(imp + ' in arrivo');
+    await expect(page.locator('#rieTot')).toContainText('Entrate 0,00 €'); // non conta finché non si segna
+    await sez.locator('[data-en]').first().click();
+    const fin = page.locator('.modal:not([hidden])', { hasText: 'Stipendio di novembre' }); await expect(fin).toBeVisible();
+    await fin.locator('button:has-text("Salva")').click(); await expect(fin).toBeHidden();
+    await expect(page.locator('#rieTot')).toContainText('Entrate ' + imp);
+    await expect(page.locator('#rieIn')).not.toContainText('Stipendio in arrivo');
+    expect(errori).toEqual([]);
+  });
+});

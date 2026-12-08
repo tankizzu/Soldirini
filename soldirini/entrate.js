@@ -134,7 +134,7 @@ function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').v
   else EN()[v.key]={entrato:true,data:d,importo:imp,...mc,updatedAt:now};
   const P=parole(v);chiudi();changed();const fine=()=>{render();toast(`${P.si} il ${gm(d)}: conta nei soldi di ${monthName(mc.meseConto||d.slice(0,7))}.`);};
   // 24c.49 (02 M5): il pulsante «È entrato» della pagina si riempie di verde e mostra ✓, poi la voce lascia «In arrivo»
-  const b=[...document.querySelectorAll('main .inarr [data-en]')].find(x=>x.getAttribute('data-en')===v.key);
+  const b=[...document.querySelectorAll('main .inarr [data-en]')].find(x=>x.getAttribute('data-en')===v.key&&x.offsetParent); // 24c.52: il pulsante della pagina aperta (ora c'è anche nel Riepilogo)
   if(!b||matchMedia('(prefers-reduced-motion: reduce)').matches){fine();return;}
   b.classList.add('fatto');b.textContent='✓ '+(v.tipo==='pen'?'Entrata':v.tipo==='prog'?'Entrati':'Entrato');
   setTimeout(fine,280*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t'))||0.7));}
@@ -185,7 +185,11 @@ function renderInArrivo(){
   const ora=ymOra();const tutte=rieMode==='anno'||cur!==ora?[]:voci(ora).filter(v=>!v.ent&&mesePaga(v)<=ora&&(v.pr.imp!=null||v.pr.fonte==='lordo'||v.pr.fonte==='busta')).sort((a,b)=>a.ym.localeCompare(b.ym)||a.titolo.localeCompare(b.titolo));
   const di=t=>tutte.filter(v=>v.tipo===t),somma=L=>eur(r2(L.reduce((a,v)=>a+(v.pr.imp||0),0)));
   const P=di('prog');
-  box.innerHTML=P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora,'cmp')}</section>`:'';
+  // 24c.52 · punto 2 (piano di stabilizzazione): stipendio e pensione in arrivo anche nel Riepilogo, con «È entrato» proprio qui
+  // (prima solo nella pagina Lavoro dipendente / Pensione); stesse righe e stesso pulsante. Non contano finché non si tocca «È entrato»
+  const SP=[...di('lav'),...di('pen')],chi=SP.every(v=>v.tipo==='pen')?'Pensione in arrivo':SP.some(v=>v.tipo==='pen')?'Stipendio e pensione in arrivo':SP.length>1?'Stipendi in arrivo':'Stipendio in arrivo';
+  const stip=SP.length?`<section class="card inarr insub" aria-labelledby="inStT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inStT">${chi}</b><small>${somma(SP)} · conta nei soldi rimanenti quando tocchi «È entrato»</small></span></div>${righeInArrivo(SP,ora,'st')}</section>`:'';
+  box.innerHTML=stip+(P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora,'cmp')}</section>`:'');
   for(const [b,L,id] of [[lav,di('lav'),'inLavT'],[pen,di('pen'),'inPenT']])if(b)b.innerHTML=L.length?`<section class="card inarr" aria-labelledby="${id}"><h3 id="${id}">In arrivo <small class="muted">· non contato nei soldi rimanenti</small></h3>${righeInArrivo(L,ora,id)}</section>`:'';}
 
 // ---------- primo avvio della v24 (E-10, D-051, D-071) ----------
