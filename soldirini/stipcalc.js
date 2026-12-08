@@ -748,7 +748,7 @@
       if(sett==null)sett=ore*12/52;
       const quota=sett>24?q.oltre24:pEff<=q.f1?q.q[0]:pEff<=q.f2?q.q[1]:q.q[2];
       return {contributi:rs(ore*quota),ore:r2(ore),quota,sett:r2(sett),pagaEff:r2(pEff)};};
-    return {B,bustaDi,baseMese,mensAnno,anno,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio,TR,REG,contribDom};
+    return {B,bustaDi,baseMese,mensAnno,anno,aliqBase,contiMese,scelta,ymOggi,calc,meseC,mesiPrimaDi,conguaglio,TR,REG,contribDom};
   }
 
   // 24c.26 (D-206, 04 t71 R-TFR-M1…M5): «Come ti pagano il TFR?». Valori ammessi 'fine' (di partenza) e 'mese'; altro = 'fine' (03 t71 R1)
@@ -812,6 +812,8 @@
     return {perc:Math.round((Lc-Nc)*1000/Lc)/10,n:B.length,mesi:S.mesi};}
 
   // stima di un mese: null fuori dal contratto (SP-K), oltre i 12 mesi da oggi senza fine del contratto (R-SP-9) o senza paga
+  // 24c.50 · B1 (04 t99 R-B1-1): aliquota dei contributi del tipo di rapporto per l'anno y, senza buste (la stessa della stima)
+  function aliqContributi(lv,y,opz={}){return contesto(lv,opz).aliqBase(+y);}
   function stimaStipendio(lv,ym,opz={}){
     if(!lv||!ymOk(ym))return null;
     // 24c.36: nel mese dopo «Al» c'è solo il TFR di fine contratto, se si stima (R-TFR-F)
@@ -949,5 +951,5 @@
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,aliqContributi};
 })(typeof window!=='undefined'?window:globalThis);

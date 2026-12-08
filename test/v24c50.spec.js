@@ -109,3 +109,15 @@ test.describe('24c.50 · M1: il trattamento integrativo spetta anche allo stagis
     expect(S730({ lavori: [{ tipo: 'stag', R: 7200 }, { tipo: 'stag', R: 0.01 }] }).ti.spetta).toBe(0);
   });
 });
+
+test.describe('24c.50 · B1: aliquota dei contributi del tipo di rapporto nel 730 (R-B1-1)', () => {
+  test('B1-1 · apprendista con una busta da 1.000 € senza contributi scritti: nel 730 contano 5,84%, non 9,19%', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await dati(page, { lavori: [['a', { tipoRapporto: 'appr', dal: '2026-03-01', al: '2026-03-31' }], ['c', { tipoRapporto: 'cococo', dal: '2026-04-01', al: '2026-04-30' }]] });
+    const r = await page.evaluate(() => { for (const [lid, ym] of [['a', '2026-03'], ['c', '2026-04']]) D().buste[`${lid}|${ym}`] = { lid, mese: ym, lordo: 1000, netto: 900, updatedAt: 1 };
+      changed(); return { R: redditiLavori730(2026).lavori.map(l => [l.tipo, l.R]), aliq: StipCalc.aliqContributi(D().lavori.c, 2026, { turni: [], buste: {}, oggi: '2026-12-04' }) }; });
+    expect(r.R).toEqual([['appr', 941.6], ['cococo', +(1000 - 1000 * r.aliq).toFixed(2)]]);
+    expect(r.aliq).toBeGreaterThan(0.1); // collaborazione: un terzo dell'aliquota della gestione separata, non 9,19%
+    expect(errori).toEqual([]);
+  });
+});

@@ -582,10 +582,12 @@ window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
   for(const l of lavori()){const TR=C.tipoRapportoDi(l);
     if(TR==='sport'){try{for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const S=stimaVisibile(l,ym);if(S&&S.irpef>0)ritSport+=S.irpef;}}catch(e){}continue;}
     try{if(TR!=='dom'&&C.SP.inContratto(l,`${y+1}-07`))luglio=true;
-      const B=busteDi(l.id);let R=0,mesi=0;
+      const B=busteDi(l.id);let R=0,mesi=0,aliq=null;
+      // 24c.50 · B1 (04 t99 R-B1-1): una busta senza contributi scritti usa l'aliquota del tipo di rapporto (come la stima), non sempre il 9,19%
+      const aliqTipo=()=>aliq!=null?aliq:(aliq=C.aliqContributi(l,y,{turni:turniDi(l.id),buste:B,oggi:today()}));
       for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const b=B[`${l.id}|${ym}`];
         const L=b?bn(b.lordo):null;
-        if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:TR==='dom'||TR==='stag'?0:L*0.0919);mesi++;continue;}
+        if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:L*aliqTipo());mesi++;continue;}
         const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))continue;
         R+=S.imponibile+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);mesi++;}
       if(mesi&&R>0)out.push({tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si'});}catch(e){}}
