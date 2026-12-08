@@ -45,3 +45,30 @@ test.describe('24c.52 · 3: chiudere «Nuova attività» con qualcosa di non sal
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.52 · 4: una spesa si modifica con un tocco', () => {
+  const unaSpesa = async page => { await nuovaSpesa(page, 'Supermercato', '25,50', 'spesa prova'); await page.click('#spPAdd'); await page.click('#evSave'); await expect(page.locator('#evModal')).toBeHidden(); };
+  test('dal giorno del calendario: si tocca la riga e si apre la spesa; niente «Nessuna attività.»', async ({ browser }) => {
+    const { page, errori } = await telefono(browser); await unaSpesa(page);
+    await page.click('#grid [data-day="2026-12-08"]'); await expect(page.locator('#dayModal')).toBeVisible();
+    await expect(page.locator('#dayList > p.muted')).toBeHidden(); // «Nessuna attività.»
+    const riga = page.locator('#daySpese [data-spapri]'); expect((await riga.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await riga.click(); await expect(page.locator('#spModal')).toBeVisible(); await expect(page.locator('#spmImp')).toHaveValue('25,5');
+    await page.fill('#spmImp', '30'); await page.click('#spModal button:has-text("Salva")'); await expect(page.locator('#spModal')).toBeHidden();
+    expect(await spese(page)).toEqual([['2026-12-08', 30, 'spesa', 'spesa prova']]);
+    await expect(page.locator('#daySpese')).toContainText('30,00 €');
+    // la × resta per eliminare, con la domanda
+    await page.click('#daySpese [data-spdel]'); await expect(page.locator('#dlg')).toBeVisible(); await page.click('#dlgBtns button:has-text("Elimina")');
+    expect(await spese(page)).toEqual([]); await expect(page.locator('#dayList > p.muted')).toBeVisible(); await expect(page.locator('#dayList')).toContainText('Nessuna attività');
+    expect(errori).toEqual([]);
+  });
+  test('dalla pagina Spese: la categoria si apre e mostra le spese, una si tocca e si modifica', async ({ browser }) => {
+    const { page, errori } = await telefono(browser); await unaSpesa(page);
+    await page.click('nav.tabs button:has-text("Riepilogo")'); await page.click('#rieTot :text("Spese")'); await expect(page.locator('#v-dsp')).toBeVisible();
+    await page.click('#v-dsp .spcat summary:has-text("Supermercato")');
+    const r = page.locator('#v-dsp .spcat [data-spapri]'); await expect(r).toContainText('spesa prova'); await r.click();
+    await expect(page.locator('#spModal')).toBeVisible(); await page.fill('#spmNota', 'spesa grande'); await page.click('#spModal button:has-text("Salva")');
+    expect(await spese(page)).toEqual([['2026-12-08', 25.5, 'spesa', 'spesa grande']]);
+    expect(errori).toEqual([]);
+  });
+});

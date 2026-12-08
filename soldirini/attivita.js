@@ -331,7 +331,9 @@ apriGiorno=function(d){_apriGiorno16(d);renderSpeseGiorno(d);};
 function renderSpeseGiorno(d){
   let box=$('daySpese');if(!box){box=document.createElement('div');box.id='daySpese';$('dayBox').appendChild(box);}
   const L=speseDel(s=>s.data===d);const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);
-  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
+  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><button type="button" class="spapri" data-spapri="${esc(s.id)}" aria-label="Modifica la spesa ${esc(c[2])}"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<span class="chev" aria-hidden="true">›</span></button><button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
+  // 24c.52 · punto 4: con delle spese nel giorno non si scrive più «Nessuna attività.» (le attività dei progetti restano sopra)
+  const na=$('dayList')&&$('dayList').querySelector(':scope>p.muted');if(na)na.hidden=!!L.length;
   if(tot){const ds=$('daySum');if(ds&&!ds.querySelector('[data-sptot]'))ds.insertAdjacentHTML('beforeend',`<span data-sptot><b>${eur(r2(tot))}</b> spesi</span>`);}
 }
 const _renderCal16=renderCal;
@@ -345,7 +347,10 @@ renderRiepilogo=function(){_renderRie16();$('rieSpese').innerHTML='';
   if($('stInvito'))$('stInvito').innerHTML=!L.length&&!S&&!anno&&St?St.vuoto():'';
   if(!L.length&&!S)return;
   const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);const per={},voce={};for(const s of L){per[s.cat]=(per[s.cat]||0)+importoUscita(s.importo);voce[s.cat]=voce[s.cat]||s;}
-  const righe=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const c=catDi(k,voce[k]);return `<div class="kv"><span>${c[1]} ${esc(c[2])}</span><b>${eur(r2(v))}</b></div>`;}).join('');
+  // 24c.52 · punto 4: nella vista Mese ogni categoria si apre e mostra le sue spese; toccandone una si modifica (come dal giorno)
+  const una=x=>{const c=catDi(x.cat,x),dd=parseYmd(x.data);return `<button type="button" class="spapri" data-spapri="${esc(x.id)}" aria-label="Modifica la spesa del ${dd.getDate()} ${esc(MESI[dd.getMonth()])}"><span class="muted sm">${dd.getDate()}/${dd.getMonth()+1}</span><span class="tx"><b>${esc(x.nota||c[2])}</b></span><b>${eur(importoUscita(x.importo))}</b><span class="chev" aria-hidden="true">›</span></button>`;};
+  const righe=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const c=catDi(k,voce[k]);const kv=`<span>${c[1]} ${esc(c[2])}</span><b>${eur(r2(v))}</b>`;
+    return anno?`<div class="kv">${kv}</div>`:`<details class="spcat"><summary class="kv">${kv}</summary><div class="spcatL">${L.filter(x=>x.cat===k).map(una).join('')}</div></details>`;}).join('');
   // vista Anno (SS-10): mese per mese le spese contate (con la stima dove conta), il totale è la loro somma
   let mesi='',totA=tot,stA=false;if(anno){const pm={};for(const s of L){const m=meseSpesa(s);pm[m]=(pm[m]||0)+importoUscita(s.importo);}
     const K=window.contiAnno?contiAnno(y):null,fino=K?K.mesi:0,cm={};
@@ -414,6 +419,8 @@ function bind16(){
   $('spmCats').addEventListener('click',e=>{const c=e.target.closest('[data-spmc],[data-scmod],[data-sctogli]');if(c&&spEd)toccaSpesa(c,'spmc',{set:k=>{if(spEd)spEd.cat=k;},imp:'spmImp',ridisegna:()=>{if(spEd)spmChips();}});});
   $('spmClose').onclick=chiudiSpesa;$('spmAnnulla').onclick=chiudiSpesa;$('spmOk').onclick=salvaSpesa;$('spmDel').onclick=eliminaSpesa;
   $('spModal').addEventListener('click',e=>{if(e.target.id==='spModal')chiudiSpesa();});
+  // 24c.52 · punto 4: una spesa si apre col tocco, dal giorno e dalla pagina Spese
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-spapri]');if(b)apriSpesa(b.dataset.spapri);});
   $('dayBox').addEventListener('click',async e=>{const b=e.target.closest('[data-spdel]');if(!b)return;const s=SP()[b.dataset.spdel];if(!s)return;
     if(!await conferma(`Eliminare la spesa di ${eur(num(s.importo))}?`,'Elimina','danger'))return;s.deleted=true;s.updatedAt=Date.now();changed();render();apriGiorno(selDay);});
   // v23: compilare qualcosa nella sezione Progetti vale come "da salvare" anche se poi la sezione si richiude
