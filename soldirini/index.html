@@ -319,6 +319,7 @@ input.manca,input.nonvale{border-color:var(--err)}
 #bcList .bcn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bcList .bci{font-variant-numeric:tabular-nums;white-space:nowrap}#bcList .bci.ent{color:var(--ok)}
 /* 24c.21 (02, tornata 64 §1.1): menu della tredicesima e quattordicesima alti 44 px */#lvMens,#lvMensAltro select,#lvTfr{min-height:44px}
 /* 24c.51 · T4 (02 tocchi 44 px): colore del lavoro alto 44 px, larghezza uguale (64 px dell'etichetta) */#lvColore{height:44px;padding:4px}
+/* 24c.51 · T5 (02 tocchi 44 px §2): link soli nella loro riga (PensAMi, Trova le aliquote) alti 44 px, come .piede .lnk a */a.a44{display:inline-flex;align-items:center;min-height:44px}
 #bcList .bcinfo{display:block;margin:0 0 6px 30px}#bcList select,#bcList input:not([type=checkbox]){margin:4px 0 0 30px;width:calc(100% - 30px)}
 #rieRim{margin:14px 0}#rieRim p{margin:10px 0 0} /* 24c.11 (D-151): sezione "Rimasti dai mesi prima" */
 .bcimp .btn{width:100%}.bcimp p{margin:8px 0 0}.bcimp h3{margin:0 0 6px}#bcOk{color:var(--ok);margin:0 0 4px}
@@ -1210,7 +1211,7 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
     <p class="muted sm" style="margin-top:0">Facoltativo. Se le lasci vuote, il netto è stimato senza addizionali.</p>
     <div class="g2"><label>Regionale (%)<input id="penAddReg" inputmode="decimal"></label><label>Comunale (%)<input id="penAddCom" inputmode="decimal"></label>
     <label class="s2">Soglia di esenzione comunale (€)<input id="penSoglia" inputmode="decimal"></label></div>
-    <p class="sm"><a href="https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addirpef_newDF/download/tabella.htm" target="_blank" rel="noopener">Trova le aliquote del tuo Comune ↗</a></p></div></details>
+    <p class="sm"><a href="https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addirpef_newDF/download/tabella.htm" target="_blank" rel="noopener" class="a44">Trova le aliquote del tuo Comune ↗</a></p></div></details>
   <fieldset class="lvcal" id="penDetrBox" hidden><legend>Quest’anno hai anche uno stipendio. Quale detrazione applico?</legend><label class="check"><input type="radio" name="penDetr" value="pensione"> Quella per la pensione</label><label class="check"><input type="radio" name="penDetr" value="lavoro"> Quella per il lavoro dipendente</label></fieldset>
   <div class="live" id="penLive" aria-live="polite"></div>
   <div class="foot"><button class="btn ghost" id="penDel" hidden>Togli</button><button class="btn" id="penSave">Salva</button></div></div></div>

@@ -123,7 +123,7 @@ function secFondo(y){const f=fondoDi(y);let corpo,sum='';
 function secFutura(){return sez('futura','Pensione futura','',`${avv(5,penAnno)}
   <div class="acts"><a class="btn sm" href="${MAI.FUTURA}" target="_blank" rel="noopener">Simula la tua pensione su INPS ↗</a></div>
   <p class="muted sm">Serve l’accesso con SPID, CIE o CNS.</p>
-  <p class="sm"><a href="${MAI.PENSAMI}" target="_blank" rel="noopener">PensAMi: quando potrai andare in pensione ↗</a></p>`);}
+  <p class="sm"><a href="${MAI.PENSAMI}" target="_blank" rel="noopener" class="a44">PensAMi: quando potrai andare in pensione ↗</a></p>`);}
 
 function renderPensione(){
   if(tabPrima!=='pen')aperte=new Set(); // le sezioni partono chiuse a ogni apertura della pagina
