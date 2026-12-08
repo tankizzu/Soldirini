@@ -150,8 +150,11 @@ test.describe('24c.49 · animazioni (02 §2)', () => {
     const a = await page.locator('#dayModal > .sheet').evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration]);
     expect(a).toEqual(['sheetUp', '0.224s']);
     await page.waitForTimeout(400);
-    const chiusa = await page.evaluate(async () => { const m = $('dayModal'), s = m.querySelector('.sheet'); chiudiSheets(); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40)));
-      const sub = { display: getComputedStyle(m).display, tocchi: getComputedStyle(m).pointerEvents, giu: s.getBoundingClientRect().top > innerHeight - s.getBoundingClientRect().height + 1 };
+    const chiusa = await page.evaluate(async () => { const m = $('dayModal'), s = m.querySelector('.sheet'); chiudiSheets();
+      // 24c.52: si guarda fotogramma per fotogramma (al massimo 200 ms, dentro i 220 della chiusura) invece di una sola misura dopo 40 ms,
+      // che con la macchina carica (suite completa) arrivava prima che la finestra si muovesse di 1 px
+      const sub = await new Promise(res => { const t0 = performance.now(); const f = () => { const r = s.getBoundingClientRect(); const o = { display: getComputedStyle(m).display, tocchi: getComputedStyle(m).pointerEvents, giu: r.top > innerHeight - r.height + 1 };
+        if (o.giu || o.display === 'none' || performance.now() - t0 > 200) res(o); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
       await new Promise(r => setTimeout(r, 400)); return { sub, dopo: getComputedStyle(m).display }; });
     expect(chiusa).toEqual({ sub: { display: 'flex', tocchi: 'none', giu: true }, dopo: 'none' });
     expect(errori).toEqual([]);
