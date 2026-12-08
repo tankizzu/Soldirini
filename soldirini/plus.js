@@ -13,7 +13,9 @@ const nowY=()=>new Date().getFullYear();
 // ---------- finestra di conferma (al posto di confirm) ----------
 function ask(msg,btns,html){return new Promise(res=>{const m=$('dlg');if(html)$('dlgMsg').innerHTML=msg;else $('dlgMsg').textContent=msg;
   $('dlgBtns').innerHTML=btns.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${esc(b.t)}</button>`).join('');
-  m.hidden=false;$('dlgBtns').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;m.hidden=true;res(btns[+x.dataset.i].v);};});}
+  m.hidden=false;impilaBtn();$('dlgBtns').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;m.hidden=true;res(btns[+x.dataset.i].v);};});}
+// 24c.49 (02 A6): sul telefono i pulsanti della domanda sono larghi uguale; se un testo non ci sta, vanno uno sotto l'altro (il principale sopra)
+function impilaBtn(){const b=$('dlgBtns');b.classList.remove('impila');b.classList.toggle('impila',[...b.children].some(x=>x.scrollWidth>x.clientWidth+1));}
 const conferma=(msg,ok='Sì',cls='')=>ask(msg,[{t:'Annulla',v:false,cls:'ghost'},{t:ok,v:true,cls}]);
 // 24c.42 · D-188 n. 16 (domanda 49 A): togliere una busta o un cedolino con il PDF su Drive. La casella «Sposta anche il PDF nel
 // cestino di Drive» è spenta di partenza; senza PDF su Drive (o senza rete) la frase resta quella di prima. Risponde {ok, cestino}
@@ -552,10 +554,13 @@ function renderFirma(){const f=D().profilo.firma;$('firmaPrev').innerHTML=f?`<im
 // in modo affidabile se il telefono è scuro e il suo filtro rovina le pagine chiare; una pagina già scura resta leggibile.
 function applyTema(){const t=impost().tema,r=document.documentElement;
   if(t==='auto'&&SAMSUNG_INTERNET)r.dataset.theme='dark';else if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;}
+// 24c.49 (02 A7): le soglie di partenza (tasse.js) si mostrano con un'etichetta corta, su una riga; una soglia rinominata resta com'è
+const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · contributi INPS'};
+const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: contributi INPS'};
 function renderImpost(){
   const I=impost();$('tema').value=I.tema||'auto';$('promem').checked=!!I.promemoria;$('festeCal').checked=I.festeCal!==false; // 24c.8 (D-144): accesa di partenza
   $('contiDa').value=/^\d{4}-(0[1-9]|1[0-2])$/.test(I.contiDa||'')?I.contiDa:''; // 24c.12 (D-157)
-  $('soglieEd').innerHTML=I.soglie.map((s,i)=>`<label>${esc(s.nome)}<input inputmode="decimal" data-sg="${i}" value="${numAttr(s.limite)}"></label>`).join('');
+  $('soglieEd').innerHTML=I.soglie.map((s,i)=>`<label>${esc(SOGLIA_CORTA[s.id]&&s.nome===SOGLIA_NOME[s.id]?SOGLIA_CORTA[s.id]:s.nome)}<input inputmode="decimal" data-sg="${i}" value="${numAttr(s.limite)}"></label>`).join('');
 }
 
 // ---------- estensioni di render e progetti ----------

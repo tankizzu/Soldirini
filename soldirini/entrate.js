@@ -132,7 +132,12 @@ function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').v
   const vec=v.tipo==='prog'?pagamenti()[v.key.slice(5)]:EN()[v.key];const mc=vec&&vec.data===d&&meseContoDi(d,vec.meseConto)!==d.slice(0,7)?{meseConto:vec.meseConto}:{};
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:true,data:d,importo:imp,...mc,updatedAt:now}; // T-P6: l'importo si salva sempre
   else EN()[v.key]={entrato:true,data:d,importo:imp,...mc,updatedAt:now};
-  const P=parole(v);chiudi();changed();render();toast(`${P.si} il ${gm(d)}: conta nei soldi di ${monthName(mc.meseConto||d.slice(0,7))}.`);}
+  const P=parole(v);chiudi();changed();const fine=()=>{render();toast(`${P.si} il ${gm(d)}: conta nei soldi di ${monthName(mc.meseConto||d.slice(0,7))}.`);};
+  // 24c.49 (02 M5): il pulsante «È entrato» della pagina si riempie di verde e mostra ✓, poi la voce lascia «In arrivo»
+  const b=[...document.querySelectorAll('main .inarr [data-en]')].find(x=>x.getAttribute('data-en')===v.key);
+  if(!b||matchMedia('(prefers-reduced-motion: reduce)').matches){fine();return;}
+  b.classList.add('fatto');b.textContent='✓ '+(v.tipo==='pen'?'Entrata':v.tipo==='prog'?'Entrati':'Entrato');
+  setTimeout(fine,280*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t'))||0.7));}
 function nonEntrato(){const v=aperta;if(!v)return;const now=Date.now();
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:false,data:'',updatedAt:now};
   else EN()[v.key]={entrato:false,data:'',updatedAt:now}; // segnata, non cancellata: vince anche sugli altri telefoni

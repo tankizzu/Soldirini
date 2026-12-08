@@ -87,7 +87,7 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     const x = await dato(page);
     expect(x).toMatchObject({ tipoRapporto: 'cococo', altraCassa: true, tfrPaga: 'mese', mens: { c: 'altro', t13: 'si' }, assPagate: { ferie: true, permessi: true, malattia: true, chiuso: true } });
     const c = await scheda(page, '2026-12');
-    await expect(c.locator('summary .st small')).toHaveText('· collaborazione');
+    await expect(c.locator('summary .st small')).toHaveText('collaborazione');
     await expect(c).toContainText('È una stima: il compenso vero è quello del cedolino o della ricevuta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica cedolino o ricevuta');
     await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible();
     await expect(c).not.toContainText('tredicesima'); await expect(c).not.toContainText('TFR del mese');
@@ -97,7 +97,7 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     expect(await page.locator('#lvTfr').inputValue()).toBe('mese'); expect(await page.locator('#lvMens').inputValue()).toBe('altro');
     await salva(page);
     const c2 = await scheda(page, '2026-12');
-    await expect(c2.locator('summary .st small')).toHaveText('· lavoro dipendente');
+    await expect(c2.locator('summary .st small')).toHaveText('lavoro dipendente');
     await expect(c2).toContainText('la tredicesima'); await expect(c2).toContainText('Comprende il TFR del mese');
     expect(errori).toEqual([]);
   });
@@ -116,7 +116,7 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     await expect(c.locator('.kv', { hasText: 'Stipendio previsto (senza tasse)' })).toBeVisible();
     await expect(c).toContainText('Le tasse di questo lavoro si pagano con la dichiarazione dei redditi: la famiglia non le trattiene.');
     // 02 revisione 24c.35 §6, §7, §8: titolo, riga senza buste; frase della stima e pulsante come per Dipendente
-    await expect(c.locator('summary .st small')).toHaveText('· lavoro domestico');
+    await expect(c.locator('summary .st small')).toHaveText('lavoro domestico');
     await expect(c).toContainText('Nessuna busta caricata: la stima usa la tabella INPS dei contributi del lavoro domestico. Carica una busta per una cifra più precisa.');
     await expect(c).toContainText('È una stima: lo stipendio vero è quello della busta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica busta paga');
     await apriLav(page); await page.selectOption('#lvTipo', 'dip');
@@ -162,7 +162,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     await lavoro(page, { tipoRapporto: 'stag', paga: { tipo: 'mensile', importo: '800', divisore: 168 } });
     const c = await scheda(page, '2026-12');
     await expect(c.locator('.kv', { hasText: 'Indennità prevista' })).toContainText('778,92 €');
-    await expect(c.locator('summary .st small')).toHaveText('· stage'); await expect(c).not.toContainText('tredicesima');
+    await expect(c.locator('summary .st small')).toHaveText('stage'); await expect(c).not.toContainText('tredicesima');
     await expect(c).toContainText('È una stima: l’indennità vera è quella del cedolino.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica il cedolino');
     await apriLav(page);
     await expect(page.locator('#lvMensNo')).toHaveText('Gli stage non hanno 13ª e 14ª.'); await expect(page.locator('#lvTfrNo')).toHaveText('Gli stage non hanno il TFR.');
@@ -184,7 +184,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     await page.evaluate(() => { D().lavori.lt.tipoRapporto = 'sport'; changed(); });
     // stima del lavoro: settembre 9.000 → mancano 6.000; ottobre 10.000 → poi il progetto; novembre: oltre la soglia, ritenuta 200
     let c = await scheda(page, '2026-09');
-    await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible(); await expect(c.locator('summary .st small')).toHaveText('· sport dilettantistico');
+    await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible(); await expect(c.locator('summary .st small')).toHaveText('sport dilettantistico');
     await expect(c).toContainText('È una stima: il compenso vero è quello della ricevuta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica la ricevuta');
     await expect(c.locator('p', { hasText: 'dell’anno' })).toHaveText('Mancano 6.000,00 € alla soglia di 15.000 € dell’anno.');
     c = await scheda(page, '2026-11');
@@ -203,7 +203,7 @@ test.describe('24c.35 · requisiti di 03 (t81 P1-P3) e informativa', () => {
   test('P1: da Drive un tipo, un settore o altraCassa strani valgono la partenza, senza errori; il menu mostra «Dipendente»', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await lavoro(page, { tipoRapporto: '<img src=x onerror=alert(1)>', settore: 'boh', altraCassa: 'si' });
-    const c = await scheda(page, '2026-12'); await expect(c.locator('summary .st small')).toHaveText('· lavoro dipendente');
+    const c = await scheda(page, '2026-12'); await expect(c.locator('summary .st small')).toHaveText('lavoro dipendente');
     await apriLav(page); expect(await page.locator('#lvTipo').inputValue()).toBe('dip'); expect(await page.locator('#lvSettore').inputValue()).toBe('gen');
     expect(await page.locator('#lvCassa').inputValue()).toBe('no');
     await page.selectOption('#lvTipo', 'appr'); await salva(page);

@@ -695,7 +695,7 @@ function cardTfr(l,ym,T,busta){const kv=(a,b)=>`<div class="kv"><span>${a}</span
         :kv('TFR maturato, prima delle tasse',eur(T.lordo))+par+kv('Tasse sul TFR','− '+eur(T.imposta))+kv('TFR che ricevi, stima',eur(T.netto))}
       ${T.dom?'<p class="muted sm">È una stima un po’ più bassa del vero: non comprende la rivalutazione.</p>'
         :'<p class="muted sm">Le tasse sul TFR sono separate dallo stipendio: non cambiano il conguaglio né le altre trattenute.</p><p class="muted sm">È una stima un po’ più bassa del vero: non comprende la rivalutazione. Dopo, l’Agenzia delle Entrate ricontrolla le tasse e può chiederti o restituirti qualcosa.</p>'}</details>`;
-  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[tp]||'lavoro dipendente'}</small></span></h3>
+  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">${NOME_CARD[tp]||'lavoro dipendente'}</small></span></h3>
     ${busta?`<div class="kv"><span>Busta paga</span><b>${bN!=null?'netto '+eur(bN):''}${bL!=null?' · lordo '+eur(bL):''}</b></div>`:''}
     <div class="kv big" data-tfrfine><span>TFR di fine contratto <span class="stima">stima</span></span><b>${eur(T.totale)}</b></div>
     <p class="muted sm">${frase}</p>${det}
@@ -711,7 +711,7 @@ function cardMese(l,ym,inM){
   const sal=[saldi.ferie?`Ferie: ${nOre(saldi.ferie.saldo)} ${saldi.ferie.unita}`:'',saldi.rol?`Permessi: ${nOre(saldi.rol.saldo)} ${saldi.rol.unita}`:'',saldi.exfest?`Ex festività: ${nOre(saldi.exfest.saldo)} ${saldi.exfest.unita}`:'',salBo(M)].filter(Boolean).map(esc);
   const bL=busta?bn(busta.lordo):null,bN=busta?bn(busta.netto):null;
   const diff=busta&&M.lordo!=null&&bL!=null?r2(bL-M.lordo):null;
-  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">· ${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>${inM&&inM!==ym?`<p class="sm mpaga" data-mesepaga>Stipendio di ${MESI[+ym.slice(5)-1]} · entra a ${MESI[+inM.slice(5)-1]}</p>`:''}
+  return `<div class="card lavcard" data-lavcard="${esc(l.id)}" style="--c:${colOk(l.colore)}"><h3><i></i><span>${esc(l.nome)} <small class="muted">${NOME_CARD[C.tipoRapportoDi(l)]||'lavoro dipendente'}</small></span></h3>${inM&&inM!==ym?`<p class="sm mpaga" data-mesepaga>Stipendio di ${MESI[+ym.slice(5)-1]} · entra a ${MESI[+inM.slice(5)-1]}</p>`:''}
     ${kv('Giorni lavorati',T.giorniLav)}${kv('Ore',ore.join(' · ')||'0')}${ass.length?kv('Assenze',ass.join(' · ')):''}
     ${M.lordo!=null?`${voce('Paga base',E.base)}${voce('Straordinari',E.stra)}${voce('Notturno',E.nott)}${voce('Festivi',E.fest)}${voce('Domeniche',E.dom)}${voce('Banca ore pagata',E.banca)}
       <div class="kv big"><span>Lordo stimato</span><b>${eur(S&&(S.base==='media'||S.base==='contratto')?S.lordo:M.lordo)}</b></div>${busta?'':righeStima(l,ym,S)+rigaMalInps(l,M)+righeEnte(l,M)+rigaCassa(l,M)+righeBoMese(M)}

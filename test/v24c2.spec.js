@@ -62,7 +62,8 @@ test.describe('24c.2 · D-118: Permesso e Assenza non pagata senza ore a turni',
     expect(errori).toEqual([]);
   });
 
-  test('note grafiche (D-106): importi con il punto delle migliaia; "· lavoro dipendente" accanto al nome, non su una riga a sé', async ({ browser }) => {
+  // 24c.49 (02 A8): il tipo («lavoro dipendente») va sulla seconda riga, sotto il nome (prima chiudeva l'ultima riga del nome)
+  test('note grafiche (D-106): importi con il punto delle migliaia; "lavoro dipendente" sotto il nome, importo e › centrati in altezza', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => { const lf = Stip15.nuovoLavoro('fisso'); lf.pagaMese = 'stesso'; lf.id = 'lf'; lf.nome = 'Ospedale civile di prova, reparto'; lf.paga = { tipo: 'mensile', importo: '1680', divisore: 168 };
       for (const d of [1, 2, 3, 4, 5]) lf.settimana[d] = { da: '09:00', a: '18:00', pausa: '60' }; D().lavori = { lf }; changed();
@@ -71,10 +72,11 @@ test.describe('24c.2 · D-118: Permesso e Assenza non pagata senza ore a turni',
     const sm = page.locator('#rieLav details.lavcard > summary');
     // 24c.21 (D-187, D-190 p. 7): senza buste il numero della scheda è la stima del netto con le regole, non più il lordo
     await expect(sm.locator('.sum')).toHaveText(await page.evaluate(() => eur(stimaLavoro(D().lavori.lf, '2026-11').totale)));
-    const pos = await sm.locator('.st').evaluate(st => { const n = st.querySelector(':scope > span'), s = n.querySelector('small'); const r = n.getClientRects(), q = s.getClientRects();
-      const u = r[r.length - 1], e = q[q.length - 1]; return { dentro: !!s, stessaRiga: e.top >= u.top - 1 && e.bottom <= u.bottom + 1, righe: r.length }; });
-    expect(pos.dentro).toBe(true);
-    expect(pos.stessaRiga).toBe(true); // l'etichetta chiude il testo del nome, sulla sua ultima riga
+    await expect(sm.locator('.st small')).toHaveText('lavoro dipendente');
+    const pos = await sm.evaluate(su => { const n = su.querySelector('.st > span'), s = n.querySelector('small'), nome = document.createRange(); nome.setStart(n.firstChild, 0); nome.setEnd(n.firstChild, n.firstChild.length);
+      const q = nome.getClientRects(), u = q[q.length - 1], e = s.getBoundingClientRect(), r = su.getBoundingClientRect(), v = su.querySelector('.sum').getBoundingClientRect();
+      return { sotto: e.top >= u.bottom - 1, sinistra: Math.abs(e.left - q[0].left) <= 1, centro: Math.abs((v.top + v.bottom) / 2 - (r.top + r.bottom) / 2) <= 2 }; });
+    expect(pos).toEqual({ sotto: true, sinistra: true, centro: true }); // il tipo sta sotto il nome, allineato a sinistra; l'importo è centrato in altezza
     const pallino = await sm.locator('.st').evaluate(st => { const i = st.querySelector(':scope > i').getBoundingClientRect(), n = st.querySelector(':scope > span').getClientRects()[0];
       return i.right <= n.left && i.bottom > n.top; });
     expect(pallino).toBe(true); // il pallino resta a sinistra del nome, non su una riga a sé

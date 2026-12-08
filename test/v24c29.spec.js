@@ -206,6 +206,8 @@ test.describe('24c.29 · barra in basso (02 t74, §24)', () => {
     for (const tb of ['cal', 'rie', 'pro']) {
       await page.locator(`nav.tabs button[data-tab="${tb}"]`).click(); await page.waitForTimeout(200);
       const on = page.locator(`nav.tabs button[data-tab="${tb}"]`), c = await colori(on);
+      // 24c.49 (02 M3): il fondo tenue della voce attiva è lo sfondo che scivola (nav.tabs::before), sotto la voce
+      c.bg = await page.locator('nav.tabs').evaluate(e => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = getComputedStyle(e, '::before').backgroundColor; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
       expect(contrasto(c.fg, c.bg)).toBeGreaterThanOrEqual(4.5); expect(c.peso).toBe('750');
       expect(c.bg).not.toEqual((await colori(page.locator('nav.tabs'))).bg); // fondo tenue, diverso dalla barra
       const off = await colori(page.locator('nav.tabs button:not(.on)').first()); expect(off.peso).toBe('650');

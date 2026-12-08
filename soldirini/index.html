@@ -148,7 +148,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
 #pjLogo{display:flex;align-items:center;gap:10px}#pjLogo img{height:64px;border-radius:6px;border:1px solid var(--line)}
 .foot{display:flex;gap:8px;margin-top:16px;position:sticky;bottom:-16px;background:var(--card);padding:10px 0}
 .foot .btn{flex:1}
-.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--pri);color:var(--pri-ink);padding:11px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:min(92vw,520px);font-weight:550;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--pri);color:var(--pri-ink);padding:11px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:calc(250ms*var(--t,.7));z-index:80;max-width:min(92vw,520px);font-weight:550;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.err{background:#a33a28;color:#fff}
 .busyov{position:fixed;inset:0;background:rgba(255,255,255,.6);z-index:90;display:grid;place-items:center}
 .busyov div{background:var(--card);padding:16px 20px;border-radius:14px;box-shadow:var(--shadow);font-weight:650;color:var(--ink)}
@@ -631,6 +631,82 @@ nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset
 .pncome{margin-top:8px}.pncome summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:44px;display:flex;align-items:center}.pncome ol{margin:4px 0 0;padding-left:20px;font-size:14px}.pncome li{margin-bottom:4px}
 .pnnota{margin-top:10px!important}.btn.off{opacity:.45}
 body.ponte-solo nav.tabs,body.ponte-solo main>section,body.ponte-solo #welcome,body.ponte-solo #setup,body.ponte-solo .fab{display:none!important}
+/* 24c.49 (02, proposta 08/12/2026 §1 e §2, rilascio 1: solo aspetto) */
+/* A1 · un solo passo verticale: 12 px tra le schede, 24 px prima di un gruppo nuovo */
+.hero{margin-bottom:12px}.two{gap:12px}
+.subnav{gap:12px;margin:24px 0 12px}
+.pgsez{margin-top:24px}
+#tasList+#tasComm:not(:empty),#v-dsp .bcimp{margin-top:12px}
+:is(#penLav,#penBody,#risBody)>:is(.card,.fold)+:is(.card,.fold){margin-top:12px}
+/* A3 · caselle del riquadro: testo in alto in tutte, la › resta centrata in altezza */
+.hero .heroDet>:is(div,button.hcel){justify-content:flex-start}
+/* A4 · calendario: numero centrato in alto; 🎉 in basso al centro, sotto le barrette */
+.grid .day .n{align-self:center}
+.grid .day .fst{position:static;order:9;align-self:center;margin-top:auto}
+/* A5 · Mese/Anno e gli altri .seg: tocco di 44 px, raggio 11 px fuori e 10 px dentro, stesso aspetto */
+.seg{position:relative;isolation:isolate;padding:0;border-radius:11px}
+.seg button,.cprow .seg button{position:relative;min-height:44px;padding:0 14px;border-radius:10px}
+.seg button.on{background:none;box-shadow:none}
+.seg button.on::before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* M4 · Mese/Anno: il bianco scivola sotto la scelta nuova (solo dove il navigatore conosce :has(); altrimenti resta il bianco che salta) */
+#rieSeg{display:inline-grid;grid-template-columns:1fr 1fr}
+@supports selector(:has(a)){
+#rieSeg button.on::before{display:none}
+#rieSeg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+#rieSeg:has(>button:nth-child(2).on)::before{transform:translateX(100%)}
+#rieSeg:not(:has(>button.on))::before{opacity:0}
+}
+/* A6 · finestre di conferma sul telefono: dal basso come le altre, maniglia, pulsanti larghi uguale (impilati se il testo è lungo) */
+@media(max-width:699px){
+ #dlg{align-items:flex-end}
+ .dlg{max-width:none;border-radius:20px 20px 0 0;padding-top:10px}
+ .dlg::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+ #dlgBtns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+ #dlgBtns:not(.impila) .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #dlgBtns.impila{display:flex;flex-direction:column-reverse;align-items:stretch}
+}
+/* A7 · soglie annue: un campo per riga, etichetta su una riga */
+#soglieEd{grid-template-columns:minmax(0,1fr)}
+/* A8 · riga del lavoro: nome sulla prima riga, il tipo sotto */
+details.lavcard>summary .st>span>small{display:block;font-size:13px;font-weight:600;margin-top:1px}
+/* A9 · «In arrivo»: importo e pulsante sulla riga del titolo, note e avviso sotto a tutta larghezza */
+.inarr .ir{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 8px;align-items:center}
+.inarr .ir>.tx{display:contents}
+.inarr .ir>.tx>b{grid-row:1;grid-column:1}
+.inarr .ir>b.imp{grid-row:1;grid-column:2}
+.inarr .ir>.btn{grid-row:1;grid-column:3}
+.inarr .ir>.tx>small{grid-column:1/-1;font-size:13px;margin-top:-4px}
+.inarr .ir>.tx>small.w{margin-top:2px}
+/* A10 · finestra di un giorno: pillole in due colonne uguali, «Altro…» per ultima a tutta larghezza */
+.tuchips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tuchips .chip{min-height:44px;max-width:none;justify-content:center;text-align:center}
+.tuchips [data-ftopen]{order:1}.tuchips [data-tuq$="|"]{order:2;grid-column:1/-1}
+/* M1 e M2 · finestre: salgono senza rimbalzo (320 ms) e scendono quando si chiudono (220 ms, lo scuro sfuma in 180 ms) */
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+.modal:not([hidden])>.sheet,.modal:not([hidden])>div{animation:sheetUp calc(320ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+.modal{transition:display calc(220ms*var(--t)) allow-discrete,background-color calc(180ms*var(--t)) ease}
+.modal[hidden]{background-color:rgba(10,20,18,0);pointer-events:none}
+.modal>.sheet,.modal>div{transition:transform calc(220ms*var(--t)) cubic-bezier(.4,0,1,1)}
+.modal[hidden]>.sheet,.modal[hidden]>div{transform:translateY(105%)}
+/* M3 · barra in basso: lo sfondo della scheda scelta scivola sotto quella nuova (solo con :has(), come M4) */
+@supports selector(:has(a)){
+nav.tabs{isolation:isolate}
+nav.tabs button.on{background:transparent}
+nav.tabs::before{content:"";position:absolute;z-index:-1;top:4px;bottom:calc(4px + env(safe-area-inset-bottom));left:max(6px,env(safe-area-inset-left));width:calc((100% - max(6px,env(safe-area-inset-left)) - max(6px,env(safe-area-inset-right)) - 8px)/3);border-radius:11px;background:color-mix(in srgb,var(--sez) 14%,var(--card));opacity:0;transition:transform calc(240ms*var(--t)) cubic-bezier(.2,.8,.2,1),background-color calc(240ms*var(--t)) ease}
+nav.tabs:has(>button.on)::before{opacity:1}
+nav.tabs:has(>button:nth-child(2).on)::before{transform:translateX(calc(100% + 4px))}
+nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8px))}
+@media(min-width:700px){nav.tabs::before{left:calc(50% - 280px);width:184px}}
+}
+/* M5 · «È entrato»: dopo «Salva» il pulsante si riempie di verde da sinistra e compare ✓ (entrate.js) */
+.inarr .ir .btn[data-en]{position:relative;overflow:hidden;isolation:isolate}
+.inarr .ir .btn[data-en]::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--ok) 22%,var(--card));transform:scaleX(0);transform-origin:left;transition:transform calc(280ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+.inarr .ir .btn[data-en].fatto{color:var(--ok);background:transparent;border-color:color-mix(in srgb,var(--ok) 45%,var(--card))}
+.inarr .ir .btn[data-en].fatto::before{transform:none}
+/* M6 · cambio di periodo: entra da 24 px con la dissolvenza, stessa durata */
+@keyframes inR{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}@keyframes inL{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
+/* M8 · anche lo scorrimento del calendario segue --t */
+.grid.swl{animation:swl calc(260ms*var(--t)) ease-out}.grid.swr{animation:swr calc(260ms*var(--t)) ease-out}
 </style>
 </head>
 <body>
