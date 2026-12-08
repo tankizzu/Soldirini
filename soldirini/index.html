@@ -717,6 +717,10 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
 #v-cal .monthbar,#v-cal .mbact{margin-bottom:8px}
 .pagrie .per{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin:0 0 12px}
 .pagrie .per .pgper{font-size:17px;font-weight:750;color:var(--ink);text-transform:capitalize}
+/* 24c.49 · S1 (02, D-257): «In arrivo» raccolto, una riga per le voci vecchie con [Controlla] */
+.inarr .irrac{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,var(--card));border-radius:12px;padding:10px 12px;margin:8px 0}
+.inarr .irrac p{flex:1 1 180px;margin:0;font-weight:650;font-size:14px;color:var(--warn)}.inarr .irrac .btn{min-height:44px}
+.inarr .irvec{border-left:3px solid color-mix(in srgb,var(--warn) 45%,var(--card));padding-left:10px;margin:0 0 4px}
 </style>
 </head>
 <body>
