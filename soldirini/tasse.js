@@ -158,6 +158,7 @@ function dati730(y){
 }
 function card730(y){
   const D7=dati730(y);if(!D7)return '';let S;try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
+  if(S.separati<2&&!D7.solo)return ''; // 24c.50 · A3: con il conguaglio fatto dal nuovo datore resta un reddito solo (A3-2)
   const y1=+y+1,R=S.risultato,diffTi=r2(S.ti.ricevuto-S.ti.spetta),diffCu=r2(S.cuneo.ricevuto-S.cuneo.spetta);
   const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
   const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
@@ -178,7 +179,14 @@ function card730(y){
   if(zero.length)h+=`<p class="muted sm">Fino a 12 € per ogni imposta il 730 non fa pagare e non rimborsa: ${zero.join(', ')} a 0.</p>`;
   if(R>0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Si paga in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Si paga dalla pensione, in genere da agosto o settembre ${y1}.`:`Senza un datore di lavoro che fa il conguaglio, si paga con il modello F24.`}</p>`;
   else if(R<0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Arriva in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Arriva con la pensione, in genere da agosto o settembre ${y1}.`:`Arriva dall’Agenzia delle Entrate, in genere da dicembre ${y1}.`}</p>`;
-  if(S.restituisce)h+=`<div class="note"><b>Con questo risultato la dichiarazione va presentata.</b></div>`;
+  // 24c.50 · A3 (04 t99 R-A3-2, R-A3-4; testi di 02 T99-23…T99-27): con più redditi che nessuno ha sommato (o il lavoro domestico) la
+  // dichiarazione va presentata se il risultato IRPEF (IRPEF netta − IRPEF e ritenute già trattenute, senza cuneo e integrativo, prima della
+  // soglia dei 12 €) supera 10,33 €. Resta D-238: anche quando c'è da restituire integrativo o cuneo. Con un credito conviene presentarla
+  const ri=r2(S.netta-S.irpefTratt-S.ritProgetti);
+  if(ri>12||S.restituisce)h+=`<div class="note"><b>Con questo risultato la dichiarazione va presentata.</b>${D7.solo?'':'<br><span class="sm">Hai avuto più redditi nell’anno e nessun datore li ha sommati: le tasse trattenute non bastano.</span>'}</div>`;
+  else if(ri>10.33)h+=`<div class="note"><b>La dichiarazione va presentata, anche se con questo importo non paghi niente.</b><br><span class="sm">Sotto 12 € non si paga, ma la dichiarazione serve lo stesso.</span></div>`;
+  else if(R<0)h+=`<div class="note neutra"><b>Non sei obbligato, ma ti conviene presentarla per avere il rimborso di ${eur(-R)}.</b></div>`;
+  if(ri>10.33||S.restituisce||R<0)h+=`<p class="muted sm">È una stima: per presentarla puoi usare il 730 precompilato o chiedere al CAF o al commercialista.</p>`;
   if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
   h+=`<p class="muted sm">È una stima con le regole generali: non comprende familiari a carico, spese da detrarre e altri redditi. Il risultato vero è quello del 730.</p></div>`;
   return h;

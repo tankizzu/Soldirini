@@ -172,6 +172,7 @@ ul.tight{margin:6px 0;padding-left:18px}
 .conf .ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}.conf .no{color:var(--err)}
 .due .amt{font-variant-numeric:tabular-nums}.due .amt.late{color:var(--err)}.due.paid{opacity:.7}
 .note{background:color-mix(in srgb,var(--gold) 20%,var(--card));border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-radius:10px;padding:8px 10px;font-size:13.5px;margin:4px 0 8px}
+.note.neutra{background:color-mix(in srgb,var(--ink) 5%,var(--card));border-color:var(--line)} /* 24c.50 · A3 (02 T99-25): riquadro neutro, non arancio */
 .spesa{display:flex;align-items:center;gap:10px;padding:6px;border:1px solid var(--line);border-radius:10px}
 .spesa img{width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:zoom-in}.spesa .nofoto{width:44px;text-align:center;font-size:22px}
 .spesa span{display:flex;flex-direction:column;flex:1;min-width:0}.spesa small{color:var(--mut)}
@@ -1131,6 +1132,9 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
           <tr><td>Partita IVA</td><td>La sezione <b>Partita IVA</b> dell’app, non questo campo.</td></tr>
           <tr><td>Altro</td><td><b>Dipendente</b> e scrivi tu le trattenute (%): l’app usa la tua cifra al posto del calcolo.</td></tr></tbody></table>
           <p class="muted sm">Se non sei sicuro, scegli «Dipendente» e controlla la cifra con la tua busta.</p></details></div>
+      <!-- 24c.50 · A3 (04 t99 R-A3-3, testi di 02 T99-28…T99-30): solo per un lavoro finito prima che ne inizi un altro nello stesso anno; stipendio.js (vistaCong) -->
+      <div id="lvCongBox" hidden><label>Il nuovo datore ha sommato anche questo lavoro (conguaglio con la tua Certificazione Unica)?<select id="lvCong" aria-describedby="lvCongNota"><option value="">Scegli</option><option value="si">Sì</option><option value="no">No</option><option value="nonso">Non so</option></select></label>
+        <p class="muted sm" id="lvCongNota">Succede se gli hai dato la Certificazione Unica di questo lavoro: lo vedi nella busta di dicembre del nuovo lavoro, alla riga del conguaglio. Se non lo sai, Soldirini fa il conto come se non l’avesse fatto.</p></div>
       <div id="lvTrattBox"><p id="lvTrattRiga" style="margin:0"></p><p class="sm" id="lvTrattNota" style="margin:4px 0 0" hidden></p><div id="lvTrattCampo" style="margin-top:8px" hidden><label for="lvTratt">Trattenute scritte da te (%)</label><span class="conunita"><input id="lvTratt" type="text" inputmode="decimal" autocomplete="off" aria-describedby="lvTrattAiuto lvTrattErr"><span class="unita" aria-hidden="true">%</span></span><p class="sm" id="lvTrattAiuto" style="margin:4px 0 0">Scrivi un numero da 0 a 100, per esempio 22,5. Al posto del calcolo dalle buste.</p><p class="sm err" id="lvTrattErr" role="alert" hidden></p></div><div class="lvtratt" style="margin-top:8px"><button type="button" class="btn ghost" id="lvTrattCorreggi">Correggi</button><button type="button" class="btn ghost" id="lvTrattBuste" hidden>Usa le buste</button></div></div>
       <label>Contratto (facoltativo)<input id="lvContratto" placeholder="es. Commercio, livello 4"></label><p class="muted sm" id="lvContrFile"></p>
       <p class="muted sm" id="lvMensNo" hidden></p><div id="lvMensBox"><label>Tredicesima e quattordicesima<select id="lvMens" aria-describedby="lvMensNota lvMensAuto"><option value="">Scegli il contratto</option></select></label>

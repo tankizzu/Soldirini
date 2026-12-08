@@ -52,7 +52,7 @@ test.describe('24c.40 · quando compare la stima (R-730 §1.1, D-117)', () => {
     await expect(c.locator('.kv.big')).toContainText('Da pagare col 730 (stima)'); await expect(c.locator('.kv.big')).toContainText(eurIt(r.risultato));
     await expect(c.locator('.kv', { hasText: 'Acconto per il 2027 (stima)' })).toContainText(`${eurIt(r.acconto.primo)} con il saldo e ${eurIt(r.acconto.secondo)} a novembre`);
     await expect(c).toContainText('Si paga in busta, in genere da luglio 2027.');
-    await expect(c.locator('.note')).toHaveText('Con questo risultato la dichiarazione va presentata.');
+    await expect(c.locator('.note')).toHaveText('Con questo risultato la dichiarazione va presentata.Hai avuto più redditi nell’anno e nessun datore li ha sommati: le tasse trattenute non bastano.'); // 24c.50 · A3 (02 T99-23)
     await expect(c).toContainText('È una stima con le regole generali');
     // l'acconto è sotto il risultato (decisione H)
     expect(await c.evaluate(el => { const k = [...el.querySelectorAll('.kv')].map(x => x.textContent); return k.findIndex(t => t.includes('Acconto')) - k.findIndex(t => t.includes('Da pagare')); })).toBe(1);
@@ -88,7 +88,7 @@ test.describe('24c.40 · quando compare la stima (R-730 §1.1, D-117)', () => {
     await expect(c).toContainText('Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.');
     await expect(c.locator('.kv.big')).toContainText('Da avere col 730 (stima)');
     await expect(c).toContainText('Arriva dall’Agenzia delle Entrate, in genere da dicembre 2027.');
-    await expect(c.locator('.note')).toHaveCount(0);
+    await expect(c.locator('.note')).toHaveText('Con questo risultato la dichiarazione va presentata.'); // 24c.50 · A3-5: IRPEF netta oltre 12 € senza sostituto
     expect(errori).toEqual([]);
   });
 });
@@ -129,8 +129,8 @@ test.describe('24c.40 · cosa non cambia (decisione I, D-117, P10)', () => {
 test.describe('24c.40 · versione e informativa', () => {
   test('versione 24c.40; l’informativa non cambia (nessun dato nuovo: la stima si calcola e non si salva)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.49');
-    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-24c.49';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.50');
+    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-24c.50';");
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(t).toContain('(versione 24c.43)'); expect(t).not.toContain('730');
     expect(errori).toEqual([]);

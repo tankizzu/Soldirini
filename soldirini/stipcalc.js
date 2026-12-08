@@ -899,8 +899,14 @@
     const lav=(dati.lavori||[]).filter(l=>l&&REG730[l.tipo]&&+l.R>0).map(l=>{const p=periodo(l.dal,l.al);return Object.assign({},l,{R:rs(+l.R),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
     const pen=dati.pensione&&+dati.pensione.R>0?Object.assign({},dati.pensione,{R:rs(+dati.pensione.R),p:periodo(dati.pensione.dal,dati.pensione.al)}):null;
     const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
+    // 24c.50 · A3 (04 t99 R-A3-3): un lavoro finito prima di un altro con «conguaglio con la CU del vecchio» = Sì va nel conguaglio del
+    // datore dopo (il primo che inizia dopo la fine): quel datore ha fatto le tasse sulla somma, con i giorni di tutti e due
+    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,unito:false}));
+    for(const i of lav.map((l,i)=>i).sort((a,b)=>lav[a].p[0]-lav[b].p[0])){if(!lav[i].cong)continue;let j=-1;
+      lav.forEach((l,k)=>{if(k!==i&&l.p[0]>lav[i].p[1]&&(j<0||l.p[0]<lav[j].p[0]))j=k;});
+      if(j>=0){gr[j].R=rs(gr[j].R+gr[i].R);gr[j].g+=gr[i].g;gr[i].unito=true;}}
     // 1 · quello che ha fatto ogni datore di lavoro (o l'INPS) da solo, con il conguaglio di fine anno sul suo reddito
-    const buste=lav.map(l=>{const r=REG730[l.tipo];
+    const buste=gr.filter(l=>!l.unito).map(l=>{const r=REG730[l.tipo];
       if(l.tipo==='dom')return {tipo:l.tipo,R:l.R,g:l.g,irpef:0,cuneo:0,ti:0};
       const lorda=irpefGrezza(l.R,y);const detr=(detrArt13(l.R)+(r.ult?ulteriore(l.R):0))*l.g/ga;
       return {tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,0):0};});
@@ -937,6 +943,7 @@
     return {y,R,lorda,detrazioni:{c1,c3,ult,c5},giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
+      separati:buste.length+(penB?1:0)+(pr.R>0?1:0), // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
   const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 

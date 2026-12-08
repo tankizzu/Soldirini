@@ -78,7 +78,7 @@ function apriLavoro(l,isNew){
   $('lvNottDa').value=x.nott?.da||'';$('lvNottA').value=x.nott?.a||'';
   $('lvLocali').value=x.locali||'';$('lvFerieU').value=x.ferie.unita;$('lvFerieA').value=x.ferie.anno;$('lvFerieR').value=x.ferie.residuo;
   document.querySelectorAll('[name=lvCalMostra]').forEach(r=>r.checked=r.value===calMostra(x));$('lvPermU').value=x.perm.unita;$('lvPermA').value=x.perm.anno;apriTratt(x,isNew);$('lvContratto').value=x.contratto||'';
-  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);$('lvPagaMese').value=x&&x.pagaMese==='stesso'?'stesso':'dopo';apriPct(x);apriBo(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
+  apriAp(x,isNew);lv.apToccate=false;apriMens(x);apriTfr(x);$('lvPagaMese').value=x&&x.pagaMese==='stesso'?'stesso':'dopo';$('lvCong').value=x&&['si','no','nonso'].includes(x.conguaglio)?x.conguaglio:'';vistaCong();apriPct(x);apriBo(x);apriTipo(x);docRis=null;lv.pendBusta=null;lv.pendContr=null;$('lvDocRis').innerHTML='';$('lvDocProg').hidden=true;
   $('lvContrFile').innerHTML=x.contrattoFile?(x.contrattoFile.file?.link?`Contratto su Drive: <a href="${esc(x.contrattoFile.file.link)}" target="_blank" rel="noopener">${esc(x.contrattoFile.nome)} ↗</a>`:`Contratto “${esc(x.contrattoFile.nome)}” da caricare su Drive`):'';
   renderSett();renderTipi();aggiornaModo();apri('lvModal');
 }
@@ -300,6 +300,9 @@ function renderTipi(){
   document.querySelectorAll('#lvTipi .trow').forEach(r=>r.querySelector('[data-k=cat]').value=lv.l.tipi[+r.dataset.i].cat);
 }
 function leggiTipi(){document.querySelectorAll('#lvTipi .trow').forEach(r=>{const t=lv.l.tipi[+r.dataset.i];r.querySelectorAll('[data-k]').forEach(f=>{t[f.dataset.k]=f.type==='checkbox'?f.checked:f.value.trim();});});}
+// 24c.50 · A3 (04 t99 R-A3-3): la domanda del conguaglio solo per un lavoro finito prima che ne inizi un altro (non sportivo) nello stesso anno
+function vistaCong(){const al=$('lvAl').value,id=lv.l&&lv.l.id;
+  $('lvCongBox').hidden=!(C.dataOk(al)&&lavori().some(o=>o.id!==id&&C.tipoRapportoDi(o)!=='sport'&&C.dataOk(o.dal)&&o.dal>al&&o.dal.slice(0,4)===al.slice(0,4)));}
 function leggiLavoro(){
   const x=lv.l;leggiTipi();
   x.nome=$('lvNome').value.trim();x.colore=$('lvColore').value;x.modo=document.querySelector('[name=lvModo]:checked').value;
@@ -316,6 +319,7 @@ function leggiLavoro(){
   leggiTipo(x);leggiPct(x);leggiBo(x);
   x.tfrPaga=TFR_V.includes($('lvTfr').value)?$('lvTfr').value:'fine'; // D-206, 24c.36 «Al fondo pensione»
   if($('lvPagaMese').value==='stesso')x.pagaMese='stesso';else delete x.pagaMese; // 24c.46 (D-253): di base il mese dopo
+  if(!$('lvCongBox').hidden){const v=$('lvCong').value;if(['si','no','nonso'].includes(v))x.conguaglio=v;else delete x.conguaglio;} // 24c.50 · A3: nascosta resta com'era
   x.tipi=x.tipi.filter(t=>t.nome);
   return x;
 }
@@ -584,7 +588,7 @@ window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
         if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:TR==='dom'||TR==='stag'?0:L*0.0919);mesi++;continue;}
         const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))continue;
         R+=S.imponibile+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);mesi++;}
-      if(mesi&&R>0)out.push({tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome});}catch(e){}}
+      if(mesi&&R>0)out.push({tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si'});}catch(e){}}
   return {lavori:out,luglio,ritSport:C.r2(ritSport)};};
 function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
   return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
@@ -1112,6 +1116,7 @@ function bind15(){
   $('lvTrattCorreggi').onclick=correggiTratt;$('lvTrattBuste').onclick=usaBuste;$('lvTratt').addEventListener('input',()=>{erroreTratt('');rigaTratt();});
   $('lvTratt').addEventListener('blur',()=>{const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100))erroreTratt('Scrivi un numero da 0 a 100.');});
   $('lvTfr').addEventListener('change',notaTfr);for(const id of ['lvAl','lvDal'])for(const ev of ['input','change'])$(id).addEventListener(ev,notaTfr); // 24c.36
+  for(const ev of ['input','change'])$('lvAl').addEventListener(ev,vistaCong); // 24c.50 · A3
   $('boOk').onclick=salvaBoPag;$('boAnn').onclick=$('boClose').onclick=()=>chiudi('boModal');$('boOre').addEventListener('blur',()=>{if($('boOre').value.trim())controllaBoPag();});$('boMese').addEventListener('change',()=>{if(!$('boOreE').hidden)controllaBoPag();});
   $('lvBo').addEventListener('change',()=>{vistaBo();$('lvBoCambio').textContent=$('lvBo').value!==lv.boPrima?'Con la nuova scelta la stima dei mesi senza busta è cambiata. I mesi con la busta restano quelli della busta.':'';}); // 24c.39
   $('lvBoScad').addEventListener('change',vistaBo);$('lvBoMesi').addEventListener('blur',controllaBoMesi);$('lvBoIniz').addEventListener('blur',controllaBoIniz);$('lvBoIniz').addEventListener('input',()=>{vistaBo();if(!$('lvBoIE').hidden)controllaBoIniz();});
