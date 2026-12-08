@@ -164,6 +164,7 @@ function sezioniScritte(){letturaLav();const n=[];
   if(window.FissaEv&&FissaEv.compilata())n.push('Uscita fissa');
   if(window.ExtraEv&&ExtraEv.compilata())n.push('Entrata extra');
   return n;}
+window.sezioniScritteEv=sezioniScritte; // 24c.52 · punto 3: per la domanda prima di chiudere (app.js closeEvUtente)
 async function giaClick(e){
   const piu=e.target.closest('#evGiaPiu');if(piu){giaTutte=!giaTutte;animaDa=giaTutte?4:null;renderGia();$('evGiaPiu')?.focus();return;}
   const tu=e.target.closest('[data-giatu]');if(tu){const [lid,id]=tu.dataset.giatu.split('|');const t=TUR()[id];if(t)Stip15.apriTurno([t.data],lid,t);return;}

@@ -753,6 +753,12 @@ let delEv; // v21: versione originale tolta (non usata); definita in plus.js
 function dupEv(){const e=clone(readEv());const d=$('evDate').value;md={dates:[d],id:null,ev:null,pid:e.pid};fillEv(e);
   $('evTitle').textContent='Copia attività';$('evDel').hidden=true;$('evDup').hidden=true;$('evDateRow').hidden=false;$('evSub').textContent='Scegli il giorno della copia';}
 function closeEv(){$('evModal').hidden=true;document.body.classList.remove('noscroll');}
+// 24c.52 (piano di stabilizzazione, punto 3): con la ×, toccando fuori o con Esc, se nella finestra c'è qualcosa di scritto e non salvato
+// (una spesa aggiunta, un importo, un'uscita fissa…) prima di chiudere si chiede: prima si perdeva senza avviso
+function closeEvUtente(){const n=window.sezioniScritteEv?sezioniScritteEv():[];if(!n.length){closeEv();return;}
+  ask(`<b>Salvare quello che hai scritto?</b><br>Hai scritto qualcosa in: ${esc(n.join(', '))}. Se chiudi senza salvare, si perde.`,
+    [{t:'Salva',v:'salva'},{t:'Non salvare',v:'no',cls:'ghost'},{t:'Resta qui',v:null,cls:'ghost'}],true)
+    .then(v=>{if(v==='salva')$('evSave').click();else if(v==='no')closeEv();});}
 
 // ---- riepilogo ----
 let rieMode='mese';
@@ -872,7 +878,7 @@ function bind(){
   for(const id of ['dayList','lista'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(b){const ev=D().eventi[b.dataset.ev];selDay=ev.data;openEv([ev.data],ev);}});
   $('listaHead').onclick=()=>{$('listaSec').classList.toggle('closed');};
   // finestra attività
-  $('evClose').onclick=e=>closeEv(e);$('evModal').addEventListener('click',e=>{if(e.target.id==='evModal')closeEv();});
+  $('evClose').onclick=()=>closeEvUtente();$('evModal').addEventListener('click',e=>{if(e.target.id==='evModal')closeEvUtente();});
   $('evProj').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b)return;const cur0=readEv();const p=prog(b.dataset.pid);
     const n=defaultsEv(p);if(md.tipoSet)n.tipo=cur0.tipo;n.titolo=cur0.titolo;n.squadra=cur0.squadra;n.note=cur0.note;fillEv(n);});
   $('evTipo').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const x=readEv();
@@ -927,7 +933,7 @@ function bind(){
   addEventListener('online',()=>{prepGis();scheduleSync(500);});addEventListener('offline',renderSync);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync(800);});
   setInterval(()=>{if(pendingCount())sync(false);},60000);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('evModal').hidden)closeEv();else if(!$('pjModal').hidden)closeProj();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('dlg').hidden)return;if(!$('evModal').hidden)closeEvUtente();else if(!$('pjModal').hidden)closeProj();}});
 }
 function openProjRefresh(keep){const p=keep.p,isNew=keep.isNew;D().progetti.__tmp=p;openProj('__tmp');delete D().progetti.__tmp;pe={p,isNew};pe.p.id=p.id;if(isNew){$('pjTitle').textContent='Nuovo progetto';$('pjDel').hidden=true;$('pjPreset').hidden=false;}}
 function renderDocSoft(){const open=[...document.querySelectorAll('#docList details[open]')].map(d=>d.dataset.pid);const y=scrollY;renderDoc();open.forEach(id=>{const d=document.querySelector(`#docList details[data-pid="${CSS.escape(id)}"]`);if(d)d.open=true;});scrollTo(0,y);}
