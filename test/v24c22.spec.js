@@ -103,7 +103,7 @@ test.describe('24c.22 · finestra della busta: «Altri dati» (02 §23, mockup A
     for (const v of VIETATI) expect(tutto.toUpperCase()).not.toContain(v);
     const chiavi = Object.keys(b).sort();
     expect(chiavi.filter(k => !['lid', 'mese', 'deleted', 'updatedAt', 'lordo', 'trattenute', 'netto', 'ferie', 'rol', 'exfest', 'unitaFerie', 'unitaPerm', 'imponibilePrev', 'contribLav', 'giorniInps', 'daCaricare', 'nomeFile', 'lettura', 'nonLetti', 'file',
-      'irpefMese', 'p1', 'p4', 'pfMese', 'p6', 'p7', 'detrLav', 'regDov', 'regTratt', 'regRata', 'comDov', 'comTratt', 'comRata', 'comAcc', 'giornate', 'pagaGiorno', 'straOre', 'straImp', 'nottiOre', 'festOre', 'tfrMese', 'tfrTot', 'fondoMese'].includes(k))).toEqual([]);
+      'irpefMese', 'sost', 'sostPct', 'p1', 'p4', 'pfMese', 'p6', 'p7', 'detrLav', 'regDov', 'regTratt', 'regRata', 'comDov', 'comTratt', 'comRata', 'comAcc', 'giornate', 'pagaGiorno', 'straOre', 'straImp', 'nottiOre', 'festOre', 'tfrMese', 'tfrTot', 'fondoMese'].includes(k))).toEqual([]);
     // riaprendo: il dubbio resta finché il campo è vuoto; scritto il valore, il ⚠ sparisce
     await page.evaluate(() => Stip15.apriBusta('lg', '2026-10', true));
     await expect(page.locator('#bpAltriTag')).toHaveText('⚠ 1 da controllare');

@@ -587,7 +587,7 @@ window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
       const aliqTipo=()=>aliq!=null?aliq:(aliq=C.aliqContributi(l,y,{turni:turniDi(l.id),buste:B,oggi:today()}));
       for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const b=B[`${l.id}|${ym}`];
         const L=b?bn(b.lordo):null;
-        if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:L*aliqTipo());mesi++;continue;}
+        if(L>0){const c=bn(b.contribLav);R+=L-(c!=null&&c>=0?c:L*aliqTipo())-C.SP.baseSost(b);mesi++;continue;} // 24c.50: senza la base della sostitutiva
         const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))continue;
         R+=S.imponibile+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);mesi++;}
       if(mesi&&R>0)out.push({tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si'});}catch(e){}}
@@ -672,7 +672,9 @@ function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="
     else if(A.buste>=2)out.push(p(`Stima basata su ${A.buste} buste: contributi e tasse come nelle ultime buste.`));
     else if(A.buste===1)out.push(p('Stima basata su 1 busta.'));
     if(A.scartate)out.push(p(A.scartate===1?'1 busta non usata per calcolare le trattenute: è molto diversa dalle altre.':`${A.scartate} buste non usate per calcolare le trattenute: sono molto diverse dalle altre.`));
-    if(A.regole!==+ym.slice(0,4))out.push(p(`Tasse stimate con le regole del ${A.regole}.`));}
+    if(A.regole!==+ym.slice(0,4))out.push(p(`Tasse stimate con le regole del ${A.regole}.`));
+    // 24c.50 · M2 (04 t99 R-M2-1, 02 T99-38): l'app non calcola il 5% sugli aumenti dei rinnovi; senza buste lo dice
+    if(A.senzaBuste&&(tp==='dip'||tp==='appr')&&ym.slice(0,4)==='2026')out.push(p('Se il tuo contratto è stato rinnovato dal 2024, una parte degli aumenti del 2026 paga solo il 5%: il netto vero può essere un po’ più alto.'));}
   // 24c.22 (R-SP-11): conguaglio stimato o «non stimabile» (testi di 02 §21; a fine contratto con il contenuto di 04, tornata 68 §1)
   if(cg&&cg.stato==='ok'){
     if(cg.busta&&cg.k<cg.n)out.push(p(`Il conguaglio è calcolato con le tue buste fino a ${esc(monthName(cg.busta).split(' ')[0])} (${cg.k} mesi su ${cg.n}); per i mesi dopo si usa la stima.`));
@@ -893,7 +895,9 @@ function statoLettura(b){const L=b.lettura;if(!L)return '';if(L.manuale)return '
 // [chiave, etichetta, nome nel ⚠, genere: m/f/p]. In vista c'è solo «IRPEF del mese»; le altre in 4 righe chiuse.
 const ALT_SEZ=[['Tasse e detrazioni',[['p1','Reddito su cui paghi le tasse, da gennaio €','Reddito su cui paghi le tasse','m'],['p4','IRPEF pagata, da gennaio €','IRPEF pagata','f'],
     ['detrLav','Detrazione per lavoro dipendente, del mese €','Detrazione per lavoro dipendente','f'],['pfMese','Detrazioni per i familiari, totale del mese €','Detrazioni per i familiari','p','Solo il totale: Soldirini non salva né legge i nomi dei familiari.'],
-    ['p6','Taglio del cuneo fiscale, da gennaio €','Taglio del cuneo fiscale','m','È la somma che il datore di lavoro non ti tassa (reddito fino a 20.000 €).'],['p7','Trattamento integrativo, da gennaio €','Trattamento integrativo','m']]],
+    ['p6','Taglio del cuneo fiscale, da gennaio €','Taglio del cuneo fiscale','m','È la somma che il datore di lavoro non ti tassa (reddito fino a 20.000 €).'],['p7','Trattamento integrativo, da gennaio €','Trattamento integrativo','m'],
+    // 24c.50 (04 t99 R-A1-6; 02 T99-9, T99-10): imposta sostitutiva del mese (15% notti e festivi, 5% rinnovi, 1% premi) e la sua percentuale
+    ['sost','Imposta sostitutiva, del mese €','Imposta sostitutiva','f','È la tassa ridotta su maggiorazioni, aumenti del contratto o premi: sostituisce l’IRPEF su quelle somme.'],['sostPct','Imposta sostitutiva, percentuale (1, 5 o 15)','Percentuale dell’imposta sostitutiva','f']]],
   ['Addizionali',[['regDov','Regionale dovuta nell\'anno €','Regionale dovuta','f'],['regTratt','Regionale già trattenuta €','Regionale già trattenuta','f'],['regRata','Regionale, rata del mese €','Rata regionale','f'],
     ['comDov','Comunale dovuta nell\'anno €','Comunale dovuta','f'],['comTratt','Comunale già trattenuta €','Comunale già trattenuta','f'],['comRata','Comunale, rata del mese €','Rata comunale','f'],['comAcc','Acconto comunale €','Acconto comunale','m']]],
   ['Voci del mese',[['giornate','Giornate pagate','Giornate pagate','p'],['pagaGiorno','Paga per giornata €','Paga per giornata','f'],['straOre','Straordinari, ore','Ore di straordinario','p'],['straImp','Straordinari, importo €','Importo degli straordinari','m'],
@@ -937,7 +941,7 @@ const dueLetture=s=>`${s},00 oppure ${(+s).toFixed(2).replace('.',',')}`; // "1.
 // 24c.7 (D-142, 02 tornata 42 §1.2): negli importi in euro scritti adesso un punto con tre cifre ("1.680") vale le migliaia: 1.680,00 €.
 // Sotto il campo "Letto come 1.680,00 €" quando l'importo scritto ha un punto o uno spazio. I valori già salvati da versioni vecchie
 // restano come nella 24c.6 (bordo rosso, nessuna scelta da sola). Saldi e giorni (non euro): "1.680" resta da riscrivere.
-const EURO_B=['lordo','trattenute','netto','imponibilePrev','contribLav','irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','pagaGiorno','straImp','tfrMese','tfrTot','fondoMese'];
+const EURO_B=['lordo','trattenute','netto','imponibilePrev','contribLav','irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','pagaGiorno','straImp','tfrMese','tfrTot','fondoMese','sost'];
 function capisciScritto(k,v){const c=capisciNumero(v,true);
   if(c.stato==='ambiguo'&&EURO_B.includes(k)){const n=leggiNumero(String(v).replace(/\./g,''),true);if(n!=null)return {stato:'ok',n,migliaia:true};}
   return c;}

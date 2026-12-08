@@ -33,7 +33,7 @@ test.describe('24c.40 · quando compare la stima (R-730 §1.1, D-117)', () => {
       await dati(page, caso);
       await expect(page.locator('#tasList details').first()).toBeVisible();
       await expect(card(page)).toHaveCount(0); expect(await page.evaluate(() => dati730('2026'))).toBe(null);
-      await expect(page.locator('#tasList')).not.toContainText('730');
+      await expect(page.locator('#tasList')).not.toContainText('Dichiarazione dell’anno'); // 24c.50 · M4: la frase delle addizionali nomina il 730
     }
     expect(errori).toEqual([]);
   });

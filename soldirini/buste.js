@@ -116,7 +116,7 @@
   // fiscale) e TeamSystem (busta finta delle prove). Si restituiscono SOLO numeri dell'elenco chiuso ALTRI_DATI (03, requisito D1):
   // mai testo, mai nomi delle voci, mai testata (D5, D6). Voci del mese: solo giornate, straordinari, notti, festivi (D2).
   // «Meglio vuoto che sbagliato»: un numero letto che non passa i controlli resta vuoto e finisce in nonLetti (⚠ nella finestra).
-  const ALTRI_DATI=['irpefMese','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','giornate','pagaGiorno','straOre','straImp','nottiOre','festOre','tfrTot','fondoMese','tfrMese'];
+  const ALTRI_DATI=['irpefMese','sost','sostPct','p1','p4','pfMese','p6','p7','detrLav','regDov','regTratt','regRata','comDov','comTratt','comRata','comAcc','giornate','pagaGiorno','straOre','straImp','nottiOre','festOre','tfrTot','fondoMese','tfrMese'];
   function altriDati(S,base){
     const {P,H,righe,trova,valoreDi,conCentesimi}=S;const out={};const nonLetti=[];const dubbio=k=>{out[k]=null;if(!nonLetti.includes(k))nonLetti.push(k);};
     const r2=v=>Math.round(v*100)/100,quasi=(a,b,t)=>Math.abs(a-b)<=t;
@@ -175,6 +175,12 @@
       if(tr!=null){if(tr>=0&&(out[t+'Dov']==null||tr<=out[t+'Dov']))out[t+'Tratt']=tr;else dubbio(t+'Tratt');}
       if(rata!=null){if(rata>0&&(out[t+'Dov']==null||rata<=out[t+'Dov']))out[t+'Rata']=rata;else dubbio(t+'Rata');}}
     const acc=voce(/ADD(\.|IZIONALE)?\s*COM(\.|UNALE)?.*ACCONTO/);if(acc!=null){if(acc>=0&&(out.comDov==null||acc<=out.comDov*0.3+0.005))out.comAcc=acc;else dubbio('comAcc');}
+    // ---- 24c.50 (04 t99 R-A1-6, R-M2-1, R-B2-1): imposta sostitutiva («Imp. sost. 15%», «Imposta sostitutiva L. 199/2025», «… 5% rinnovi»,
+    // «… premio»). Somma delle righe; la percentuale solo se tutte dicono la stessa (1, 5 o 15). Mai le righe del TFR (rivalutazione) ----
+    const rSost=righe.filter(r=>/SOSTITUTIV|IMP(OSTA|\.)?\s*SOST\b/.test(r.testo)&&!/T\.?F\.?R|RIVALUT|I\.?F\.?N|FINE RAPP/.test(r.testo));
+    if(rSost.length){let tot=0,ok=true;const pc=new Set();
+      for(const r of rSost){const v=ultimoImporto(r);if(!(v>0)){ok=false;break;}tot+=v;const m=/(?:^|\D)(1|5|15)(?:[.,]0+)?\s*%/.exec(r.testo);pc.add(m?+m[1]:0);}
+      if(ok&&(L==null||tot<=L*0.2)){out.sost=r2(tot);if(pc.size===1&&!pc.has(0))out.sostPct=[...pc][0];}else dubbio('sost');}
     // ---- gruppo D: voci del mese (solo giornate, straordinari, notti, festivi: D2) ----
     const VIETATE=/MALATT|INFORT|MATERN|PATERN|CONGED|104|DONAZ|SINDAC|ASPETTAT|ASSENZ/;
     const rigaVoce=re=>{const r=righe.filter(r=>re.test(r.testo)&&!VIETATE.test(r.testo)&&!/C\/AZIENDA|INAIL/.test(r.testo));return r.length===1?r[0]:null;};

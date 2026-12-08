@@ -121,3 +121,50 @@ test.describe('24c.50 · B1: aliquota dei contributi del tipo di rapporto nel 73
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.50 · M2, B2 e lettura dell’imposta sostitutiva (R-A1-6, R-M2-1, R-B2-1); M4 frase sulle addizionali', () => {
+  // busta TeamSystem a pezzi (come v24c22), con le righe che servono
+  const leggi = (page, righe) => page.evaluate(righe => {
+    const riga = (y, celle) => celle.flatMap(([t, x]) => { let xx = x; return t.split(' ').map(w => { const p = { t: w, x0: xx, x1: xx + w.length * 11, y0: y, y1: y + 20 }; xx += w.length * 11 + 11; return p; }); });
+    const dx = (t, xr) => [t, xr - t.length * 11];
+    const P = [...riga(120, [['MESE RETRIBUZIONE', 40], ['OTTOBRE 2026', 300]]),
+      ...riga(205, [['0001', 40], ['RETRIBUZIONE ORDINARIA', 120], dx('140,00', 560), dx('18,64893', 700), dx('2.610,85', 1040)]),
+      ...righe.flatMap(([cod, testo, imp], i) => riga(239 + i * 34, [[cod, 40], [testo, 120], dx(imp, 1190)])),
+      ...riga(490, [['TOTALI', 120], dx('2.610,85', 1040), dx('348,78', 1190)]),
+      ...riga(545, [['IMPONIBILE IRPEF', 40], dx('2.400,00', 400), ['NETTO BUSTA', 860], dx('2.262,07', 1190)])];
+    const x = Buste.analizzaBusta(P); return { sost: x.sost, sostPct: x.sostPct, nonLetti: x.nonLetti }; }, righe);
+  test('A1-8, M2-1, B2-1 · «Imp. sost. 15%», «… 5% rinnovi», «… 1%»: voce «Imposta sostitutiva» con la percentuale; senza percentuale solo l’importo', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    expect(await leggi(page, [['0750', 'IMP. SOST. 15%', '37,50']])).toEqual({ sost: 37.5, sostPct: 15, nonLetti: [] });
+    expect(await leggi(page, [['0751', 'IMP. SOST. 5% RINNOVI', '4,50']])).toEqual({ sost: 4.5, sostPct: 5, nonLetti: [] });
+    expect(await leggi(page, [['0752', 'IMPOSTA SOSTITUTIVA PREMIO 1%', '9,20']])).toEqual({ sost: 9.2, sostPct: 1, nonLetti: [] });
+    expect(await leggi(page, [['0753', 'IMPOSTA SOSTITUTIVA L. 199/2025', '37,50']])).toEqual({ sost: 37.5, sostPct: null, nonLetti: [] });
+    expect(await leggi(page, [['0750', 'IMP. SOST. 15%', '37,50'], ['0751', 'IMP. SOST. 5% RINNOVI', '4,50']])).toEqual({ sost: 42, sostPct: null, nonLetti: [] });
+    // l'imposta sulla rivalutazione del TFR non è questa voce
+    expect(await leggi(page, [['0760', 'IMPOSTA SOSTITUTIVA RIVALUT. TFR', '3,10']])).toEqual({ sost: null, sostPct: null, nonLetti: [] });
+    expect(errori).toEqual([]);
+  });
+  test('la sostitutiva non va nel «resto» e la sua base esce dal reddito dell’anno (anche nel 730)', () => {
+    const lv = { id: 'L1', nome: 'Lavoro di prova', modo: 'turni', tipoRapporto: 'dip', paga: { tipo: 'mensile', importo: '2000', divisore: 168 }, magg: {}, nott: {}, tipi: [], oreMese: '', dal: '2026-01-01', al: '', tratt: '' };
+    const b = x => Object.assign({ id: 'L1|2026-10', lid: 'L1', mese: '2026-10', lordo: '2250', contribLav: '206.78', netto: '1700' }, x);
+    const X = (bb) => SC.SP.contesto(lv, { turni: [], buste: [bb], oggi: '2026-11-15' });
+    const senza = X(b({})), con = X(b({ sost: '37.5', sostPct: '15' }));
+    expect(SC.SP.baseSost(b({ sost: '37.5', sostPct: '15' }))).toBe(250); expect(SC.SP.baseSost(b({ sost: '37.5' }))).toBe(0);
+    expect(Math.round((senza.anno(2026, 0.0919).R - con.anno(2026, 0.0919).R) * 100) / 100).toBe(250);
+  });
+  test('M4 e M2 · le frasi: sotto le addizionali (stima e 730) e sotto la stima senza buste del 2026', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await dati(page, { lavori: [['a', {}]], progetti: [['Progetto Esempio', '2026-03-10', '1000']], add: '1,5' });
+    const M4 = 'Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.';
+    await page.evaluate(() => document.querySelectorAll('#tasList details').forEach(d => d.open = true));
+    await expect(page.locator('#tasList details[data-fold="tas:stima"]')).toContainText(M4);
+    await expect(card(page)).toContainText(M4);
+    const M2 = 'Se il tuo contratto è stato rinnovato dal 2024, una parte degli aumenti del 2026 paga solo il 5%: il netto vero può essere un po’ più alto.';
+    await page.evaluate(() => { cur = '2026-10'; vaiA('dlav'); });
+    await expect(page.locator('#v-dlav')).toContainText(M2);
+    // con una busta caricata la frase non c'è più
+    await page.evaluate(() => { D().buste['a|2026-09'] = { lid: 'a', mese: '2026-09', lordo: '1000', netto: '820', updatedAt: 1 }; changed(); render(); });
+    await expect(page.locator('#v-dlav .pgper')).toBeVisible(); await expect(page.locator('#v-dlav')).not.toContainText(M2);
+    expect(errori).toEqual([]);
+  });
+});

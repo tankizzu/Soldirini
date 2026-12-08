@@ -171,7 +171,8 @@ function card730(y){
   if(diffCu)h+=kv(diffCu>0?'Taglio del cuneo da restituire':'Taglio del cuneo in più',diffCu>0?`+ ${eur(diffCu)}`:`− ${eur(-diffCu)}`);
   const conAdd=S.senzaAdd>0;
   if(conAdd&&S.aliquote){if(D7.dati.add.unica)h+=kv('Addizionali sui redditi senza addizionali in busta',`+ ${eur(S.calcolato.reg)}`);
-    else{if(S.calcolato.reg)h+=kv('Addizionale regionale',`+ ${eur(S.calcolato.reg)}`);if(S.calcolato.com)h+=kv('Addizionale comunale',`+ ${eur(S.calcolato.com)}`);}}
+    else{if(S.calcolato.reg)h+=kv('Addizionale regionale',`+ ${eur(S.calcolato.reg)}`);if(S.calcolato.com)h+=kv('Addizionale comunale',`+ ${eur(S.calcolato.com)}`);}
+    h+=`<p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>`;} // 24c.50 · M4 (04 t99 R-M4-1, 02 T99-33)
   h+=kv(R>0?'Da pagare col 730 (stima)':R<0?'Da avere col 730 (stima)':'Col 730 (stima)',R?eur(Math.abs(R)):'niente da pagare né da avere','big');
   // decisione H: l'acconto in una riga a parte, sotto il risultato
   if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`);
@@ -286,6 +287,7 @@ function renderTasse(){
     ${S.detr?`<div class="kv"><span>IRPEF sul reddito</span><b>${eur(S.irpL)}</b></div><div class="kv"><span>Detrazione di base (senza lavoro dipendente)</span><b>− ${eur(S.detr)}</b></div>`:''}
     <div class="kv"><span>IRPEF in più stimata${S.altri?' (sopra il lavoro dipendente)':''}</span><b>${eur(S.irp)}</b></div>
     <div class="kv"><span>Addizionali regionale e comunale (${nf(+String(S.T.add).replace(',','.'))}%)</span><b>${eur(S.add)}</b></div>
+    <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile a credito'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
     <div class="g2" style="margin-top:8px"><label>Altri redditi ${y} (lavoro dipendente) €<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>

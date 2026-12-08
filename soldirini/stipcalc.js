@@ -10,6 +10,10 @@
   // come prima ("8.125" = 8,125). I numeri della busta sono scritti a mano all'italiana (P2): "1.260,00" = 1260, "1.680" ambiguo.
   const num=v=>g.leggiNumeroPunto(v);
   const numB=v=>g.leggiNumero(v);
+  // 24c.50 · M2, B2, A1 (04 t99 R-A1-6, R-M2-1, R-B2-1): imposta sostitutiva letta dalla busta (15% notti e festivi, 5% rinnovi, 1% premi).
+  // Le somme che la pagano escono dal reddito dell'IRPEF: con la percentuale la base è imposta ÷ percentuale; senza percentuale non si sa (0)
+  const sostDi=b=>{const v=numB(b&&b.sost);return v>0?v:0;};
+  const baseSost=b=>{const v=sostDi(b),p=numB(b&&b.sostPct);return v>0&&[1,5,15].includes(p)?Math.round(v/(p/100)*100)/100:0;};
   // 24c.6 (R-D9): data di un turno valida solo se testo AAAA-MM-GG (un file su Drive rovinato non deve fermare i conti)
   const dataOk=d=>typeof d==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d);
   // 24c.6 (R-D7): unità dei saldi solo "ore" o "giorni"
@@ -637,7 +641,7 @@
     // R-SP-3 e R-SP-4 · reddito dell'anno e valori fiscali dell'anno (aliq = aliquota dei contributi da usare)
     const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;
       for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
-        if(b){const L=numB(b.lordo),c=numB(b.contribLav);R+=L-(c!=null?c:rs(L*a));continue;}
+        if(b){const L=numB(b.lordo),c=numB(b.contribLav);R+=L-(c!=null?c:rs(L*a))-baseSost(b);continue;} // 24c.50: senza la base della sostitutiva
         const bm=baseMese(ym);if(bm){R+=bm.lordo-rs(bm.lordo*a);if(bm.M&&bm.M.cassa)R+=bm.M.cassa.netto;}} // 24c.38: la cassa (lordo − 5,84%) nel reddito dell'anno, come nel mese (R-CIG §1.3)
       for(const x of mensAnno(y))R+=x.lordo-rs(x.lordo*a);
       R=rs(R);const ga=giorniAnno(y),gg=giorniIn(lv,`${y}-01-01`,`${y}-12-31`);
@@ -653,8 +657,10 @@
       const lorda=REG.irpef?rs(irpefGrezza(I*12,y)/12):0;const irpef=rs(Math.max(0,mensilita?lorda:lorda-A.Dm));const S=rs(I*A.pct);const ti=mensilita?0:A.Tm;
       return {lordo:L,contributi:c,imponibile:I,irpefLorda:lorda,irpef,cuneo:S,ti,resto:mensilita?0:resto,cassa:cn,netto:rs(L+cn-c-irpef+S+ti-(mensilita?0:resto))};};
     // R-SP-5 · «resto» di una busta: addizionali e altre trattenute che le regole non conoscono
-    const restoBusta=(b,aliq)=>{const y=+b.mese.slice(0,4);const A=anno(y,aliq);const L=numB(b.lordo),N=numB(b.netto),c=numB(b.contribLav);
-      const X=contiMese(L,y,A,{C:c!=null?c:undefined});return rs((L-N)-X.contributi-X.irpef+X.cuneo+X.ti);};
+    // 24c.50 (R-A1-6): l'imposta sostitutiva è una voce sua, non nel resto; l'IRPEF del mese è sulla paga senza la sua base
+    const restoBusta=(b,aliq)=>{const y=+b.mese.slice(0,4);const A=anno(y,aliq);const L=numB(b.lordo),N=numB(b.netto),c0=numB(b.contribLav);
+      const bs=baseSost(b),c=c0!=null?c0:rs(L*A.aliq);
+      const X=contiMese(L-bs,y,A,{C:c});return rs((L-N)-X.contributi-X.irpef+X.cuneo+X.ti-sostDi(b));};
     const aliqBuste=L=>{const v=L.map(b=>{const c=numB(b.contribLav),i=numB(b.imponibilePrev);return c!=null&&i>0?c/i:null;}).filter(v=>v!=null&&v>0&&v<0.2);
       return v.length?v.reduce((a,x)=>a+x,0)/v.length:null;};
     // R-SP-6 · buste da usare per il mese ym: ultimi 12 mesi, scartate le anomale, le 3 più recenti
@@ -948,7 +954,7 @@
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0), // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
-  const SP={tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
+  const SP={sostDi,baseSost,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
     TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,aliqContributi};
