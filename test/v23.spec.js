@@ -83,7 +83,8 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     expect(r).toEqual([1, [4.5]]);
     // errore: "Orario diverso" senza orario né ore → la sezione Lavoro si riapre da sola
     await page.evaluate(d => openEv([d]), d);
-    await page.locator('#secLav > summary').click();
+    // 24c.49 · S3 (D-257): l'ultima sezione salvata (Lavoro) si apre da sola
+    await expect(page.locator('#secLav')).toHaveAttribute('open', '');
     await page.click('#evLav [data-lt=""]');
     await page.locator('#secLav > summary').click();
     await page.click('#evSave');

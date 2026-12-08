@@ -44,3 +44,45 @@ test.describe('24c.49 · S1: «In arrivo» raccolto (D-257)', () => {
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.49 · S3: «Nuova attività» apre la sezione usata di più (D-257)', () => {
+  const SEZ = ['secLav', 'secProg', 'secSpese', 'secExtra', 'secFix'];
+  const stato = page => page.evaluate(SEZ => ({ ordine: [...document.querySelectorAll('#evModal details.sez')].map(s => s.id).filter(id => SEZ.includes(id)), aperte: SEZ.filter(id => $(id).open) }), SEZ);
+  const nuova = (page, d = '2026-12-08') => page.evaluate(d => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); openEv([d]); }, d);
+
+  test('la prima volta tutte chiuse; dopo una spesa «Spese giornaliere» è in cima e aperta; in modifica l’ordine di sempre', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await nuova(page);
+    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
+    await page.locator('#secSpese > summary').click(); await page.fill('#spPImp', '4,50'); await page.click('#evSave');
+    await expect(page.locator('#evModal')).toBeHidden();
+    expect(await page.evaluate(() => localStorage.getItem('soldirini-sezione'))).toBe('secSpese');
+    await nuova(page, '2026-12-09');
+    await expect(page.locator('#evModal')).toBeVisible();
+    expect(await stato(page)).toEqual({ ordine: ['secSpese', 'secLav', 'secProg', 'secExtra', 'secFix'], aperte: ['secSpese'] });
+    await expect(page.locator('#spPImp')).toBeVisible(); await expect(page.locator('#spPImp')).toHaveValue('');
+    // un valore che non è una sezione non cambia niente
+    await page.evaluate(() => localStorage.setItem('soldirini-sezione', 'altro'));
+    await nuova(page);
+    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
+    expect(errori).toEqual([]);
+  });
+
+  test('«Progetti» aperta da sola: «Salva» salva l’attività, ma con solo una spesa compilata salva solo la spesa', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    const pid = await page.evaluate(() => { const p = nuovoProgetto(); p.nome = 'Squadra Esempio'; p.rimborso.attivo = false; Object.assign(p.ore, { attivo: true, tariffa: 12, ritenuta: 20, fasce: [{ id: 'f1', nome: 'Sera', da: '19:00', a: '21:00' }] }); D().progetti[p.id] = p; D().eventi = {}; changed(); return p.id; });
+    const eventi = () => page.evaluate(pid => Object.values(D().eventi).filter(e => e.pid === pid && !e.deleted).length, pid);
+    await nuova(page); await page.locator('#secProg > summary').click(); await page.click('#evSave');
+    await expect(page.locator('#evModal')).toBeHidden(); expect(await eventi()).toBe(1);
+    await nuova(page, '2026-12-10');
+    expect((await stato(page)).ordine[0]).toBe('secProg'); expect((await stato(page)).aperte).toEqual(['secProg']);
+    await page.click('#evSave'); await expect(page.locator('#evModal')).toBeHidden(); expect(await eventi()).toBe(2); // un tocco come prima
+    await nuova(page, '2026-12-11');
+    await page.locator('#secSpese > summary').click(); await page.fill('#spPImp', '3'); await page.click('#evSave');
+    await expect(page.locator('#evModal')).toBeHidden();
+    expect(await eventi()).toBe(2); // nessuna attività vuota
+    expect(await page.evaluate(() => Object.values(D().spesePers || {}).filter(s => s.data === '2026-12-11').length)).toBe(1);
+    expect(await page.evaluate(() => localStorage.getItem('soldirini-sezione'))).toBe('secSpese');
+    expect(errori).toEqual([]);
+  });
+});

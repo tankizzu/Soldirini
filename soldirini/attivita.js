@@ -87,7 +87,26 @@ openEv=function(dates,e,tieni){
   if(window.ExtraEv&&!tieni)ExtraEv.prepara(md.dates,modifica); // 24c.13 (D-074): entrata extra
   if(!tieni)giaTutte=false;
   renderLav();renderSp();aggiornaSum();renderGia();
+  if(!tieni)apriUsata(modifica);
 };
+
+// ================= 24c.49 · S3 (02 §3, D-257): «Nuova attività» apre la sezione usata di più =================
+// È l'ultima salvata da qui: si apre già aperta e va in cima, le altre restano chiuse sotto. Solo su questo
+// telefono (localStorage, mai su Drive, come il posto della 24c.4). In modifica e senza una scelta salvata resta tutto come prima.
+const SEZ_USATA='soldirini-sezione',SEZIONI=['secLav','secProg','secSpese','secExtra','secFix'];
+function leggiUsata(){try{const v=localStorage.getItem(SEZ_USATA);return SEZIONI.includes(v)?v:null;}catch(e){return null;}}
+function salvaUsata(id){try{localStorage.setItem(SEZ_USATA,id);}catch(e){}}
+function apriUsata(modifica){
+  const prima=$(SEZIONI[0]);const box=prima&&prima.parentNode;if(!box)return;
+  // l'ordine di sempre, poi la sezione usata davanti alle altre
+  const ord=SEZIONI.map($).filter(Boolean);const fine=ord[ord.length-1].nextSibling;
+  for(const s of ord)box.insertBefore(s,fine);
+  md.progAuto=false;
+  if(modifica)return;
+  const id=leggiUsata(),s=id&&$(id);if(!s||s.hidden)return;
+  box.insertBefore(s,ord[0]);s.open=true;
+  if(id==='secProg')md.progAuto=true; // aperta da sola: conta per il salvataggio solo se non si compila altro (sotto)
+}
 
 // ================= 24c.15 (D-171): "Già segnato in questo giorno" in cima a Nuova attività =================
 // Disegno e testi di 02 (tornata 57): elenco corto (due righe per voce) con "Modifica"; sotto "Aggiungi" e le sezioni.
@@ -265,13 +284,14 @@ saveEv=async function(){
   // v23 (D-017 n. 10): si salva ciò che è compilato, anche se la sezione è stata richiusa
   if($('spPImp')&&num($('spPImp').value)>0)aggiungiSp();
   const dates=[...md.dates];
-  const progOn=!md.noProj&&($('secProg').open||!!md.progToccato);
   const st=S.lav&&S.lav.tipo!==undefined?S.lav:null;
   const sp=S.sp;
   const fx=!!(window.FissaEv&&FissaEv.compilata()); // v24 (D-060): uscita fissa da qui
   if(fx&&!FissaEv.valida())return;
   const xe=!!(window.ExtraEv&&ExtraEv.compilata()); // 24c.13 (D-074): entrata extra da qui
   if(xe&&!ExtraEv.valida())return;
+  // 24c.49 · S3: «Progetti» aperta da sola non salva un'attività quando si è compilata solo un'altra sezione
+  const progOn=!md.noProj&&(!!md.progToccato||($('secProg').open&&!(md.progAuto&&(st||sp.length||fx||xe))));
   if(!progOn&&!st&&!sp.length&&!fx&&!xe){toast('Non c’è niente da salvare: apri una sezione e compilala.','err');return;}
   if(st){const l=lav0(st.lid),t=st.tipo?C.tipoDi(l,st.tipo):null;
     if(!t&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi l’orario (dalle–alle) o le ore.','err');$('secLav').open=true;return;}
@@ -300,6 +320,7 @@ saveEv=async function(){
   if(fx){FissaEv.salva();parti.push('uscita fissa');}
   if(xe){ExtraEv.salva();parti.push('entrata extra');}
   if(st||sp.length||fx||xe){changed();render();}
+  {const u=[st&&'secLav',progOn&&'secProg',sp.length&&'secSpese',xe&&'secExtra',fx&&'secFix'].find(Boolean);if(u)salvaUsata(u);} // 24c.49 · S3
   if(parti.length>1||!progOn)toast('Salvato: '+parti.join(', ')+'.');
 };
 
@@ -396,6 +417,8 @@ function bind16(){
     if(!await conferma(`Eliminare la spesa di ${eur(num(s.importo))}?`,'Elimina','danger'))return;s.deleted=true;s.updatedAt=Date.now();changed();render();apriGiorno(selDay);});
   // v23: compilare qualcosa nella sezione Progetti vale come "da salvare" anche se poi la sezione si richiude
   for(const ev of ['input','change','click'])$('secProg').addEventListener(ev,e=>{if(md&&!e.target.closest('summary')&&(ev!=='click'||e.target.closest('button')))md.progToccato=true;});
+  // 24c.49 · S3: aprire o chiudere «Progetti» con un tocco è una scelta, come prima
+  $('secProg').querySelector('summary').addEventListener('click',()=>{if(md)md.progAuto=false;});
 }
 bind16();
 render();
