@@ -400,3 +400,13 @@ test.describe('24c.50 · M5: TFR, rivalutazione ISTAT e ricalcolo dell’Agenzia
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.50 · informativa (testo di 03)', () => {
+  test('il punto dell’imposta sostitutiva subito dopo le addizionali; data e versione', async ({ browser }) => {
+    const { page } = await telefono(browser);
+    const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
+    const a = t.indexOf("<li>le addizionali regionale e comunale:"), s = t.indexOf("<li>l'imposta sostitutiva del mese e la sua percentuale (15%, 5% o 1%), per tenere fuori dal reddito su cui si pagano le tasse la parte di stipendio già tassata così;</li>");
+    expect(a).toBeGreaterThan(0); expect(s).toBeGreaterThan(a); expect(t.slice(a, s).match(/<li>/g).length).toBe(1);
+    expect(t).toContain("<i>Aggiornata l'8 dicembre 2026 (versione 24c.50)</i>");
+  });
+});

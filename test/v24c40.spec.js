@@ -132,7 +132,7 @@ test.describe('24c.40 · versione e informativa', () => {
     expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.50');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-24c.50';");
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('(versione 24c.43)'); expect(t).not.toContain('730');
+    expect(t).toContain('(versione 24c.50)'); expect(t).not.toContain('730');
     expect(errori).toEqual([]);
   });
 });
