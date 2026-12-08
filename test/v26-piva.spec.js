@@ -61,11 +61,11 @@ test.describe('v26 · calcoli del forfettario (04 t91 §2)', () => {
 
   test('M1, M1-2: caso misto, primo e secondo anno; S6, S7, S10, R50: avvisi', async () => {
     const r = await C(P => {
-      const m = { y: 2026, incassato: 10000, att: 'prof', aliq: 15, prev: 'gs', altraPrev: true, versati: 0, primoAnno: true, oggi: '2026-11-10', lordoDip: 24000 };
+      const m = { y: 2026, incassato: 10000, att: 'prof', aliq: 15, prev: 'gs', altraPrev: true, versati: 0, primoAnno: true, oggi: '2026-11-10', redDip: 24000 };
       const a = P.stima(m), b = P.stima({ ...m, versati: 3369.6, primoAnno: false });
       const av = x => P.stima({ ...m, ...x }).avvisi;
       return [a.reddito, a.contributi.totale, a.imposta, a.avvisi, b.imposta, av({ incassato: 86000 }), av({ incassato: 101000 }), av({ incassato: 85000 }),
-        av({ lordoDip: 36500 }), av({ lordoDip: 35000 }), av({ prev: 'com', annoApertura: '2025' }), av({ prev: 'gs', annoApertura: '2025' })];
+        av({ redDip: 36500 }), av({ redDip: 35000 }), av({ prev: 'com', annoApertura: '2025' }), av({ prev: 'gs', annoApertura: '2025' })];
     });
     expect(r).toEqual([7800, 1872, 1170, [], 664.56, ['s6'], ['s7'], [], ['s10'], [], ['r50'], []]);
   });
@@ -353,7 +353,7 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     await conConf(page); await apriTasse(page);
     const st = await apriFold(page, 'piva');
     await expect(st.locator('[data-pvavv=s6]')).toHaveText('Hai incassato più di 85.000 € nel 2026: dal 2027 passi al regime ordinario. Chiedi al commercialista.');
-    await expect(st.locator('[data-pvavv=s10]')).toHaveText('Con più di 35.000 € di stipendio o pensione nel 2026, dal 2027 potresti non poter usare il forfettario. Chiedi al commercialista.');
+    await expect(st.locator('[data-pvavv=s10]')).toHaveText('Nel 2025 il tuo reddito da lavoro dipendente ha superato 35.000 €: nel 2026 non puoi stare nel forfettario.Conta il punto 1 della Certificazione Unica, non il lordo. Chiedi al commercialista.'); // 24c.50 · M3 (02 T99-31): la pensione del 2025
     await expect(st.locator('[data-pvavv=rit]')).toContainText('In alcuni compensi il cliente ha trattenuto la ritenuta: qui conta il lordo.');
     expect((await st.locator('.kv', { hasText: 'Incassato nel 2026' }).locator('b').textContent()).trim()).toBe('86.000,00 €'); // il lordo
     await expect(page.locator('.pvc75').first()).toHaveText('Il reddito della partita IVA può ridurre alcune detrazioni dello stipendio: la stima non ne tiene conto.');
@@ -365,8 +365,8 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     const acc = await apriFold(page, 'pivaacc');
     await expect(acc.locator('.pvsc', { hasText: 'Imposta · 2° acconto' }).locator('.pvscad')).toHaveText('⚠ Scaduto il 30/11/2026: se l’hai pagato, tocca «Pagato».');
     await expect(acc.locator('.pvprox')).toHaveCount(0);
-    const r = await page.evaluate(() => { const x = Stip15.nuovoLavoro('fisso'); x.nome = 'Lavoro Esempio'; x.dal = '2026-01-01'; x.paga = Object.assign({}, x.paga, { tipo: 'mensile', importo: '3200' }); x.updatedAt = Date.now();
-      (D().lavori || (D().lavori = {}))[x.id] = x; changed(); const a = lordiDipAnno(2026); x.al = '2026-09-30'; x.updatedAt = Date.now(); changed(); return [a > 35000, lordiDipAnno(2026)]; });
+    const r = await page.evaluate(() => { const x = Stip15.nuovoLavoro('fisso'); x.nome = 'Lavoro Esempio'; x.dal = '2026-01-01'; x.paga = Object.assign({}, x.paga, { tipo: 'mensile', importo: '3500' }); x.updatedAt = Date.now();
+      (D().lavori || (D().lavori = {}))[x.id] = x; changed(); const a = Piva.redditoDipPrima(2027); x.al = '2026-09-30'; x.updatedAt = Date.now(); changed(); return [a > 35000, Piva.redditoDipPrima(2027)]; }); // 24c.50 · M3: il reddito dell'anno prima
     expect(r).toEqual([true, 0]);
   });
 });
@@ -464,5 +464,50 @@ test.describe('v26 · dati: unione, copia di sicurezza, versioni prima', () => {
     await B.ctx.unroute(BASE + 'config.js'); await B.page.reload(); await B.page.waitForFunction(() => window.Archivio && Archivio.avviata);
     await sincronizza(B.page);
     expect(JSON.parse(f.corpo).fissi.f9.importo).toBe('500'); expect(await B.page.evaluate(() => [DB.meta.formatoNuovo, D().piva.conf.anno])).toEqual([null, '2019']);
+  });
+});
+
+// 24c.50 · M3 (04 t99 R-M3-1, testi di 02 T99-31 e T99-32): la soglia dei 35.000 € guarda il reddito dell'anno prima (punto 1 della CU)
+test.describe('24c.50 · M3: soglia dei 35.000 € sul reddito dell’anno prima', () => {
+  const lavoro2025 = (page, x = {}) => page.evaluate(x => { const l = Stip15.nuovoLavoro('fisso'); Object.assign(l, { id: 'lm', nome: 'Lavoro Esempio', dal: '2025-01-01', al: '',
+    paga: Object.assign({}, l.paga, { tipo: 'mensile', importo: '3500' }), updatedAt: Date.now() }, x); D().lavori = { lm: l }; D().buste = {}; D().cu = {}; changed(); render(); }, x);
+  test('M3-1 · lordo 37.000, contributi 3.400,30 → reddito 33.599,70: nessun avviso (prima sì)', async ({ browser }) => {
+    const { page } = await nuovoDispositivo(browser, { ora: OGGI });
+    const r = await page.evaluate(() => { const m = { y: 2026, incassato: 10000, att: 'prof', aliq: 15, prev: 'gs', altraPrev: true, versati: 0, primoAnno: true, oggi: '2026-11-10' };
+      return [PivaCalc.stima({ ...m, redDip: 33599.70 }).avvisi, PivaCalc.stima({ ...m, redDip: 36000 }).avvisi, PivaCalc.stima({ ...m, lordoDip: 37000 }).avvisi]; });
+    expect(r).toEqual([[], ['s10'], []]);
+  });
+  test('M3-2, M3-3 · lavoro del 2025 finito il 30/09/2025: non conta; ancora in corso: conta, con l’avviso di 02; la CU caricata e il punto 1 scritto vincono', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
+    await conProgetti(page, { occ: 0 }); await conConf(page);
+    await lavoro2025(page);
+    const R = () => page.evaluate(() => Piva.redditoDipPrima(2026));
+    expect(await R()).toBeGreaterThan(35000);
+    await apriTasse(page);
+    await expect((await apriFold(page, 'piva')).locator('[data-pvavv=s10]')).toHaveText('Nel 2025 il tuo reddito da lavoro dipendente ha superato 35.000 €: nel 2026 non puoi stare nel forfettario.Conta il punto 1 della Certificazione Unica, non il lordo. Chiedi al commercialista.');
+    await lavoro2025(page, { al: '2025-09-30' }); expect(await R()).toBe(0);                                   // M3-2
+    await lavoro2025(page);
+    await page.evaluate(() => { D().cu = { c1: { id: 'c1', anno: '2025', tipo: 'dipendente', p1: '33599,70', updatedAt: Date.now() } }; changed(); });
+    expect(await R()).toBe(33599.7);                                                                           // M3-1 con la CU
+    await page.evaluate(() => { D().piva.y2026.cuP1 = 36000; changed(); }); expect(await R()).toBe(36000);       // il punto 1 scritto vince
+    expect(errori).toEqual([]);
+  });
+  test('T99-32 · senza CU e senza buste del 2025 la domanda del punto 1 in Impostazioni; salvata e tolta lasciandola vuota', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
+    await conConf(page); await lavoro2025(page);
+    await apriImpostazioni(page);
+    await expect(page.locator('#pvCu label')).toHaveText('Quanto dice il punto 1 della tua Certificazione Unica 2026?');
+    await expect(page.locator('#pvCuP1Nota')).toHaveText('Se il lavoro è finito entro il 31/12/2025, non conta: lascia vuoto.');
+    await expect(page.locator('#pvCuP1')).toHaveAttribute('inputmode', 'decimal');
+    await page.fill('#pvCuP1', '12.345,60'); await page.click('#pvSalva');
+    await expect(page.locator('#toast')).toHaveText('✓ Partita IVA salvata.');
+    expect(await page.evaluate(() => [D().piva.y2026.cuP1, D().piva.y2026.impPrec, Piva.redditoDipPrima(2026)])).toEqual([12345.6, 2910, 12345.6]);
+    await page.fill('#pvCuP1', ''); await page.click('#pvSalva');
+    expect(await page.evaluate(() => 'cuP1' in D().piva.y2026)).toBe(false);
+    // con una busta del 2025 la domanda non c'è
+    await page.evaluate(() => { D().buste = { 'lm|2025-10': { lid: 'lm', mese: '2025-10', lordo: '3500', netto: '2600', updatedAt: 1 } }; changed(); });
+    await page.evaluate(() => { tab = 'rie'; render(); }); await apriImpostazioni(page);
+    await expect(page.locator('#pvCuP1')).toHaveCount(0);
+    expect(errori).toEqual([]);
   });
 });

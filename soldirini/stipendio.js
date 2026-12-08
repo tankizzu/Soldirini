@@ -638,15 +638,6 @@ window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
       const dicSenza=C.SP.inContratto(l,`${y}-12`)&&dd.fonte==null; // T99-20: nessuna risposta e nessuna data
       if(mesi&&R>0)out.push({id:l.id,tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si',b15:C.r2(b15),dicDopo:dd.dopo&&C.SP.inContratto(l,`${y}-12`),dic:C.r2(dic),dicSenza});}catch(e){}}
   return {lavori:out,luglio,ritSport:C.r2(ritSport)};};
-// v26 (04 t91 R-P1-8, casi S10): lordo dell'anno y dei lavori, per la soglia dei 35.000 € del forfettario. Per ogni mese la busta
-// caricata, altrimenti la stima che si vede nella pagina del lavoro (con le mensilità). Fuori gli sportivi dilettanti (contano come
-// compensi sportivi) e i lavori finiti entro il 31/12 dell'anno (S10b). Nessun dato salvato.
-window.lordiDipAnno=y=>{y=+y;let tot=0;
-  for(const l of lavori()){const TR=C.tipoRapportoDi(l);if(TR==='sport')continue;if(C.dataOk(l.al)&&l.al<=`${y}-12-31`)continue;
-    try{const B=busteDi(l.id);for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const b=B[`${l.id}|${ym}`];
-      const L=b?bn(b.lordo):null;if(L>0){tot+=L;continue;}
-      const S=stimaVisibile(l,ym);if(!S||!(S.lordo>=0))continue;tot+=S.lordo+(S.mensilita||[]).reduce((a,x)=>a+(+x.lordo||0),0);}}catch(e){}}
-  return C.r2(tot);};
 function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
   return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
 window.datiMeseLavoro=datiMese;

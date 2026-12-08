@@ -5,7 +5,8 @@
 //   conf      = {attiva, regime:'forf'|'ord', anno:'AAAA', att, ateco, aliq:15|5, prev:'gs'|'art'|'com'|'cassa', altraPrev, rid35,
 //                rivalsa, bollo, sanitaria, updatedAt} (rivalsa e bollo: valori di partenza per P2, D-124 n. 4; qui non si vedono;
 //                sanitaria: P5, «Attività sanitaria verso pazienti», 02 t98 §6.1)
-//   y<AAAA>   = {versati, impPrec, redPrec, updatedAt}   dati scritti per l'anno AAAA (contributi pagati nell'anno, imposta e reddito dell'anno prima)
+//   y<AAAA>   = {versati, impPrec, redPrec, cuP1, updatedAt}   dati scritti per l'anno AAAA (contributi pagati nell'anno, imposta e reddito dell'anno
+//                prima; cuP1: punto 1 della CU dell'anno prima, solo se scritto, M3 della 24c.50)
 //   s<AAAA>   = {v:{chiave:true}, updatedAt}              spunte «Pagato» delle scadenze dell'anno AAAA (decisione A di 06, D-188 n. 18)
 //   fatt      = {piva, iban, updatedAt}                  P2 (v27): numero di partita IVA e IBAN per le fatture (scheda «Per le fatture», 02 t93 §2)
 // FORMATO_DATI resta 2: la raccolta si unisce come le altre (stipendio.js) e le versioni prima la conservano.
@@ -32,9 +33,26 @@
   // ---------- chi ha anche stipendio o pensione nell'app ----------
   const haLavoro = () => Object.values(D().lavori || {}).some(l => l && !l.deleted);
   const haPensione = () => { const p = (D().pensione || {}).profilo; return !!(p && !p.deleted && +p.lordoMese > 0); };
-  // lordo dell'anno di stipendio e pensione, per la soglia dei 35.000 € (S10: sul lordo; un lavoro finito entro il 31/12 non conta)
-  function lordoDip(y) { let t = 0; try { if (typeof g.lordiDipAnno === 'function') t += +g.lordiDipAnno(y) || 0; } catch (e) { }
-    try { const pn = typeof g.pensione730 === 'function' ? g.pensione730(y) : null; if (pn) t += +pn.R || 0; } catch (e) { } return r2(t); }
+  // 24c.50 · M3 (04 t99 R-M3-1, testi di 02 T99-31 e T99-32): la soglia dei 35.000 € guarda il REDDITO di lavoro dipendente e pensione
+  // dell'anno prima (punto 1 della CU, lordo meno contributi), non il lordo dell'anno. Un lavoro finito entro il 31/12 di quell'anno non
+  // conta; una pensione in corso sì. Prima il punto 1 scritto qui (y<AAAA>.cuP1), poi le CU di lavoro dipendente di quell'anno caricate
+  // in Tasse, poi i conti dell'app (buste o stima, come nel 730).
+  const num = v => typeof g.leggiNumero === 'function' ? g.leggiNumero(v, true) : (v === '' || v == null ? null : +v);
+  // lavori ancora in corso alla fine dell'anno yp (gli sportivi dilettanti contano come compensi sportivi)
+  const lavoriAperti = yp => Object.values(D().lavori || {}).filter(l => l && !l.deleted && (l.tipoRapporto || 'dip') !== 'sport' &&
+    String(l.dal || '') <= `${yp}-12-31` && !(l.al && String(l.al) <= `${yp}-12-31`));
+  function cuPrima(yp) { const L = Object.values(D().cu || {}).filter(c => c && !c.deleted && String(c.anno) === String(yp) && c.tipo === 'dipendente' && !c.sport);
+    return L.length ? r2(L.reduce((a, c) => a + (+num(c.p1) || 0), 0)) : null; }
+  // senza CU e senza buste dell'anno prima di un lavoro ancora in corso: si chiede il punto 1 (T99-32)
+  const chiediCu = y => { const yp = y - 1, L = lavoriAperti(yp); if (!L.length || cuPrima(yp) != null) return false;
+    const B = D().buste || {}; return !L.some(l => Object.keys(B).some(k => k.startsWith(l.id + '|' + yp + '-') && B[k] && !B[k].deleted)); };
+  function redditoDipPrima(y) { const yp = y - 1, d = datiAnno(y);
+    if (d.cuP1 != null && d.cuP1 !== '' && isFinite(+d.cuP1)) return r2(+d.cuP1);
+    const cu = cuPrima(yp); if (cu != null) return cu;
+    let t = 0;
+    try { if (typeof g.redditiLavori730 === 'function') for (const x of g.redditiLavori730(yp).lavori || []) if (!(x.al && String(x.al) <= `${yp}-12-31`) && x.tipo !== 'sport') t += +x.R || 0; } catch (e) { }
+    try { const pn = typeof g.pensione730 === 'function' ? g.pensione730(yp) : null; if (pn) t += +pn.R || 0; } catch (e) { }
+    return r2(t); }
 
   // ---------- incassato: compensi «Entrati» dei progetti «Partita IVA» con la data nell'anno (R-P1-1, principio di cassa) ----------
   // P2 (v27, specifica §2.7, S9): una fattura pagata conta con il suo totale al posto dei compensi collegati, mai due volte
@@ -49,7 +67,7 @@
     const c = conf(); if (!c.attiva || !completa(c) || c.regime === 'ord') return null;
     const d = datiAnno(y), I = incassi(y), primoAnno = +c.anno >= +y;
     const S = PC().stima({ y, incassato: I.inc, att: c.att, aliq: +c.aliq === 5 ? 5 : 15, prev: c.prev, altraPrev: !!c.altraPrev, rid35: !!c.rid35,
-      versati: primoAnno ? 0 : +d.versati || 0, impPrec: d.impPrec, redPrec: d.redPrec, primoAnno, spunte: spunte(y), oggi: today(), lordoDip: lordoDip(y), annoApertura: c.anno });
+      versati: primoAnno ? 0 : +d.versati || 0, impPrec: d.impPrec, redPrec: d.redPrec, primoAnno, spunte: spunte(y), oggi: today(), redDip: redditoDipPrima(y), annoApertura: c.anno });
     return Object.assign(S, { c, d, I, primoAnno, versati: primoAnno ? 0 : +d.versati || 0 });
   }
 
@@ -109,6 +127,8 @@
         ${campo('pvImpPrec', `Imposta sostitutiva del ${yp}`, 'È nella dichiarazione dell’anno scorso (rigo LM42), o te la dice il commercialista. Serve per gli acconti.', F._impPrec)}
         ${c.prev === 'cassa' ? '' : campo('pvRedPrec', `Reddito forfettario del ${yp}`, 'Serve per gli acconti dei contributi. Lo trovi nella dichiarazione o te lo dice il commercialista.', F._redPrec)}</section>`;
     }
+    // 24c.50 · M3 (02 T99-32): punto 1 della CU dell'anno prima, solo quando l'app non ha né CU né buste di quell'anno
+    if (chiediCu(y) || (F._cuP1 || '') !== '') h += `<section class="pvsch" id="pvCu"><label for="pvCuP1">Quanto dice il punto 1 della tua Certificazione Unica ${y}?</label><input id="pvCuP1" inputmode="decimal" autocomplete="off" value="${esc(F._cuP1 || '')}" aria-describedby="pvCuP1Nota pvCuP1Err">${errP('pvCuP1')}<p class="sm muted" id="pvCuP1Nota">Se il lavoro è finito entro il 31/12/${y - 1}, non conta: lascia vuoto.</p></section>`;
     return h + perLeFatture(c) + bottoni();
   }
   // ---------- P2 (v27): scheda «Per le fatture» (02 t93 §2; 03 t93 F7-F9: IBAN facoltativo, controllato, accorciato a campo chiuso) ----------
@@ -149,7 +169,7 @@
   }
   function nuovoF() {
     const c = conf(), d = datiAnno(Y());
-    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec), _piva: fatt().piva || '', _iban: fatt().iban || '', _ibanAperto: false }); errori = {};
+    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec), _cuP1: mostraImp(d.cuP1), _piva: fatt().piva || '', _iban: fatt().iban || '', _ibanAperto: false }); errori = {};
     F._base = base(); F._sporco = false;
   }
   // impronta dei dati da cui è nato il modulo: se arrivano dati nuovi (sincronizzazione, copia) e l'utente non ha toccato niente,
@@ -171,7 +191,7 @@
     if (q('[name=pvPrev]')) F.prev = r('pvPrev') || '';
     if (q('[name=pvAltra]')) { const a = r('pvAltra'); F.altraPrev = a === 'si' ? true : a === 'no' ? false : F.altraPrev; }
     if (q('[name=pvRid]')) F.rid35 = r('pvRid') === 'si';
-    for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec']]) if (q('#' + id)) F[k] = q('#' + id).value;
+    for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec'], ['pvCuP1', '_cuP1']]) if (q('#' + id)) F[k] = q('#' + id).value;
     if (q('#pvPiva')) F._piva = q('#pvPiva').value.trim();
     if (q('#pvIban') && q('#pvIban').value !== PF().ibanCorto(F._iban)) F._iban = q('#pvIban').value.trim();
     if (q('#pvRiv')) F.rivalsa = q('#pvRiv').checked;
@@ -202,10 +222,10 @@
       if (!annoOk(c.anno)) errori.pvAnno = `Scrivi l’anno con 4 cifre, fino al ${annoOggi()}.`;
       if (!PC().attivita(c.att)) errori.pvAtt = 'Scegli una voce.';
       if (!['gs', 'art', 'com', 'cassa'].includes(c.prev)) errori.pvPrev = 'Scegli una voce.';
-      for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec']]) if ($(id) && leggiImporto(c[k]).err) errori[id] = 'Scrivi un importo, per esempio 2910 o 2910,50.';
+      for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec'], ['pvCuP1', '_cuP1']]) if ($(id) && leggiImporto(c[k]).err) errori[id] = 'Scrivi un importo, per esempio 2910 o 2910,50.';
       for (const id of ['pvPiva', 'pvIban']) if ($(id)) { const e = erroreFatt(id); if (e) errori[id] = e; }
     }
-    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'];
+    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvCuP1', 'pvPiva', 'pvIban'];
     const primo = ordine.find(k => errori[k]);
     if (primo) { if (primo === 'pvIban') F._ibanAperto = true; disegna('__'); const el = primo === 'pvAtt' || primo === 'pvPrev' ? $('pivaBox').querySelector(`input[name="${primo}"]`) : $(primo); if (el) el.focus(); return; }
     // la proposta del 24% vale come risposta solo se resta scelta (si salva quello che si legge, 02 §2.5)
@@ -215,8 +235,10 @@
     P().conf = Object.assign({}, v, { updatedAt: Date.now() });
     if ($('pvVersati') || $('pvImpPrec')) {
       const d = { versati: leggiImporto(c._versati).v, impPrec: leggiImporto(c._impPrec).v, redPrec: $('pvRedPrec') ? leggiImporto(c._redPrec).v : datiAnno(Y()).redPrec };
-      P()['y' + Y()] = Object.assign(d, { updatedAt: Date.now() });
+      P()['y' + Y()] = Object.assign(datiAnno(Y()), d, { updatedAt: Date.now() });
     }
+    if ($('pvCuP1')) { const v = leggiImporto(c._cuP1).v, d0 = datiAnno(Y()); // 24c.50 · M3: vuoto = toglie la risposta
+      if ((v == null ? null : v) !== (d0.cuP1 == null ? null : +d0.cuP1)) { const d1 = Object.assign({}, d0); if (v == null) delete d1.cuP1; else d1.cuP1 = v; P()['y' + Y()] = Object.assign(d1, { updatedAt: Date.now() }); } }
     if ($('pvPiva')) { const pv = String(c._piva || '').replace(/\s/g, ''), ib = PF().ibanPulito(c._iban), f0 = fatt();
       if (pv !== (f0.piva || '') || ib !== (f0.iban || '')) P().fatt = { piva: pv, iban: ib, updatedAt: Date.now() }; }
     changed(); F = null; toast('✓ Partita IVA salvata.'); disegna(); render();
@@ -281,7 +303,7 @@
     const AV = {
       s7: `Hai incassato più di 100.000 € nel ${y}: esci dal forfettario subito, dalla fattura che supera la soglia, e da quella fattura in poi c’è l’IVA. Chiedi subito al commercialista.`,
       s6: `Hai incassato più di 85.000 € nel ${y}: dal ${y + 1} passi al regime ordinario. Chiedi al commercialista.`,
-      s10: `Con più di 35.000 € di stipendio o pensione nel ${y}, dal ${y + 1} potresti non poter usare il forfettario. Chiedi al commercialista.`,
+      s10: `<b>Nel ${y - 1} il tuo reddito da lavoro dipendente ha superato 35.000 €: nel ${y} non puoi stare nel forfettario.</b><br><span class="sm">Conta il punto 1 della Certificazione Unica, non il lordo. Chiedi al commercialista.</span>`, // 24c.50 · M3 (02 T99-31)
       a6: 'I contributi pagati sono più alti del reddito: l’imposta è 0. La parte in più si può togliere da altri redditi: chiedi al commercialista.',
       r50: 'Se ti sei iscritto all’INPS nel 2025 puoi avere la riduzione del 50% dei contributi: non è in questa stima, chiedi al commercialista.'
     };
@@ -383,5 +405,5 @@
     $('pjModal').addEventListener('click', e => { if (e.target.id === 'pjPivaVai') vaiImpostazioni(); });
   }
   bind(); sommario();
-  g.Piva = { conf, attiva, completa, stimaDi, incassi, lordoDip, rigaC75, vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
+  g.Piva = { conf, attiva, completa, stimaDi, incassi, redditoDipPrima, rigaC75, vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
 })(window);

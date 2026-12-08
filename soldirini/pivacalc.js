@@ -98,7 +98,7 @@
   }
 
   // ---------- stima completa dell'anno (R-P1-6, R-P1-7, R-P1-8) ----------
-  // d: {y, incassato, att, aliq, prev, altraPrev, rid35, versati, impPrec, redPrec, primoAnno, spunte:{k:true}, oggi:'AAAA-MM-GG', lordoDip}
+  // d: {y, incassato, att, aliq, prev, altraPrev, rid35, versati, impPrec, redPrec, primoAnno, spunte:{k:true}, oggi:'AAAA-MM-GG', redDip} (redDip: reddito di lavoro dipendente e pensione dell'anno prima, 24c.50 · M3)
   function stima(d) {
     const y = +d.y, A = attivita(d.att), V = valori(y);
     const I = imposta({ incassato: d.incassato, coef: A ? A.coef : 0, aliq: d.aliq, versati: d.versati });
@@ -117,7 +117,7 @@
     const inc = +d.incassato || 0;
     const avvisi = [];
     if (inc > 100000) avvisi.push('s7'); else if (inc > 85000) avvisi.push('s6');
-    if ((+d.lordoDip || 0) > 35000) avvisi.push('s10');
+    if ((+d.redDip || 0) > 35000) avvisi.push('s10'); // 24c.50 · M3 (04 t99 R-M3-1): reddito dell'anno prima, non il lordo dell'anno
     if (I.eccedenza > 0 && I.reddito >= 0 && (+d.versati || 0) > I.reddito) avvisi.push('a6');
     if ((d.prev === 'art' || d.prev === 'com') && String(d.annoApertura) === '2025') avvisi.push('r50');
     return {
