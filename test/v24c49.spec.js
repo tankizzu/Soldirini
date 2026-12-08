@@ -3,7 +3,7 @@
 // giorno (A10), animazioni M1-M8; tocchi di almeno 44 px, «Riduci movimento» che spegne tutto, niente scorrimento orizzontale.
 // Orologio fisso all'08/12/2026, telefono 390 × 844 (e 375), dati inventati.
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio } = require('./helpers/app');
 
 const OGGI = '2026-12-08T10:00:00+01:00';
 const MUOVE = { reducedMotion: 'no-preference' };
@@ -228,4 +228,17 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     await expect(page.locator('#dlg')).toBeVisible(); expect(await largo(), 'domanda').toEqual([]);
     expect(errori).toEqual([]);
   });
+});
+
+test('R1 (revisione di 02): nella riga del Calendario «Tutti», 🔍 e «Oggi» sono alti 44 px e centrati in altezza (±1 px); «Tutti» resta una pillola', async ({ browser }) => {
+  const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: '2026-12-08T10:00:00+01:00', telefono: true });
+  const page = d.page; await accedi(page); await page.waitForFunction(() => window.Stip15 && Archivio.avviata); await dopoAvvio(page);
+  for (const w of [390, 375]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await page.evaluate(() => { if (!Object.keys(D().progetti).length) { const p = nuovoProgetto(); p.nome = 'Squadra Esempio'; D().progetti[p.id] = p; changed(); } tab = 'cal'; render(); });
+    const m = await page.evaluate(() => ['#filtri .calbtn', '#listBtn', '#oggi'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { h: r.height, c: r.top + r.height / 2, rad: parseFloat(getComputedStyle(document.querySelector(s)).borderTopLeftRadius) }; }));
+    for (const x of m) expect(Math.round(x.h)).toBe(44);
+    for (const x of m) expect(Math.abs(x.c - m[0].c)).toBeLessThanOrEqual(1);
+    expect(m[0].rad).toBeGreaterThanOrEqual(22); // pillola
+  }
 });

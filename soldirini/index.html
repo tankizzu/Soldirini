@@ -714,6 +714,8 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
 :is(#v-cal,#v-rie,#v-tas) .monthbar>.ib:first-child{grid-column:1}:is(#v-cal,#v-rie,#v-tas) .monthbar>.ib:last-child{grid-column:3}
 .pagrie .monthbar,#v-ris .monthbar{margin-bottom:8px}
 .mbact{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 12px}.mbact .mbsp{flex:1}.mbact .calbtn{min-height:44px}
+/* 24c.49 · R1 di 02 (revisione): i tre pulsanti della riga del Calendario alti 44 px e centrati in altezza; «Tutti» resta una pillola */
+.mbact #filtri{margin:0;display:flex;align-items:center}.mbact .calpanel{margin:0}.mbact .calbtn,.mbact>.ib,.mbact>.btn{height:44px;min-height:44px;box-sizing:border-box;margin:0}
 #v-cal .monthbar,#v-cal .mbact{margin-bottom:8px}
 .pagrie .per{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin:0 0 12px}
 .pagrie .per .pgper{font-size:17px;font-weight:750;color:var(--ink);text-transform:capitalize}
