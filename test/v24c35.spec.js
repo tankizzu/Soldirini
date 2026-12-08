@@ -157,11 +157,11 @@ test.describe('24c.35 · «Settore» per la malattia (02 t81 §0)', () => {
 });
 
 test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro', () => {
-  test('Stagista: «Indennità prevista», niente 13ª né TFR; 800 € al mese → 778,92 (ST1)', async ({ browser }) => {
+  test('Stagista: «Indennità prevista», niente 13ª né TFR; 800 € al mese → 878,92 (ST1, con l’integrativo della 24c.50 · M1)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await lavoro(page, { tipoRapporto: 'stag', paga: { tipo: 'mensile', importo: '800', divisore: 168 } });
     const c = await scheda(page, '2026-12');
-    await expect(c.locator('.kv', { hasText: 'Indennità prevista' })).toContainText('778,92 €');
+    await expect(c.locator('.kv', { hasText: 'Indennità prevista' })).toContainText('878,92 €');
     await expect(c.locator('summary .st small')).toHaveText('stage'); await expect(c).not.toContainText('tredicesima');
     await expect(c).toContainText('È una stima: l’indennità vera è quella del cedolino.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica il cedolino');
     await apriLav(page);

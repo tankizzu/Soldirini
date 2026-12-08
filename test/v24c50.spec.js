@@ -95,3 +95,17 @@ test.describe('24c.50 · A3: quando la dichiarazione va presentata (R-A3-1…4)'
     expect(errori).toEqual([]);
   });
 });
+
+test.describe('24c.50 · M1: il trattamento integrativo spetta anche allo stagista (R-M1-1, supera D-227 n. 20)', () => {
+  const st = imp => ({ id: 'L1', nome: 'Stage di prova', modo: 'turni', tipoRapporto: 'stag', paga: { tipo: 'mensile', importo: String(imp), divisore: 168 }, magg: {}, nott: {}, tipi: [], oreMese: '', dal: '', al: '', tratt: '' });
+  const mese = (lv, ym) => SC.stimaStipendio(lv, ym, { turni: [], buste: [], oggi: '2026-03-15' });
+  test('M1-1 · 1.000 € al mese (12.000): lorda 2.760 > 1.955 − 75 → integrativo 100 al mese, 1.200 nel 730; niente cuneo né contributi', () => {
+    const m = mese(st(1000), '2026-03'); expect([m.contributi, m.cuneo, m.ti]).toEqual([0, 0, 100]);
+    const r = S730({ lavori: [{ tipo: 'stag', R: 12000 }, { tipo: 'stag', R: 0.01 }] }); // la stima vuole più redditi: il secondo non sposta niente
+    expect([r.lorda, r.detrazioni.c1, r.ti.spetta, r.cuneo.spetta, r.detrazioni.ult]).toEqual([2760, 1955, 1200, 0, 0]);
+  });
+  test('M1-2 · 600 € al mese (7.200): lorda 1.656 < 1.880 → integrativo 0 (incapiente, come prima)', () => {
+    expect(mese(st(600), '2026-03').ti).toBe(0);
+    expect(S730({ lavori: [{ tipo: 'stag', R: 7200 }, { tipo: 'stag', R: 0.01 }] }).ti.spetta).toBe(0);
+  });
+});

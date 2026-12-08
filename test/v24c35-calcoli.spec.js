@@ -124,8 +124,9 @@ test.describe('24c.35 · R-TR-C Collaborazione (04 t78 §4, t81 §2.1)', () => {
 
 test.describe('24c.35 · Stagista (04 t81 §2.2, D-227 n. 20)', () => {
   const st = imp => lavoro({ tipoRapporto: 'stag', paga: { tipo: 'mensile', importo: String(imp), divisore: 168 }, mens: TREDICESIMA, tfrPaga: 'mese' });
-  test('ST1: indennità 800 € al mese → IRPEF 21,08, nessun contributo, niente integrativo né cuneo: 778,92', () => {
-    expect(conti(stima(st(800), '2026-03'))).toEqual([800, 0, 21.08, 0, 0, 778.92]);
+  // 24c.50 · M1 (04 t99 R-M1-1): il trattamento integrativo spetta anche allo stagista (supera D-227 n. 20): +100 € al mese
+  test('ST1: indennità 800 € al mese → IRPEF 21,08, nessun contributo né cuneo, integrativo 100,00 (24c.50 · M1): 878,92', () => {
+    expect(conti(stima(st(800), '2026-03'))).toEqual([800, 0, 21.08, 0, 100, 878.92]);
   });
   test('ST2: indennità 500 € al mese → niente tasse: 500,00; a dicembre niente 13ª né TFR', () => {
     expect(conti(stima(st(500), '2026-03'))).toEqual([500, 0, 0, 0, 0, 500]);

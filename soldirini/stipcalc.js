@@ -630,9 +630,10 @@
       if(TR==='appr')return L>v.primaFascia?(L*v.aliqApprendista/100+(L-v.primaFascia)*v.aliqExtra/100)/L:v.aliqApprendista/100;
       const base=v.aliqDip/100;return L>v.primaFascia?P.contributiAttesi(L,y)/L:base;});
     // regole fiscali del tipo: ult = ulteriore detrazione (c. 6), cuneo = somma (c. 4), ti = trattamento integrativo, irpef = IRPEF trattenuta
-    // Collaborazione: detrazione art. 13 e integrativo, niente cuneo e ulteriore (04 t78 §4). Stagista: detrazione art. 13, niente
-    // contributi, cuneo, ulteriore e integrativo (D-227 n. 20). Lavoro domestico: niente IRPEF (la famiglia non è sostituto d'imposta)
-    const REG={irpef:TR!=='dom',ult:conInps(TR),cuneo:conInps(TR),ti:TR!=='stag'&&TR!=='dom'};
+    // Collaborazione: detrazione art. 13 e integrativo, niente cuneo e ulteriore (04 t78 §4). Stagista: detrazione art. 13 e integrativo,
+    // niente contributi, cuneo e ulteriore (24c.50 · M1, 04 t99 R-M1-1: il DL 3/2020 comprende l'art. 50 lett. c, supera D-227 n. 20).
+    // Lavoro domestico: niente IRPEF (la famiglia non è sostituto d'imposta)
+    const REG={irpef:TR!=='dom',ult:conInps(TR),cuneo:conInps(TR),ti:TR!=='dom'};
     // R-SP-3 e R-SP-4 · reddito dell'anno e valori fiscali dell'anno (aliq = aliquota dei contributi da usare)
     const anno=(y,aliq)=>memo('an|'+y+'|'+aliq,()=>{const P=PC();const a=aliq==null?aliqBase(y):aliq;let R=0,mesiC=0;
       for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(!inContratto(lv,ym))continue;mesiC++;const b=bustaDi(ym);
@@ -886,7 +887,7 @@
   function detrOcc730(R){if(R<=5500)return 1265;if(R<=28000)return rs(500+765*tronca4((28000-R)/22500));if(R<=50000)return rs(500*tronca4((50000-R)/22000));return 0;}
   // regole del 730 per tipo di rapporto: c1 = detrazione art. 13 c. 1, ult = ulteriore (L. 207/2024 c. 6), cuneo = somma (c. 4),
   // ti = trattamento integrativo. Il lavoro domestico ha tutto nel 730 (la famiglia non dà niente in busta; cuneo dei domestici ⚠ di 04, P7)
-  const REG730={dip:{ult:1,cuneo:1,ti:1},appr:{ult:1,cuneo:1,ti:1},dom:{ult:1,cuneo:1,ti:1},cococo:{ult:0,cuneo:0,ti:1},stag:{ult:0,cuneo:0,ti:0}};
+  const REG730={dip:{ult:1,cuneo:1,ti:1},appr:{ult:1,cuneo:1,ti:1},dom:{ult:1,cuneo:1,ti:1},cococo:{ult:0,cuneo:0,ti:1},stag:{ult:0,cuneo:0,ti:1}}; // 24c.50 · M1: integrativo anche allo stagista
   // acconto dell'anno dopo (R-730 §1.7): fino a 51,65 € niente; fino a 257,52 € una rata a novembre; oltre, 40% con il saldo e 60% a novembre
   function acconto730(base){base=rs(base);if(base>257.52){const primo=rs(base*0.4);return {base,primo,secondo:rs(base-primo)};}
     if(base>51.65)return {base,primo:0,secondo:base};return null;}
