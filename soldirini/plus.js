@@ -62,7 +62,7 @@ function renderSpese(){
 let spesaFoto=null;
 function addSpesa(){
   const imp=+String($('spImp').value).replace(',','.');
-  if(!(imp>0)){toast("Scrivi l'importo della spesa.",'err');return;}
+  if(!(imp>0)){toast("Scrivi l'importo della spesa.",'err');vaiAlCampo('spImp');return;}
   md.e.spese=[...(md.e.spese||[]),{id:uid(),tipo:$('spTipo').value,importo:r2(imp),nota:$('spNota').value.trim(),foto:spesaFoto}];
   $('spImp').value='';$('spNota').value='';spesaFoto=null;$('spFotoLab').textContent='📷 Foto scontrino';renderSpese();
 }
@@ -94,13 +94,13 @@ saveEv=async function(){
   if(e.rimborso){
     if($('evLuogo').value==='__new'){
       const nome=$('evNewLuogoN').value.trim();const km=+String($('evKm').value).replace(',','.');
-      if(!nome){toast('Scrivi il nome del luogo.','err');return;}
-      if(!km){toast('Scrivi i km andata e ritorno, oppure tocca "Calcola km".','err');return;}
+      if(!nome){toast('Scrivi il nome del luogo.','err');vaiAlCampo('evNewLuogoN');return;}
+      if(!km){toast('Scrivi i km andata e ritorno, oppure tocca "Calcola km".','err');vaiAlCampo('evKm');return;}
       const l={id:uid(),nome,km};p.rimborso.luoghi.push(l);p.updatedAt=Date.now();e.luogoId=l.id;e.luogo=nome;e.km=km;
     } else {const l=p.rimborso.luoghi.find(x=>x.id===$('evLuogo').value);if(l){e.luogoId=l.id;e.luogo=l.nome;}}
-    if(!(+e.km>0)){toast('Mancano i km.','err');return;}
+    if(!(+e.km>0)){toast('Mancano i km.','err');vaiAlCampo('evKm');return;}
   }
-  if(e.ore&&!isFisso(e)&&!(oreFasce(e.fasce)>0)){toast('Indica almeno un orario (es. 9:45 → 14:00).','err');return;}
+  if(e.ore&&!isFisso(e)&&!(oreFasce(e.fasce)>0)){toast('Indica almeno un orario (es. 9:45 → 14:00).','err');vaiAlCampo([...document.querySelectorAll('#evFasce input[type=time]')].find(i=>!i.value)||'evFasceAdd');return;}
   if(!e.rimborso&&!e.ore&&!(e.spese||[]).length&&!await conferma('Non hai scelto né rimborsi né ore: la salvo solo come promemoria?','Salva'))return;
   const now=Date.now();const old=md.ev;let n=0;
   if(md.id){
@@ -111,8 +111,8 @@ saveEv=async function(){
     let dates=md.dates;let serie=null;
     if($('evRip').checked&&dates.length===1){
       const giorni=[...document.querySelectorAll('#evRipGiorni .on')].map(b=>+b.dataset.wd);
-      if(!giorni.length){toast('Scegli almeno un giorno della settimana.','err');return;}
-      const fino=$('evRipFino').value;if(!fino||fino<dates[0]){toast('Scegli fino a quando ripetere.','err');return;}
+      if(!giorni.length){toast('Scegli almeno un giorno della settimana.','err');vaiAlCampo('#evRipGiorni button');return;}
+      const fino=$('evRipFino').value;if(!fino||fino<dates[0]){toast('Scegli fino a quando ripetere.','err');vaiAlCampo('evRipFino');return;}
       dates=datesRipetute(dates[0],fino,giorni);serie=uid();
     }
     const t=today();

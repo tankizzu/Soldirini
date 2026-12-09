@@ -242,7 +242,7 @@ function catChips(){$('fxCats').innerHTML=chipsFissi(fx.cat,'fxc');}
 function durata(){const d=$('fxDur').value;$('fxRateL').hidden=d!=='rate';$('fxAlL').hidden=d!=='al';}
 function chiudiFisso(){$('fxModal').hidden=true;document.body.classList.remove('noscroll');}
 function salvaFisso(){const nome=$('fxNome').value.trim()||fcat(fx.cat)[2];const imp=num($('fxImp').value);const g=Math.round(numP($('fxGiorno').value));
-  if(!(imp>0)){toast('Scrivi l’importo.','err');return;}if(!(g>=1&&g<=31)){toast('Scrivi il giorno di addebito (1–31).','err');return;}
+  if(!(imp>0)){toast('Scrivi l’importo.','err');vaiAlCampo('fxImp');return;}if(!(g>=1&&g<=31)){toast('Scrivi il giorno di addebito (1–31).','err');vaiAlCampo('fxGiorno');return;}
   const d=$('fxDur').value;fx.cat=fx.cat||'altro';conCopia(fx,fx.cat);Object.assign(fx,{nome,importo:String(r2(imp)),giorno:String(g),dal:$('fxDal').value||today().slice(0,7),rate:d==='rate'?String(Math.round(numP($('fxRate').value))||''):'',al:d==='al'?$('fxAl').value:'',nota:$('fxNota').value.trim(),deleted:false,updatedAt:Date.now()});
   FX()[fx.id]=fx;changed();chiudiFisso();render();toast('Uscita fissa salvata.');}
 // 24.1 (D-073, D-076; regola D-072; testi di 02): "Termina" con l'ultimo giorno scelto (passato, oggi o futuro; di base oggi).
@@ -368,9 +368,9 @@ function efSum(){const imp=num($('evFixImp').value),g=Math.round(numP($('evFixGi
   $('evFixCorto').hidden=!(g>=29&&g<=31);}
 // compilata = c'è un importo o un nome (la categoria da sola non basta)
 const efCompilata=()=>!$('secFix').hidden&&(num($('evFixImp').value)>0||!!$('evFixNome').value.trim());
-function efErrore(t){$('evFixErr').textContent=t;$('evFixErr').hidden=false;$('secFix').open=true;return false;}
+function efErrore(t,id){$('evFixErr').textContent=t;$('evFixErr').hidden=false;$('secFix').open=true;vaiAlCampo(id||'evFixErr');return false;}
 function efValida(){$('evFixErr').hidden=true;const imp=num($('evFixImp').value),g=Math.round(numP($('evFixGiorno').value));
-  if(!(imp>0))return efErrore('Scrivi l’importo.');if(!(g>=1&&g<=31))return efErrore('Scrivi il giorno di addebito (1–31).');return true;}
+  if(!(imp>0))return efErrore('Scrivi l’importo.','evFixImp');if(!(g>=1&&g<=31))return efErrore('Scrivi il giorno di addebito (1–31).','evFixGiorno');return true;}
 function efSalva(){const d=$('evFixDur').value;const cat=efCat||'altro';const f={id:uid(),cat,nome:$('evFixNome').value.trim()||fcat(cat)[2],importo:String(r2(num($('evFixImp').value))),giorno:String(Math.round(numP($('evFixGiorno').value))),
   dal:$('evFixDal').value||today().slice(0,7),rate:d==='rate'?String(Math.round(numP($('evFixRate').value))||''):'',al:d==='al'?$('evFixAl').value:'',nota:'',deleted:false,updatedAt:Date.now()};
   conCopia(f,cat);FX()[f.id]=f;return f;}

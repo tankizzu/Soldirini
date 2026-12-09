@@ -288,8 +288,8 @@ saveEv=async function(){
   const progOn=!md.noProj&&($('secProg').open||!!md.progToccato);
   if(!progOn&&!st&&!sp.length&&!fx&&!xe){toast('Non c’è niente da salvare: apri una sezione e compilala.','err');return;}
   if(st){const l=lav0(st.lid),t=st.tipo?C.tipoDi(l,st.tipo):null;
-    if(!t&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi l’orario (dalle–alle) o le ore.','err');$('secLav').open=true;return;}
-    if(t&&serveOre(t,l)&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi quante ore.','err');$('secLav').open=true;return;}}
+    if(!t&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi l’orario (dalle–alle) o le ore.','err');$('secLav').open=true;vaiAlCampo(document.querySelector('#evLav [data-lk="da"]')||document.querySelector('#evLav [data-lk="ore"]'));return;}
+    if(t&&serveOre(t,l)&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi quante ore.','err');$('secLav').open=true;vaiAlCampo('#evLav [data-lk="ore"]');return;}}
   // 24c.24 (D-203): «Lavoro chiuso» dal–al. La domanda di sostituzione viene prima di salvare qualsiasi cosa: con «Annulla» non si salva niente
   let giorniLav=dates;
   if(st&&st.tipo==='chiuso'){if(dates.length===1){const g=Stip15.periodoChiuso(st.dal||dates[0],st.al||dates[0]);if(!erroriLav(g)){$('secLav').open=true;return;}giorniLav=g;}
@@ -300,8 +300,8 @@ saveEv=async function(){
     const kmOk=+String($('evKm').value).replace(',','.')>0||($('evLuogo').value==='__new'&&$('evNewLuogoN').value.trim());
     if($('evRimb').checked&&!kmOk&&(md.e.spese||[]).length)$('evRimb').checked=false;
     // ripetizione con inizio e durata
-    if($('evRip').checked&&md.dates.length===1){const dal=$('evRipDal').value;if(!dal){toast('Scegli da quando inizia.','err');return;}
-      if($('evRipDur').value==='mesi'){const n=Math.round(numP($('evRipMesi').value));if(!(n>0)){toast('Scrivi per quanti mesi.','err');return;}$('evRipFino').value=fineDaMesi(dal,n);}
+    if($('evRip').checked&&md.dates.length===1){const dal=$('evRipDal').value;if(!dal){toast('Scegli da quando inizia.','err');vaiAlCampo('evRipDal');return;}
+      if($('evRipDur').value==='mesi'){const n=Math.round(numP($('evRipMesi').value));if(!(n>0)){toast('Scrivi per quanti mesi.','err');vaiAlCampo('evRipMesi');return;}$('evRipFino').value=fineDaMesi(dal,n);}
       md.dates=[dal];}
     await _saveEv16();
     if(!$('evModal').hidden){md.dates=dates;return;} // salvataggio non riuscito: resto nella finestra

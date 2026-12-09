@@ -607,6 +607,14 @@ let cur=today().slice(0,7),tab='cal',selDay=today(),multi=false,selected=new Set
 const SAMSUNG_INTERNET=/SamsungBrowser\//.test(navigator.userAgent||'');
 function toast(msg,kind,ms){const t=$('toast');t.setAttribute('role',kind==='err'?'alert':'status');t.textContent=msg;t.className='toast show'+(kind?' '+kind:'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast',ms||(kind==='err'?6000:3000));}
 // 24b.1: messaggio con un pulsante (per esempio "Annulla"), che resta ms millisecondi
+// 24c.54 (Ste, 09/12): quando «Salva» si ferma per un campo vuoto, oltre al messaggio la finestra porta a quel campo:
+// apre le sezioni chiuse che lo contengono, lo mette al centro, lo segna (classe «campo-manca», via al primo tocco o scrittura) e ci mette il cursore
+function vaiAlCampo(x){const el=typeof x==='string'?($(x)||document.querySelector(x)):x;if(!el)return;
+  for(let d=el.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;
+  document.querySelectorAll('.campo-manca').forEach(m=>m.classList.remove('campo-manca'));el.classList.add('campo-manca');
+  const via=()=>{el.classList.remove('campo-manca');el.removeEventListener('input',via);el.removeEventListener('click',via);};el.addEventListener('input',via);el.addEventListener('click',via);
+  el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  try{el.focus({preventScroll:true});}catch(e){}}
 function toastAzione(msg,etichetta,fn,ms){const t=$('toast');t.setAttribute('role','status');t.textContent='';
   const s=document.createElement('span');s.textContent=msg;const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent=etichetta;
   b.onclick=()=>{clearTimeout(toast.t);t.className='toast';fn();};t.append(s,b);t.className='toast show azione';clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast',ms||10000);}

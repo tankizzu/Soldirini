@@ -167,9 +167,9 @@ function exChips(){$('evExTipi').innerHTML=TIPI.map(t=>`<button type="button" cl
   $('evExVendita').hidden=exTipo!=='vendita';}
 function exSum(){const imp=leggiNumero($('evExImp').value);$('secExtraSum').textContent=imp>0?'+ '+eur(imp):'';}
 const exCompilata=()=>!!$('secExtra')&&!$('secExtra').hidden&&(leggiNumero($('evExImp').value)>0||!!$('evExNota').value.trim());
-function exErrore(t){$('evExErr').textContent=t;$('evExErr').hidden=false;$('secExtra').open=true;return false;}
+function exErrore(t,id){$('evExErr').textContent=t;$('evExErr').hidden=false;$('secExtra').open=true;vaiAlCampo(id||'evExErr');return false;}
 function exValida(){$('evExErr').hidden=true;const imp=leggiNumero($('evExImp').value,true);
-  if(!(imp>0))return exErrore('Scrivi l’importo.');if(!dOk(exData))return exErrore('Scrivi la data.');if(exData>today())return exErrore(FUTURO);return true;}
+  if(!(imp>0))return exErrore('Scrivi l’importo.','evExImp');if(!dOk(exData))return exErrore('Scrivi la data.');if(exData>today())return exErrore(FUTURO);return true;}
 function exSalva(){const id=uid(),now=Date.now();EX()[id]={id,data:exData,importo:r2(leggiNumero($('evExImp').value,true)),tipo:exTipo,nota:testo($('evExNota').value),created:now,updatedAt:now};return id;}
 window.ExtraEv={prepara:exPrepara,compilata:exCompilata,valida:exValida,salva:exSalva};
 
