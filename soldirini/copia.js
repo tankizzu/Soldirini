@@ -55,7 +55,7 @@
   function conteggi(d) {
     const ev = vive(d.eventi), date = ev.map(e => e.data).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x || '')).sort();
     return { att: ev.length, dal: date[0] || '', al: date[date.length - 1] || '', prog: vive(d.progetti).length, lav: vive(d.lavori).length,
-      buste: vive(d.buste).length, ced: vive(d.cedolini).length, fissi: vive(d.fissi).length, spese: vive(d.spesePers).length };
+      buste: vive(d.buste).length, ced: vive(d.cedolini).length, fissi: vive(d.fissi).length, spese: vive(d.spesePers).length, extra: vive(d.entrateExtra).length };
   }
   const nAtt = n => n === 1 ? '1 attività' : n + ' attività';
 
@@ -365,13 +365,13 @@
       aperta = r; scelta();
     } catch (e) { fine(btn); if (!(e instanceof CopiaErr)) console.warn(e); errore(e instanceof CopiaErr ? e.message : MSG.rovinato); if (e.tipo === 'password') { const i = $('cpPwIn'); if (i) { i.classList.add('manca'); i.focus(); } } }
   }
-  // 21b · riepilogo e scelta
+  // 21b · riepilogo e scelta (24c.55, Ste 09/12: anche le entrate extra, solo quando ce n'è almeno una, come la pensione)
   function scelta() {
     passo = 'scelta'; const n = conteggi(aperta.dati);
     const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
     mostra('Riprendi da una copia', `<div class="card cpsum"><b>${aperta.data ? 'Copia del ' + dItc(aperta.data) : 'Copia di una versione precedente'}</b>
       ${kv('Attività', n.att + (n.dal ? ` · dal ${dItc(n.dal)} al ${dItc(n.al)}` : ''))}${kv('Progetti', n.prog)}${kv('Lavori e buste paga', `${n.lav} · ${n.buste === 1 ? '1 busta' : n.buste + ' buste'}`)}
-      ${n.ced ? kv('Pensione', n.ced === 1 ? '1 cedolino' : n.ced + ' cedolini') : ''}${kv('Uscite fisse', n.fissi)}${kv('Spese giornaliere', n.spese)}</div>
+      ${n.ced ? kv('Pensione', n.ced === 1 ? '1 cedolino' : n.ced + ' cedolini') : ''}${n.extra ? kv('Entrate extra', n.extra) : ''}${kv('Uscite fisse', n.fissi)}${kv('Spese giornaliere', n.spese)}</div>
       <p style="font-weight:700;margin:12px 0 0">Come vuoi riprenderla?</p>
       <div role="radiogroup" aria-label="Come riprendere la copia">
       <button type="button" class="cpopt on" role="radio" aria-checked="true" data-modo="unisci"><b>➕ Unisci <span class="tag">Consigliato</span></b><span class="pro">Aggiunge quello che manca e, per ogni voce presente in tutti e due, tiene la versione più recente.</span><span class="pro">Non perdi niente di quello che c’è già su questo telefono.</span></button>
