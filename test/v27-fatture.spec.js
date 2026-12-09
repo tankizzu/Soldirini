@@ -228,7 +228,7 @@ test.describe('v27 · clienti (02 §4, 03 F1-F3)', () => {
     await expect(page.locator('#fatBody .clriga')).toHaveCount(1);
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#cestBox')).toContainText('Cliente Paziente Esempio');
-    await page.locator('#cestBox [data-k="c"]').evaluate(b => b.click());
+    await page.locator('#cestBox [data-k="cli"]').evaluate(b => b.click());
     expect(await page.evaluate(() => Fatture.clienti().map(c => c.nome).sort())).toEqual(['Cliente Esempio <img src=x onerror="window.__xss=1"> Srl', 'Paziente Esempio']);
     // 03 t94 d2: lo storico (che va su Drive e nelle copie) non tiene il nome del cliente
     expect(await page.evaluate(() => (D().storico || []).filter(r => r.a === 'Cliente' || r.a === 'Ripristino').map(r => r.d))).toEqual(['Cliente nel cestino per 30 giorni', 'Cliente ripristinato']);
@@ -380,7 +380,7 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     expect(await page.evaluate(() => [Fatture.vive().length, Fatture.totDaInc()])).toEqual([0, 0]);
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#cestBox')).toContainText('Fattura 15/2026');
-    await page.locator('#cestBox [data-k="f"]').evaluate(b => b.click());
+    await page.locator('#cestBox [data-k="fat"]').evaluate(b => b.click());
     expect(await page.evaluate(() => Fatture.vive().length)).toBe(1);
     expect(errori).toEqual([]);
   });

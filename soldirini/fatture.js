@@ -222,8 +222,8 @@
   }
   function righeCestino() {
     const { F, C } = nelCestinoOra(); const il = t => new Date(t).toLocaleDateString('it-IT');
-    return F.map(f => `<div class="due" style="--c:#776a52"><span class="bar"></span><span class="tx"><b>${esc(titolo(f))}</b><small>${esc(f.cliente.nome)} · eliminata il ${il(f.deletedAt)}</small></span><button class="btn ghost sm" data-rip="${esc(f.id)}" data-k="f">Ripristina</button></div>`).join('') +
-      C.map(c => `<div class="due" style="--c:#776a52"><span class="bar"></span><span class="tx"><b>Cliente ${esc(c.nome)}</b><small>eliminato il ${il(c.deletedAt)}</small></span><button class="btn ghost sm" data-rip="${esc(c.id)}" data-k="c">Ripristina</button></div>`).join('');
+    return F.map(f => `<div class="due" style="--c:#776a52"><span class="bar"></span><span class="tx"><b>${esc(titolo(f))}</b><small>${esc(f.cliente.nome)} · eliminata il ${il(f.deletedAt)}</small></span><button class="btn ghost sm" data-rip="${esc(f.id)}" data-k="fat">Ripristina</button></div>`).join('') +
+      C.map(c => `<div class="due" style="--c:#776a52"><span class="bar"></span><span class="tx"><b>Cliente ${esc(c.nome)}</b><small>eliminato il ${il(c.deletedAt)}</small></span><button class="btn ghost sm" data-rip="${esc(c.id)}" data-k="cli">Ripristina</button></div>`).join('');
   }
 
   // ======================= collegamenti =======================
@@ -249,9 +249,9 @@
     renderCestino = function () { const r = _rc.apply(this, arguments); const box = $('cestBox'); const h = righeCestino(); if (box && h) { if (box.querySelector('p.muted.sm') && box.children.length === 1) box.innerHTML = h; else box.insertAdjacentHTML('beforeend', h); } return r; };
     const _rip = ripristina;
     ripristina = function (id, kind) {
-      if (kind !== 'f' && kind !== 'c') return _rip.apply(this, arguments);
-      const M = kind === 'f' ? FT() : CL(), x = M[id]; if (!x) return; const o = Object.assign({}, x, { updatedAt: Date.now() }); delete o.deleted; delete o.deletedAt; M[id] = o;
-      if (typeof logStorico === 'function') logStorico('Ripristino', kind === 'f' ? `${titolo(leggiFattura(id, o) || {})} ripristinata` : 'Cliente ripristinato');
+      if (kind !== 'fat' && kind !== 'cli') return _rip.apply(this, arguments);
+      const M = kind === 'fat' ? FT() : CL(), x = M[id]; if (!x) return; const o = Object.assign({}, x, { updatedAt: Date.now() }); delete o.deleted; delete o.deletedAt; M[id] = o;
+      if (typeof logStorico === 'function') logStorico('Ripristino', kind === 'fat' ? `${titolo(leggiFattura(id, o) || {})} ripristinata` : 'Cliente ripristinato');
       changed(); render(); toast('Ripristinato');
     };
   }
