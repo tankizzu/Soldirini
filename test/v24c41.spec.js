@@ -19,6 +19,8 @@ async function apriLista(page, righe) {
   await page.evaluate(() => vaiA('dsp'));
   await page.setInputFiles('#bcFile', B.file(B.lista(righe)));
   await expect(page.locator('#bcModal')).toBeVisible();
+  // la finestra si apre prima che la lista sia disegnata: con la macchina carica statoRiga trovava null (suite della 24c.52)
+  await page.locator('#bcList .bcrow').first().waitFor({ state: 'attached' });
 }
 const rigaB = (page, i) => page.locator(`#bcList [data-bc="${i}"]`);
 const statoRiga = (page, i) => page.evaluate(i => { const r = document.querySelector(`#bcList [data-bc="${i}"]`);
