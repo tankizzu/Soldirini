@@ -12,6 +12,7 @@ const speseDel=fn=>Object.values(SP()).filter(s=>s&&typeof s==='object'&&!s.dele
 const CATS=window.CATS_SPESE=[['online','📦','Online'],['negozio','🛍️','Negozio'],['spesa','🛒','Supermercato'],['bar','☕','Bar e ristoranti'],['amici','🍻','Amici e uscite'],['trasporti','🚗','Trasporti e benzina'],['casa','🏠','Casa e bollette'],['altro','•','Altro']];
 // 24c.20 (D-180): le scelte proprie ('sc:<id>') vengono da scelte.js; x = la voce, con la copia di nome e icona come riserva
 const catDi=(k,x)=>(window.Scelte&&Scelte.cat(k,x))||CATS.find(c=>c[0]===k)||CATS[CATS.length-1];
+window.catSpesa=catDi; // 24c.53: per il cestino (tasse.js)
 const CAT_ALTRO=CATS[CATS.length-1],CATS_PRONTE=CATS.slice(0,-1);
 // chip delle spese giornaliere: scelte pronte, poi le proprie, poi «Altro» sempre ultima; sotto «Modifica» e «Togli» (02 §2.1-§2.3)
 const chipsSpese=(sel,attr)=>[...CATS_PRONTE.map(c=>`<button type="button" class="chip ${sel===c[0]?'on':''}" data-${attr}="${c[0]}" aria-pressed="${sel===c[0]}">${c[1]} ${esc(c[2])}</button>`),
@@ -189,7 +190,7 @@ function salvaSpesa(){if(!spEd)return;const s=SP()[spEd.id];if(!s)return chiudiS
 // stessa conferma e stesso segno dell'eliminazione dal giorno aperto
 async function eliminaSpesa(){if(!spEd)return;const s=SP()[spEd.id];if(!s)return chiudiSpesa();
   if(!await conferma(`Eliminare la spesa di ${eur(num(s.importo))}?`,'Elimina','danger'))return;
-  s.deleted=true;s.updatedAt=Date.now();dopoSpesa('✓ Spesa eliminata.');}
+  const now=Date.now();s.deleted=true;s.deletedAt=now;s.updatedAt=now;dopoSpesa('✓ Spesa eliminata: è nel cestino per 30 giorni.');}
 const lavoriTurni=()=>lavori().filter(l=>l.modo==='turni');
 async function turniDaFoto(){const T=lavoriTurni();if(!T.length)return;
   let lid=T[0].id;
@@ -413,7 +414,7 @@ function bind16(){
   // 24c.52 · punto 4: una spesa si apre col tocco, dal giorno e dalla pagina Spese
   document.addEventListener('click',e=>{const b=e.target.closest('[data-spapri]');if(b)apriSpesa(b.dataset.spapri);});
   $('dayBox').addEventListener('click',async e=>{const b=e.target.closest('[data-spdel]');if(!b)return;const s=SP()[b.dataset.spdel];if(!s)return;
-    if(!await conferma(`Eliminare la spesa di ${eur(num(s.importo))}?`,'Elimina','danger'))return;s.deleted=true;s.updatedAt=Date.now();changed();render();apriGiorno(selDay);});
+    if(!await conferma(`Eliminare la spesa di ${eur(num(s.importo))}?`,'Elimina','danger'))return;const now=Date.now();s.deleted=true;s.deletedAt=now;s.updatedAt=now;changed();render();apriGiorno(selDay);toast('✓ Spesa eliminata: è nel cestino per 30 giorni.');});
   // v23: compilare qualcosa nella sezione Progetti vale come "da salvare" anche se poi la sezione si richiude
   for(const ev of ['input','change','click'])$('secProg').addEventListener(ev,e=>{if(md&&!e.target.closest('summary')&&(ev!=='click'||e.target.closest('button')))md.progToccato=true;});
 }

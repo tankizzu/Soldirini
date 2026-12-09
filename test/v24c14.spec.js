@@ -138,7 +138,7 @@ test.describe('24c.14', () => {
     await page.click('#xeDel');
     await expect(page.locator('#dlgMsg')).toHaveText('Eliminare l’entrata extra di 15,50 €?');
     await page.locator('#dlgBtns .btn.danger').click();
-    await expect(page.locator('#toast')).toHaveText('✓ Entrata extra eliminata.');
+    await expect(page.locator('#toast')).toHaveText('✓ Entrata extra eliminata: è nel cestino per 30 giorni.');
     expect(await page.evaluate(() => contiMese('2026-11').ext)).toBe(90);
     expect(errori).toEqual([]);
   });

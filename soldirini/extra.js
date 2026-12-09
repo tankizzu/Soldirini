@@ -133,10 +133,11 @@ function salva(){if(!F)return;const v=F.voce,now=Date.now();let msg='';
   else if(F.scelta==='no'){togliConf(F.id,'no');msg='✓ Tolta dall’elenco.';}
   else return;
   chiudi();changed();render();giornoAperto();toast(msg);}
-// stessa conferma dell'eliminazione di una spesa giornaliera (02, tornata 53 §1.6); resta solo il segno (D-105, D-164)
+// stessa conferma dell'eliminazione di una spesa giornaliera (02, tornata 53 §1.6)
+// 24c.53 (Ste, 09/12): la voce resta intera nel cestino per 30 giorni; poi resta solo il segno (svuotaVecchi in tasse.js, D-105, D-164)
 async function elimina(){if(!F||F.modo!=='ex')return;const id=F.id,v=F.voce;
   if(!await conferma(`Eliminare l’entrata extra di ${eur(v.importo)}?`,'Elimina','danger'))return;
-  EX()[id]={id,deleted:true,updatedAt:Date.now()};chiudi();changed();render();giornoAperto();toast('✓ Entrata extra eliminata.');}
+  const now=Date.now();EX()[id]=Object.assign({},EX()[id],{deleted:true,deletedAt:now,updatedAt:now});chiudi();changed();render();giornoAperto();toast('✓ Entrata extra eliminata: è nel cestino per 30 giorni.');}
 // se il giorno è aperto (modifica dal giorno), si ridisegna come dopo l'eliminazione di una spesa
 function giornoAperto(){if(!$('dayModal').hidden)apriGiorno(selDay);}
 

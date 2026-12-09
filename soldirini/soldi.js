@@ -272,7 +272,7 @@ function salvaTermina(){const f=FX()[fx.id];const T=terminaControlla();if(!f||!T
 // riquadro nella finestra dell'uscita fissa: "Non la paghi più?" oppure, se ha già una fine, "Terminata: conta fino a …"
 function riquadroFine(f){const fine=f&&fineFisso(f);$('fxFineBox').hidden=!f;if(!f)return;
   $('fxFineTit').textContent=fine?`Terminata: conta fino a ${monthName(fine)}.`:'Non la paghi più?';$('fxFineNota').hidden=!!fine;$('fxFine').textContent=fine?'Cambia l’ultimo giorno':'Termina';}
-async function eliminaFisso(){if(!await conferma(`Eliminare “${fx.nome}”?`,'Elimina','danger'))return;const f=FX()[fx.id];if(f){f.deleted=true;f.updatedAt=Date.now();}changed();chiudiFisso();render();}
+async function eliminaFisso(){if(!await conferma(`Eliminare “${fx.nome}”?`,'Elimina','danger'))return;const f=FX()[fx.id];if(f){const now=Date.now();f.deleted=true;f.deletedAt=now;f.updatedAt=now;}changed();chiudiFisso();render();toast('✓ Uscita fissa eliminata: è nel cestino per 30 giorni.');}
 
 // ---------- calendario: pagamenti fissi, filtri a comparsa, scorrimento ----------
 let nascosti=new Set();try{nascosti=new Set(JSON.parse(localStorage.getItem('soldirini-nascosti')||'[]'));}catch(e){}
