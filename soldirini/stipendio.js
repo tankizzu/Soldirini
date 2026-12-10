@@ -349,12 +349,12 @@ function leggiLavoro(){
 }
 function salvaLavoro(){
   // 24c.26 (D-208): la correzione delle trattenute vale solo da 0 a 100 (vuoto = dalle buste)
-  if(lv.trattAperto){const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100)){erroreTratt('Scrivi un numero da 0 a 100.');return;}}
-  for(const k of C.ENTE)if(!$('lvPctL-'+k).hidden&&!controllaPct(k)){$('lvApBox').open=true;$('lvPct-'+k).focus();return;} // 24c.37
-  if(!$('lvBoBox').hidden){for(const [ok,id] of [[controllaBoMesi(),'lvBoMesi'],[controllaBoIniz(),'lvBoIniz']])if(!ok){const d=$(id).closest('details');if(d)d.open=true;$(id).focus();return;}} // 24c.39
-  const x=leggiLavoro();if(!x.nome){toast('Scrivi il nome del lavoro (es. il datore di lavoro).','err');$('lvNome').focus();return;}
-  if(x.modo==='turni'&&!controllaOreGiorno()){const d=$('lvOreGiornoBox').closest('details');if(d)d.open=true;$('lvOreGiorno').focus();return;}
-  if(x.modo==='fisso'&&!Object.keys(x.settimana).length){toast('Scrivi l’orario di almeno un giorno della settimana.','err');return;}
+  if(lv.trattAperto){const v=$('lvTratt').value.trim();if(v&&!(C.num(v)>=0&&C.num(v)<=100)){erroreTratt('Scrivi un numero da 0 a 100.');vaiAlCampo('lvTratt');return;}}
+  for(const k of C.ENTE)if(!$('lvPctL-'+k).hidden&&!controllaPct(k)){vaiAlCampo('lvPct-'+k);return;} // 24c.37
+  if(!$('lvBoBox').hidden){for(const [ok,id] of [[controllaBoMesi(),'lvBoMesi'],[controllaBoIniz(),'lvBoIniz']])if(!ok){vaiAlCampo(id);return;}} // 24c.39
+  const x=leggiLavoro();if(!x.nome){toast('Scrivi il nome del lavoro (es. il datore di lavoro).','err');vaiAlCampo('lvNome');return;}
+  if(x.modo==='turni'&&!controllaOreGiorno()){vaiAlCampo('lvOreGiorno');return;}
+  if(x.modo==='fisso'&&!Object.keys(x.settimana).length){toast('Scrivi l’orario di almeno un giorno della settimana.','err');vaiAlCampo('#lvSett [data-d="1"] input[data-k="da"]');return;} /* 24c.60 (M2): ogni fermata di «Salva lavoro» porta al campo, come Nuova attività (24c.54) */
   x.updatedAt=Date.now();LAV()[x.id]=x;changed();chiudi('lvModal');render();toast('Lavoro salvato.');
   salvaDocInAttesa(x.id).catch(e=>toast(errMsg(e),'err'));
 }

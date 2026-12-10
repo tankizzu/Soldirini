@@ -230,7 +230,7 @@ async function metti(page) {
     sessionStorage.setItem('soldirini-spesa-attesa', '{}');
     await new Promise(ok => { const r = indexedDB.open('strafobico', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => { const d = r.result, t = d.transaction('s', 'readwrite'); t.objectStore('s').put('finto', 'k'); t.oncomplete = () => { d.close(); ok(); }; }; });
     await new Promise(ok => { const r = indexedDB.open('soldirini-file', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => { const d = r.result, t = d.transaction('f', 'readwrite'); t.objectStore('f').put('pdf finto', 'x'); t.oncomplete = () => { d.close(); ok(); }; }; });
-    for (const c of ['soldirini-24c.59', 'font-soldirini', 'promemoria-soldirini', 'condividi-soldirini', 'strafobico-v3']) await (await caches.open(c)).put('x', new Response('1'));
+    for (const c of ['soldirini-24c.60', 'font-soldirini', 'promemoria-soldirini', 'condividi-soldirini', 'strafobico-v3']) await (await caches.open(c)).put('x', new Response('1'));
   });
 }
 const resto = page => page.evaluate(async () => ({
