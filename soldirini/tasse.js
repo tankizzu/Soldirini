@@ -336,10 +336,17 @@ function cestino(){const now=Date.now();
   const pr=Object.values(D().progetti).filter(p=>p.deleted&&p.deletedAt&&now-p.deletedAt<GG30);
   // 24c.53 (Ste, 09/12): anche spese, entrate extra e uscite fisse eliminate a mano (con deletedAt; «Elimina i dati di un mese» non lo mette)
   const vi=o=>Object.values(o||{}).filter(x=>x&&typeof x==='object'&&x.deleted&&x.deletedAt&&now-x.deletedAt<GG30);
-  const altre=[...vi(D().spesePers).map(x=>({k:'s',x})),...vi(D().entrateExtra).filter(x=>x.data).map(x=>({k:'x',x})),...vi(D().fissi).map(x=>({k:'f',x}))];
+  const altre=[...vi(D().spesePers).map(x=>({k:'s',x})),...vi(D().entrateExtra).filter(x=>x.data).map(x=>({k:'x',x})),...vi(D().fissi).map(x=>({k:'f',x})),
+    // 24c.57 (A2): anche i lavori, con i turni e le buste tolti insieme (stesso deletedAt)
+    ...vi(D().lavori).filter(x=>x.id&&x.nome).map(x=>({k:'lav',x}))];
   return {ev:ev.sort((a,b)=>b.deletedAt-a.deletedAt),pr,altre:altre.sort((a,b)=>b.x.deletedAt-a.x.deletedAt)};}
 const RACC={s:'spesePers',x:'entrateExtra',f:'fissi'};
+// 24c.57: turni e buste tolti insieme al lavoro lid (stesso deletedAt t)
+const conLavoro=(lid,t)=>{const f=col=>Object.values(D()[col]||{}).filter(o=>o&&typeof o==='object'&&o.lid===lid&&o.deleted&&o.deletedAt===t&&(col!=='turni'||'tipo' in o)); // un turno già ridotto a segno non torna
+  return {tu:f('turni'),bu:f('buste')};};
 function voceCestino({k,x}){const imp=eur(leggiNumero(x.importo)??0);
+  if(k==='lav'){const L=conLavoro(x.id,x.deletedAt),nt=L.tu.length,nb=L.bu.length;
+    return {t:`💼 ${x.nome}`,s:`lavoro · ${nt===1?'1 turno':nt+' turni'} e ${nb===1?'1 busta':nb+' buste'}`};}
   if(k==='s'){const c=window.catSpesa?catSpesa(x.cat,x):['','•','Spesa'];return {t:`${c[1]} ${c[2]} · ${imp}`,s:`spesa del ${dIt(x.data)}`};}
   if(k==='x'){const t=window.EntrateExtra?EntrateExtra.tipoDi(x.tipo):['','•','Entrata extra'];return {t:`${t[1]} ${t[2]} · +${imp}`,s:`entrata extra del ${dIt(x.data)}`};}
   return {t:`💳 ${x.nome||'Uscita fissa'} · ${imp}`,s:'uscita fissa'};}
@@ -347,11 +354,32 @@ function svuotaVecchi(){const now=Date.now();for(const [id,e] of Object.entries(
     // 24c.33: per il programma settimanale restano solo gli id (serie, riga, tolta dal programma): un giorno tolto a mano non torna
     e.progRiga&&e.serie?{serie:e.serie,progRiga:e.progRiga}:{},e.progRiga&&e.progVia?{progVia:true}:{});
   // 24c.53: un'entrata extra eliminata da più di 30 giorni torna a essere solo il segno, come prima (D-164)
-  for(const [id,x] of Object.entries(D().entrateExtra||{}))if(x&&x.deleted&&x.deletedAt&&now-x.deletedAt>=GG30&&x.data)D().entrateExtra[id]={id,deleted:true,deletedAt:x.deletedAt,updatedAt:x.updatedAt};}
+  for(const [id,x] of Object.entries(D().entrateExtra||{}))if(x&&x.deleted&&x.deletedAt&&now-x.deletedAt>=GG30&&x.data)D().entrateExtra[id]={id,deleted:true,deletedAt:x.deletedAt,updatedAt:x.updatedAt};
+  // 24c.57 (A3): anche spese, uscite fisse, lavori, turni, buste e progetti, dopo 30 giorni nel cestino, restano solo il segno
+  // (id, giorno o mese, collegamento): senza importi, nomi né note. Un lavoro o un progetto che qualcosa di vivo usa ancora
+  // (turni, buste, attività o CU arrivati da un altro dispositivo) resta intero. Le voci eliminate prima della 24c.57, che non
+  // hanno deletedAt, non vanno nel cestino: prendono «pulisci» (fra 30 giorni) la prima volta, poi diventano il segno.
+  const vivi=(col,f)=>Object.values(D()[col]||{}).some(o=>o&&typeof o==='object'&&!o.deleted&&f(o));
+  const SEGNO={spesePers:(k,x)=>({id:x.id||k,data:x.data}),fissi:(k,x)=>({id:x.id||k}),entrateExtra:(k,x)=>({id:x.id||k}),
+    lavori:(k,x)=>vivi('turni',o=>o.lid===k)||vivi('buste',o=>o.lid===k)?null:{id:x.id||k},
+    turni:(k,x)=>({id:x.id||k,lid:x.lid,data:x.data}),buste:(k,x)=>({lid:x.lid,mese:x.mese}),
+    progetti:(k,x)=>vivi('eventi',o=>o.pid===k)||vivi('cu',o=>o.pid===k)?null:{id:x.id||k}};
+  const resta=['deleted','deletedAt','updatedAt','pulisci'];let cambiato=false;
+  for(const [col,fa] of Object.entries(SEGNO)){const C=D()[col];if(!C||typeof C!=='object')continue;
+    for(const [k,x] of Object.entries(C)){if(!x||typeof x!=='object'||!x.deleted)continue;
+      if(col==='entrateExtra'&&x.deletedAt)continue; // già fatto sopra (24c.53)
+      const scad=x.deletedAt?x.deletedAt+GG30:x.pulisci;
+      if(!scad){const g=fa(k,x);if(g&&Object.keys(x).some(c=>!(c in g)&&!resta.includes(c))){x.pulisci=now+GG30;cambiato=true;}continue;}
+      if(now<scad)continue;const g=fa(k,x);if(!g)continue;
+      if(Object.keys(x).some(c=>!(c in g)&&!resta.includes(c))){C[k]=Object.assign(g,{deleted:true},x.deletedAt?{deletedAt:x.deletedAt}:{},{updatedAt:x.updatedAt});cambiato=true;}}}
+  if(cambiato)persist();}
 function ripristina(id,kind){const now=Date.now();
   if(kind==='p'){const p=D().progetti[id];const t=p.deletedAt;delete p.deleted;delete p.deletedAt;p.updatedAt=now;
     for(const e of Object.values(D().eventi))if(e.pid===id&&e.deleted&&e.deletedAt===t&&e.tipo){delete e.deleted;delete e.deletedAt;e.updatedAt=now;markExport(exportKeysOf(e));}
     logStorico('Ripristino',`Progetto “${p.nome}” ripristinato`);}
+  else if(kind==='lav'){const l=D().lavori?.[id];if(!l||!l.deleted)return;const t=l.deletedAt,L=conLavoro(id,t);
+    for(const o of [l,...L.tu,...L.bu]){delete o.deleted;delete o.deletedAt;o.updatedAt=now;}
+    logStorico('Ripristino',`Lavoro “${l.nome}” ripristinato con ${L.tu.length} turni e ${L.bu.length} buste`);}
   else if(RACC[kind]){const x=D()[RACC[kind]]?.[id];if(!x)return;const lab=voceCestino({k:kind,x});delete x.deleted;delete x.deletedAt;x.updatedAt=now;logStorico('Ripristino',`${lab.t} (${lab.s}) ripristinata`);}
   else{const e=D().eventi[id];delete e.deleted;delete e.deletedAt;e.updatedAt=now;markExport(exportKeysOf(e));logStorico('Ripristino',`${etichetta(e)} del ${dIt(e.data)} ripristinata`);}
   changed();render();toast('Ripristinato');}
@@ -359,7 +387,7 @@ function renderCestino(){
   const {ev,pr,altre}=cestino();const box=$('cestBox');if(!box)return;
   box.innerHTML=(pr.map(p=>`<div class="due" style="--c:${colOk(p.colore)}"><span class="bar"></span><span class="tx"><b>Progetto ${esc(p.nome)}</b><small>eliminato il ${new Date(p.deletedAt).toLocaleDateString('it-IT')}</small></span><button class="btn ghost sm" data-rip="${esc(p.id)}" data-k="p">Ripristina</button></div>`).join('')+
     ev.filter(e=>!pr.some(p=>p.id===e.pid&&p.deletedAt===e.deletedAt)).slice(0,60).map(e=>{const p=prog(e.pid);return `<div class="due" style="--c:${colOk(p?.colore||'#888')}"><span class="bar"></span><span class="tx"><b>${esc(etichetta(e))}</b><small>${dIt(e.data)} · ${esc(p?.nome||'')} · eliminata il ${new Date(e.deletedAt).toLocaleDateString('it-IT')}</small></span><button class="btn ghost sm" data-rip="${esc(e.id)}" data-k="e">Ripristina</button></div>`;}).join('')+
-    altre.slice(0,60).map(a=>{const v=voceCestino(a);return `<div class="due" style="--c:#888"><span class="bar"></span><span class="tx"><b>${esc(v.t)}</b><small>${esc(v.s)} · eliminata il ${new Date(a.x.deletedAt).toLocaleDateString('it-IT')}</small></span><button class="btn ghost sm" data-rip="${esc(a.x.id)}" data-k="${a.k}">Ripristina</button></div>`;}).join(''))||'<p class="muted sm">Il cestino è vuoto.</p>';
+    altre.slice(0,60).map(a=>{const v=voceCestino(a);return `<div class="due" style="--c:#888"><span class="bar"></span><span class="tx"><b>${esc(v.t)}</b><small>${esc(v.s)} · ${a.k==='lav'?'eliminato':'eliminata'} il ${new Date(a.x.deletedAt).toLocaleDateString('it-IT')}</small></span><button class="btn ghost sm" data-rip="${esc(a.x.id)}" data-k="${a.k}">Ripristina</button></div>`;}).join(''))||'<p class="muted sm">Il cestino è vuoto.</p>';
   const L=(D().storico||[]).slice(-120).reverse();
   $('storBox').innerHTML=L.map(x=>`<div class="stor"><span class="muted sm">${new Date(x.t).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><span><b>${esc(x.a)}</b> · ${esc(x.d)}</span></div>`).join('')||'<p class="muted sm">Ancora nessuna modifica registrata.</p>';
 }

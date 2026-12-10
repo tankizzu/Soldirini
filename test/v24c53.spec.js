@@ -40,7 +40,7 @@ test.describe('24c.53 · cestino per spese, entrate extra e uscite fisse', () =>
     expect(await page.evaluate(() => { const s = D().spesePers.s1; return [s.deleted, s.importo, s.cat, typeof s.deletedAt]; })).toEqual([true, 30, 'spesa', 'number']);
     await page.click('#dayClose');
     const box = await apriCestino(page);
-    await expect(page.locator('#datCest > p')).toHaveText('Le attività, i progetti, le spese, le entrate extra e le uscite fisse eliminati restano qui 30 giorni.');
+    await expect(page.locator('#datCest > p')).toHaveText('Le attività, i progetti, i lavori (con i loro turni e le buste), le spese, le entrate extra e le uscite fisse eliminati restano qui 30 giorni.');
     const riga = box.locator('.due', { hasText: 'Supermercato' });
     await expect(riga.locator('b')).toHaveText('🛒 Supermercato · 30,00 €');
     await expect(riga.locator('small')).toHaveText('spesa del 09/12/2026 · eliminata il 09/12/2026');

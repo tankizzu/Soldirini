@@ -74,7 +74,7 @@ const MSG_MEMORIA_PIENA='⚠ Memoria del telefono piena: le ultime modifiche non
 if(ARCH&&!DB.meta.archivio){DB.meta.archivio={da:ARCH.da||'nuovo',il:new Date().toISOString(),versione:'24b'};persist();}
 const salvataggioInErrore=()=>!!(ARCH&&ARCH.errore)||LS_FERMO; // R2.2: synced non avanza su dati mai salvati sul telefono
 const D=()=>DB.data;
-const progetti=(all)=>Object.values(D().progetti).filter(p=>all||!p.deleted).sort((a,b)=>(a.ordine??0)-(b.ordine??0)||a.nome.localeCompare(b.nome));
+const progetti=(all)=>Object.values(D().progetti).filter(p=>all||!p.deleted).sort((a,b)=>(a.ordine??0)-(b.ordine??0)||String(a.nome||'').localeCompare(String(b.nome||'')));
 const prog=id=>D().progetti[id];
 const eventiTutti=()=>Object.values(D().eventi).filter(e=>!e.deleted);
 const eventi=()=>eventiTutti().filter(e=>e.stato!=='previsto');
@@ -99,7 +99,7 @@ const oreOf=e=>e.oreMan!=null&&e.oreMan!==''?+e.oreMan:oreFasce(e.fasce);
 const isFisso=e=>e.fisso!=null&&e.fisso!=='';
 function soldiOre(e){
   if(!e.ore)return {ore:0,lordo:0,rit:0,netto:0};
-  const p=prog(e.pid);const tar=e.tariffa??p?.ore.tariffa??0, rp=e.rit??p?.ore.ritenuta??20;
+  const p=prog(e.pid);const tar=e.tariffa??p?.ore?.tariffa??0, rp=e.rit??p?.ore?.ritenuta??20;
   const ore=isFisso(e)?0:oreOf(e);
   const lordo=isFisso(e)?r2(e.fisso):r2(ore*tar);
   const rit=r2(lordo*rp/100);

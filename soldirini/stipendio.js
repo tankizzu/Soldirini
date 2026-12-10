@@ -358,12 +358,15 @@ function salvaLavoro(){
   x.updatedAt=Date.now();LAV()[x.id]=x;changed();chiudi('lvModal');render();toast('Lavoro salvato.');
   salvaDocInAttesa(x.id).catch(e=>toast(errMsg(e),'err'));
 }
+// 24c.57 (A2 della prova generale, Ste 10/12): il lavoro va nel cestino per 30 giorni con i suoi turni e le sue buste;
+// stesso deletedAt su tutti, così «Ripristina» (tasse.js) rimette insieme solo quello che è stato tolto con il lavoro
 async function eliminaLavoro(){
-  if(!await conferma(`Eliminare “${lv.l.nome}”? Spariscono anche i suoi turni e le buste dall’app (i file su Drive restano).`,'Elimina','danger'))return;
-  const now=Date.now();const x=LAV()[lv.l.id];if(x){x.deleted=true;x.updatedAt=now;}
-  for(const t of turniDi(lv.l.id)){t.deleted=true;t.updatedAt=now;}
-  for(const b of Object.values(busteDi(lv.l.id))){b.deleted=true;b.updatedAt=now;}
-  changed();chiudi('lvModal');render();toast('Lavoro eliminato.');
+  if(!await conferma(`Eliminare “${lv.l.nome}”? Il lavoro, i suoi turni e le sue buste vanno nel cestino per 30 giorni (Impostazioni → Dati e copie di sicurezza → Cestino), da dove puoi riprenderli. I file su Drive restano.`,'Elimina','danger'))return;
+  const now=Date.now(),id=lv.l.id,via=o=>{o.deleted=true;o.deletedAt=now;o.updatedAt=now;};const x=LAV()[id];if(x)via(x);
+  for(const t of turniDi(id))via(t);
+  for(const b of [...Object.values(busteDi(id)),...busteSenzaMese(id).map(([,b])=>b)])via(b);
+  if(typeof logStorico==='function')logStorico('Lavoro eliminato',`${lv.l.nome} (nel cestino per 30 giorni)`);
+  changed();chiudi('lvModal');render();toast('✓ Lavoro eliminato: è nel cestino per 30 giorni.');
 }
 
 // ================= calendario =================
@@ -571,7 +574,9 @@ async function salvaTurno(){
   else metti(tu.lid,tu.dates,tu.tipo,extra);
   chiudi('tuModal');if(multi)esciMulti();render();if(!$('dayModal').hidden)renderTurniGiorno(selDay);toast(tu.dates.length>1?`Turno messo in ${tu.dates.length} giorni.`:'Turno salvato.');
 }
-function togliTurno(){if(tu.id){const x=TUR()[tu.id];x.deleted=true;x.updatedAt=Date.now();}else{const now=Date.now();for(const d of tu.dates)for(const x of turniDi(tu.lid).filter(x=>x.data===d)){x.deleted=true;x.updatedAt=now;}}
+// 24c.57 (A3): un turno o un'assenza tolti dal calendario diventano subito il segno (id, lavoro, giorno), senza orari né note
+const segnoTurno=(k,now)=>{const x=TUR()[k];if(x)TUR()[k]={id:x.id||k,lid:x.lid,data:x.data,deleted:true,deletedAt:now,updatedAt:now};};
+function togliTurno(){const now=Date.now();if(tu.id)segnoTurno(tu.id,now);else{const T=TUR();for(const d of tu.dates)for(const k of Object.keys(T))if(T[k]&&T[k].lid===tu.lid&&!T[k].deleted&&T[k].data===d)segnoTurno(k,now);}
   changed();chiudi('tuModal');if(multi)esciMulti();render();if(!$('dayModal').hidden)renderTurniGiorno(selDay);toast('Tolto.');}
 
 // ================= riepilogo =================
