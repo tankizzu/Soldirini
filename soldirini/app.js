@@ -679,6 +679,7 @@ function etichettaBreve(e){const p=prog(e.pid);if(e.tipo==='allenamento')return 
 function evRow(e,withDate){
   const p=prog(e.pid);const s=soldiOre(e);const bits=[];
   if(e.rimborso&&kmOf(e))bits.push(`${nf(kmOf(e),1)} km${e.luogo?' · '+esc(e.luogo):''}`);
+  if(e.rimborso&&kmOf(e)&&p?.rimborso?.attivo&&!(+meseExtra(e.pid,e.data.slice(0,7)).tariffa))bits.push('<span class="avvtar">manca la tariffa €/km</span>'); // 24c.59 (M1)
   if(e.ore)bits.push(isFisso(e)?`compenso ${eur(s.lordo)}`:`${nf(s.ore)} h · ${eur(s.lordo)} lordi`);
   const d=parseYmd(e.data);
   if((e.spese||[]).length)bits.push(`spese ${eur((e.spese||[]).reduce((a,x)=>a+(+x.importo||0),0))}`);
@@ -824,7 +825,9 @@ function openProj(id){
   togglePj();
   chiudiSezioni($('pjModal'));$('pjModal').hidden=false;document.body.classList.add('noscroll');
 }
-function togglePj(){$('pjRimbBox').hidden=!$('pjRimb').checked;$('pjOreBox').hidden=!$('pjOre').checked;}
+function togglePj(){$('pjRimbBox').hidden=!$('pjRimb').checked;$('pjOreBox').hidden=!$('pjOre').checked;avvTariffa();}
+// 24c.59 (M1): con il rimborso km acceso e la tariffa vuota (o 0) i km valgono 0 €: lo diciamo sotto il campo
+function avvTariffa(){$('pjR-tarAvv').hidden=!($('pjRimb').checked&&!(+String($('pjR-tariffa').value).replace(',','.')));}
 function renderLuoghi(){$('pjLuoghi').innerHTML=pe.p.rimborso.luoghi.map((l,i)=>`<div class="luogo"><input value="${esc(l.nome)}" data-li="${i}" data-k="nome" placeholder="Luogo"><input inputmode="decimal" value="${numAttr(l.km)}" data-li="${i}" data-k="km" placeholder="km A/R"><button type="button" class="x" data-lrm="${i}">×</button></div>`).join('');}
 function renderPjFasce(){$('pjFasce').innerHTML=pe.p.ore.fasce.map((f,i)=>`<div class="luogo"><input value="${esc(f.nome)}" data-pf="${i}" data-k="nome"><input type="time" value="${toTime(f.da)}" data-pf="${i}" data-k="da"><input type="time" value="${toTime(f.a)}" data-pf="${i}" data-k="a"><button type="button" class="x" data-pfrm="${i}">×</button></div>`).join('');}
 async function renderLogo(){const s=await logoSrc(pe.p);$('pjLogo').innerHTML=s?`<img src="${s}" alt="logo"><button type="button" class="btn ghost sm" id="pjLogoRm">Togli logo</button>`:'<span class="muted sm">Nessun logo</span>';}
@@ -923,7 +926,7 @@ function bind(){
   $('pjClose').onclick=e=>closeProj(e);$('pjSave').onclick=e=>saveProj(e);$('pjDel').onclick=e=>delProj(e);
   $('pjModal').addEventListener('click',e=>{if(e.target.id==='pjModal')closeProj();});
   $('pjColori').addEventListener('click',e=>{const b=e.target.closest('[data-col]');if(!b)return;pe.p.colore=b.dataset.col;document.querySelectorAll('#pjColori .sw').forEach(x=>x.classList.toggle('on',x===b));});
-  $('pjRimb').onchange=togglePj;$('pjOre').onchange=togglePj;
+  $('pjRimb').onchange=togglePj;$('pjOre').onchange=togglePj;$('pjR-tariffa').addEventListener('input',avvTariffa);
   $('pjNome').addEventListener('input',()=>{const s=$('pjDove').querySelector('b');if(s&&!pe.p.cartella){const t=$('pjDove').querySelector('p');t.firstChild.textContent=`La cartella “${$('pjNome').value.trim()||'nome progetto'}” verrà creata in: `;}});
   $('pjDove').addEventListener('click',async e=>{
     if(e.target.id==='pjScegli'){try{const f=await pickFolder('Dove creo la cartella del progetto?');if(f){readProj();pe.p.parent=f;const keep=pe;openProjRefresh(keep);}}catch(err){toast(errMsg(err),'err');}}

@@ -477,6 +477,7 @@ renderDoc=function(){
         ${acaBanner(p)}
         <div class="kv"><span>Trasferte</span><b>${d.rows.length} · ${nf(d.km,1)} km</b></div>
         <div class="kv"><span>Km × ${nf(d.rate,4)} €</span><b>${eur(d.kmEur)}</b></div>
+        ${d.km&&!d.rate?'<p class="note">Manca la tariffa €/km: i rimborsi di questo progetto valgono 0 €.</p>':''}
         ${sp.voci.length?`<div class="kv"><span>Spese con scontrino (${sp.voci.length})</span><b>${eur(sp.voci.reduce((a,x)=>a+(+x.importo||0),0))}</b></div><div class="thumbs">${sp.foto.map(f=>`<img src="${imgOk(f.foto)}" alt="scontrino ${esc(SPESE[f.tipo])}" title="${esc(SPESE[f.tipo])} ${eur(f.importo)}">`).join('')}</div>`:''}
         <div class="kv big"><span>Totale ricevuta</span><b>${eur(d.tot)}</b></div>
         <details class="extra" data-pid="${esc(p.id)}"><summary>Altre spese e dati della ricevuta</summary>

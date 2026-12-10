@@ -95,7 +95,7 @@ h2{font-size:17px;margin:0}h3{font-size:15.5px;margin:0 0 8px;display:flex;align
 .evrow:last-child{border-bottom:0}
 .evrow .bar{width:4px;align-self:stretch;border-radius:4px;background:var(--c);flex:none}
 .evrow .tx{display:flex;flex-direction:column;min-width:0}
-.evrow small{color:var(--mut);font-size:12.5px}
+.evrow small{color:var(--mut);font-size:12.5px}.evrow small .avvtar{color:var(--warn);font-weight:650}
 .evrow .dd{display:flex;flex-direction:column;align-items:center;width:34px;font-size:11px;color:var(--mut);flex:none}.evrow .dd b{font-size:17px;color:var(--ink)}
 .dayhead{display:flex;align-items:center;gap:8px;margin-bottom:4px}.dayhead h2{flex:1;text-transform:capitalize}
 .sec{margin-top:14px}
@@ -1021,6 +1021,7 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
           <label>Tariffa ACI €/km<input id="pjR-tariffa" inputmode="decimal" placeholder="es. 0,40 (tabelle ACI)"></label>
           <label class="s2">Tariffa calcolata il<input id="pjR-tariffaData" placeholder="es. 11-10-26"></label>
         </div>
+        <p class="note" id="pjR-tarAvv" hidden>Manca la tariffa €/km: i rimborsi di questo progetto valgono 0 €.</p>
         <label>Luoghi (km andata e ritorno)</label>
         <div id="pjLuoghi" class="stack"></div>
         <div><button type="button" class="btn ghost sm" id="pjLuogoAdd">+ Luogo</button></div>

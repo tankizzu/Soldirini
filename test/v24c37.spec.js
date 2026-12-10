@@ -207,6 +207,6 @@ test.describe('24c.37 · privacy (03 t81 P5-P7, informativa B-D)', () => {
     expect(t).toContain('<li><b>Assenze</b>: se segni nel calendario giorni di ferie, permesso, ore recuperate dalla banca ore, <b>malattia</b>, <b>infortunio</b>, <b>maternità</b>, congedo parentale, cassa integrazione o lavoro chiuso, l’app li conserva per calcolare ore e stipendio. I giorni di malattia, infortunio e maternità possono rivelare dati sulla salute, per esempio una gravidanza: restano sul tuo dispositivo e nel tuo Drive e, se usi Google Calendar, lì compaiono solo come “Assenza” (vedi sotto).</li>');
     expect(t).toContain('i giorni di <b>malattia</b>, <b>infortunio</b> e <b>maternità</b> compaiono solo come “Assenza”, a meno che tu non scelga in Impostazioni → Account → Google Calendar di copiarli per esteso. Il tipo di rapporto non viene copiato. Importi,');
     expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 24c.57)</i>');
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.58');
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('24c.59');
   });
 });
