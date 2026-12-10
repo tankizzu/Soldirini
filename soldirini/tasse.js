@@ -436,7 +436,10 @@ function svuotaVecchi(){const now=Date.now();for(const [id,e] of Object.entries(
   const SEGNO={spesePers:(k,x)=>({id:x.id||k,data:x.data}),fissi:(k,x)=>({id:x.id||k}),entrateExtra:(k,x)=>({id:x.id||k}),
     lavori:(k,x)=>vivi('turni',o=>o.lid===k)||vivi('buste',o=>o.lid===k)?null:{id:x.id||k},
     turni:(k,x)=>({id:x.id||k,lid:x.lid,data:x.data}),buste:(k,x)=>({lid:x.lid,mese:x.mese}),
-    progetti:(k,x)=>vivi('eventi',o=>o.pid===k)||vivi('cu',o=>o.pid===k)?null:{id:x.id||k}};
+    progetti:(k,x)=>vivi('eventi',o=>o.pid===k)||vivi('cu',o=>o.pid===k)?null:{id:x.id||k},
+    // P.IVA (03 C-P1): fattura e pro-forma tengono solo l'anno (letta così è «guasta» ed eliminata: non conta in numeri e totali);
+    // le altre fatture hanno la loro copia dei dati del cliente, quindi il segno del cliente non cambia nessuna fattura viva
+    fatture:(k,x)=>({id:x.id||k,anno:x.anno}),clienti:(k,x)=>({id:x.id||k})};
   const resta=['deleted','deletedAt','updatedAt','pulisci'];let cambiato=false;
   for(const [col,fa] of Object.entries(SEGNO)){const C=D()[col];if(!C||typeof C!=='object')continue;
     for(const [k,x] of Object.entries(C)){if(!x||typeof x!=='object'||!x.deleted)continue;
