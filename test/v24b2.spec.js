@@ -43,12 +43,12 @@ test.describe('24b.2 · riquadro (D-101)', () => {
     const conti = await page.evaluate(() => JSON.stringify([contiMese('2026-10'), contiAnno('2026')]));
     // ottobre: entrati 160 dal progetto (nessuna casella delle entrate di ottobre) + pensione stimata → niente frase
     await vai(page, 'rie', '2026-10'); await apri(page);
-    // ottobre: pensione (stima) e compenso da incassare ("Ancora da incassare" è il totale di tutto ciò che manca, come prima)
-    expect(await caselle(page)).toEqual(['Pensione', 'Ancora da incassare']);
+    // ottobre: pensione (stima); 24c.58 (Ste): il compenso da incassare non ha più la casella «Ancora da incassare»
+    expect(await caselle(page)).toEqual(['Pensione']);
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
     // vista Anno: stessa regola sull'anno
     await vai(page, 'rie', '2026-11', 'anno');
-    expect(await caselle(page)).toEqual(['Pensione', 'Incassato dai progetti', 'Ancora da incassare', 'Ritenuta d’acconto']); // 24c.1 (4b)
+    expect(await caselle(page)).toEqual(['Pensione', 'Incassato dai progetti', 'Ritenuta d’acconto']); // 24c.1 (4b); 24c.58 senza «Ancora da incassare»
     expect(await page.evaluate(() => JSON.stringify([contiMese('2026-10'), contiAnno('2026')]))).toBe(conti);
     expect(errori).toEqual([]);
   });

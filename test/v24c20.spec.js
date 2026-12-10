@@ -210,7 +210,7 @@ test.describe('24c.20 · residui della tornata 60', () => {
     await expect(page.locator('#mvTit')).toHaveText('Ho messo da parte'); await expect(page.locator('#mvSave')).toHaveText('Segna come messi da parte');
     await expect(page.locator('#mvImp')).toHaveAttribute('placeholder', 'es. 50,00');
     await expect(page.locator('#mvObL')).toBeHidden(); // nessun obiettivo
-    await expect(page.locator('#mvConta')).toBeHidden(); // scelta D-169 spenta
+    await expect(page.locator('#mvConta')).toHaveText(/^Si toglie dai soldi di /); // 24c.58: c'è sempre (T58-2 di 02)
     await expect(page.locator('#mvImp')).toBeFocused(); // il fuoco va sull'importo dopo 50 ms: prima di scrivere negli altri campi
     await page.click('#mvSave'); await expect(page.locator('#mvImpErr')).toHaveText('Scrivi un importo più grande di 0.');
     await page.fill('#mvImp', '50'); await expect(page.locator('#mvImpErr')).toBeHidden();
@@ -231,12 +231,12 @@ test.describe('24c.20 · residui della tornata 60', () => {
     await expect(righe.nth(1).locator('.tx b')).toHaveText('5 dicembre · Messo da parte');
     await expect(righe.nth(1)).toHaveAttribute('aria-label', 'Messo da parte, 50 euro, 5 dicembre');
     await expect(righe.nth(1).locator('[data-mved]')).toHaveAttribute('aria-label', 'Modifica il movimento del 5 dicembre, 50 euro');
-    // con la scelta accesa, sotto il giorno
-    await apriSez(page, '#rsTogli'); await page.locator('#rsTogli').check();
+    // 24c.58 (T58-2, T58-3 di 02): sotto il giorno, sempre; la frase cambia con il tipo del movimento
     await apriSez(page, '#rsMv'); await page.click('#rsMv');
-    await expect(page.locator('#mvConta')).toHaveText('Conta nei soldi di dicembre.');
+    await expect(page.locator('#mvConta')).toHaveText('Si toglie dai soldi di dicembre.');
     await expect(page.locator('#mvImp')).toBeFocused();
-    await page.fill('#mvData', '2027-01-02'); await expect(page.locator('#mvConta')).toHaveText('Conta nei soldi di gennaio 2027.');
+    await page.fill('#mvData', '2027-01-02'); await expect(page.locator('#mvConta')).toHaveText('Si toglie dai soldi di gennaio 2027.');
+    await page.click('#mvTipo [data-t="out"]'); await expect(page.locator('#mvConta')).toHaveText('Torna nei soldi di gennaio 2027.');
     await page.click('#mvAnn');
     // T1 (04, SV57): un giorno che non esiste non compare
     await page.evaluate(() => { D().risparmi['mv:z'] = { data: '2026-02-30', importo: '40', updatedAt: 1 }; changed(); render(); });

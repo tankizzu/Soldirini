@@ -125,7 +125,7 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     // con un compenso da incassare la frase sparisce (c'è una casella delle entrate) e il calcolo non cambia
     await page.evaluate(() => { const p = nuovoProgetto(); p.nome = 'Squadra'; p.ore.attivo = true; D().progetti = { [p.id]: p }; const id = uid();
       D().eventi = { [id]: { id, pid: p.id, data: '2026-11-02', tipo: 'altro', titolo: '', ore: true, fasce: [], fisso: '100', rimborso: false, spese: [], created: 1, updatedAt: 1 } }; changed(); render(); });
-    expect(await caselle(page)).toEqual(['Ancora da incassare', 'Ritenuta d’acconto', 'Spese']);
+    expect(await caselle(page)).toEqual(['Ritenuta d’acconto', 'Spese']); // 24c.58: «Ancora da incassare» non è più nel riquadro
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
     await expect(rim.locator('b')).toHaveText('−90,00 €');
     expect(errori).toEqual([]);

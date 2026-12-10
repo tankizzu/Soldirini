@@ -59,10 +59,11 @@ test.describe('24c.13', () => {
     await expect(page.locator('#dcCard .ir .tx')).toHaveText(/Da RESTITUZIONE ESEMPIO\s*05\/11\/2026 · dalla lista movimenti/);
     await expect(page.locator('#dcCard .ir .imp')).toHaveText('50,00 €');
     await expect(page.locator('.dcnote')).toHaveCount(0);
-    // nel riquadro del Riepilogo "Ancora da incassare" c'è anche senza compensi da incassare, con il numero
+    // 24c.58 (Ste, testi di 02 T58-4/T58-5): nel riquadro del Riepilogo la casella «Entrate da confermare» con la somma e il numero
     await page.evaluate(() => { tab = 'rie'; rieMode = 'mese'; cur = '2026-11'; render(); });
-    await expect(page.locator('#heroDet [data-vai="dinc"]')).toContainText('Ancora da incassare');
-    await expect(page.locator('#heroDet [data-vai="dinc"] .nota')).toHaveText('1 entrata da confermare');
+    await expect(page.locator('#heroDet [data-vai="dinc"] small:first-child')).toHaveText('Entrate da confermare');
+    await expect(page.locator('#heroDet [data-vai="dinc"] b')).toHaveText('50,00 €');
+    await expect(page.locator('#heroDet [data-vai="dinc"] .nota')).toHaveText('1 entrata, non conta ancora');
     expect(errori).toEqual([]);
   });
 

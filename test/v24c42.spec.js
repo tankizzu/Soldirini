@@ -41,9 +41,9 @@ test('n. 3 b (domanda 101 A): entrate 1.600, spese 800, messi 175, prelevati 30 
   });
   await expect(page.locator('#rieTot .hero .rim .det')).toHaveText('Entrate 1.600,00 € · Uscite 945,00 €');
   expect(await page.evaluate(() => contiMese('2026-12').rimanenti)).toBe(655);
-  // scelta spenta: come prima
+  // 24c.58 (Ste): la scelta non c'è più, anche con il vecchio valore spento nei dati i risparmi contano
   await page.evaluate(() => { impost().salvaToglie = false; changed(); render(); });
-  await expect(page.locator('#rieTot .hero .rim .det')).toHaveText('Entrate 1.600,00 € · Uscite 800,00 €');
+  await expect(page.locator('#rieTot .hero .rim .det')).toHaveText('Entrate 1.600,00 € · Uscite 945,00 €');
   expect(errori).toEqual([]);
 });
 

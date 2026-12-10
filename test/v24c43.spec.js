@@ -282,7 +282,7 @@ test.describe('SS-14: «Messi da parte» fuori dalla stima', () => {
     const { page, errori } = await telefono(browser, { login: false });
     const N = '2026-11', mv = (d, v) => ({ data: d, importo: String(v), ob: '', nota: '', updatedAt: 1 });
     await dati(page, { mesi: { [N]: { spese: [140] } }, stime: { [N]: 400 }, risparmi: { 'mv:a': mv('2026-11-01', 200) } });
-    expect(await conti(page, N)).toMatchObject({ cont: 400, rim: 500 }); // SA1 (spenta)
+    expect(await conti(page, N)).toMatchObject({ cont: 400, rim: 300 }); // SA1: dalla 24c.58 i risparmi contano sempre, anche senza la scelta nei dati
     await dati(page, { mesi: { [N]: { spese: [140] } }, stime: { [N]: 400 }, risparmi: { 'mv:a': mv('2026-11-01', 200) }, toglie: true });
     expect(await conti(page, N)).toMatchObject({ cont: 400, rim: 300 }); // SA2
     await dati(page, { mesi: { [N]: { spese: [470] } }, stime: { [N]: 400 }, risparmi: { 'mv:a': mv('2026-11-20', -150) }, toglie: true });

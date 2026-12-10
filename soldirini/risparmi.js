@@ -26,8 +26,7 @@ function renderRisparmi(){
   $('risBody').innerHTML=`<div class="hero"><div class="rim"><small>${tot<0?'Presi dai risparmi in tutto':'Messi da parte in tutto'}</small><b>${eur(Math.abs(tot))}</b><small class="det">Questo mese ${eur(meseTot)}</small></div></div>
   <div class="card"><h3>🐷 Metti da parte o preleva</h3>
     <div class="acts rsdue"><button class="btn" id="rsMv">+ Ho messo da parte</button><button class="btn ghost" id="rsPrel">Ho prelevato</button></div>
-    <label class="check" style="margin-top:10px"><input type="checkbox" id="rsTogli" aria-describedby="rsTogliNota" ${impost().salvaToglie===true?'checked':''}> I soldi messi da parte si tolgono dai soldi del mese</label>
-    <p class="muted sm" id="rsTogliNota">Esempio: il 2 dicembre metti da parte 100 €. Accesa, i soldi rimanenti di dicembre scendono di 100 €; se il 15 prelevi 30 €, risalgono di 30 €. Spenta, i risparmi restano un conto a parte. Le tasse non cambiano mai.</p></div>
+    <p class="muted sm" style="margin-top:10px">Quello che metti da parte si toglie dai soldi rimanenti del mese di quel giorno, e quello che prelevi ci torna. Esempio: il 2 dicembre metti da parte 100 €, e i soldi rimanenti di dicembre scendono di 100 €; il 15 prelevi 30 €, e risalgono di 30 €. Le tasse non cambiano.</p></div>
   <div class="card"><h3>🎯 Obiettivi</h3>${O.map(o=>{const s=Math.max(0,totale(m=>m.ob===o.id));const t=num(o.target);const p=t?Math.min(100,Math.round(s/t*100)):0;
       const n=o.entro?Math.max(1,mesiTra(ym,o.entro)+1):0;const serve=t>s&&n?r2((t-s)/n):0;
       return `<div class="obp"><div class="kv"><span><b>${esc(o.nome)}</b>${o.entro?` <small class="muted">entro ${esc(monthName(o.entro))}</small>`:''}</span><b>${eur(s)} / ${eur(t)}</b></div><div class="bar"><span style="width:${p}%"></span></div>
@@ -62,13 +61,13 @@ function apriMv(id,pre){const m=id?RS()['mv:'+id]:null;mv={id:id||uid(),tipo:m?(
   $('mvObL').hidden=!O.length&&!m?.ob;errMv('Imp','');errMv('Data','');contaMv();
   tipoMv();apri('mvModal');setTimeout(()=>{if(!$('mvModal').hidden)$('mvImp').focus();},50);}
 function tipoMv(){document.querySelectorAll('#mvTipo button').forEach(b=>b.classList.toggle('on',b.dataset.t===mv.tipo));const fuori=mv.tipo==='out';
-  $('mvTit').textContent=fuori?'Ho prelevato':'Ho messo da parte';$('mvSave').textContent=fuori?'Segna come prelevati':'Segna come messi da parte';}
+  $('mvTit').textContent=fuori?'Ho prelevato':'Ho messo da parte';contaMv();$('mvSave').textContent=fuori?'Segna come prelevati':'Segna come messi da parte';}
 function errMv(c,t){const e=$('mv'+c+'Err');e.textContent=t;e.hidden=!t;$('mv'+c).classList.toggle('bad',!!t);return !t;}
 const impMv=()=>{const v=leggiNumero($('mvImp').value,true);return errMv('Imp',v>0?'':'Scrivi un importo più grande di 0.');};
 const dataMv=()=>errMv('Data',window.Entrate&&Entrate.dataValida?(Entrate.dataValida($('mvData').value)?'':'Scegli un giorno.'):($('mvData').value?'':'Scegli un giorno.'));
-// con la scelta D-169 accesa, sotto il giorno: «Conta nei soldi di {mese}.» (anno solo se diverso da quello di oggi)
-function contaMv(){const d=$('mvData').value,ok=impost().salvaToglie===true&&/^\d{4}-\d{2}-\d{2}$/.test(d);$('mvConta').hidden=!ok;
-  if(ok){const y=d.slice(0,4);$('mvConta').textContent=`Conta nei soldi di ${MESI[+d.slice(5,7)-1]}${y!==today().slice(0,4)?' '+y:''}.`;}}
+// sotto il giorno (D-169, dalla 24c.58 sempre): «Conta nei soldi di {mese}.» (anno solo se diverso da quello di oggi)
+function contaMv(){const d=$('mvData').value,ok=/^\d{4}-\d{2}-\d{2}$/.test(d);$('mvConta').hidden=!ok;
+  if(ok){const y=d.slice(0,4),m=`${MESI[+d.slice(5,7)-1]}${y!==today().slice(0,4)?' '+y:''}`;$('mvConta').textContent=mv.tipo==='out'?`Torna nei soldi di ${m}.`:`Si toglie dai soldi di ${m}.`;}} // 24c.58: T58-2, T58-3 di 02
 function salvaMv(){const ok=[impMv(),dataMv()];if(ok.includes(false)){$(ok[0]?'mvData':'mvImp').focus();return;}const v=leggiNumero($('mvImp').value,true);
   RS()['mv:'+mv.id]={data:$('mvData').value,importo:String(r2(mv.tipo==='out'?-v:v)),ob:$('mvOb').value,nota:$('mvNota').value.trim(),...(mv.salvadanaio?{salvadanaio:mv.salvadanaio}:{}),updatedAt:Date.now()};
   changed();chiudi('mvModal');render();toast(`✓ Segnati ${eur(r2(v))} ${mv.tipo==='out'?'prelevati':'messi da parte'}.`);}
@@ -78,9 +77,6 @@ function bind(){
   $('risBody').addEventListener('click',e=>{const t=e.target;
     if(t.id==='rsMv'){apriMv(null);return;}if(t.id==='rsPrel'){apriMv(null,{tipo:'out'});return;}if(t.id==='rsOb'){apriOb(null);return;}
     if(t.dataset.obed){apriOb(t.dataset.obed);return;}if(t.dataset.mved){apriMv(t.dataset.mved);return;}});
-  $('risBody').addEventListener('change',e=>{
-    if(e.target.id==='rsTogli'){const I=impost();if(e.target.checked)I.salvaToglie=true;else delete I.salvaToglie;I.updatedAt=Date.now();changed();render();} // 24c.14 (D-169)
-  });
   $('obClose').onclick=()=>chiudi('obModal');$('obSave').onclick=salvaOb;$('obDel').onclick=eliminaOb;
   $('mvClose').onclick=()=>chiudi('mvModal');$('mvAnn').onclick=()=>chiudi('mvModal');$('mvSave').onclick=salvaMv;$('mvDel').onclick=eliminaMv;
   $('mvImp').addEventListener('blur',impMv);$('mvData').addEventListener('blur',dataMv);$('mvData').addEventListener('input',()=>{contaMv();if(!$('mvDataErr').hidden)dataMv();});
@@ -88,6 +84,15 @@ function bind(){
   $('mvTipo').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){mv.tipo=b.dataset.t;tipoMv();}});
   for(const id of ['obModal','mvModal'])$(id).addEventListener('click',e=>{if(e.target.id===id)chiudi(id);});
 }
+// 24c.58 (02 §4, scelta di 00): chi aveva la casella spenta (la scelta di partenza) e ha movimenti dei risparmi vede cambiare
+// i soldi rimanenti dei mesi passati: lo avviso una volta sola. salvaToglie=true nei dati (si sincronizza) vale come «già detto»
+// e fa contare i risparmi anche ai telefoni con una versione vecchia.
+function novita58(){const I=impost();if(I.salvaToglie===true)return;
+  if(!Object.entries(D().risparmi||{}).some(([k,m])=>k.startsWith('mv:')&&m&&typeof m==='object'&&!m.deleted))return;
+  I.salvaToglie=true;I.updatedAt=Date.now();changed();render();
+  toast('Novità: da questa versione quello che metti da parte si toglie sempre dai soldi rimanenti del mese, anche nei mesi passati.','',12000);}
+const _syncRs=sync;sync=async function(){const r=await _syncRs.apply(this,arguments);try{novita58();}catch(e){console.warn(e);}return r;};
+setTimeout(()=>{if(!DB.meta.account)try{novita58();}catch(e){}},1000);
 bind();
 window.Risparmi={renderRisparmi,totale,obiettivi};
 })();

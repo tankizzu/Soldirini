@@ -47,20 +47,16 @@ test.describe('24c.17 · D-176 salvadanaio senza quota', () => {
     // 24c.20: testi definitivi di 02 (tornata 59 §2.1-§2.2)
     await expect(page.locator('#rsMv')).toHaveText('+ Ho messo da parte');
     await expect(page.locator('#rsPrel')).toHaveText('Ho prelevato');
-    await expect(page.locator('#rsTogli')).not.toBeChecked();
-    // spenta: un movimento a mano non cambia i soldi del mese
+    await expect(page.locator('#rsTogli')).toHaveCount(0); // 24c.58: la casella non c'è più, conta sempre
     await segna(page, '#rsMv', '100', '2026-12-02');
     expect(await page.evaluate(() => Object.values(D().risparmi).filter(m => m.importo).map(m => [m.data, m.importo, 'salvadanaio' in m]))).toEqual([['2026-12-02', '100', false]]);
-    expect(await conti(page)).toEqual(c0);
     // "Prelevo": la finestra parte su Prelevo e salva un importo negativo
     await page.click('#rsPrel');
     await expect(page.locator('#mvTipo [data-t="out"]')).toHaveClass(/on/);
     await expect(page.locator('#mvTit')).toHaveText('Ho prelevato');
     await expect(page.locator('#mvImp')).toBeFocused();
     await page.locator('#mvImp').fill('30'); await page.locator('#mvData').fill('2027-01-15'); await page.click('#mvSave');
-    expect(await conti(page)).toEqual(c0);
-    // accesa: il messo da parte è un'uscita a dicembre, il prelievo un'entrata a gennaio (nel mese della data)
-    await page.locator('#rsTogli').check();
+    // il messo da parte è un'uscita a dicembre, il prelievo un'entrata a gennaio (nel mese della data)
     const c1 = await conti(page);
     expect(c1[0]).toEqual(c0[0]); // novembre uguale
     expect([r2(c1[1].u - c0[1].u), r2(c0[1].rim - c1[1].rim), c1[1].ris]).toEqual([100, 100, 100]);
@@ -75,13 +71,7 @@ test.describe('24c.17 · D-176 salvadanaio senza quota', () => {
     await page.evaluate(() => { cur = '2026-12'; render(); });
     await expect(page.locator('#heroDet [data-vai="ris"] small').first()).toHaveText('Messi da parte');
     await expect(page.locator('#heroDet [data-vai="ris"] b')).toHaveText('100,00 €');
-    // tasse, CU e soglie identiche con la scelta accesa
-    expect(await fisco(page)).toBe(f0);
-    // spenta di nuovo: tutto come prima
-    await page.evaluate(() => vaiA('ris'));
-    await page.locator('#risBody summary', { hasText: 'Metti da parte o preleva' }).click(); // 24c.19 (D-183): sezioni chiuse all'apertura
-    await page.locator('#rsTogli').uncheck();
-    expect(await conti(page)).toEqual(c0);
+    // tasse, CU e soglie identiche
     expect(await fisco(page)).toBe(f0);
     expect(errori).toEqual([]);
   });
@@ -97,8 +87,7 @@ test.describe('24c.17 · D-176 salvadanaio senza quota', () => {
     await expect(page.locator('#v-ris')).toBeVisible();
     await page.locator('#risBody summary', { hasText: 'Metti da parte o preleva' }).click(); // 24c.19 (D-183): sezioni chiuse all'apertura
     for (const s of ['#rsPerc', '#rsSalv', '#rsSalvAltro']) await expect(page.locator(s)).toHaveCount(0);
-    // accesa: ogni movimento conta nel mese della sua data (il 18/12 a dicembre, il 28/11 a novembre), niente "dal giorno 1"
-    await page.locator('#rsTogli').check();
+    // ogni movimento conta nel mese della sua data (il 18/12 a dicembre, il 28/11 a novembre), niente "dal giorno 1"
     const c1 = await conti(page);
     expect([r2(c0[0].rim - c1[0].rim), r2(c0[1].rim - c1[1].rim), r2(c0[2].rim - c1[2].rim)]).toEqual([60, 75, 0]);
     expect([c1[0].ris, c1[1].ris]).toEqual([60, 75]);

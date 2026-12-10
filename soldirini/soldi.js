@@ -45,10 +45,10 @@ window.fissiDel=ym=>fissi().filter(f=>attivoNel(f,ym)).map(f=>({f,data:giornoNel
 // v24 (D-066, E-11): le uscite fisse del mese contano tutte dal primo giorno del mese (fTot); fAdd resta solo per "addebitata".
 // D-067 (E-12): ogni mese è calcolato da solo, nessun saldo portato dai mesi prima.
 const fissiMese=ym=>{const F=fissiDel(ym);const t=today();return {F,fTot:r2(F.reduce((a,x)=>a+importoUscita(x.f.importo),0)),fAdd:r2(F.filter(x=>x.data<=t).reduce((a,x)=>a+importoUscita(x.f.importo),0))};};
-// 24c.14 (D-169): con "I soldi messi da parte si tolgono dai soldi del mese" (impost().salvaToglie === true) ogni "Metti da parte"
-// conta come uscita e ogni "Prelevo dai risparmi" come entrata, nel mese della sua data. Spenta o assente: tutto come prima.
+// 24c.14 (D-169): ogni "Metti da parte" conta come uscita e ogni "Prelevo dai risparmi" come entrata, nel mese della sua data.
+// 24c.58 (Ste, 10/12/2026): vale sempre, la casella in Risparmi non c'è più (impost().salvaToglie, se c'è nei dati, non si legge).
 // Movimenti con data non valida o importo non numero sono ignorati (dati da Drive). Tasse, CU e soglie non usano contiMese.
-const salvaToglie=()=>impost().salvaToglie===true;
+const salvaToglie=()=>true;
 function risMese(ym){let messo=0,preso=0;if(!salvaToglie())return {messo,preso};
   for(const [k,m] of Object.entries(D().risparmi||{})){if(!k.startsWith('mv:')||!m||typeof m!=='object'||m.deleted||typeof m.data!=='string'||!m.data.startsWith(ym+'-')||!(window.Entrate&&Entrate.dataValida(m.data)))continue;
     const v=leggiNumero(m.importo);if(v==null||!isFinite(v)||!v)continue;if(v>0)messo+=v;else preso-=v;}
@@ -191,9 +191,12 @@ renderRiepilogo=function(){_renderRie18();
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):'','pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
     anno&&r2(tot.netto+tot.rimb)?cella('Incassato dai progetti',eur(r2(tot.netto+tot.rimb)),'','','dinc'):null, // 02 (Decisione 3): "Mese per mese (incassi)"
-    // 24c.13 (D-074): entrate extra del periodo; (D-165) "Ancora da incassare" c'è anche con sole entrate da confermare, con il loro numero
+    // 24c.13 (D-074): entrate extra del periodo
     C.ext?cella('Entrate extra',eur(C.ext),'','','dinc'):null,
-    daInc||nConf?cella('Ancora da incassare',eur(daInc),'',nConf?(nConf===1?'1 entrata da confermare':`${nConf} entrate da confermare`):'','dinc'):null,tot.rimb?cella('Rimborsi spese',eur(tot.rimb),'','','drim'):null,tot.rit?cella('Ritenuta d’acconto',eur(tot.rit),'','','drit'):null].filter(Boolean);
+    // 24c.58 (Ste, 10/12/2026): «Ancora da incassare» non c'è più nel riquadro (la pagina resta). Restano le entrate della lista
+    // movimenti da riconoscere (D-165), solo se ce ne sono: non contano finché l'utente non sceglie cosa sono, non devono perdersi
+    nConf?cella('Entrate da confermare',eur(r2(EntrateExtra.daConf().reduce((a,x)=>a+(leggiNumero(x.importo)??0),0))),'',nConf===1?'1 entrata, non conta ancora':`${nConf} entrate, non contano ancora`,'dinc'):null, /* T58-5 di 02 */
+    tot.rimb?cella('Rimborsi spese',eur(tot.rimb),'','','drim'):null,tot.rit?cella('Ritenuta d’acconto',eur(tot.rit),'','','drit'):null].filter(Boolean);
   const caselle=entrate.concat(uscite);
   // D-101: nessuna entrata nel periodo e nessuna casella delle entrate → la frase dell'utente (stile di 02, tornata 27 §1)
   const nessuna=!C.entrate&&!entrate.length?'<p class="nient" role="note"><span class="em" aria-hidden="true">🙁</span><span>Mi dispiace che non hai entrate</span></p>':'';

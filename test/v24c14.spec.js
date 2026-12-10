@@ -266,7 +266,7 @@ test.describe('24c.14', () => {
     expect(errori).toEqual([]);
   });
 
-  test('D-169: "I soldi messi da parte si tolgono dai soldi del mese": spenta niente cambia; accesa 100 € il 02/12 → dicembre −100, prelievo 30 € il 15/12 → −70; casella "Messi da parte"; tasse identiche; dati rovinati ignorati', async ({ browser }) => {
+  test('D-169 (24c.58: sempre): "I soldi messi da parte si tolgono dai soldi del mese": 100 € il 02/12 → dicembre −100, prelievo 30 € il 15/12 → −70; casella "Messi da parte"; tasse identiche; dati rovinati ignorati', async ({ browser }) => {
     const { page, errori } = await telefono(browser, '2026-12-20T10:00:00+01:00');
     await base(page);
     const conti = () => page.evaluate(() => JSON.stringify([['2026-11', '2026-12'].map(m => contiMese(m)), contiAnno('2026'), rimastiPrima('2026-12')]));
@@ -274,16 +274,11 @@ test.describe('24c.14', () => {
     const f0 = await fisco(), c0 = await conti();
     await page.evaluate(() => { D().risparmi = { 'mv:a': { data: '2026-12-02', importo: '100', ob: '', nota: '', updatedAt: 1 }, 'mv:b': { data: '2026-12-15', importo: '-30', ob: '', nota: '', updatedAt: 1 },
       'mv:x': { data: '', importo: '50', updatedAt: 1 }, 'mv:y': { importo: '40', updatedAt: 1 }, 'mv:z': { data: '2026-12-03', importo: 'tanti', updatedAt: 1 }, 'mv:w': { data: '2026-12-32', importo: '9', updatedAt: 1 } }; changed(); });
-    // spenta (assente): nessun numero cambia
-    expect(await conti()).toBe(c0);
-    // la pagina Risparmi si apre anche con i dati rovinati
+    // 24c.58 (Ste, 10/12/2026): conta sempre, la casella non c'è più; la pagina Risparmi si apre anche con i dati rovinati
     await page.evaluate(() => { vaiA('ris'); });
     await page.locator('#risBody summary', { hasText: 'Metti da parte o preleva' }).click(); // 24c.19 (D-183): sezioni chiuse all'apertura
-    await expect(page.locator('#rsTogli')).not.toBeChecked();
-    await expect(page.locator('#rsTogliNota')).toHaveText('Esempio: il 2 dicembre metti da parte 100 €. Accesa, i soldi rimanenti di dicembre scendono di 100 €; se il 15 prelevi 30 €, risalgono di 30 €. Spenta, i risparmi restano un conto a parte. Le tasse non cambiano mai.');
-    // accesa dalla pagina Risparmi
-    await page.locator('#rsTogli').check();
-    expect(await page.evaluate(() => impost().salvaToglie)).toBe(true);
+    await expect(page.locator('#rsTogli')).toHaveCount(0);
+    await expect(page.locator('#risBody .rsdue + p.muted')).toHaveText('Quello che metti da parte si toglie dai soldi rimanenti del mese di quel giorno, e quello che prelevi ci torna. Esempio: il 2 dicembre metti da parte 100 €, e i soldi rimanenti di dicembre scendono di 100 €; il 15 prelevi 30 €, e risalgono di 30 €. Le tasse non cambiano.');
     const D12 = await page.evaluate(() => { const c = contiMese('2026-12'); return [c.risMesso, c.risPreso, c.ris]; });
     expect(D12).toEqual([100, 30, 70]);
     const [cP, cD] = [JSON.parse(c0)[0][1], await page.evaluate(() => contiMese('2026-12'))];
@@ -306,10 +301,9 @@ test.describe('24c.14', () => {
     await page.evaluate(() => { D().risparmi = { 'mv:a': { data: '2026-12-02', importo: '100', ob: '', nota: '', updatedAt: 1 } }; changed(); vaiA('ris'); });
     await expect(page.locator('#rsSalv')).toHaveCount(0);
     await page.locator('#risBody summary', { hasText: 'Metti da parte o preleva' }).click(); // 24c.19 (D-183): sezioni chiuse all'apertura
-    // spenta di nuovo: si torna come prima e la voce sparisce dalle impostazioni
-    await page.locator('#rsTogli').uncheck();
-    expect(await page.evaluate(() => 'salvaToglie' in impost())).toBe(false);
-    expect(await page.evaluate(() => contiMese('2026-12').risMesso)).toBe(0);
+    // 24c.58: non si spegne più (nessuna casella), il movimento conta sempre
+    await expect(page.locator('#rsTogli')).toHaveCount(0);
+    expect(await page.evaluate(() => contiMese('2026-12').risMesso)).toBe(100);
     expect(errori).toEqual([]);
   });
 

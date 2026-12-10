@@ -71,7 +71,9 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     // "Per il commercialista" è ora in Tasse
     await vaiRie(page, '2026-10'); await page.evaluate(() => vaiA('tas')); await expect(page.locator('#tasComm')).toContainText('Per il commercialista');
     // Ancora da incassare: l'elenco "Da incassare" con il pulsante per segnare il pagamento
-    p = await vai('Ancora da incassare', 'dinc');
+    // 24c.58 (Ste): la casella non è più nel riquadro; la pagina resta (Entrate extra, Entrate da confermare, Incassato dai progetti)
+    await expect(cella(page, 'Ancora da incassare')).toHaveCount(0);
+    await page.evaluate(() => vaiA('dinc')); p = page.locator('#v-dinc'); await expect(p).toBeVisible();
     await expect(p.locator('#rieInc')).toContainText('Da incassare');
     await expect(p.locator('#rieInc')).toContainText('Squadra');
     // i conti non cambiano

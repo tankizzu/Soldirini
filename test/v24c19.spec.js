@@ -14,6 +14,7 @@ const dati = page => page.evaluate(() => {
   D().risparmi = { 'ob:o1': { nome: 'Vacanze', target: '1000', entro: '2027-06', updatedAt: 1 },
     'mv:m1': { data: '2026-12-02', importo: '100', ob: 'o1', nota: '', updatedAt: 1 },
     'mv:m2': { data: '2026-11-10', importo: '50', ob: '', nota: 'prova', updatedAt: 1 } };
+  impost().salvaToglie = true; // 24c.58: avviso «Novità» già dato (non deve ridisegnare la pagina a metà prova)
   changed(); vaiA('ris'); });
 const sezioni = page => page.locator('#risBody > details.fold');
 const sezione = (page, t) => page.locator('#risBody > details.fold', { has: page.locator('summary', { hasText: t }) });
@@ -29,7 +30,7 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     await expect(page.locator('#risBody .hero')).toBeVisible();
     await expect(page.locator('#risBody .hero b')).toHaveText('150,00 €');
     await expect(sezione(page, 'Andamento').locator('summary .sum')).toHaveText('150,00 €');
-    for (const s of ['#rsMv', '#rsPrel', '#rsTogli', '#rsOb', '[data-obed="o1"]', '[data-mved="m1"]']) await expect(page.locator(s)).toBeHidden();
+    for (const s of ['#rsMv', '#rsPrel', '#rsOb', '[data-obed="o1"]', '[data-mved="m1"]']) await expect(page.locator(s)).toBeHidden();
     // il contenuto c'è tutto, solo nascosto
     await expect(sezione(page, 'Obiettivi')).toContainText('Vacanze');
     await expect(sezione(page, 'Movimenti').locator('[data-mved]')).toHaveCount(2);
@@ -50,10 +51,11 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     await expect(page.locator('#obModal')).toBeHidden();
     await expect(sezione(page, 'Obiettivi')).toHaveAttribute('open', '');
     await expect(sezione(page, 'Obiettivi')).toContainText('Auto');
-    // la scelta D-169 ridisegna la pagina: le due sezioni aperte restano aperte, le altre chiuse
+    // un nuovo disegno della pagina (24c.58: la scelta D-169 non c'è più): le due sezioni aperte restano aperte, le altre chiuse
     await sezione(page, 'Metti da parte').locator('summary').click();
-    await page.locator('#rsTogli').check();
-    expect(await page.evaluate(() => impost().salvaToglie)).toBe(true);
+    await expect(sezione(page, 'Metti da parte')).toHaveAttribute('open', '');
+    await page.evaluate(() => new Promise(r => setTimeout(r, 50))); // l'evento toggle arriva dopo il tocco (come tocca() in helpers/app.js)
+    await page.evaluate(() => render());
     expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false]);
     // un movimento dalla sezione aperta
     await page.click('#rsMv'); await expect(page.locator('#mvImp')).toBeFocused(); await page.locator('#mvImp').fill('20'); await page.locator('#mvData').fill('2026-12-19'); await page.click('#mvSave');
