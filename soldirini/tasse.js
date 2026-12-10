@@ -126,23 +126,37 @@ const cuList=y=>Object.values(D().cu||{}).filter(c=>!c.deleted&&(!y||String(c.an
 function stimaTasse(y){
   const A=aggrega(y);const T=tasseImp(y);const by={occasionale:0,sportivo:0,altro:0};
   for(const t of Object.values(A.per))by[catOf(t.p)]=r2(by[catOf(t.p)]+t.lordo);
+  // 24c.56 (04 §5 n. 2): i lavori «Sportivo dilettante» sono compensi sportivi, con le loro ritenute, come nel 730
+  let X=null;try{X=raccolta730(y);}catch(e){X=null;}
+  if(X&&X.sportL)by.sportivo=r2(by.sportivo+X.sportL);
   const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport); // 24c.42 · D-188 n. 15 (domanda 51 A): la CU dei compensi sportivi non si somma due volte
   const altri=dip.length?dip.reduce((a,c)=>a+(+c.p1||0),0):itNumParse(T.altri);
   const sportEcc=Math.max(0,by.sportivo-soglia('sport15'));
   const imp=r2(by.occasionale+by.altro+sportEcc);
+  const t=new Date();const mesiRest=String(t.getFullYear())===String(y)?12-t.getMonth():12;
+  const addP=r2(imp*(+String(T.add).replace(',','.')||0)/100),rit=r2(A.tot.rit+(X?X.ritSport:0));
+  // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
+  // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
+  if(X&&(X.dati.lavori.length||X.dati.pensione)&&window.StipCalc&&StipCalc.stima730){
+    const netto=S=>S.netta-S.cuneo.spetta-S.ti.spetta;
+    const senza=StipCalc.stima730(Object.assign({},X.dati,{progetti:{R:0,rit:0}}));
+    const con=X.dati.progetti.R>0?StipCalc.stima730(X.dati):senza;
+    const irp=imp>0?r2(netto(con)-netto(senza)):0,add=imp>0?addP:0;
+    return {A,by,altri:senza.R,daApp:true,daCU:false,sportEcc,imp,irpL:irp,detr:0,irp,add,rit,saldo:r2(irp+add-rit),mesiRest,T};}
   // 24c.42 · D-188 n. 15 (domanda 7 A): senza lavoro dipendente si toglie la detrazione di base dei redditi senza detrazione
   // di lavoro (art. 13 c. 5 TUIR, la stessa della stima del 730); con IRPEF netta zero niente addizionali (come la pensione, D-042)
   const irpL=r2(irpef(altri+imp,y)-irpef(altri,y));const detr=!altri&&imp>0&&window.StipCalc&&StipCalc.detrOcc730?r2(Math.min(irpL,StipCalc.detrOcc730(imp))):0;
-  const irp=r2(irpL-detr);const add=detr&&!irp?0:r2(imp*(+String(T.add).replace(',','.')||0)/100);
-  const rit=A.tot.rit;const saldo=r2(irp+add-rit);
-  const t=new Date();const mesiRest=String(t.getFullYear())===String(y)?12-t.getMonth():12;
-  return {A,by,altri,daCU:!!dip.length,sportEcc,imp,irpL,detr,irp,add,rit,saldo,mesiRest,T};
+  const irp=r2(irpL-detr);const add=detr&&!irp?0:addP;
+  const saldo=r2(irp+add-rit);
+  return {A,by,altri,daApp:false,daCU:!!dip.length,sportEcc,imp,irpL,detr,irp,add,rit,saldo,mesiRest,T};
 }
 
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
 // Raccoglie i redditi dell'anno già nell'app (lavori, pensione, progetti); non salva niente. null = nessuna stima: un solo reddito (P2,
 // D-117), a meno che ci sia un lavoro domestico (la famiglia non trattiene l'IRPEF, R-730 §1.1)
-function dati730(y){
+function dati730(y){const X=raccolta730(y);return X.n<2&&!X.dati.lavori.some(l=>l.tipo==='dom')?null:{dati:X.dati,solo:X.n<2};}
+// 24c.56 (A1, 04 R-DP-1): i redditi dell'anno nell'app anche quando c'è un reddito solo (serve a «Quanto mettere da parte»)
+function raccolta730(y){
   let L={lavori:[],luglio:false,ritSport:0},Pn=null;
   try{if(typeof window.redditiLavori730==='function')L=window.redditiLavori730(y)||L;}catch(e){}
   try{if(typeof window.pensione730==='function')Pn=window.pensione730(y);}catch(e){}
@@ -152,9 +166,8 @@ function dati730(y){
   const prR=r2(by.occasionale+by.altro+Math.max(0,by.sportivo+sportL-soglia('sport15')));
   const prRit=r2((+A.tot.rit||0)+(+L.ritSport||0));
   const n=L.lavori.length+(Pn?1:0)+(prR>0?1:0);
-  if(n<2&&!L.lavori.some(l=>l.tipo==='dom'))return null;
   const T=tasseImp(y);const add=Pn&&(String(Pn.add.reg??'').trim()||String(Pn.add.com??'').trim())?{reg:Pn.add.reg,com:Pn.add.com,unica:false}:{reg:T.add,com:null,unica:true};
-  return {dati:{y:+y,lavori:L.lavori,pensione:Pn,progetti:{R:prR,rit:prRit},add,luglio:L.luglio?'lavoro':Pn&&Pn.luglio?'pensione':null},solo:n<2};
+  return {dati:{y:+y,lavori:L.lavori,pensione:Pn,progetti:{R:prR,rit:prRit},add,luglio:L.luglio?'lavoro':Pn&&Pn.luglio?'pensione':null},n,sportL:r2(sportL),ritSport:+L.ritSport||0};
 }
 function card730(y){
   const D7=dati730(y);if(!D7)return '';let S;try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
@@ -290,18 +303,20 @@ function renderTasse(){
     ${S.by.sportivo?`<div class="kv"><span>Compensi sportivi (esenti fino a ${eur(soglia('sport15'))})</span><b>${eur(S.by.sportivo)}</b></div>`:''}
     ${S.by.altro?`<div class="kv"><span>Altri compensi</span><b>${eur(S.by.altro)}</b></div>`:''}
     <div class="kv"><span>Reddito tassabile da Soldirini</span><b>${eur(S.imp)}</b></div>
-    ${S.detr?`<div class="kv"><span>IRPEF sul reddito</span><b>${eur(S.irpL)}</b></div><div class="kv"><span>Detrazione di base (senza lavoro dipendente)</span><b>− ${eur(S.detr)}</b></div>`:''}
-    <div class="kv"><span>IRPEF in più stimata${S.altri?' (sopra il lavoro dipendente)':''}</span><b>${eur(S.irp)}</b></div>
+    ${S.detr?`<div class="kv"><span>IRPEF sul reddito</span><b>${eur(S.irpL)}</b></div><div class="kv"><span>Detrazione di base (senza lavoro né pensione)</span><b>− ${eur(S.detr)}</b></div>`:''}
+    <div class="kv"><span>IRPEF in più stimata${S.daApp?' (sopra lavoro e pensione)':S.altri?' (sopra il lavoro dipendente)':''}</span><b>${eur(S.irp)}</b></div>
     <div class="kv"><span>Addizionali regionale e comunale (${nf(+String(S.T.add).replace(',','.'))}%)</span><b>${eur(S.add)}</b></div>
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile a credito'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
-    <div class="g2" style="margin-top:8px"><label>Altri redditi ${y} (lavoro dipendente) €<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>
+    ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}
+    <div class="g2" style="margin-top:8px">${S.daApp?'':`<label>Lavoro o pensione che non segni in Soldirini, ${y} (€)<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>`}
       <label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div>
-    <p class="muted sm">${S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Il lavoro a tempo determinato o indeterminato non lo segni in Soldirini: scrivi qui il reddito annuo (o carica la sua CU) così la stima usa lo scaglione giusto.'}</p>
+    <p class="muted sm">${S.daApp?'La stima usa i lavori e la pensione che hai segnato in Soldirini, gli stessi della dichiarazione qui sotto.':S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.'}</p>
     ${S.by.occasionale>soglia('occ5')?`<div class="note">Hai superato ${eur(soglia('occ5'))} di prestazioni occasionali: sulla parte oltre scattano i contributi INPS (Gestione Separata), in parte a tuo carico. Non sono in questa stima.</div>`:''}
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
-    <p class="muted sm">Stima indicativa con le aliquote IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Non considera detrazioni, deduzioni e contributi: verifica con il commercialista.</p></div>`;
+    <p class="muted sm">${S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
+      :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
   const esiti=aut.map(c=>{const t=aggrega(String(c.anno)).per[c.pid];return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
