@@ -59,7 +59,7 @@ function contiMese(ym,IDX){
   const {fAdd,fTot}=fissiMese(ym);
   const sp=r2((window.spesePersonali?spesePersonali(s=>meseSpesa(s)===ym):[]) // 24c.11 (D-152): mese in cui conta
     .reduce((a,s)=>a+importoUscita(s.importo),0)); // 24c.42 (R-D4): importo rovinato = 0
-  const prog=r2(I.prog),lav={v:r2(I.lav),stima:false},pen={v:r2(I.pen),stima:false};
+  const prog=r2(I.prog),lav={v:r2(I.lav),stima:false,ant:I.lavAnt||[],prima:I.lavPrima||[]}, /* 24c.61: stipendi entrati in anticipo (contano nel mese di paga) */pen={v:r2(I.pen),stima:false};
   const ext=r2(I.ext||0); // 24c.13 (D-074): entrate extra del mese (extra.js); mai nei conti fiscali
   const R=risMese(ym); // 24c.14 (D-169)
   // 24c.43 (D-188 n. 14, SS-2/SS-3 di 04): spese giornaliere contate = il più alto tra stima e segnate, solo le segnate nel mese
@@ -186,7 +186,13 @@ renderRiepilogo=function(){_renderRie18();
     return {n:nome,a:nome};};
   const perP=anno?cur.slice(0,4):MESI[+cur.slice(5)-1]+' '+cur.slice(0,4);
   const np=lavP!=null?notaPrev():null;
-  const entrate=[lavV||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',!lavV&&inArrivo('lav')?notaArrivoLav():'','dlav'):
+  // 24c.61 (Ste, 10/12/2026): lo stipendio entrato in anticipo conta nel mese di paga. Nel mese in cui è entrato la casella lo dice
+  // («1.400,00 € entrati il 22/12, contano a gennaio»); nel mese di paga la nota dice quando è entrato («entrato il 22/12»)
+  const ggmm=d=>`${d.slice(8,10)}/${d.slice(5,7)}`,nomeM=m=>MESI[+m.slice(5)-1].toLowerCase();
+  const lavAnt=anno?[]:C.lav.ant,lavPrima=anno?[]:C.lav.prima;
+  const notaAnt=()=>{const t=r2(lavAnt.reduce((a,x)=>a+x.imp,0));return lavAnt.length===1?`${eur(t)} entrati il ${ggmm(lavAnt[0].data)}, contano a ${nomeM(lavAnt[0].a)}`:`${eur(t)} entrati in anticipo, contano a ${nomeM(lavAnt[0].a)}`;};
+  const notaPrima=()=>lavPrima.length===1?`entrato il ${ggmm(lavPrima[0].data)}`:'entrati in anticipo';
+  const entrate=[lavV||lavAnt.length||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',lavAnt.length?notaAnt():lavPrima.length?notaPrima():!lavV&&inArrivo('lav')?notaArrivoLav():'','dlav'):
       lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):'','pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,

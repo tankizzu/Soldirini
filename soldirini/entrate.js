@@ -84,12 +84,19 @@ const importoDi=v=>v.ent?(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:v.ent.import
 
 // ---------- soldi entrati per mese della data di entrata (E-2) ----------
 // Una sola lettura di tutti i dati: contiAnno la usa per i 12 mesi.
+// 24c.61 (Ste, 10/12/2026): lo stipendio può entrare in anticipo (dal 20 del mese), ma conta nel suo mese di paga, per tenere
+// separati i mesi; se entra in ritardo conta nel mese in cui è segnato. Mese che conta = il più tardi tra mese di paga e mese
+// della data (o meseConto della banca). Solo lavoro dipendente; i dati salvati non cambiano. La voce si calcola solo se serve.
+function meseConta(k,e){const m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);if(!m||!e)return e&&e.mese;const l=lavoroDi(m[1]);
+  if(!l||e.mese>m[2])return e.mese;const mp=!pagaDopo(l)?m[2]:(v=>v?mesePaga(v):m[2])(voce(k));return mp>e.mese?mp:e.mese;}
 function indice(){const I={};const add=(ym,k,v)=>{const x=I[ym]||(I[ym]={lav:0,pen:0,prog:0});x[k]=r2(x[k]+v);};const E=EN();
   for(const [k,r] of Object.entries(E)){const e=leggi(r);if(!e)continue;
     let m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);
     if(m){const l=lavoroDi(m[1]);if(!l)continue;
       // leggere non crea raccolte in D(): la busta si guarda solo se c'è (v24c17:546)
-      const B=D().buste,pr=e.importo==null||(B&&B[`${m[1]}|${m[2]}`])?propostaLav(l,m[2]):null;const imp=dallaBusta(pr)?pr.imp:e.importo!=null?e.importo:(pr||{}).imp||0;add(e.mese,'lav',imp);continue;}
+      const B=D().buste,pr=e.importo==null||(B&&B[`${m[1]}|${m[2]}`])?propostaLav(l,m[2]):null;const imp=dallaBusta(pr)?pr.imp:e.importo!=null?e.importo:(pr||{}).imp||0;const mc=meseConta(k,e);add(mc,'lav',imp);
+      if(mc!==e.mese){const da=I[e.mese]||(I[e.mese]={lav:0,pen:0,prog:0}),a=I[mc];(da.lavAnt||(da.lavAnt=[])).push({data:e.data,imp,a:mc});(a.lavPrima||(a.lavPrima=[])).push({data:e.data,imp});} // 24c.61: per le note del Riepilogo
+      continue;}
     m=/^pen\|(\d{4}-\d{2})$/.exec(k);if(m){const imp=e.importo!=null?e.importo:(propostaPen(m[1])||{}).imp||0;add(e.mese,'pen',imp);}}
   for(const d of dovuti()){const e=leggiPag(d.pag);if(!e)continue;add(e.mese,'prog',e.importo!=null?e.importo:d.imp);}
   return I;}
@@ -132,7 +139,7 @@ function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').v
   const vec=v.tipo==='prog'?pagamenti()[v.key.slice(5)]:EN()[v.key];const mc=vec&&vec.data===d&&meseContoDi(d,vec.meseConto)!==d.slice(0,7)?{meseConto:vec.meseConto}:{};
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:true,data:d,importo:imp,...mc,updatedAt:now}; // T-P6: l'importo si salva sempre
   else EN()[v.key]={entrato:true,data:d,importo:imp,...mc,updatedAt:now};
-  const P=parole(v);chiudi();changed();const fine=()=>{render();toast(`${P.si} il ${gm(d)}: conta nei soldi di ${monthName(mc.meseConto||d.slice(0,7))}.`);};
+  const P=parole(v);chiudi();changed();const fine=()=>{render();toast(`${P.si} il ${gm(d)}: conta nei soldi di ${monthName(v.tipo==='lav'?meseConta(v.key,leggi(EN()[v.key])):mc.meseConto||d.slice(0,7))}.`);};
   // 24c.49 (02 M5): il pulsante «È entrato» della pagina si riempie di verde e mostra ✓, poi la voce lascia «In arrivo»
   const b=[...document.querySelectorAll('main .inarr [data-en]')].find(x=>x.getAttribute('data-en')===v.key&&x.offsetParent); // 24c.52: il pulsante della pagina aperta (ora c'è anche nel Riepilogo)
   if(!b||matchMedia('(prefers-reduced-motion: reduce)').matches){fine();return;}
@@ -223,5 +230,5 @@ const _renderRieEn=renderRiepilogo;renderRiepilogo=function(){_renderRieEn();ren
 const _syncEn=sync;sync=async function(){const r=await _syncEn.apply(this,arguments);if(!chiesto)try{await forseChiedi();}catch(e){console.warn(e);}return r;};
 setTimeout(()=>{if(!DB.meta.account)forseChiedi();},800);
 
-window.Entrate={voci,voce,indice,apri,rigaStato,leggi,leggiPag,dataValida,forseChiedi,importoDi,mesePaga,meseLavoroIn,pagaDopo};
+window.Entrate={voci,voce,indice,meseConta,apri,rigaStato,leggi,leggiPag,dataValida,forseChiedi,importoDi,mesePaga,meseLavoroIn,pagaDopo};
 })();

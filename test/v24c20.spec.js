@@ -272,14 +272,15 @@ test.describe('24c.20 · residui della tornata 60', () => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => {
       const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ufficio di prova'; l.dal = '2026-01-01'; l.paga = { tipo: 'mensile', importo: '1500', divisore: 168 }; D().lavori = { [l.id]: l };
-      D().entrate = { [`lav|${l.id}|2026-11`]: { entrato: true, data: '2026-11-27', importo: '1200', updatedAt: 1 } };
+      // 24c.61: lo stipendio entrato in anticipo conta nel mese di paga; quello di ottobre, pagato a novembre, conta a novembre
+      D().entrate = { [`lav|${l.id}|2026-10`]: { entrato: true, data: '2026-11-27', importo: '1200', updatedAt: 1 } };
       D().spesePers = { s1: { id: 's1', data: '2026-11-28', cat: 'spesa', importo: 20, nota: '', origine: 'banca', updatedAt: 1 } };
       changed(); });
     await page.evaluate(() => { cur = '2026-11'; tab = 'pro'; render(); });
     await apriSez(page, '#emApri'); await page.click('#emApri');
     for (const c of ['en', 'sp']) await page.locator(`#emBody [data-em="${c}"]`).check();
     await page.click('#emCont');
-    await expect(page.locator('#emBody .vcavv')).toContainText('Lo stipendio di novembre torna «in arrivo».');
+    await expect(page.locator('#emBody .vcavv')).toContainText('Lo stipendio di ottobre torna «in arrivo».');
     await expect(page.locator('#emBody .emimp')).toHaveText('1 spesa importata dalla banca resta «Già importato». Se reimporti la lista, non torna: aggiungila a mano.');
     await page.evaluate(() => { $('emModal').hidden = true; document.body.classList.remove('noscroll'); });
     expect(await page.evaluate(() => fetch('index.html').then(r => r.text()))).toContain('Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».');

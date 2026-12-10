@@ -23,7 +23,7 @@ function raccogli(ym){
   const spese=vivi(D().spesePers).filter(([,s])=>RE_D.test(s.data||'')&&meseSpesa(s)===ym).map(([k,s])=>({k,s}));
   const banca=spese.filter(x=>x.s.origine==='banca');
   const entrate=[];
-  for(const [k,r] of Object.entries(D().entrate||{})){if(!/^(lav\|[^|]+|pen)\|\d{4}-\d{2}$/.test(k))continue;const e=Entrate.leggi(r);if(e&&e.mese===ym)entrate.push({col:'entrate',k,ym:k.slice(-7),pen:k.startsWith('pen|')});}
+  for(const [k,r] of Object.entries(D().entrate||{})){if(!/^(lav\|[^|]+|pen)\|\d{4}-\d{2}$/.test(k))continue;const e=Entrate.leggi(r);if(e&&(Entrate.meseConta?Entrate.meseConta(k,e):e.mese)===ym)entrate.push({col:'entrate',k,ym:k.slice(-7),pen:k.startsWith('pen|')});}
   for(const x of (window.EntrateExtra?EntrateExtra.extra():[]))if(x.mese===ym)entrate.push({col:'entrateExtra',k:x.id,data:x.data});
   const turni=vivi(D().turni).filter(([,t])=>RE_D.test(t.data||'')&&t.data.slice(0,7)===ym&&lavVivi.has(t.lid)).map(([k,t])=>({k,t}));
   // attività dei progetti per data dell'attività (04, EM8), insieme al loro pagamento; per progetto: già incassate o no

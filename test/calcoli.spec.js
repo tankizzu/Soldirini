@@ -153,7 +153,7 @@ test.describe('lavoro dipendente (stipcalc)', () => {
 // Prima della v24 questa prova si aspettava lav 1.500 e rimanenti 1.485,50 senza nessuna voce entrata.
 test('soldi rimanenti del mese: lo stipendio conta quando entra (v24, D-009)', async () => {
   const c = await conDati(() => {
-    const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta di prova'; l.paga.importo = '1500'; l.dal = '2026-01-01';
+    const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta di prova'; l.paga.importo = '1500'; l.dal = '2026-01-01'; l.pagaMese = 'stesso'; // 24c.61: stipendio di marzo pagato a marzo (con «il mese dopo» conterebbe ad aprile)
     for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
     (D().lavori || (D().lavori = {}))[l.id] = l;
     const s = uid(); (D().spesePers || (D().spesePers = {}))[s] = { id: s, data: '2026-03-03', cat: 'bar', importo: '4.5', nota: '', created: 1, updatedAt: Date.now() };

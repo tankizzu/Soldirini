@@ -13,7 +13,7 @@ async function aiuti(page) {
       reset() { DB.data = emptyData(); DB.meta.seq++; },
       lavoro(nome = 'Reparto', o = {}) { const l = Stip15.nuovoLavoro('fisso'); l.nome = nome; l.dal = o.dal || '2026-01-01';
         for (const d of [1, 2, 3, 4, 5]) l.settimana[d] = { da: '09:00', a: '17:00', pausa: '60' };
-        l.paga = { tipo: 'mensile', importo: o.paga ?? '2000', divisore: '' }; l.tratt = o.tratt ?? '26'; (D().lavori || (D().lavori = {}))[l.id] = l; return l; },
+        l.paga = { tipo: 'mensile', importo: o.paga ?? '2000', divisore: '' }; l.tratt = o.tratt ?? '26'; if (o.stesso) l.pagaMese = 'stesso'; (D().lavori || (D().lavori = {}))[l.id] = l; return l; },
       busta(l, ym, netto, lordo = '') { (D().buste || (D().buste = {}))[`${l.id}|${ym}`] = { lid: l.id, mese: ym, lordo: String(lordo), trattenute: '', netto: String(netto), updatedAt: 1 }; },
       entra(key, data, importo) { (D().entrate || (D().entrate = {}))[key] = { entrato: true, data, importo, updatedAt: Date.now() }; },
       progetto(nome = 'Squadra', ritardo = 0) { const p = nuovoProgetto(); p.nome = nome; p.ore.attivo = true; p.ore.categoria = 'occasionale';
@@ -48,21 +48,25 @@ test.describe('v24 · stipendio (T-S)', () => {
     expect(r).toEqual([0, null, 1480, 'stima']);
   });
   test('T-S4 busta di novembre 1.450 entrata il 17/11: novembre 1.450', async () => {
-    expect(await run(page, H => { const l = H.lavoro(); H.busta(l, '2026-11', 1450); H.entra(`lav|${l.id}|2026-11`, '2026-11-17', 1450); return H.c('2026-11').lav; })).toBe(1450);
+    expect(await run(page, H => { const l = H.lavoro('Reparto', { stesso: true }); H.busta(l, '2026-11', 1450); H.entra(`lav|${l.id}|2026-11`, '2026-11-17', 1450); return H.c('2026-11').lav; })).toBe(1450);
   });
   test('T-S5 due lavori: ottobre di A (1.200, il 10/11) + novembre di B (800, il 17/11) = 2.000 a novembre', async () => {
-    expect(await run(page, H => { const a = H.lavoro('A'), b = H.lavoro('B'); H.entra(`lav|${a.id}|2026-10`, '2026-11-10', 1200); H.entra(`lav|${b.id}|2026-11`, '2026-11-17', 800); return H.c('2026-11').lav; })).toBe(2000);
+    expect(await run(page, H => { const a = H.lavoro('A'), b = H.lavoro('B', { stesso: true }); H.entra(`lav|${a.id}|2026-10`, '2026-11-10', 1200); H.entra(`lav|${b.id}|2026-11`, '2026-11-17', 800); return H.c('2026-11').lav; })).toBe(2000);
   });
   test('T-S6 importo proposto 1.480, scritto 1.452: conta 1.452', async () => {
-    expect(await run(page, H => { const l = H.lavoro(); H.entra(`lav|${l.id}|2026-11`, '2026-11-17', 1452); return H.c('2026-11').lav; })).toBe(1452);
+    expect(await run(page, H => { const l = H.lavoro('Reparto', { stesso: true }); H.entra(`lav|${l.id}|2026-11`, '2026-11-17', 1452); return H.c('2026-11').lav; })).toBe(1452);
   });
   test('T-S8 T-S1 poi "Non entrato": novembre 0, ottobre torna in attesa', async () => {
     const r = await run(page, H => { const l = H.lavoro(); H.busta(l, '2026-10', 1500); const k = `lav|${l.id}|2026-10`; H.entra(k, '2026-11-10', 1500);
       D().entrate[k] = { entrato: false, data: '', updatedAt: Date.now() }; return [H.c('2026-11').lav, Entrate.voce(k).ent]; });
     expect(r).toEqual([0, null]);
   });
-  test('T-S10 stipendio di dicembre con data 15/11: conta a novembre', async () => {
-    expect(await run(page, H => { const l = H.lavoro(); H.entra(`lav|${l.id}|2026-12`, '2026-11-15', 1500); return [H.c('2026-11').lav, H.c('2026-12').lav]; })).toEqual([1500, 0]);
+  // 24c.61 (Ste, 10/12/2026): lo stipendio entrato in anticipo conta nel suo mese di paga (prima contava nel mese della data).
+  // «Lo stesso mese»: dicembre; «Il mese dopo» (di base): gennaio. Entrato in ritardo: conta nel mese della data.
+  test('T-S10 stipendio di dicembre con data 15/11: conta nel mese di paga (24c.61)', async () => {
+    expect(await run(page, H => { const l = H.lavoro('Reparto', { stesso: true }); H.entra(`lav|${l.id}|2026-12`, '2026-11-15', 1500); return [H.c('2026-11').lav, H.c('2026-12').lav]; })).toEqual([0, 1500]);
+    expect(await run(page, H => { const l = H.lavoro(); H.entra(`lav|${l.id}|2026-12`, '2026-11-15', 1500); return [H.c('2026-11').lav, H.c('2026-12').lav, H.c('2027-01').lav]; })).toEqual([0, 0, 1500]);
+    expect(await run(page, H => { const l = H.lavoro(); H.entra(`lav|${l.id}|2026-09`, '2026-11-15', 1500); return [H.c('2026-10').lav, H.c('2026-11').lav]; })).toEqual([0, 1500]);
   });
   // 24c.21 (D-190 punto 7, D-187): senza buste né percentuale la proposta non è più il lordo ma la stima con le regole generali
   // (contributi, IRPEF, detrazioni, cuneo; senza addizionali). Finché non è segnato entrato non conta (D-009).
