@@ -433,9 +433,9 @@ exportRimborsi=async function(pid,year){
   const p=prog(pid);if(!p||p.deleted)return;if(p.modello?.tipo==='custom')return exportCustom(pid,year);
   const yms=[...new Set(eventi().filter(e=>e.pid===pid&&e.data.startsWith(year)&&((e.rimborso&&kmOf(e)>0)||(e.spese||[]).length)).map(e=>e.data.slice(0,7)))].sort();
   if(!yms.length)return;
-  const folder=await ensureFolder(p);const mesi=yms.map(ym=>({ym,d:docData(pid,ym)}));const cogn=(D().profilo.cognome||'Soldirini').trim();
-  await saveSheet(`rimb|${pid}|${year}`,'ric',`${cogn} - Ricevute rimborso ${year}`,folder,await MODELLI.ricevute(await tpl('ricevuta.xlsx'),mesi,await logoSrc(p)));
-  await saveSheet(`rimb|${pid}|${year}`,'nota',`${cogn} - Nota Riepilogativa ${year}`,folder,await MODELLI.note(await tpl('nota.xlsx'),mesi));
+  const folder=await ensureFolder(p);const mesi=yms.map(ym=>({ym,d:docData(pid,ym)}));const cogn=(D().profilo.cognome||'').trim(),pre=cogn?cogn+' - ':''; // 24c.65 (D-012): senza cognome niente nome dell'app nel file
+  await saveSheet(`rimb|${pid}|${year}`,'ric',`${pre}Ricevute rimborso ${year}`,folder,await MODELLI.ricevute(await tpl('ricevuta.xlsx'),mesi,await logoSrc(p)));
+  await saveSheet(`rimb|${pid}|${year}`,'nota',`${pre}Nota Riepilogativa ${year}`,folder,await MODELLI.note(await tpl('nota.xlsx'),mesi));
 };
 // foto degli scontrini: salvate su Drive nella cartella del progetto, sul telefono resta una miniatura
 async function miniatura(src){const img=new Image();img.src=src;await img.decode();const k=Math.min(1,220/Math.max(img.naturalWidth,img.naturalHeight));
