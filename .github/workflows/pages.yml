@@ -18,7 +18,7 @@ jobs:
   test:
     name: Prove automatiche
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30 # 29+30: con le prove P.IVA la suite sul runner arriva vicino ai 20 minuti
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,6 +29,9 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          # pdftotext e pdfinfo per le prove dei PDF (v29-commercialista, v30-correzioni)
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
       - name: docs.js e fonts.css corrispondono ai sorgenti
         run: python3 tools/genera-docs.py --controlla
       - name: Prove

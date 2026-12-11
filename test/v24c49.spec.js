@@ -175,10 +175,13 @@ test.describe('24c.49 · animazioni (02 §2)', () => {
     const { page, errori } = await telefono(browser, MUOVE);
     await vai(page, 'dlav');
     const b = page.locator('#v-dlav .inarr [data-en="lav|lx|2026-08"]');
+    // la durata del riempimento è sul ::before di sempre (prima del clic): letta dopo, sotto carico il pulsante può essere già sparito
+    expect(await b.evaluate(e => getComputedStyle(e, '::before').transitionDuration)).toBe('0.196s');
+    // classe e testo registrati nel momento in cui cambiano (dura ~200 ms, poi la voce lascia «In arrivo»)
+    await b.evaluate(e => { window.__fatto = null; new MutationObserver(() => { if (e.classList.contains('fatto')) window.__fatto = { fatto: true, testo: e.textContent }; }).observe(e, { attributes: true, childList: true, characterData: true, subtree: true }); });
     await b.click(); await expect(page.locator('#enModal')).toBeVisible();
     await page.click('#enSave');
-    await expect(b).toHaveClass(/fatto/); await expect(b).toHaveText('✓ Entrato');
-    expect(await b.evaluate(e => getComputedStyle(e, '::before').transitionDuration)).toBe('0.196s');
+    await expect.poll(() => page.evaluate(() => window.__fatto)).toEqual({ fatto: true, testo: '✓ Entrato' });
     await expect(b).toHaveCount(0); await expect(page.locator('#v-dlav .inarr [data-en="lav|lx|2026-09"]')).toBeVisible();
     expect(await page.evaluate(() => D().entrate['lav|lx|2026-08'].entrato)).toBe(true);
     expect(errori).toEqual([]);
