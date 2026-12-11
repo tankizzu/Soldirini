@@ -471,7 +471,9 @@ test.describe('v26 · dati: unione, copia di sicurezza, versioni prima', () => {
 test.describe('24c.50 · M3: soglia dei 35.000 € sul reddito dell’anno prima', () => {
   test.slow(); // sul runner di GitHub, con tutta la suite in parallelo, questi casi lunghi superavano i 60 s
   const lavoro2025 = (page, x = {}) => page.evaluate(x => { const l = Stip15.nuovoLavoro('fisso'); Object.assign(l, { id: 'lm', nome: 'Lavoro Esempio', dal: '2025-01-01', al: '',
-    paga: Object.assign({}, l.paga, { tipo: 'mensile', importo: '3500' }), updatedAt: Date.now() }, x); D().lavori = { lm: l }; D().buste = {}; D().cu = {}; changed(); render(); }, x);
+    paga: Object.assign({}, l.paga, { tipo: 'mensile', importo: '3500' }), updatedAt: Date.now() }, x); D().lavori = { lm: l }; D().buste = {}; D().cu = {};
+    // la domanda «Novità: i soldi contano quando entrano» (entrate.js, alla prima sincronizzazione) non c'entra: già risposta
+    (D().entrate || (D().entrate = {}))['v24|risposta'] = { risposta: 'no', updatedAt: Date.now() }; changed(); render(); }, x);
   test('M3-1 · lordo 37.000, contributi 3.400,30 → reddito 33.599,70: nessun avviso (prima sì)', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { ora: OGGI });
     const r = await page.evaluate(() => { const m = { y: 2026, incassato: 10000, att: 'prof', aliq: 15, prev: 'gs', altraPrev: true, versati: 0, primoAnno: true, oggi: '2026-11-10' };
