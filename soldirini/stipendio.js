@@ -21,6 +21,8 @@ const busteSenzaMese=lid=>Object.entries(BUS()).filter(([,b])=>b&&typeof b==='ob
 const nOre=h=>nf(h,h%1?2:0);
 const SETT=['','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 window.lavori=lavori;window.turniDi=turniDi;
+// 24c.66 · M4 (04 R-CU-7, scelta di Ste dell'11/12/2026): lavoro aggiunto da una CU, con nome e date; niente paga né stime, conta solo nel 730
+window.nuovoLavoroDaCU=({nome,dal,al})=>{const l=Object.assign(nuovoLavoro('fisso'),{nome,dal,al,daCU:true,updatedAt:Date.now()});LAV()[l.id]=l;return l.id;};
 
 // ---------- sincronizzazione: i nuovi elenchi si uniscono come gli altri (vince la modifica più recente) ----------
 const _merge15=mergeData;
@@ -59,7 +61,7 @@ function chiudi(id){$(id).hidden=true;if([...MODALI,'evModal','pjModal','cuModal
 // ================= Impostazioni: elenco e modifica dei lavori =================
 function renderLavori(){
   const L=lavori();
-  $('lavList').innerHTML=L.map(l=>`<button class="card prow" data-lav="${esc(l.id)}" style="--c:${colOk(l.colore)}"><i></i><span><b>${esc(l.nome||'Lavoro')}</b><small>${l.modo==='fisso'?'orario fisso':'a turni'} · ${l.paga.importo!==''?`paga ${l.paga.tipo==='mensile'?'mensile':'oraria'} ${eur(+l.paga.importo)}`:'paga da impostare'}</small></span><span class="chev">›</span></button>`).join('')
+  $('lavList').innerHTML=L.map(l=>`<button class="card prow" data-lav="${esc(l.id)}" style="--c:${colOk(l.colore)}"><i></i><span><b>${esc(l.nome||'Lavoro')}</b><small>${l.daCU&&l.paga.importo===''?'aggiunto dalla CU · conta solo nella dichiarazione':`${l.modo==='fisso'?'orario fisso':'a turni'} · ${l.paga.importo!==''?`paga ${l.paga.tipo==='mensile'?'mensile':'oraria'} ${eur(+l.paga.importo)}`:'paga da impostare'}`}</small></span><span class="chev">›</span></button>`).join('')
     ||'<p class="muted sm">Se sei dipendente, aggiungi qui il tuo lavoro: a orario fisso oppure a turni. Soldirini calcola ore, straordinari e una stima dello stipendio.</p>';
 }
 let lv=null; // lavoro in modifica
@@ -585,7 +587,8 @@ const bn=v=>leggiNumero(v,true);
 // 24c.21 (D-187): stipendio previsto con le regole di 04 (StipCalc.stimaStipendio). Una sola strada per la pagina del lavoro,
 // «In arrivo», «È entrato» e i mesi futuri del Riepilogo. I conti si tengono per il giro in corso e si rifanno a ogni modifica.
 const spCache=new Map();let spChiave=null,spGiro=false;
-function stimaLav(l,ym){const k={D:D(),seq:DB.meta.seq,oggi:today()};
+function stimaLav(l,ym){if(l&&l.daCU&&(l.paga||{}).importo==='')return null; // 24c.66 · M4: un lavoro aggiunto dalla CU, finché non ha la paga, non ha stime (la CU ha solo i totali dell'anno)
+  const k={D:D(),seq:DB.meta.seq,oggi:today()};
   if(!spChiave||spChiave.D!==k.D||spChiave.seq!==k.seq||spChiave.oggi!==k.oggi){spCache.clear();spChiave=k;}
   if(!spGiro){spGiro=true;setTimeout(()=>{spCache.clear();spGiro=false;},0);}
   const ck='st|'+l.id+'|'+ym;if(spCache.has(ck))return spCache.get(ck);

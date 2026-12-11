@@ -976,25 +976,32 @@
     const giorno=s=>Math.round((msG(s)-i0)/864e5);
     const periodo=(dal,al)=>{const a=dataOk(dal)&&dal.slice(0,4)==y?dal:`${y}-01-01`,b=dataOk(al)&&al.slice(0,4)==y?al:`${y}-12-31`;return [giorno(a),giorno(b)];};
     const unione=L=>{const s=new Set();for(const [a,b] of L)for(let d=Math.max(0,a);d<=Math.min(ga-1,b);d++)s.add(d);return s;};
-    const lav=(dati.lavori||[]).filter(l=>l&&REG730[l.tipo]&&+l.R>0).map(l=>{const p=periodo(l.dal,l.al);return Object.assign({},l,{R:rs(+l.R),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
+    // 24c.66 · M4 (04 R-CU-1): l.cu = {R,irpef,cuneo,ti} della CU collegata al lavoro: le quattro voci di quel datore vengono tutte dalla CU
+    const cuOk=c=>c&&+c.R>0?{R:rs(+c.R),irpef:rs(Math.max(0,+c.irpef||0)),cuneo:rs(Math.max(0,+c.cuneo||0)),ti:rs(Math.max(0,+c.ti||0))}:null;
+    const lav=(dati.lavori||[]).filter(l=>l&&REG730[l.tipo]&&(+l.R>0||cuOk(l.cu))).map(l=>{const p=periodo(l.dal,l.al),cu=l.tipo==='dom'?null:cuOk(l.cu);
+      return Object.assign({},l,{R:rs(+l.R||0),cu,Rt:cu?cu.R:rs(+l.R||0),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
     const pen=dati.pensione&&+dati.pensione.R>0?Object.assign({},dati.pensione,{R:rs(+dati.pensione.R),p:periodo(dati.pensione.dal,dati.pensione.al)}):null;
     const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
     // 24c.50 · A3 (04 t99 R-A3-3): un lavoro finito prima di un altro con «conguaglio con la CU del vecchio» = Sì va nel conguaglio del
     // datore dopo (il primo che inizia dopo la fine): quel datore ha fatto le tasse sulla somma, con i giorni di tutti e due
-    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,b15:Math.max(0,+l.b15||0),unito:false}));
+    // 24c.66 · M4 (04 R-CU-3): con la CU del nuovo datore conta solo quella (comprende già il vecchio, che non si somma); con la sola CU
+    // del vecchio la CU non si usa e i due lavori restano stimati
+    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,b15:Math.max(0,+l.b15||0),unito:false,cu:l.cu}));
     for(const i of lav.map((l,i)=>i).sort((a,b)=>lav[a].p[0]-lav[b].p[0])){if(!lav[i].cong)continue;let j=-1;
       lav.forEach((l,k)=>{if(k!==i&&l.p[0]>lav[i].p[1]&&(j<0||l.p[0]<lav[j].p[0]))j=k;});
-      if(j>=0){gr[j].R=rs(gr[j].R+gr[i].R);gr[j].g+=gr[i].g;gr[j].b15=rs(gr[j].b15+gr[i].b15);gr[i].unito=true;}}
+      if(j>=0){gr[j].R=rs(gr[j].R+gr[i].R);gr[j].g+=gr[i].g;gr[j].b15=rs(gr[j].b15+gr[i].b15);gr[i].unito=true;
+        lav[i].cu=null;lav[i].Rt=gr[j].cu?0:lav[i].R;}}
     // 1 · quello che ha fatto ogni datore di lavoro (o l'INPS) da solo, con il conguaglio di fine anno sul suo reddito
     const buste=gr.filter(l=>!l.unito).map(l=>{const r=REG730[l.tipo];
       if(l.tipo==='dom')return {tipo:l.tipo,R:l.R,g:l.g,irpef:0,cuneo:0,ti:0};
+      if(l.cu)return {tipo:l.tipo,R:l.cu.R,g:l.g,irpef:l.cu.irpef,cuneo:l.cu.cuneo,ti:l.cu.ti,cu:true};
       const lorda=irpefGrezza(l.R,y);const detr=(detrArt13(l.R)+(r.ult?ulteriore(l.R):0))*l.g/ga;
       return {tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,0,l.b15?irpefGrezza(l.R+l.b15,y):null):0};});
     let penB=null;if(pen){const g=Math.max(0,pen.p[1]-pen.p[0]+1);penB={R:pen.R,g,irpef:rs(Math.max(0,irpefGrezza(pen.R,y)-(pen.senzaDetrazione?0:detrPens730(pen.R,g,y))))};}
     // 24c.50 · A1 (04 t99 R-A1-7): le somme al 15% restano fuori dal reddito fino a 1.500 € in tutto l'anno; la parte oltre torna a IRPEF
     const tot15=rs(gr.reduce((a,l)=>a+l.b15,0)),oltre15=rs(Math.max(0,tot15-TETTO15)),in15=rs(tot15-oltre15);
     // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
-    const R=rs(lav.reduce((a,l)=>a+l.R,0)+(pen?pen.R:0)+pr.R+oltre15);
+    const R=rs(lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15);
     const gg=f=>unione(lav.filter(f).map(l=>l.p));
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
@@ -1003,14 +1010,14 @@
     const c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
     const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
     const netta=rs(Math.max(0,lorda-c1-c3-ult-c5));
-    const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.R,0));
+    const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.Rt,0));
     const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
     const ti=gTi?tiGiusto(R,gTi,ga,lorda,0,in15?irpefGrezza(R+in15,y):null):0;
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic));
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
-    const senzaAdd=rs(pr.R+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.R,0));const A=dati.add||{};
+    const senzaAdd=rs(pr.R+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
     const regCalc=reg!=null?rs(senzaAdd*reg/100):0,comCalc=com!=null?rs(senzaAdd*com/100):0;

@@ -68,6 +68,11 @@ function contiMese(ym,IDX){
   const entrate=r2(prog+lav.v+pen.v+ext+R.preso);const usciti=r2(fTot+S.spContate+R.messo);
   return {prog,lav,pen,ext,fAdd,fTot,fArrivo:r2(fTot-fAdd),sp,spStima:S.spStima,spContate:S.spContate,spDaStima:S.spDaStima,completo:S.completo,risMesso:R.messo,risPreso:R.preso,ris:r2(R.messo-R.preso),entrate,usciti,rimanenti:r2(entrate-usciti)};
 }
+// 24c.66 · M4 (scelta di Ste dell'11/12/2026, «Riga a parte, non contano»): nella vista Anno i totali delle CU dell'anno in una riga
+// a parte. La CU ha solo i totali dell'anno: non entra nei soldi rimanenti, che contano i soldi mese per mese
+function cellaCU(anno,y,cella){if(!anno)return '';const L=Object.values(D().cu||{}).filter(c=>c&&!c.deleted&&String(c.anno)===String(y));if(!L.length)return '';
+  const n=v=>v===''||v==null?0:(+v||0);const R=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p1)+n(c.p2):n(c.p4)),0)),T=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p21):n(c.p9)),0));
+  return cella(L.length===1?'Dalla Certificazione Unica':`Dalle ${L.length} Certificazioni Uniche`,eur(R),'lungo',`Guadagnato nel ${y}, tasse trattenute ${eur(T)}. Non contano nei soldi rimanenti.`,'').h();}
 // vista Anno (E-13 a): anno in corso fino al mese in corso; anni passati tutti i 12 mesi; anni futuri nessun mese.
 // fResto = uscite fisse dei mesi dopo quello in corso (riga "ancora da addebitare entro dicembre"), non contate.
 function contiAnno(y){const T={prog:0,lav:0,pen:0,ext:0,risMesso:0,risPreso:0,ris:0,fAdd:0,fTot:0,sp:0,spContate:0,spDaStima:false,entrate:0,usciti:0,rimanenti:0,fResto:0,stima:false,penStima:false};
@@ -209,7 +214,8 @@ renderRiepilogo=function(){_renderRie18();
   // con due colonne, se l'ultima casella resta sola occupa tutta la larghezza (classe "dispari")
   // la frase sta nel posto delle entrate, prima delle uscite (varianti V4 e V5 del disegno dell'utente)
   const det=nessuna+caselle.map((c,i)=>c.h(i===caselle.length-1&&caselle.length%2?'dispari':'')).join('')+
-    (anno&&C.fResto?cella('Uscite fisse ancora da addebitare entro dicembre',eur(C.fResto),'lungo','Non contate nei soldi rimanenti: dicembre non è ancora iniziato.','dfx').h():'');
+    (anno&&C.fResto?cella('Uscite fisse ancora da addebitare entro dicembre',eur(C.fResto),'lungo','Non contate nei soldi rimanenti: dicembre non è ancora iniziato.','dfx').h():'')+
+    cellaCU(anno,y,cella);
   // D-092: anche nella vista Anno il titolo è "Soldi rimanenti"; sotto zero il segno è "−" (02)
   const imp=eur(C.rimanenti).replace(/^-/,'−');
   hero.innerHTML=`<button type="button" class="rim${C.rimanenti<0?' neg':''}" aria-controls="heroDet"><small class="tit">Soldi rimanenti</small>${sotto?`<small class="dm">${sotto}</small>`:''}<b>${imp}</b><small class="det">Entrate ${eur(r2(C.entrate-C.risPreso))} · Uscite ${eur(r2(C.usciti-C.risPreso))}</small><span class="vh">, dettagli</span></button><div id="heroDet" class="heroDet">${det}</div>`;

@@ -156,20 +156,45 @@ function stimaTasse(y){
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
 // Raccoglie i redditi dell'anno già nell'app (lavori, pensione, progetti); non salva niente. null = nessuna stima: un solo reddito (P2,
 // D-117), a meno che ci sia un lavoro domestico (la famiglia non trattiene l'IRPEF, R-730 §1.1)
-function dati730(y){const X=raccolta730(y);return X.n<2&&!X.dati.lavori.some(l=>l.tipo==='dom')?null:{dati:X.dati,solo:X.n<2};}
+function dati730(y){const X=raccolta730(y);return X.n<2&&!X.dati.lavori.some(l=>l.tipo==='dom')?null:{dati:X.dati,solo:X.n<2,cu:X.cu};}
 // 24c.56 (A1, 04 R-DP-1): i redditi dell'anno nell'app anche quando c'è un reddito solo (serve a «Quanto mettere da parte»)
+// ---------- 24c.66 · M4: le CU collegate entrano nella stima del 730 (04, consegne/04-cu-nel-730.md, R-CU-1…11) ----------
+const cuN=v=>v===''||v==null?0:(+v||0);
+const cuPids=c=>(Array.isArray(c.pids)?c.pids:c.pid?[c.pid]:[]).filter(id=>prog(id)&&!prog(id).deleted); // R-CU-10: il pid vecchio vale come lista di uno
+// CU di lavoro dipendente collegate a un lavoro (lid): le quattro voci di quel datore (R-CU-1). Le CU senza lavoro restano fuori (R-CU-6)
+function cuDip730(y){const out={};for(const c of cuList(y))if(c.tipo==='dipendente'&&!c.sport&&c.lid)
+  out[c.lid]={R:r2(cuN(c.p1)+cuN(c.p2)),irpef:cuN(c.p21),cuneo:cuN(c.p725),ti:cuN(c.p391)};return out;}
+// CU da lavoro autonomo collegate a progetti: reddito = punto 8 (o 4 − 7), ritenute = punto 9 (R-CU-8). Fuori: punto 10 (R-CU-9b),
+// causale A (R-CU-11), compensi sportivi (e)
+const cuAutFuori=c=>cuN(c.p10)>0?'p10':String(c.causale||'').trim().toUpperCase()==='A'?'A':cuPids(c).some(id=>catOf(prog(id))==='sportivo')?'sport':'';
+// R-CU-10b: le CU da autonomo salvate prima della 24c.66 restano fuori finché l'utente non le salva di nuovo (c.v66)
+function cuAut730(y){return cuList(y).filter(c=>c.tipo==='autonomo'&&c.v66&&cuPids(c).length&&!cuAutFuori(c))
+  .map(c=>({c,pids:cuPids(c),R:r2(c.p8!==''&&c.p8!=null?cuN(c.p8):Math.max(0,cuN(c.p4)-cuN(c.p7))),rit:cuN(c.p9)}));}
+window.cuAut730=cuAut730;window.cuDip730=cuDip730;
 function raccolta730(y){
   let L={lavori:[],luglio:false,ritSport:0},Pn=null;
   try{if(typeof window.redditiLavori730==='function')L=window.redditiLavori730(y)||L;}catch(e){}
   try{if(typeof window.pensione730==='function')Pn=window.pensione730(y);}catch(e){}
+  // 24c.66 · M4: lavori con la CU collegata (anche quelli senza mesi nell'app, come i lavori aggiunti dalla CU, R-CU-7); con la CU niente
+  // righe sulla busta di dicembre (R-CU-2)
+  const CD=cuDip730(y),cuNomi=[];
+  L=Object.assign({},L,{lavori:L.lavori.map(l=>CD[l.id]?Object.assign({},l,{cu:CD[l.id],dicDopo:false,dicSenza:false}):l)});
+  for(const lid of Object.keys(CD)){if(L.lavori.some(l=>l.id===lid))continue;const lv=(window.lavori?window.lavori():[]).find(x=>x.id===lid);
+    const TR=lv&&window.StipCalc?StipCalc.tipoRapportoDi(lv):null;if(!lv||TR==='sport'||TR==='dom')continue;
+    L.lavori.push({id:lid,tipo:TR,R:0,dal:lv.dal||null,al:lv.al||null,nome:lv.nome,cong:lv.conguaglio==='si',b15:0,dicDopo:false,dic:0,dicSenza:false,cu:CD[lid]});}
+  for(const l of L.lavori)if(l.cu)cuNomi.push(l.nome);
   const A=aggrega(y);const by={occasionale:0,sportivo:0,altro:0};
-  for(const t of Object.values(A.per))if(by[catOf(t.p)]!=null)by[catOf(t.p)]=r2(by[catOf(t.p)]+(+t.lordo||0));
+  const CA=cuAut730(y),coperti=new Set(CA.flatMap(x=>x.pids));let ritCop=0; // R-CU-10: la CU sostituisce i numeri dell'app di quei progetti
+  for(const [pid,t] of Object.entries(A.per)){if(coperti.has(pid)){ritCop+=+t.rit||0;continue;}if(by[catOf(t.p)]!=null)by[catOf(t.p)]=r2(by[catOf(t.p)]+(+t.lordo||0));}
+  for(const x of CA)for(const pid of x.pids)if(!cuNomi.includes(prog(pid).nome))cuNomi.push(prog(pid).nome);
   const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
-  const prR=r2(by.occasionale+by.altro+Math.max(0,by.sportivo+sportL-soglia('sport15')));
-  const prRit=r2((+A.tot.rit||0)+(+L.ritSport||0));
+  const prSenza=r2(by.occasionale+by.altro+Math.max(0,by.sportivo+sportL-soglia('sport15')));
+  const prR=r2(prSenza+CA.reduce((a,x)=>a+x.R,0));
+  const prRit=r2((+A.tot.rit||0)-ritCop+CA.reduce((a,x)=>a+x.rit,0)+(+L.ritSport||0));
   const n=L.lavori.length+(Pn?1:0)+(prR>0?1:0);
+  const cuTutti=cuNomi.length>0&&L.lavori.every(l=>l.cu)&&!Pn&&!(prSenza>0);
   const T=tasseImp(y);const add=Pn&&(String(Pn.add.reg??'').trim()||String(Pn.add.com??'').trim())?{reg:Pn.add.reg,com:Pn.add.com,unica:false}:{reg:T.add,com:null,unica:true};
-  return {dati:{y:+y,lavori:L.lavori,pensione:Pn,progetti:{R:prR,rit:prRit},add,luglio:L.luglio?'lavoro':Pn&&Pn.luglio?'pensione':null},n,sportL:r2(sportL),ritSport:+L.ritSport||0};
+  return {dati:{y:+y,lavori:L.lavori,pensione:Pn,progetti:{R:prR,rit:prRit},add,luglio:L.luglio?'lavoro':Pn&&Pn.luglio?'pensione':null},n,sportL:r2(sportL),ritSport:+L.ritSport||0,cu:{nomi:cuNomi,tutti:cuTutti}};
 }
 function card730(y){
   const D7=dati730(y);if(!D7)return '';let S;try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
@@ -180,6 +205,8 @@ function card730(y){
   let h=`<div class="card" data-fid="730" data-sum="${R>0?'+'+eur(R):R<0?'−'+eur(-R):eur(0)}"><h3>Dichiarazione dell’anno (stima)</h3>
     <p class="muted sm" style="margin-top:0">${D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
   h+=kv(`Redditi del ${y}`,eur(S.R));
+  // 24c.66 · M4 (04 d): quali cifre vengono dalle CU
+  if(D7.cu&&D7.cu.nomi.length)h+=`<p class="muted sm" id="cu730">${D7.cu.tutti?'Cifre prese dalle CU caricate.':`Cifre prese dalla CU per: ${D7.cu.nomi.map(esc).join(', ')}. Il resto è una stima dell’app.`}</p>`;
   // 24c.50 · A2 (02 T99-21, T99-20): busta di dicembre che passa all'anno dopo; domanda di dicembre senza risposta
   {const Lv=D7.dati.lavori||[];if(Lv.some(l=>l.dicDopo))h+=`<p class="muted sm">Reddito del ${y} contato per le tasse: ${eur(S.R)}. La busta di dicembre, pagata nel ${y1}, conta nel ${y1}.</p>`;
    else if(Lv.some(l=>l.dicSenza)&&window.T99_20)h+=`<p class="muted sm">${window.T99_20}</p>`;}
@@ -248,24 +275,55 @@ async function leggiCU(file){
 }
 let cuEd=null;
 function openCU(c,daPdf){
-  cuEd=c?clone(c):{id:uid(),tipo:'autonomo',anno:+cur.slice(0,4),comm:'',pid:'',p4:'',p7:'',p8:'',p9:'',p1:'',p21:'',causale:''};
+  cuEd=c?clone(c):{id:uid(),tipo:'autonomo',anno:+cur.slice(0,4),comm:'',pids:[],p4:'',p7:'',p8:'',p9:'',p10:'',p1:'',p2:'',p21:'',p391:'',p725:'',p6:'',lid:'',causale:''};
   const x=cuEd;$('cuTitle').textContent=c&&!daPdf?'Certificazione Unica':'Nuova Certificazione Unica';
   $('cuTipo').value=x.tipo;$('cuAnno').value=x.anno;$('cuComm').value=x.comm||'';$('cuCaus').value=x.causale||'';
-  $('cuPid').innerHTML='<option value="">— nessun progetto —</option>'+progetti().map(p=>`<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');$('cuPid').value=x.pid||'';
-  for(const k of ['p4','p7','p8','p9','p1','p21'])$('cu-'+k).value=x[k]===''||x[k]==null?'':nf(x[k],2);
+  // 24c.66 · M4 (04 R-CU-10): più progetti dello stesso committente; il pid vecchio vale come lista di uno
+  const sel=new Set(Array.isArray(x.pids)?x.pids:x.pid?[x.pid]:[]);
+  $('cuPids').innerHTML=progetti().map(p=>`<label class="check"><input type="checkbox" value="${esc(p.id)}"${sel.has(p.id)?' checked':''}> ${esc(p.nome)}</label>`).join('')||'<p class="muted sm" style="margin:0">Nessun progetto.</p>';
+  for(const k of CU_PUNTI)$('cu-'+k).value=x[k]===''||x[k]==null?'':k==='p6'?String(x[k]):nf(x[k],2);
+  $('cuDal').value='';$('cuAl').value='';cuLavori(x.lid);
   $('cuMsg').innerHTML=daPdf?(x.trovati?`Ho letto <b>${x.trovati}</b> importi dal PDF. <b>Controllali</b> con il documento: ogni società usa un’impaginazione diversa.`:'Non sono riuscito a leggere gli importi da questo PDF: inseriscili guardando il documento (punti 4, 7, 8, 9).'):'';
   $('cuDel').hidden=!(c&&D().cu?.[c.id]);togCU();$('cuModal').hidden=false;document.body.classList.add('noscroll');
 }
-function togCU(){const d=$('cuTipo').value==='dipendente';$('cuAut').hidden=d;$('cuDip').hidden=!d;$('cuPidRow').hidden=d;}
+const CU_PUNTI=['p4','p7','p8','p9','p10','p1','p2','p21','p391','p725','p6'];
+// 24c.66 · M4 (04 R-CU-5): lavori con almeno un mese nell'anno della CU, tranne domestico e sportivi; proposta: stesso nome o l'unico
+function lavoriCU(y){const L=window.lavori?window.lavori():[];const T=l=>window.StipCalc?StipCalc.tipoRapportoDi(l):'dip';
+  return L.filter(l=>T(l)!=='dom'&&T(l)!=='sport'&&Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`).some(ym=>{try{return StipCalc.SP.inContratto(l,ym);}catch(e){return false;}}));}
+function cuLavori(lid){const L=lavoriCU(+$('cuAnno').value||+cur.slice(0,4));const norm=v=>String(v||'').toLowerCase().replace(/\s+/g,'');
+  // la proposta solo per una CU nuova: quelle già salvate non si collegano da sole (R-CU-6)
+  lid=lid||'';if(!lid&&!(cuEd&&D().cu?.[cuEd.id])){const n=norm($('cuComm').value);const u=L.find(l=>n&&norm(l.nome)===n)||(L.length===1?L[0]:null);if(u)lid=u.id;}
+  $('cuLid').innerHTML=L.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')+'<option value="">Nessuno di questi</option>';
+  $('cuLid').value=L.some(l=>l.id===lid)?lid:'';togCU();}
+function togCU(){const d=$('cuTipo').value==='dipendente';$('cuAut').hidden=d;$('cuDip').hidden=!d;$('cuPidRow').hidden=d;$('cuLidRow').hidden=!d;
+  $('cuNuovo').hidden=!d||$('cuLid').value!=='';}
 async function saveCU(){
-  const x=cuEd;x.tipo=$('cuTipo').value;x.anno=+$('cuAnno').value||+cur.slice(0,4);x.comm=$('cuComm').value.trim();x.causale=$('cuCaus').value.trim();x.pid=$('cuPid').value;
-  for(const k of ['p4','p7','p8','p9','p1','p21'])x[k]=$('cu-'+k).value.trim()===''?'':itNumParse($('cu-'+k).value);
+  const x=cuEd;x.tipo=$('cuTipo').value;x.anno=+$('cuAnno').value||+cur.slice(0,4);x.comm=$('cuComm').value.trim();x.causale=$('cuCaus').value.trim();
+  x.pids=[...$('cuPids').querySelectorAll('input:checked')].map(i=>i.value);delete x.pid;
+  for(const k of CU_PUNTI)x[k]=$('cu-'+k).value.trim()===''?'':itNumParse($('cu-'+k).value);
+  x.lid=x.tipo==='dipendente'?$('cuLid').value:'';
   if(x.tipo==='autonomo'&&x.p4===''){toast('Manca il punto 4 (ammontare lordo).','err');return;}
-  if(x.tipo==='dipendente'&&x.p1===''){toast('Manca il reddito di lavoro dipendente (punto 1).','err');return;}
+  if(x.tipo==='dipendente'&&x.p1===''&&x.p2===''){toast('Manca il reddito di lavoro dipendente (punto 1 o punto 2).','err');return;} // 24c.66 · M4: anche il punto 2
   // 24c.42 · D-188 n. 15 (domanda 51 A): CU di lavoro dipendente con un progetto sportivo dello stesso anno → si chiede una volta
   if(x.tipo!=='dipendente')delete x.sport;
   else if(x.sport==null&&Object.values(aggrega(String(x.anno)).per).some(t=>catOf(t.p)==='sportivo'&&t.lordo>0))
     x.sport=await ask('Questa CU è dei compensi sportivi che segni in Progetti?',[{t:'No, è lavoro dipendente',v:false,cls:'ghost'},{t:'Sì, sono i compensi sportivi',v:true}]);
+  // 24c.66 · M4: una CU per lavoro e per anno (R-CU-5); lavoro o progetto che non è in Soldirini: si chiede di aggiungerlo (R-CU-7, R-CU-9)
+  if(x.tipo==='dipendente'&&!x.sport&&x.lid){const altra=cuList(x.anno).find(c=>c.id!==x.id&&c.tipo==='dipendente'&&c.lid===x.lid);
+    if(altra){if(!await conferma(`Per questo lavoro c’è già la CU del ${x.anno}: sostituirla?`,'Sostituisci'))return;D().cu[altra.id]={id:altra.id,deleted:true,updatedAt:Date.now()};}}
+  // si chiede solo per una CU nuova: una CU già salvata si collega scegliendo il lavoro o i progetti nel modulo
+  const nuova=!D().cu?.[x.id];
+  if(nuova&&x.tipo==='dipendente'&&!x.sport&&!x.lid){
+    const si=await ask('Questa CU è di un lavoro che non hai in Soldirini: lo aggiungiamo?',[{t:'No, lasciala fuori',v:false,cls:'ghost'},{t:'Sì, aggiungilo',v:true}]);
+    if(si){const dal=$('cuDal').value,al=$('cuAl').value;
+      if(!dal||!al||al<dal){toast('Scrivi da quando a quando hai lavorato, poi tocca Salva.','err');if(window.vaiAlCampo)vaiAlCampo(!dal?'#cuDal':'#cuAl');else $(!dal?'cuDal':'cuAl').focus();return;}
+      x.lid=window.nuovoLavoroDaCU({nome:x.comm||'Lavoro dalla CU',dal,al});}
+}
+  if(nuova&&x.tipo==='autonomo'&&!x.pids.length&&!cuAutFuori(x)){
+    if(await ask('Questa CU è di un committente che non hai in Soldirini: lo aggiungiamo come progetto?',[{t:'No, lasciala fuori',v:false,cls:'ghost'},{t:'Sì, aggiungilo',v:true}])){
+      const p=nuovoProgetto();p.nome=x.comm||'Progetto dalla CU';p.ore.attivo=true;p.ore.categoria=String(x.causale).trim().toUpperCase()==='M'?'occasionale':'altro';
+      p.rimborso.attivo=false;p.daCU=x.id;D().progetti[p.id]=p;x.pids=[p.id];logStorico('PRG',`Progetto ${p.nome} aggiunto dalla CU`);}}
+  x.v66=true; // R-CU-10b: salvata con la 24c.66 (punti 8 e 10 controllati)
   delete x.trovati;x.updatedAt=Date.now();(D().cu||(D().cu={}))[x.id]=x;
   logStorico('CU',`Certificazione Unica ${x.anno} ${x.comm||(prog(x.pid)?.nome)||''} salvata`);
   closeCU();changed();render();toast('Certificazione Unica salvata');
@@ -274,8 +332,18 @@ async function saveCU(){
 }
 async function delCU(){if(!await conferma('Elimino questa Certificazione Unica dall’app?','Elimina','danger'))return;D().cu[cuEd.id]={id:cuEd.id,deleted:true,updatedAt:Date.now()};closeCU();changed();render();}
 function closeCU(){$('cuModal').hidden=true;document.body.classList.remove('noscroll');}
+// 24c.66 · M4 (04 R-CU-6, R-CU-9b, R-CU-11): frasi sulla scheda della CU
+function cuDipNota(c){const lv=c.lid&&window.lavori?window.lavori().find(l=>l.id===c.lid):null;const R=r2(cuN(c.p1)+cuN(c.p2));
+  return `<p class="muted sm">Reddito ${eur(R)} · ritenute IRPEF ${eur(cuN(c.p21))}. ${lv?`Lavoro: ${esc(lv.nome)}. Conta nella dichiarazione dell’anno.`:'Collega questa CU al suo lavoro per usarla nella dichiarazione.'}</p>`;}
+function cuAutNota(c){const f=cuAutFuori(c);return f==='p10'?'<p class="muted sm">Con le ritenute a titolo d’imposta (punto 10) questi compensi non vanno nella dichiarazione: la CU resta fuori dal conto.</p>'
+  :f==='A'?'<p class="muted sm">Causale A: è un reddito della partita IVA, quindi la CU resta fuori da questo conto.</p>'
+  :cuPids(c).length&&!c.v66?'<p class="muted sm">Questa CU non è ancora usata nella dichiarazione: controlla i numeri e salvala di nuovo.</p>'
+  :cuPids(c).length&&!f?'<p class="muted sm">Conta nella dichiarazione dell’anno al posto delle cifre segnate qui.</p>':'';}
+// 24c.66 · M4: i progetti collegati alla CU sommati (uno o più, R-CU-10)
+function perCU(c){const P=aggrega(String(c.anno)).per;const T=cuPids(c).map(id=>P[id]).filter(Boolean);if(!T.length)return null;
+  return T.length===1?T[0]:{p:T[0].p,lordo:r2(T.reduce((a,t)=>a+t.lordo,0)),rimb:r2(T.reduce((a,t)=>a+t.rimb,0)),rit:r2(T.reduce((a,t)=>a+t.rit,0))};}
 function confrontoCU(c){
-  const t=aggrega(String(c.anno)).per[c.pid];if(!t)return '<p class="muted sm">Collega la CU a un progetto per confrontarla.</p>';
+  const t=perCU(c);if(!t)return '<p class="muted sm">Collega la CU a un progetto per confrontarla.</p>';
   const ok=(a,b)=>Math.abs((+a||0)-(+b||0))<1;
   // 24c.42 · D-188 n. 15 (domanda 50 A, 02 t41 §3): st 'sp' = differenza spiegata dai rimborsi (grigio, «spiegato»); 'wa' = rimborsi non scritti nella CU (arancio)
   const r=(lab,app,cu,nota,st)=>`<div class="cmp ${cu===''?'':st||(ok(app,cu)?'ok':'ko')}"><span>${lab}</span><b>${eur(app)}</b><b>${cu===''?'—':eur(cu)}</b><em>${cu===''?'':st==='sp'?'spiegato':ok(app,cu)?'✓':`${(+cu||0)>app?'+':'−'}${eur(Math.abs((+cu||0)-app))}`}</em></div>${nota?`<p class="${st==='wa'?'wa':'muted'} sm cmpn">${nota}</p>`:''}`;
@@ -321,12 +389,12 @@ function renderTasse(){
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
-  const esiti=aut.map(c=>{const t=aggrega(String(c.anno)).per[c.pid];return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
+  const esiti=aut.map(c=>{const t=perCU(c);return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
   h+=`<div class="card" data-fid="cu" data-sum="${cus.length?`${cus.length} CU${aut.length?` · ${esiti.filter(Boolean).length}/${aut.length} ok`:''}`:'—'}"><h3>Certificazioni Uniche</h3>
     <p class="muted sm" style="margin-top:0">Carica il PDF di ogni CU che ricevi: leggo gli importi e li confronto con i pagamenti segnati qui. Le CU del lavoro dipendente servono solo per la stima delle tasse.</p>
     <div class="acts"><label class="btn filebtn">Carica CU (PDF)<input type="file" id="cuFile" accept="application/pdf" hidden></label><button class="btn ghost" id="cuMan">Inserisci a mano</button></div>
-    ${cus.map(c=>{const p=prog(c.pid);return `<div class="cuitem"><div class="cuh"><b>${esc(c.comm||p?.nome||'CU')}</b><span class="muted sm">${c.tipo==='dipendente'?(c.sport?'compensi sportivi':'lavoro dipendente'):'lavoro autonomo'}${c.causale?' · causale '+esc(c.causale):''}${p?' · '+esc(p.nome):''}</span><button class="btn ghost sm" data-cuedit="${esc(c.id)}">Modifica</button>${c.fileLink?`<a class="btn ghost sm" href="${esc(c.fileLink)}" target="_blank" rel="noopener">PDF ↗</a>`:''}</div>
-      ${c.tipo==='dipendente'&&c.sport?`<p class="muted sm">Compensi sportivi ${eur(c.p1)}: sono già contati in Progetti, quindi Soldirini non li somma una seconda volta. <button class="btn ghost sm" data-cusport="${esc(c.id)}">Cambia: non sono compensi sportivi</button></p>`:c.tipo==='dipendente'?`<p class="muted sm">Reddito ${eur(c.p1)} · ritenute IRPEF ${eur(c.p21||0)}. Non lo confronto: il lavoro dipendente non è in Soldirini.</p>`:confrontoCU(c)}</div>`;}).join('')||'<p class="muted sm">Nessuna CU per il '+y+'.</p>'}</div>`;
+    ${cus.map(c=>{const P=cuPids(c).map(prog),p=P.length?{nome:P.map(x=>x.nome).join(', ')}:null;return `<div class="cuitem"><div class="cuh"><b>${esc(c.comm||p?.nome||'CU')}</b><span class="muted sm">${c.tipo==='dipendente'?(c.sport?'compensi sportivi':'lavoro dipendente'):'lavoro autonomo'}${c.causale?' · causale '+esc(c.causale):''}${p?' · '+esc(p.nome):''}</span><button class="btn ghost sm" data-cuedit="${esc(c.id)}">Modifica</button>${c.fileLink?`<a class="btn ghost sm" href="${esc(c.fileLink)}" target="_blank" rel="noopener">PDF ↗</a>`:''}</div>
+      ${c.tipo==='dipendente'&&c.sport?`<p class="muted sm">Compensi sportivi ${eur(c.p1)}: sono già contati in Progetti, quindi Soldirini non li somma una seconda volta. <button class="btn ghost sm" data-cusport="${esc(c.id)}">Cambia: non sono compensi sportivi</button></p>`:c.tipo==='dipendente'?cuDipNota(c):cuAutNota(c)+confrontoCU(c)}</div>`;}).join('')||'<p class="muted sm">Nessuna CU per il '+y+'.</p>'}</div>`;
   $('tasList').innerHTML=h;foldify($('tasList'),'tas');
 }
 
@@ -495,7 +563,9 @@ function bind5(){
       const p=progetti().find(p=>r.comm&&(r.comm.toLowerCase().includes(p.nome.toLowerCase())||p.nome.toLowerCase().includes(r.comm.toLowerCase().split(' ')[0])));
       openCU(null);Object.assign(cuEd,{tipo:r.tipo,anno:r.anno,comm:r.comm||'',causale:r.causale||'',pid:p?.id||'',p4:itNumParse(r.p4)||'',p7:itNumParse(r.p7)||'',p8:itNumParse(r.p8)||'',p9:itNumParse(r.p9)||'',p1:itNumParse(r.p1)||'',p21:itNumParse(r.p21)||'',trovati:r.trovati,_file:f});openCU(cuEd,true);
     }catch(err){busy(false);console.warn('Soldirini:',err);toast('Non riesco a leggere il PDF: inserisci i dati a mano.','err');openCU(null);}});
-  $('cuTipo').onchange=togCU;$('cuSave').onclick=saveCU;$('cuDel').onclick=delCU;$('cuClose').onclick=closeCU;
+  $('cuTipo').onchange=togCU;$('cuLid').onchange=togCU;$('cuComm').addEventListener('change',()=>{if(!$('cuLid').value)cuLavori('');});
+  // 04 R-CU-7: con 365 giorni (punto 6) le date proposte sono tutto l'anno
+  $('cu-p6').addEventListener('change',()=>{const y=+$('cuAnno').value;if(+$('cu-p6').value>=365&&y&&!$('cuDal').value&&!$('cuAl').value){$('cuDal').value=y+'-01-01';$('cuAl').value=y+'-12-31';}});$('cuAnno').onchange=()=>cuLavori($('cuLid').value);$('cuSave').onclick=saveCU;$('cuDel').onclick=delCU;$('cuClose').onclick=closeCU;
   $('cuModal').addEventListener('click',e=>{if(e.target.id==='cuModal')closeCU();});
   $('tasComm').addEventListener('click',e=>{if(e.target.id==='csvAnno'){const y=cur.slice(0,4);download(new TextEncoder().encode(csvAnno(y)),`Riepilogo ${y} per il commercialista.csv`,'text/csv');toast('File scaricato: si apre con Excel');}});
   $('pjCat').onchange=()=>{$('pjCatInfo').textContent=CAT_INFO[$('pjCat').value];if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;};
