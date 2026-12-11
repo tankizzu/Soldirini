@@ -15,14 +15,12 @@ async function telefono(browser) {
 test.describe('24c.62 · benvenuto, pagine vuote e soglie', () => {
   test('M7: nel benvenuto le due righe piccole e i loro link hanno lo stesso bianco al 72% in tema chiaro e scuro', async ({ browser }) => {
     for (const scheme of ['light', 'dark']) {
-      const { page, ctx } = await nuovoDispositivo(browser, { ora: OGGI });
+      const { page, ctx } = await nuovoDispositivo(browser, { ora: OGGI, primo: true }); // v25: il benvenuto è il primo passo del primo avvio
       await page.emulateMedia({ colorScheme: scheme });
       await expect(page.locator('#welcome')).toBeVisible();
       const c = await page.locator('#welcome p.muted').evaluateAll(P => P.map(p => [getComputedStyle(p).color, getComputedStyle(p).opacity, ...[...p.querySelectorAll('a')].map(a => getComputedStyle(a).color)]));
-      expect(c).toEqual([
-        ['rgba(255, 255, 255, 0.72)', '1', 'rgba(255, 255, 255, 0.72)', 'rgba(255, 255, 255, 0.72)'],
-        ['rgba(255, 255, 255, 0.72)', '1', 'rgba(255, 255, 255, 0.72)'],
-      ]);
+      // v25: la frase dei Termini è bianca (p.sm, non grigia); resta grigia solo la riga «Privacy · ©»
+      expect(c).toEqual([['rgba(255, 255, 255, 0.72)', '1', 'rgba(255, 255, 255, 0.72)']]);
       await ctx.close();
     }
   });
