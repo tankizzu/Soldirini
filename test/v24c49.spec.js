@@ -117,6 +117,8 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
   test('A7: soglie annue un campo per riga, a tutta larghezza, etichette corte su una riga; una soglia rinominata resta com\'è', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await vai(page, 'tas');
+    // 24c.62 (M9): i campi stanno in «Cambia i limiti», in fondo a «Soglie dell’anno»
+    await page.evaluate(() => { const c = document.getElementById('soglieCambia'); c.closest('details.fold').open = true; c.open = true; });
     const L = page.locator('#soglieEd label');
     await expect(L).toHaveText([/^Sportivi: esenzione IRPEF/, /^Sportivi: contributi INPS/, /^Prestazioni occasionali: contributi INPS/]);
     const r = await L.evaluateAll(X => X.map(l => { const i = l.querySelector('input').getBoundingClientRect(), R = document.createRange(); R.setStart(l.firstChild, 0); R.setEnd(l.firstChild, l.firstChild.length); return [Math.round(i.left), Math.round(i.width), R.getClientRects().length]; }));

@@ -117,7 +117,7 @@ test.describe('24c.17 · testi di 02 (tornata 55) per la pagina "Spese"', () => 
     await page.evaluate(() => vaiA('dsp'));
     await expect(page.locator('#v-dsp .testa .ic')).toHaveText('💸');
     await expect(page.locator('#v-dsp .testa .tr')).toHaveText(['Uscite fisse 450,00 €']);
-    await expect(page.locator('#rieSpeseVuoto')).toHaveText('Nessuna spesa giornaliera a dicembre. Tocca «+ Aggiungi spesa» oppure importa i movimenti della banca.');
+    await expect(page.locator('#rieSpeseVuoto')).toHaveText('Nessuna spesa giornaliera a dicembre. Aggiungila qui sotto o importa i movimenti della banca.');
     // l'ultima scheda della pagina è quella della banca
     expect(await page.evaluate(() => [...document.querySelectorAll('#v-dsp > :not([hidden])')].pop().className)).toMatch(/bcimp/);
     // con una spesa giornaliera: due righe nella testata

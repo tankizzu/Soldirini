@@ -808,6 +808,7 @@ window.totaleLavoro=totaleLavoro;
 const _renderRie15=renderRiepilogo;
 renderRiepilogo=function(){_renderRie15();const L=lavori();let box=$('rieLav');
   // 24b.1 (D-098): il contenitore è nella pagina "Lavoro dipendente"
+  $('lavVuoto').hidden=!!L.length; // 24c.62 (M8)
   if(!L.length){box.innerHTML='';return;}
   const anno=rieMode==='anno',y=cur.slice(0,4);
   // 24c.1 (02, tornata 30 §2): riquadro arancio per ogni lavoro a turni con assenze contate 0 ore nel mese (punto 8 di R-TURNI-1)
@@ -1170,7 +1171,7 @@ async function salvaDocInAttesa(lid){
 const _renderProg15=renderProgetti;
 renderProgetti=function(){_renderProg15();renderLavori();};
 function bind15(){
-  $('lavNew').onclick=nuovo;
+  $('lavNew').onclick=nuovo;$('lavVuotoNew').onclick=nuovo; // 24c.62 (M8)
   $('lavList').addEventListener('click',e=>{const b=e.target.closest('[data-lav]');if(b)apriLavoro(lav(b.dataset.lav),false);});
   $('lvOreGiorno').addEventListener('blur',controllaOreGiorno);
   $('lvOreGiorno').addEventListener('input',()=>{notaOreGiorno();if(!$('lvOreGiornoErr').hidden)controllaOreGiorno();});$('lvOreMese').addEventListener('input',notaOreGiorno);

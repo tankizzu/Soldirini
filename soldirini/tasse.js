@@ -458,7 +458,9 @@ function icsPromemoria(){
 const _render5=render;
 render=function(){document.body.dataset.tab=tab;_render5();if(tab==='tas'){renderTasse();renderComm();}aggiornaPromemoriaCache();};
 // 24b.1 (D-098): soglie dell'anno e "Per il commercialista" (con Excel CSV) nella pagina Tasse, per l'anno di Tasse
-function renderComm(){const box=$('tasComm');if(!box)return;const y=cur.slice(0,4);box.innerHTML=commHtml(y);
+let soglieCambia=null; // 24c.62 (M9): lo stesso elemento (con #soglieEd e il suo ascoltatore) va in fondo alla scheda delle soglie
+function renderComm(){const box=$('tasComm');if(!box)return;const y=cur.slice(0,4);soglieCambia=soglieCambia||$('soglieCambia');if(soglieCambia)soglieCambia.remove();box.innerHTML=commHtml(y);
+  if(soglieCambia)(box.querySelector('.card')||box).appendChild(soglieCambia);
   $('pdfAnnoInv').insertAdjacentHTML('afterend','<button class="btn ghost" id="csvAnno">Excel (CSV)</button>');
   const pc=box.querySelector('.card:last-child p');if(pc)pc.textContent=`Un PDF completo: totali per committente, soglie, elenco di tutti i pagamenti del ${y} e dettaglio di ogni attività. Il commercialista può controllare riga per riga.`;
   foldify(box,'tasc');}

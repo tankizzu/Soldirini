@@ -512,7 +512,8 @@ renderDoc=function(){
     h+=`<div class="card pc" style="--c:#a16207"><h3><i></i>Ritenuta d'acconto · tutti i progetti</h3><p class="muted sm">Un unico prospetto del mese e il file dell’anno con un foglio per mese e il TOTALE per progetto.</p>
       <div class="acts"><button class="btn" data-pdfore="1" ${om?'':'disabled'}>PDF del mese</button>${fileLink(D().files[`ore|${y}`],'ore','Foglio ritenuta '+y)}</div></div>`;
   }
-  if(!h)h='<p class="muted">Crea un progetto per vedere qui i documenti.</p>';
+  if(!h)h=progetti().length?'<p class="muted">Crea un progetto per vedere qui i documenti.</p>' // 24c.62 (M8, 02): senza progetti, frase e pulsante
+    :'<div class="vuotobox"><p class="muted">Non hai ancora un progetto. Crealo per vedere qui i documenti.</p><div class="acts"><button type="button" class="btn" data-docnewproj>+ Nuovo progetto</button></div></div>';
   const root=D().root;if(root?.link)h+=`<p class="muted sm">Tutti i file sono nella cartella <a href="${esc(root.link)}" target="_blank" rel="noopener">Soldirini ↗</a>${root.dove?' ('+esc(root.dove)+')':''}.</p>`;
   $('docList').innerHTML=h;
   foldify($('docList'),'doc');
@@ -628,7 +629,11 @@ function bindPlus(){
     if(g('data-xcust'))xlsxCustom(g('data-xcust'),cur.slice(0,4));
     if(g('data-pag'))chiediPagamento(g('data-pag'));
     if(g('data-unpag'))chiediPagamento(g('data-unpag'));};
-  $('docList').addEventListener('click',docClick);$('rieAnno').addEventListener('click',docClick);$('rieCards').addEventListener('click',docClick);$('rieInc').addEventListener('click',docClick); // 24b.1 (D-098)
+  $('docList').addEventListener('click',docClick);
+  // 24c.62 (M8, 02): pulsanti delle pagine vuote. Spese: oggi se è il mese mostrato, altrimenti il primo giorno del mese
+  $('docList').addEventListener('click',e=>{if(e.target.closest('[data-docnewproj]'))openProj();});
+  $('rieSpeseAddBtn').onclick=()=>{const o=today(),d=o.slice(0,7)===cur?o:cur+'-01';openEv([d]);$('secSpese').open=true;};
+  $('rieAnno').addEventListener('click',docClick);$('rieCards').addEventListener('click',docClick);$('rieInc').addEventListener('click',docClick); // 24b.1 (D-098)
   $('rieTot').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(b){DB.meta.rieBase=b.dataset.b;persist();render();}});
   $('rieAnno').addEventListener('change',e=>{const s=e.target.closest('[data-cat]');if(!s)return;const p=prog(s.dataset.cat);p.ore.categoria=s.value;p.updatedAt=Date.now();changed();render();toast('Tipo di compenso salvato');});
   $('tasComm').addEventListener('click',async e=>{ // 24b.1: il riepilogo per il commercialista è in Tasse

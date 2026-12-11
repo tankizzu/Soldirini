@@ -155,7 +155,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
 .busyov{position:fixed;inset:0;background:rgba(255,255,255,.6);z-index:90;display:grid;place-items:center}
 .busyov div{background:var(--card);padding:16px 20px;border-radius:14px;box-shadow:var(--shadow);font-weight:650;color:var(--ink)}
 .welcome{background:linear-gradient(135deg,#2a2c30,#3a3d43);color:#fff;border:0}
-.welcome p{opacity:.92}.welcome .btn.ghost{color:#fff;border-color:rgba(255,255,255,.5)}
+.welcome p{opacity:.92}/* 24c.62 (M7, 02): righe piccole leggibili anche in tema chiaro, link compresi */.welcome p.muted{opacity:1;color:rgba(255,255,255,.72)}.welcome p.muted .lnkw{color:inherit}.welcome .btn.ghost{color:#fff;border-color:rgba(255,255,255,.5)}
 .setup{border:2px solid var(--gold)}
 ul.tight{margin:6px 0;padding-left:18px}
 
@@ -438,6 +438,7 @@ tr.trvai{cursor:pointer}tr.trvai:hover td,tr.trvai:focus-visible td{background:c
 .mesi .mrow{display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;border:0;border-bottom:1px dashed var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}.mesi .mrow:last-child{border-bottom:0}.mesi .mrow .tx{flex:1;display:flex;flex-direction:column}.mesi .mrow small{color:var(--mut)}.mesi .mrow::after{content:"›";content:"›"/"";color:var(--mut);font-size:20px}
 .pgsez{margin:18px 2px 8px;font-size:15px}
 .spparte{scroll-margin-top:12px}.spvuoto{margin:0 2px 12px}
+/* 24c.62 (M8): pagine vuote con frase e pulsante */.vuotobox{margin:4px 2px 12px}.vuotobox .acts,#rieSpeseAgg{margin-top:8px}#soglieCambia>summary{padding:6px 0;min-height:44px;box-sizing:border-box;line-height:32px}
 /* v24c: copia di sicurezza (mockup 02-mockup-v24c-riprendi-copia) */
 #toast{white-space:pre-line}
 .cprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:6px 0 0;font-weight:650;font-size:14px}
@@ -798,6 +799,8 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
     <div class="scobox"><label class="btn ghost filebtn scofoto">📷 Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">Soldirini usa la foto solo per leggere i numeri, sul telefono, e non la salva.</p></div>
     <div class="cards" id="rieSpese"></div>
     <p class="muted sm spvuoto" id="rieSpeseVuoto" hidden>Nessuna spesa giornaliera in questo periodo.</p>
+    <!-- 24c.62 (M8, 02): pulsante sotto la frase, apre Nuova attività con le Spese giornaliere aperte -->
+    <div class="acts spvuoto" id="rieSpeseAgg" hidden><button type="button" class="btn" id="rieSpeseAddBtn">+ Aggiungi spesa</button></div>
     <!-- 24c.43 (02 t85 §2.2): mese senza spese e senza stima, l'invito a scrivere una stima (stime.js) -->
     <div class="cards" id="stInvito"></div>
     <div class="card bcimp"><h3><span aria-hidden="true">🏦</span> Movimenti della banca</h3><p class="muted sm">Scegli la lista movimenti della tua banca in CSV o Excel (per ora solo ING). Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».</p><button type="button" class="btn ghost" data-bcimp>🏦 Importa movimenti della banca</button><p class="muted sm">La lista si scarica dall'app o dal sito della banca, tra i movimenti del conto.</p><p class="sm bcerr" id="bcErr" role="alert" hidden></p></div>
@@ -809,6 +812,8 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
     <div class="per"><button class="ib pgPrev" aria-label="Periodo prima">‹</button><span class="pgper"></span><button class="ib pgNext" aria-label="Periodo dopo">›</button></div>
     <div class="testa"></div>
     <div class="cards" id="rieLav"></div>
+    <!-- 24c.62 (M8, 02): pagina senza lavori -->
+    <div class="vuotobox" id="lavVuoto" hidden><p class="muted">Non hai ancora un lavoro. Aggiungilo per vedere la stima dello stipendio.</p><div class="acts"><button type="button" class="btn" id="lavVuotoNew">+ Nuovo lavoro</button></div></div>
     <div id="penLav"></div>
   </section>
 
@@ -863,8 +868,8 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
     <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
     <div class="monthbar"><button class="ib" id="tPrev" aria-label="Anno prima">‹</button><h2 id="tasTitle"></h2><button class="ib" id="tNext" aria-label="Anno dopo">›</button></div>
     <div class="cards" id="tasList"></div>
-    <div class="cards" id="tasComm"></div>
-    <div class="card" style="margin-top:12px"><h3>Soglie annue</h3><p class="muted sm" style="margin-top:0">Limiti da tenere d’occhio (€ lordi). Verificali con il commercialista.</p><div id="soglieEd" class="g2"></div></div>
+    <!-- 24c.62 (M9, 02): i limiti delle soglie stanno in fondo a «Soglie dell’anno» (renderComm li sposta lì) -->
+    <div class="cards" id="tasComm"><details class="extra" id="soglieCambia"><summary>Cambia i limiti</summary><div id="soglieEd" class="g2"></div><p class="muted sm">Limiti in € lordi. Cambiali solo se il commercialista ti dà valori diversi.</p></details></div>
   </section>
 
   <section id="v-pro" hidden>
