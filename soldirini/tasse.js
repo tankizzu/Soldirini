@@ -85,7 +85,7 @@ function pagineReport(y){
   nuova();
   put(`<div style="font:700 17pt system-ui,Arial;color:#2a2c30">Riepilogo compensi e rimborsi ${y}</div>
     <div style="margin:3px 0 2px;font-size:9.5pt">${esc([pr.nome,pr.cognome].filter(Boolean).join(' '))}${pr.cf?' · C.F. '+esc(pr.cf):''} · creato con Soldirini il ${new Date().toLocaleDateString('it-IT')}</div>
-    <div style="color:#444">Conteggio per <b>data di pagamento</b> (principio di cassa): se il pagamento non è segnato si usa il mese previsto per il progetto. Compensi e ritenute sono separati dai <b>rimborsi spese</b>, che non sono reddito.</div>`,78);
+    <div style="color:#444">Conteggio per <b>data di pagamento</b> (principio di cassa): se il pagamento non è segnato si usa il mese previsto per il progetto. Compensi e ritenute sono separati dai <b>rimborsi spese</b>: come contano lo trovi in fondo.</div>`,78); // 24c.64 (M5): tolto «che non sono reddito»
   const ps=Object.values(A.per).filter(t=>t.lordo||t.rimb);
   sezione('1 · Per committente',[{t:'Committente',w:148},{t:'Tipo',w:130},{t:'Ore',w:46,al:'right'},{t:'Lordo',w:78,al:'right'},{t:'Ritenuta',w:74,al:'right'},{t:'Netto',w:78,al:'right'},{t:'Rimborsi spese',w:80,al:'right'},{t:'Incassato',w:80,al:'right'}],
     ps.map(t=>[esc(t.p.nome),t.p.ore.attivo?CAT_NOMI[catOf(t.p)]+(t.p.ore.attivo&&catOf(t.p)!=='sportivo'?` ${nf(t.p.ore.ritenuta)}%`:''):'Solo rimborsi',t.ore?nf(t.ore):'',eur(t.lordo),eur(t.rit),eur(t.netto),eur(t.rimb),eur(r2(t.netto+t.rimb))]),
@@ -98,7 +98,9 @@ function pagineReport(y){
     ['Totale','','','',eur(A.tot.lordo),eur(A.tot.rit),eur(A.tot.netto),eur(A.tot.rimb)],'“previsto”: pagamento non ancora segnato, contato nel mese in cui di solito arriva.');
   sezione('4 · Dettaglio attività',[{t:'Data',w:62},{t:'Committente',w:104},{t:'Attività',w:150},{t:'Orari',w:94},{t:'Ore',w:34,al:'right'},{t:'Km',w:40,al:'right'},{t:'Lordo',w:60,al:'right'},{t:'Ritenuta',w:56,al:'right'},{t:'Netto',w:58,al:'right'},{t:'Rimborso',w:56,al:'right'}],
     att.map(a=>[dIt(a.data),esc(a.p.nome),esc(a.att),esc(a.orari),a.ore?nf(a.ore):'',a.km?nf(a.km,1):'',a.lordo?nf(a.lordo,2):'',a.rit?nf(a.rit,2):'',a.netto?nf(a.netto,2):'',a.rimb?nf(a.rimb,2):'']));
-  put(`<div style="color:#555;margin-top:12px">Compensi sportivi: ritenuta calcolata solo sulla parte oltre ${eur(soglia('sport15'))} dell’anno (somma di tutti i compensi sportivi). Il rimborso del mese può comprendere anche spese inserite a mano (pedaggi, pasti…), quindi la somma del dettaglio può differire di poco dall’elenco pagamenti. Dati inseriti dall’utente: da verificare con le Certificazioni Uniche.</div>`,60);
+  put(`<div style="color:#555;margin-top:12px">Compensi sportivi: ritenuta calcolata solo sulla parte oltre ${eur(soglia('sport15'))} dell’anno (somma di tutti i compensi sportivi). Il rimborso del mese può comprendere anche spese inserite a mano (pedaggi, pasti…), quindi la somma del dettaglio può differire di poco dall’elenco pagamenti.</div>`,46);
+  // 24c.64 (M5, 04 e 07): rimborsi per tipo e confronto con le CU, al posto di «Dati inseriti dall’utente: da verificare con le Certificazioni Uniche.»
+  {const F=frasiRimborsiPdf(ps);put(`<div style="color:#555;margin-top:6px">${F.map(f=>`<div style="margin-top:3px">${esc(f)}</div>`).join('')}</div>`,12+F.length*30);}
   pages.forEach((pg,i)=>pg.appendChild(el('div',`position:absolute;left:40px;right:40px;bottom:22px;font:8pt system-ui,Arial;color:#777;display:flex;justify-content:space-between`,`<span>${esc([pr.nome,pr.cognome].filter(Boolean).join(' '))} · Riepilogo ${y}</span><span>pagina ${i+1} di ${pages.length}</span>`)));
   return pages;
 }

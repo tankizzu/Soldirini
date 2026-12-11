@@ -284,6 +284,14 @@ renderRiepilogo=function(){
   $('rieAnno').innerHTML=extra;$('rieInc').innerHTML=inc;
   foldify($('rieCards'),'rie');foldify($('rieAnno'),'riea');foldify($('rieInc'),'inc');
 };
+// 24c.64 (M5 della prova generale, testi di 04 approvati da 07): una frase sui rimborsi per ogni tipo presente nel PDF
+// «Per il commercialista» (tipo come nella colonna «Tipo»: ore attive → categoria, altrimenti «Solo rimborsi»); la frase sulle CU sempre
+function frasiRimborsiPdf(ps){const T=new Set(ps.map(t=>!t.p.ore.attivo?'sr':t.p.ore.categoria==='sportivo'?'sp':'oc'));
+  return [T.has('oc')&&'Prestazioni occasionali: i rimborsi spese pagati insieme al compenso di solito fanno parte del compenso e pagano la ritenuta; le spese documentate si tolgono nella dichiarazione.',
+    T.has('sp')&&'Compensi sportivi: i rimborsi documentati delle trasferte fuori dal comune non sono compensi e non contano nei 15.000 €; gli altri rimborsi sì.',
+    T.has('sr')&&'Solo rimborsi: se coprono solo le spese vere, non sono reddito.',
+    'Le ritenute indicate sono quelle calcolate dall’app sulle attività segnate: confrontale con le Certificazioni Uniche ricevute. Nella CU lordo e ritenuta possono essere più alti se ti hanno pagato anche i rimborsi. Chi ti paga da privato non fa la CU.'].filter(Boolean);}
+window.frasiRimborsiPdf=frasiRimborsiPdf;
 async function pdfAnnoBytes(y){
   const pr=D().profilo;const A=aggrega(y);const {per,tot}=A;
   const th=t=>`<th style="border:1px solid #1b1c1e;background:#2a2c30;color:#fff;padding:6px;font-size:10pt">${t}</th>`;
@@ -297,7 +305,7 @@ async function pdfAnnoBytes(y){
   box.innerHTML=`<div style="font:700 18pt system-ui,Arial;color:#2a2c30">Riepilogo compensi e rimborsi ${y}</div><div style="font-size:10pt;color:#333">Conteggio per data di pagamento (principio di cassa)</div><div style="margin:4px 0 16px">${esc([pr.nome,pr.cognome].filter(Boolean).join(' '))}${pr.cf?' · C.F. '+esc(pr.cf):''} · creato il ${new Date().toLocaleDateString('it-IT')}</div>`+
     `<div style="font-weight:700;margin:6px 0">Per committente</div>${t1}<div style="font-weight:700;margin:16px 0 0">Per mese</div>${t2}`+
     `<div style="font-weight:700;margin:16px 0 4px">Soglie</div><ul style="margin:0;padding-left:18px">${sg}</ul>`+
-    `<p style="font-size:9pt;color:#555;margin-top:14px">I rimborsi spese documentati non sono compensi. Le ritenute indicate sono quelle calcolate da Soldirini sulle attività segnate: confrontale con le Certificazioni Uniche ricevute.</p>`;
+    `<p style="font-size:9pt;color:#555;margin-top:14px">${frasiRimborsiPdf(ps).map(esc).join('<br>')}</p>`;
   pg.appendChild(box);
   return {bytes:await pagesToPdf([pg]),name:`Riepilogo ${y} per il commercialista.pdf`};
 }
