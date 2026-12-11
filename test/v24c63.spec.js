@@ -7,7 +7,8 @@ test('informativa: lo storico delle modifiche è tra i «Dati che inserisci»; d
   const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: '2026-12-11T08:00:00+01:00', telefono: true });
   await accedi(page); await dopoAvvio(page);
   await page.goto(page.url().replace(/[^/]*$/, 'privacy.html'));
-  await expect(page.locator('p i').first()).toHaveText('Aggiornata l’11 dicembre 2026 (versione 24c.63)');
+  // la data e la versione le controllano anche le prove dell'informativa (v24c23 e altre); qui basta che ci siano, perché i rami P.IVA le cambiano
+  await expect(page.locator('p i').first()).toHaveText(/^Aggiornata .+ \(versione [^)]+\)$/);
   const li = page.locator('li', { hasText: 'Dati che inserisci' });
   await expect(li).toHaveCount(1);
   await expect(li).toContainText('dati per ricevute e note spese (ad esempio nome, indirizzo, codice fiscale, auto), l’elenco delle ultime modifiche (storico), con data, tipo e nome della voce.');
