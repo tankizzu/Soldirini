@@ -1444,11 +1444,11 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 8
     <div class="g2"><label>Tipo<select id="cuTipo"><option value="autonomo">Lavoro autonomo / occasionale / sportivo</option><option value="dipendente">Lavoro dipendente</option></select></label><label>Anno dei redditi<input id="cuAnno" inputmode="numeric"></label>
       <label class="s2">Chi l’ha rilasciata<input id="cuComm" placeholder="es. nome della società"></label>
       <div class="s2" id="cuPidRow"><p class="sm" style="margin:0 0 4px">Progetti in Soldirini pagati da chi l’ha rilasciata</p><div id="cuPids"></div></div>
-      <label class="s2" id="cuLidRow" hidden>Di quale lavoro?<select id="cuLid"></select></label>
+      <label class="s2" id="cuLidRow" hidden>Di quale lavoro è questa CU?<select id="cuLid"></select></label>
       <div class="s2 g2" id="cuNuovo" hidden><p class="muted sm s2" style="margin:0">Se il lavoro non è in Soldirini, scrivi da quando a quando hai lavorato: servono per aggiungerlo.</p><label>Dal<input type="date" id="cuDal"></label><label>Al<input type="date" id="cuAl"></label></div></div>
-    <div id="cuAut" class="g2 blk"><label>Punto 4 · Ammontare lordo<input id="cu-p4" inputmode="decimal"></label><label>Punto 7 · Somme non soggette<input id="cu-p7" inputmode="decimal"></label>
+    <div id="cuAut" class="g2 blk" style="align-items:end"><label>Punto 4 · Ammontare lordo<input id="cu-p4" inputmode="decimal"></label><label>Punto 7 · Somme non soggette<input id="cu-p7" inputmode="decimal"></label>
       <label>Punto 8 · Imponibile<input id="cu-p8" inputmode="decimal"></label><label>Punto 9 · Ritenute d’acconto<input id="cu-p9" inputmode="decimal"></label><label>Causale (punto 1)<input id="cuCaus" placeholder="es. M"></label><label>Punto 10 · Ritenute a titolo d’imposta<input id="cu-p10" inputmode="decimal"></label></div>
-    <div id="cuDip" class="g2 blk" hidden><label>Punto 1 · Reddito di lavoro dipendente<input id="cu-p1" inputmode="decimal"></label><label>Punto 2 · Reddito di lavoro a tempo determinato<input id="cu-p2" inputmode="decimal"></label>
+    <div id="cuDip" class="g2 blk" style="align-items:end" hidden><label>Punto 1 · Reddito di lavoro a tempo indeterminato<input id="cu-p1" inputmode="decimal"></label><label>Punto 2 · Reddito di lavoro a tempo determinato<input id="cu-p2" inputmode="decimal"></label>
       <label>Punto 21 · Ritenute IRPEF<input id="cu-p21" inputmode="decimal"></label><label>Punto 391 · Trattamento integrativo pagato<input id="cu-p391" inputmode="decimal"></label>
       <label>Punto 725 · Taglio del cuneo (somma non tassata)<input id="cu-p725" inputmode="decimal"></label><label>Punto 6 · Giorni di lavoro<input id="cu-p6" inputmode="numeric"></label></div>
     <div class="foot"><button class="btn danger" id="cuDel">Elimina</button><button class="btn" id="cuSave">Salva</button></div>

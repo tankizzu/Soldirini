@@ -72,7 +72,7 @@ function contiMese(ym,IDX){
 // a parte. La CU ha solo i totali dell'anno: non entra nei soldi rimanenti, che contano i soldi mese per mese
 function cellaCU(anno,y,cella){if(!anno)return '';const L=Object.values(D().cu||{}).filter(c=>c&&!c.deleted&&String(c.anno)===String(y));if(!L.length)return '';
   const n=v=>v===''||v==null?0:(+v||0);const R=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p1)+n(c.p2):n(c.p4)),0)),T=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p21):n(c.p9)),0));
-  return cella(L.length===1?'Dalla Certificazione Unica':`Dalle ${L.length} Certificazioni Uniche`,eur(R),'lungo',`Guadagnato nel ${y}, tasse trattenute ${eur(T)}. Non contano nei soldi rimanenti.`,'').h();}
+  return cella(L.length===1?'Dalla Certificazione Unica':`Dalle ${L.length} Certificazioni Uniche`,eur(R),'lungo',`Guadagnato nel ${y}, con ${eur(T)} di tasse trattenute. Non conta nei soldi rimanenti.`,'').h();}
 // vista Anno (E-13 a): anno in corso fino al mese in corso; anni passati tutti i 12 mesi; anni futuri nessun mese.
 // fResto = uscite fisse dei mesi dopo quello in corso (riga "ancora da addebitare entro dicembre"), non contate.
 function contiAnno(y){const T={prog:0,lav:0,pen:0,ext:0,risMesso:0,risPreso:0,ris:0,fAdd:0,fTot:0,sp:0,spContate:0,spDaStima:false,entrate:0,usciti:0,rimanenti:0,fResto:0,stima:false,penStima:false};

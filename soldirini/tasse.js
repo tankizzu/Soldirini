@@ -310,17 +310,17 @@ async function saveCU(){
     x.sport=await ask('Questa CU è dei compensi sportivi che segni in Progetti?',[{t:'No, è lavoro dipendente',v:false,cls:'ghost'},{t:'Sì, sono i compensi sportivi',v:true}]);
   // 24c.66 · M4: una CU per lavoro e per anno (R-CU-5); lavoro o progetto che non è in Soldirini: si chiede di aggiungerlo (R-CU-7, R-CU-9)
   if(x.tipo==='dipendente'&&!x.sport&&x.lid){const altra=cuList(x.anno).find(c=>c.id!==x.id&&c.tipo==='dipendente'&&c.lid===x.lid);
-    if(altra){if(!await conferma(`Per questo lavoro c’è già la CU del ${x.anno}: sostituirla?`,'Sostituisci'))return;D().cu[altra.id]={id:altra.id,deleted:true,updatedAt:Date.now()};}}
+    if(altra){if(!await conferma(`Per questo lavoro c’è già la CU del ${x.anno}. Vuoi sostituirla con questa?`,'Sostituisci'))return;D().cu[altra.id]={id:altra.id,deleted:true,updatedAt:Date.now()};}}
   // si chiede solo per una CU nuova: una CU già salvata si collega scegliendo il lavoro o i progetti nel modulo
   const nuova=!D().cu?.[x.id];
   if(nuova&&x.tipo==='dipendente'&&!x.sport&&!x.lid){
-    const si=await ask('Questa CU è di un lavoro che non hai in Soldirini: lo aggiungiamo?',[{t:'No, lasciala fuori',v:false,cls:'ghost'},{t:'Sì, aggiungilo',v:true}]);
+    const si=await ask('Questa CU è di un lavoro che non hai in Soldirini. Vuoi aggiungerlo?',[{t:'No, lasciala fuori',v:false,cls:'ghost'},{t:'Sì, aggiungilo',v:true}]);
     if(si){const dal=$('cuDal').value,al=$('cuAl').value;
       if(!dal||!al||al<dal){toast('Scrivi da quando a quando hai lavorato, poi tocca Salva.','err');if(window.vaiAlCampo)vaiAlCampo(!dal?'#cuDal':'#cuAl');else $(!dal?'cuDal':'cuAl').focus();return;}
       x.lid=window.nuovoLavoroDaCU({nome:x.comm||'Lavoro dalla CU',dal,al});}
 }
   if(nuova&&x.tipo==='autonomo'&&!x.pids.length&&!cuAutFuori(x)){
-    if(await ask('Questa CU è di un committente che non hai in Soldirini: lo aggiungiamo come progetto?',[{t:'No, lasciala fuori',v:false,cls:'ghost'},{t:'Sì, aggiungilo',v:true}])){
+    if(await ask('Questa CU è di un committente che non hai in Soldirini. Vuoi aggiungerlo come progetto?',[{t:'No, lasciala fuori',v:false,cls:'ghost'},{t:'Sì, aggiungilo',v:true}])){
       const p=nuovoProgetto();p.nome=x.comm||'Progetto dalla CU';p.ore.attivo=true;p.ore.categoria=String(x.causale).trim().toUpperCase()==='M'?'occasionale':'altro';
       p.rimborso.attivo=false;p.daCU=x.id;D().progetti[p.id]=p;x.pids=[p.id];logStorico('PRG',`Progetto ${p.nome} aggiunto dalla CU`);}}
   x.v66=true; // R-CU-10b: salvata con la 24c.66 (punti 8 e 10 controllati)

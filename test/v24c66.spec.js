@@ -88,7 +88,7 @@ test.describe('24c.66 · CU nel 730', () => {
     // seconda CU per lo stesso lavoro: si chiede di sostituirla
     await page.evaluate(() => { openCU(null); $('cuTipo').value = 'dipendente'; $('cuAnno').value = '2026'; $('cuComm').value = 'Hotel Lido'; $('cuComm').dispatchEvent(new Event('change')); togCU(); });
     await page.fill('#cu-p2', '16.200,00'); await page.click('#cuSave');
-    await expect(page.locator('#dlgMsg')).toHaveText('Per questo lavoro c’è già la CU del 2026: sostituirla?'); await dlgSi(page).click();
+    await expect(page.locator('#dlgMsg')).toHaveText('Per questo lavoro c’è già la CU del 2026. Vuoi sostituirla con questa?'); await dlgSi(page).click();
     expect(await page.evaluate(() => Object.values(D().cu).filter(c => !c.deleted).map(c => c.p2))).toEqual([16200]);
     // lavoro che non c'è: si chiede di aggiungerlo; senza date non salva
     await page.evaluate(() => { openCU(null); $('cuTipo').value = 'dipendente'; $('cuAnno').value = '2026'; $('cuComm').value = 'Pizzeria Sole'; $('cuComm').dispatchEvent(new Event('change')); togCU(); });
@@ -97,7 +97,7 @@ test.describe('24c.66 · CU nel 730', () => {
     await expect(page.locator('#cuDal')).toHaveValue('2026-01-01'); await expect(page.locator('#cuAl')).toHaveValue('2026-12-31'); // 365 giorni: tutto l'anno
     await page.fill('#cu-p6', '28'); await page.fill('#cuDal', ''); await page.fill('#cuAl', '');
     await page.fill('#cu-p2', '3.000,00'); await page.click('#cuSave');
-    await expect(page.locator('#dlgMsg')).toHaveText('Questa CU è di un lavoro che non hai in Soldirini: lo aggiungiamo?'); await dlgSi(page).click();
+    await expect(page.locator('#dlgMsg')).toHaveText('Questa CU è di un lavoro che non hai in Soldirini. Vuoi aggiungerlo?'); await dlgSi(page).click();
     await expect(page.locator('#cuModal')).toBeVisible();
     await page.fill('#cuDal', '2026-02-01'); await page.fill('#cuAl', '2026-02-28'); await page.click('#cuSave'); await dlgSi(page).click();
     await expect(page.locator('#cuModal')).toBeHidden();
@@ -107,7 +107,7 @@ test.describe('24c.66 · CU nel 730', () => {
     // progetto che non c'è: si chiede di aggiungerlo come progetto (causale M → prestazione occasionale)
     await page.evaluate(() => { openCU(null); $('cuTipo').value = 'autonomo'; togCU(); $('cuAnno').value = '2026'; $('cuComm').value = 'Scuola Arte'; $('cuCaus').value = 'M'; });
     await page.fill('#cu-p4', '1.000,00'); await page.fill('#cu-p8', '1.000,00'); await page.fill('#cu-p9', '200,00'); await page.click('#cuSave');
-    await expect(page.locator('#dlgMsg')).toHaveText('Questa CU è di un committente che non hai in Soldirini: lo aggiungiamo come progetto?'); await dlgSi(page).click();
+    await expect(page.locator('#dlgMsg')).toHaveText('Questa CU è di un committente che non hai in Soldirini. Vuoi aggiungerlo come progetto?'); await dlgSi(page).click();
     expect(await page.evaluate(() => { const p = progetti().find(x => x.nome === 'Scuola Arte'); const c = Object.values(D().cu).find(x => !x.deleted && x.comm === 'Scuola Arte');
       return [p.ore.categoria, c.pids[0] === p.id, dati730('2026').dati.progetti.R]; })).toEqual(['occasionale', true, 1000]);
     expect(errori).toEqual([]);
@@ -122,7 +122,7 @@ test.describe('24c.66 · CU nel 730', () => {
     expect(await rim()).toBe(prima);
     await expect(page.locator('#heroDet')).toContainText('Dalle 2 Certificazioni Uniche');
     await expect(page.locator('#heroDet')).toContainText('15.200,00 €');
-    await expect(page.locator('#heroDet')).toContainText('Guadagnato nel 2026, tasse trattenute 2.380,00 €. Non contano nei soldi rimanenti.');
+    await expect(page.locator('#heroDet')).toContainText('Guadagnato nel 2026, con 2.380,00 € di tasse trattenute. Non conta nei soldi rimanenti.');
     await page.evaluate(() => { rieMode = 'mese'; render(); });
     await expect(page.locator('#heroDet')).not.toContainText('Certificazion');
     expect(errori).toEqual([]);

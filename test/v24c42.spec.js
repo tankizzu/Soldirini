@@ -165,7 +165,7 @@ test.describe('24c.42 · D-188 n. 15', () => {
     await expect(page.locator('#dlg')).toBeHidden();
     // 24c.66 · M4 (04 R-CU-7): senza progetto sportivo non chiede dei compensi sportivi; senza lavori nell'app chiede se aggiungere il lavoro
     await page.evaluate(() => { D().cu = {}; D().eventi = {}; changed(); }); await carica();
-    await expect(page.locator('#dlgMsg')).toHaveText('Questa CU è di un lavoro che non hai in Soldirini: lo aggiungiamo?');
+    await expect(page.locator('#dlgMsg')).toHaveText('Questa CU è di un lavoro che non hai in Soldirini. Vuoi aggiungerlo?');
     await page.locator('#dlgBtns [data-i="0"]').click();
     await expect(page.locator('#dlg')).toBeHidden();
     expect(await page.evaluate(() => Object.values(D().cu).filter(c => !c.deleted).map(c => c.sport))).toEqual([undefined]);
