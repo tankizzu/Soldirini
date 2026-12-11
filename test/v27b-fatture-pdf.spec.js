@@ -267,7 +267,7 @@ test.describe('v27 · ritocchi di 03 t94 (d1, d3) e testi di 02 t94', () => {
 test.describe('v27 · informativa (03 t93 G)', () => {
   test('parte C ridotta a P2: partita IVA con pro-forma e copie di cortesia, IBAN, SdI, clienti e pazienti, base giuridica, cartella «Partita IVA», niente XML né Sistema Tessera Sanitaria', async () => {
     const t = fs.readFileSync(path.join(SITO, 'privacy.html'), 'utf8');
-    expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 29)</i>');
+    expect(t).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 29)</i>');
     for (const s of ['i documenti che crei: <b>pro-forma e copie di cortesia</b>', 'L’<b>IBAN</b> è facoltativo', 'Soldirini <b>non invia niente al Sistema di Interscambio</b> (SdI)',
       '<h2>Dati dei tuoi clienti e pazienti</h2>', 'per quei dati sei tu il titolare del trattamento', 'è un <b>dato sulla salute</b>',
       'la base giuridica è quella della tua attività', '<b>“Soldirini / Partita IVA”</b>', '<b>mai il nome del cliente o del paziente</b>', 'la cartella <b>“Partita IVA”</b> con fatture e pro-forma',

@@ -18,7 +18,7 @@ test.describe('24c.23 · informativa (03 t70) e controllo di P1 (04 t70 §2.2)',
   test('informativa: righe definitive delle addizionali, delle giornate, del TFR e della quattordicesima; versione 24c.23', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<i>Aggiornata il 10 dicembre 2026 (versione 29)</i>');
+    expect(t).toContain('<i>Aggiornata l’11 dicembre 2026 (versione 29)</i>');
     expect(t).toContain("<li>le addizionali regionale e comunale: quanto è dovuto nell'anno, quanto è già stato trattenuto, la rata del mese e l'acconto dell'addizionale comunale;</li>");
     expect(t).toContain('<li>le giornate lavorate e la paga di una giornata, le ore di straordinario (e quanto sono pagate), le ore di notte e di festivo del mese, per confrontarle con i tuoi turni;</li>');
     expect(t).toContain('<li>il TFR del mese (maturato oppure, se te lo pagano ogni mese, pagato nella busta) e quello maturato in totale, e la quota del mese versata al fondo pensione;</li>');

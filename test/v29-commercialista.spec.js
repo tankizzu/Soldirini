@@ -554,7 +554,7 @@ test.describe('v29 · testi di 02 e cose che non cambiano', () => {
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('Aggiornata il 10 dicembre 2026 (versione 29)');
+    expect(t).toContain('Aggiornata l’11 dicembre 2026 (versione 29)');
     expect(t).toContain('Con «Per il commercialista» Soldirini prepara sul tuo dispositivo un resoconto (PDF), un elenco (Excel) e uno zip con i file delle fatture del periodo. Non li conserva e non li invia: li mandi tu, con il menu del telefono, a chi scegli.');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text()));
     for (const s of ["'soldirini-29'", 'commcalc.js', 'comm.js', 'tpl/elenco.xlsx']) expect(sw).toContain(s);
