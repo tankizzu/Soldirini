@@ -161,6 +161,21 @@ function sezioniScritte(){letturaLav();const n=[];
   if(window.ExtraEv&&ExtraEv.compilata())n.push('Entrata extra');
   return n;}
 window.giornoCambiatoEv=()=>{if(!md||md.noProj===undefined)return;letturaLav();renderLav();renderGia();}; // 34 (N1): frecce del giorno
+// 34 (02, revisione R3): spegnendo un riquadro di «Cosa aggiungi?» con qualcosa di scritto, nuova.js chiede e poi lo svuota
+window.SezioniEv={
+  scritta:id=>{letturaLav();switch(id){
+    case 'secLav':return !!(S.lav&&S.lav.tipo!==undefined);
+    case 'secProg':return !!(md&&!md.noProj&&md.progToccato);
+    case 'secSpese':return !!(S.sp.length||($('spPImp')&&num($('spPImp').value)>0)||($('spPNota')&&$('spPNota').value.trim()));
+    case 'secFix':return !!(window.FissaEv&&FissaEv.compilata());
+    case 'secExtra':return !!(window.ExtraEv&&ExtraEv.compilata());}return false;},
+  svuota:id=>{switch(id){
+    case 'secLav':S.lav=null;renderLav();break;
+    case 'secSpese':S.sp=[];renderSp();break;
+    case 'secProg':if(md&&!md.noProj&&prog(md.pid)){fillEv(defaultsEv(prog(md.pid)));md.progToccato=false;}break;
+    case 'secFix':if(window.FissaEv)FissaEv.prepara(md.dates,false);break;
+    case 'secExtra':if(window.ExtraEv)ExtraEv.prepara(md.dates,false);break;}
+    aggiornaSum();}};
 window.sezioniScritteEv=sezioniScritte; // 24c.52 · punto 3: per la domanda prima di chiudere (app.js closeEvUtente)
 async function giaClick(e){
   if(e.target.closest('#evGiaApri')){giaAperto=true;animaDa=0;renderGia();($('evGia').querySelector('.rg button')||$('evGiaT')).focus();return;}
@@ -228,7 +243,7 @@ function renderSp(){
   const tot=S.sp.reduce((a,x)=>a+x.importo,0);
   $('evSpP').innerHTML=(window.Scontrino?Scontrino.bottone():'')+`<p class="muted sm" style="margin-top:0">Le tue spese personali (non rimborsate): servono per vedere quanto spendi e quanto risparmi.</p>`+
     S.sp.map((x,i)=>{const c=catDi(x.cat,x);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span><b>${eur(x.importo)}</b><button type="button" class="x" data-sprm="${i}" aria-label="Togli">×</button></div>`;}).join('')+
-    `<label class="spimp34" for="spPImp">Quanto hai speso</label><div class="speur34"><input id="spPImp" inputmode="decimal" placeholder="0,00" autocomplete="off"><span aria-hidden="true">€</span></div>
+    `<label class="spimp34" for="spPImp">Quanto hai speso</label><div class="speur34"><input id="spPImp" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-describedby="spPErr"><span aria-hidden="true">€</span></div><p class="sm err" id="spPErr" role="alert" hidden></p>
     <p class="sptit34" id="spPCatsT">Che spesa è?</p><div class="spcats" id="spPCats" role="group" aria-labelledby="spPCatsT">${chipsSpese(S.cat,'spc')}</div>
     <label>Nota<input id="spPNota" placeholder="es. regalo, pranzo"></label>
     <div class="acts"><button type="button" class="btn ghost sm" id="spPAdd">+ Aggiungi spesa</button>${tot?`<span class="muted sm" style="align-self:center">Totale ${eur(tot)}</span>`:''}</div>
@@ -295,7 +310,7 @@ saveEv=async function(){
   const progOn=!md.noProj&&!spento('secProg')&&($('secProg').open||!!md.progToccato);
   if(!progOn&&!st&&!sp.length&&!fx&&!xe){
     // 34 (02, §2.5): con «Spese giornaliere» accesa e vuota, l'errore è sul campo (come la 24c.54)
-    if($('evModal').classList.contains('griglia34')&&!spento('secSpese')&&$('spPImp')){toast('Scrivi quanto hai speso.','err');vaiAlCampo('spPImp');return;}
+    if($('evModal').classList.contains('griglia34')&&!spento('secSpese')&&$('spPImp')){const e=$('spPErr');if(e){e.textContent='Scrivi quanto hai speso.';e.hidden=false;}vaiAlCampo('spPImp');return;}
     toast($('evModal').classList.contains('griglia34')?'Non c’è niente da salvare: scegli cosa aggiungi e compilalo.':'Non c’è niente da salvare: apri una sezione e compilala.','err');return;}
   if(st){const l=lav0(st.lid),t=st.tipo?C.tipoDi(l,st.tipo):null;
     if(!t&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi l’orario (dalle–alle) o le ore.','err');$('secLav').open=true;vaiAlCampo(document.querySelector('#evLav [data-lk="da"]')||document.querySelector('#evLav [data-lk="ore"]'));return;}
@@ -398,6 +413,7 @@ function bind16(){
   $('evSpP').addEventListener('click',e=>{const c=e.target.closest('#spPCats [data-spc],#spPCats [data-scmod],#spPCats [data-sctogli]');if(c){toccaSpesa(c,'spc',{set:k=>{S.cat=k;},imp:'spPImp',ridisegna:()=>{if($('spPCats'))$('spPCats').innerHTML=chipsSpese(S.cat,'spc');}});return;}
     const r=e.target.closest('[data-sprm]');if(r){S.sp.splice(+r.dataset.sprm,1);renderSp();aggiornaSum();return;}
     if(e.target.id==='spPAdd'&&!aggiungiSp())toast('Scrivi l’importo.','err');});
+  $('evSpP').addEventListener('input',e=>{if(e.target.id==='spPImp'&&$('spPErr'))$('spPErr').hidden=true;});
   $('evSpP').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='spPImp'){e.preventDefault();aggiungiSp();}});
   for(const id of ['secLav','secProg','secSpese'])$(id).addEventListener('toggle',aggiornaSum);
   $('evProgNew').onclick=()=>openProj();

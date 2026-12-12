@@ -16,6 +16,22 @@ function costruisci(){
   const corpo=sez.querySelector('#calGiornoCorpo');for(const id of ['dayFesta','daySum','dayBox'])if($(id))corpo.append($(id));
   sez.querySelector('#calAgg').onclick=()=>openEv([selDay]);
   return sez;}
+// revisione R3 di 02 (risposta ad A10): le scelte veloci di ogni lavoro stanno in una riga chiusa all'arrivo (D-010), che si apre al suo posto;
+// dentro le pastiglie di sempre in due colonne. Se il giorno ha già un'assenza, la riga la mostra.
+function sceltaChiusa(d){
+  const C=window.StipCalc,L=window.lavori?window.lavori():[];
+  document.querySelectorAll('#dayTurni .tubox').forEach((tb,i)=>{const ch=tb.querySelector(':scope>.tuchips');if(!ch)return;
+    const l=L[i];let ass=null;
+    if(l&&C){const G=C.vociGiorno(l,turniDi(l.id).filter(t=>t.data===d),d);ass=G.voci.find(v=>v.id&&!v.implicito&&!v.aggiunta&&!['lavoro','variabile'].includes(v.cat));}
+    const det=document.createElement('details');det.className='cambia34';
+    det.innerHTML=`<summary><span class="ct">Cambia questo giorno</span><span class="cs">${ass?esc((ass.tipo?.icona?ass.tipo.icona+' ':'')+ass.nome):'ferie, malattia, permesso…'}</span></summary>`;
+    ch.before(det);det.append(ch);});}
+let osserva=null;
+const _apriGiorno34=apriGiorno;
+apriGiorno=function(d){const r=_apriGiorno34.apply(this,arguments);sceltaChiusa(d);
+  // dopo un tocco su una scelta veloce stipendio.js ridisegna solo #dayTurni (senza passare da qui): la riga chiusa si rimette
+  const t=$('dayTurni');if(t&&!osserva){osserva=new MutationObserver(()=>sceltaChiusa(selDay));osserva.observe(t,{childList:true});}
+  return r;};
 // la finestra del giorno resta per chi la chiama da altre parti, ma dal calendario il resoconto è sotto la griglia
 const _apriSheet34=apriSheet;
 apriSheet=function(id){if(id==='dayModal'&&sez)return;return _apriSheet34.apply(this,arguments);};

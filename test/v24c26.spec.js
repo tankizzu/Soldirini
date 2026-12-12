@@ -105,7 +105,7 @@ const voci = page => page.evaluate(() => Object.values(D().turni).filter(x => !x
 const apriLavoro = page => page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); tab = 'pro'; render(); document.querySelector('[data-lav="lc"]').click(); });
 async function chiusoDalGiorno(page, dal, al) {
   await page.evaluate(d => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); apriGiorno(d); }, dal);
-  await page.locator('#dayTurni [data-tuq="lc|chiuso"]').click(); await expect(page.locator('#tuPeriodo')).toBeVisible();
+  await page.evaluate(() => document.querySelectorAll('#dayTurni details.cambia34').forEach(d => { d.open = true; })); /* 34: «Cambia questo giorno» */ await page.locator('#dayTurni [data-tuq="lc|chiuso"]').click(); await expect(page.locator('#tuPeriodo')).toBeVisible();
   await page.fill('#tuAl', al); await page.click('#tuSave');
 }
 

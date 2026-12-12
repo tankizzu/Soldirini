@@ -1067,6 +1067,17 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
+/* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
+details.cambia34{margin-top:6px}
+details.cambia34>summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;box-sizing:border-box;padding:0 2px;cursor:pointer;font-size:14px;font-weight:700;color:var(--ink)}
+details.cambia34>summary::-webkit-details-marker{display:none}
+details.cambia34>summary .cs{color:var(--mut);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.cambia34>summary .cs::before{content:"· ";color:var(--mut)}
+details.cambia34>summary::after{content:'›';margin-left:auto;font-size:20px;line-height:1;color:var(--mut);transition:transform calc(220ms*var(--t)) ease}
+details.cambia34[open]>summary::after{transform:rotate(90deg)}
+details.cambia34>summary:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px;border-radius:8px}
+details.cambia34>.tuchips{margin-top:4px}
+#spPErr{margin:-4px 0 8px}
 </style>
 </head>
 <body>

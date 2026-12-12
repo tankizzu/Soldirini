@@ -112,8 +112,17 @@ test.describe('34 · Calendario (§2.4, D3)', () => {
     await giorno(page, '2026-12-13').click();
     await expect(page.locator('#calVuoto')).toBeVisible(); await expect(page.locator('#calVuoto')).toHaveText('Niente di segnato in questo giorno.');
     await expect(page.locator('#calGiorno .tubox > p.muted')).toBeHidden();
-    // le scelte veloci restano sotto il lavoro e funzionano come prima
-    await expect(page.locator('#calGiorno .tuchips .chip').first()).toBeVisible();
+    // revisione R3 di 02: le scelte veloci sono in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all'arrivo
+    const cambia = page.locator('#calGiorno details.cambia34');
+    await expect(cambia).toHaveCount(1); await expect(cambia).not.toHaveAttribute('open', '');
+    await expect(cambia.locator('summary .ct')).toHaveText('Cambia questo giorno'); await expect(cambia.locator('summary .cs')).toHaveText('ferie, malattia, permesso…');
+    expect((await cambia.locator('summary').boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('#calGiorno .tuchips .chip').first()).toBeHidden();
+    await cambia.locator('summary').click(); await expect(page.locator('#calGiorno .tuchips .chip').first()).toBeVisible();
+    // un tocco su Ferie: il giorno la mostra nella riga, che resta apribile
+    await page.locator('#calGiorno [data-tuq$="|ferie"], #calGiorno .tuchips .chip:has-text("Ferie")').first().click();
+    await expect(page.locator('#calGiorno details.cambia34 .cs')).toContainText('Ferie');
+    await expect(page.locator('#calGiorno details.cambia34')).not.toHaveAttribute('open', '');
     expect(errori).toEqual([]);
   });
 
@@ -184,8 +193,7 @@ test.describe('34 · Nuova attività (§2.5)', () => {
     expect(await accesi(page)).toEqual(['secSpese', 'secExtra']); expect(await visibili(page)).toEqual(['secSpese', 'secExtra']);
     await expect(riquadro(page, 'secSpese')).toHaveAttribute('aria-pressed', 'true');
     // acceso: bordo di 2 px del suo colore, fondo al 10%; gli spenti non sono sbiaditi
-    const st = await riquadro(page, 'secSpese').evaluate(e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderTopColor, s.opacity]; });
-    expect(st).toEqual(['2px', 'rgb(91, 100, 117)', '1']);
+    await expect.poll(() => riquadro(page, 'secSpese').evaluate(e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderTopColor, s.opacity]; })).toEqual(['2px', 'rgb(91, 100, 117)', '1']);
     expect(await riquadro(page, 'secLav').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
     // ogni modulo ha il suo titolo, che non apre e non chiude
     await expect(page.locator('#secSpese > summary .st')).toBeVisible(); await page.locator('#secSpese > summary').click();
@@ -200,15 +208,25 @@ test.describe('34 · Nuova attività (§2.5)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('un riquadro spento non si salva ma resta scritto; un solo Salva salva tutti i moduli accesi', async ({ browser }) => {
+  test('spegnere un riquadro scritto chiede «Togliere quello che hai scritto in …?»; uno vuoto si spegne e basta; un solo Salva salva tutti i moduli accesi', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => openEv(['2026-12-12']));
+    // vuoto: si spegne senza domande
+    await riquadro(page, 'secLav').click(); await riquadro(page, 'secLav').click();
+    await expect(page.locator('#dlg')).toBeHidden(); expect(await accesi(page)).toEqual([]);
     await riquadro(page, 'secSpese').click(); await page.locator('#spPImp').fill('12,30');
     await riquadro(page, 'secExtra').click(); await page.locator('#evExImp').fill('40'); await page.locator('#evExNota').fill('Regalo inventato');
-    // spengo Spese: l'importo resta lì, ma non si salva
-    await riquadro(page, 'secSpese').click(); await expect(page.locator('#secSpese')).toBeHidden();
-    await riquadro(page, 'secSpese').click(); await expect(page.locator('#spPImp')).toHaveValue('12,30');
+    // scritto: «Annulla» lo lascia acceso con quello che c'è scritto
     await riquadro(page, 'secSpese').click();
+    await expect(page.locator('#dlgMsg')).toHaveText('Togliere quello che hai scritto in Spese giornaliere?');
+    await expect(page.locator('#dlgBtns button:has-text("Togli")')).toHaveClass(/danger/);
+    await page.click('#dlgBtns button:has-text("Annulla")');
+    await expect(riquadro(page, 'secSpese')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#spPImp')).toHaveValue('12,30');
+    // «Togli»: il modulo si svuota e si chiude; riaccendendolo è vuoto
+    await riquadro(page, 'secSpese').click(); await page.click('#dlgBtns button:has-text("Togli")');
+    await expect(page.locator('#secSpese')).toBeHidden(); await expect(riquadro(page, 'secSpese')).toHaveAttribute('aria-pressed', 'false');
+    await riquadro(page, 'secSpese').click(); await expect(page.locator('#spPImp')).toHaveValue(''); await riquadro(page, 'secSpese').click();
+    await expect(page.locator('#dlg')).toBeHidden();
     const s = page.locator('#evSave'); const r = await s.boundingBox(), sh = await box(page, '#evModal .sheet');
     expect(r.width).toBeGreaterThan(sh.w - 60); expect(r.height).toBeGreaterThanOrEqual(44);
     await s.click(); await expect(page.locator('#evModal')).toBeHidden();
@@ -229,9 +247,13 @@ test.describe('34 · Nuova attività (§2.5)', () => {
     await page.evaluate(() => openEv(['2026-12-12']));
     await page.locator('#evSave').click();
     await expect(page.locator('#toast')).toHaveText('Non c’è niente da salvare: scegli cosa aggiungi e compilalo.');
-    await riquadro(page, 'secSpese').click(); await page.locator('#evSave').click();
-    await expect(page.locator('#toast')).toHaveText('Scrivi quanto hai speso.');
+    await riquadro(page, 'secSpese').click(); await page.evaluate(() => { $('toast').className = 'toast'; }); await page.locator('#evSave').click();
+    // revisione R3 di 02: la frase sotto il campo (24c.54), non nel toast
+    await expect(page.locator('#spPErr')).toHaveText('Scrivi quanto hai speso.'); await expect(page.locator('#spPErr')).toHaveAttribute('role', 'alert');
+    await expect(page.locator('#toast')).not.toHaveClass(/show/);
+    expect((await box(page, '#spPErr')).t).toBeGreaterThanOrEqual((await box(page, '#spPImp')).b - 1);
     await expect(page.locator('#spPImp')).toBeFocused(); await expect(page.locator('#spPImp')).toHaveClass(/campo-manca/);
+    await page.locator('#spPImp').fill('3'); await expect(page.locator('#spPErr')).toBeHidden();
     // Entrata extra accesa con la nota ma senza importo: l'errore di sempre (24c.54), cursore nel campo
     await page.evaluate(() => { closeEv(); openEv(['2026-12-12']); });
     await riquadro(page, 'secExtra').click(); await page.locator('#evExNota').fill('Senza importo'); await page.locator('#evSave').click();

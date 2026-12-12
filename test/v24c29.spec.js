@@ -91,7 +91,7 @@ async function conLavoro(page, giorniTurno = [], extra = {}) {
 const metti = (page, d, cat) => page.evaluate(([d, cat]) => { const f = D().lavori.lc.tipi.find(y => y.cat === cat); const id = uid(); D().turni[id] = { id, lid: 'lc', data: d, tipo: f.id, da: '', a: '', pausa: '', ore: '', nota: '', updatedAt: 1 }; changed(); }, [d, cat]);
 async function chiusoDalGiorno(page, dal, al) {
   await page.evaluate(d => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); apriGiorno(d); }, dal);
-  await page.locator('#dayTurni [data-tuq="lc|chiuso"]').click(); await expect(page.locator('#tuPeriodo')).toBeVisible();
+  await page.evaluate(() => document.querySelectorAll('#dayTurni details.cambia34').forEach(d => { d.open = true; })); /* 34: «Cambia questo giorno» */ await page.locator('#dayTurni [data-tuq="lc|chiuso"]').click(); await expect(page.locator('#tuPeriodo')).toBeVisible();
   await page.fill('#tuAl', al); await page.click('#tuSave');
 }
 const lordoLc = page => page.evaluate(() => StipCalc.calcolaMese(D().lavori.lc, Object.values(D().turni).filter(x => !x.deleted), '2026-10').lordo);
@@ -134,12 +134,12 @@ test.describe('24c.29 · lavoro chiuso nel calendario', () => {
     await page.evaluate(() => { D().lavori.lc.assPagate = { chiuso: true }; changed(); document.querySelectorAll('.modal').forEach(m => m.hidden = true); apriGiorno('2026-10-14'); });
     await expect(page.locator('#dayTurni .tuv b').first()).toHaveText('🚧 Lavoro chiuso · pagato');
     // turno nuovo nel giorno chiuso: si può, con la frase grigia sotto «Dalle / Alle»; in un giorno normale no
-    await page.locator('#dayTurni [data-tuq="lc|"]').click(); await expect(page.locator('#tuModal')).toBeVisible();
+    await page.evaluate(() => document.querySelectorAll('#dayTurni details.cambia34').forEach(d => { d.open = true; })); /* 34: «Cambia questo giorno» */ await page.locator('#dayTurni [data-tuq="lc|"]').click(); await expect(page.locator('#tuModal')).toBeVisible();
     await expect(page.locator('#tuChiusoNota')).toBeVisible();
     await expect(page.locator('#tuChiusoNota')).toHaveText('Questo giorno è in «Lavoro chiuso»: il turno resta segnato ma non conta come lavoro.');
     await page.locator('#tuTipi [data-tut="chiuso"]').click(); await expect(page.locator('#tuChiusoNota')).toBeHidden();
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); apriGiorno('2026-10-15'); });
-    await page.locator('#dayTurni [data-tuq="lc|"]').click(); await expect(page.locator('#tuChiusoNota')).toBeHidden();
+    await page.evaluate(() => document.querySelectorAll('#dayTurni details.cambia34').forEach(d => { d.open = true; })); /* 34: «Cambia questo giorno» */ await page.locator('#dayTurni [data-tuq="lc|"]').click(); await expect(page.locator('#tuChiusoNota')).toBeHidden();
     expect(errori).toEqual([]);
   });
 });

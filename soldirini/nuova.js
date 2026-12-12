@@ -2,7 +2,8 @@
 // ================= Soldirini 34 · restyling R3: Nuova attività (02, consegne/02-restyling-2026-12-10.md §2.5; piano N1-N5 e revisione di 02, N3 a scelta multipla) =================
 // Solo aspetto e modo di aprire le sezioni di sempre: i campi, i controlli e il salvataggio restano quelli di attivita.js, extra.js e soldi.js.
 // «Cosa aggiungi?»: un riquadro per sezione; acceso = sezione aperta e visibile (details.open), spento = sezione nascosta.
-// Quello che c'è scritto in un riquadro spento non si salva (attivita.js, saveEv) ma resta lì finché la finestra è aperta.
+// Spegnendo un riquadro con qualcosa di scritto la finestra chiede prima e poi lo svuota (revisione R3 di 02, scopo di D-017 n. 10);
+// un riquadro spento non si salva (attivita.js, saveEv).
 (function(){
 const TILE=[['secSpese','sp','Spese giornaliere','#5b6475'],['secLav','lav','Lavoro dipendente','#6e6079'],['secProg','pro','Progetti','#776a52'],
   ['secExtra','inc','Entrata extra','#5c7d52'],['secFix','fx','Uscita fissa','#7d5c52']];
@@ -32,7 +33,12 @@ function costruisci(){
   cosa.innerHTML='<h3 id="evCosaT">Cosa aggiungi?</h3><p class="cosasub">Puoi sceglierne più di uno.</p><div class="cosagrid">'+
     TILE.map(([id,ic,t,c])=>`<button type="button" class="cosaq" data-cosa="${id}" aria-pressed="false" style="--c:${c}"><span class="qq">${IconaQ(ic)}</span><span class="qt">${esc(t)}</span></button>`).join('')+'</div>';
   const prima=sez.slice().sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];prima.before(cosa);
-  cosa.addEventListener('click',e=>{const b=e.target.closest('[data-cosa]');if(!b)return;const s=$(b.dataset.cosa);s.open=!s.open;sync(b.dataset.cosa,true);});
+  // spegnendo un riquadro con qualcosa di scritto chiede prima (02, revisione R3): «Togli» lo svuota e lo chiude, «Annulla» lo lascia acceso
+  cosa.addEventListener('click',async e=>{const b=e.target.closest('[data-cosa]');if(!b)return;const id=b.dataset.cosa,s=$(id);
+    if(s.open&&window.SezioniEv&&SezioniEv.scritta(id)){
+      if(!await conferma(`Togliere quello che hai scritto in ${b.querySelector('.qt').textContent}?`,'Togli','danger'))return;
+      s.open=false;SezioniEv.svuota(id);sync(id,false);return;}
+    s.open=!s.open;sync(id,true);});
   for(const s of sez){
     // titolo della sezione senza emoji quando c'è la griglia (il testo resta uguale per il lettore di schermo e per le prove)
     const st=s.querySelector('summary .st');if(st&&!st.querySelector('.ce')){const m2=st.textContent.match(/^(\S+)\s+(.*)$/);if(m2)st.innerHTML=`<span class="ce" aria-hidden="true">${esc(m2[1])} </span>${esc(m2[2])}`;}

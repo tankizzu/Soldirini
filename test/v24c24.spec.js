@@ -165,7 +165,7 @@ async function conLavoro(browser, extra) {
 const voci = page => page.evaluate(() => Object.values(D().turni).filter(x => !x.deleted).map(x => x.data + ':' + (x.tipo === 'chiuso' ? 'chiuso' : 'turno')).sort());
 async function periodoDalGiorno(page, dal, al) {
   await page.evaluate(d => apriGiorno(d), dal);
-  await page.locator('#dayTurni [data-tuq="lc|chiuso"]').click();
+  await page.evaluate(() => document.querySelectorAll('#dayTurni details.cambia34').forEach(d => { d.open = true; })); /* 34: «Cambia questo giorno» */ await page.locator('#dayTurni [data-tuq="lc|chiuso"]').click();
   await expect(page.locator('#tuModal')).toBeVisible(); await expect(page.locator('#tuPeriodo')).toBeVisible();
   await expect(page.locator('#tuDal')).toHaveValue(dal); await page.fill('#tuAl', al);
   await page.click('#tuSave');

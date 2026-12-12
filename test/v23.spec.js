@@ -63,25 +63,21 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     expect(await aperte(page, '#evModal')).toBe(0); // non ricorda la volta prima
   });
 
-  test('Nuova attività: si salva ciò che è compilato nei riquadri accesi (34: uno spento non si salva ma resta scritto); la sezione con un errore resta aperta', async ({ browser }) => {
+  test('Nuova attività: si salva ciò che è compilato nei riquadri accesi (34: spegnerne uno scritto chiede prima); la sezione con un errore resta aperta', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); const lid = await conLavoro(page);
     const d = oggi();
     await page.evaluate(d => openEv([d]), d);
-    // lavoro: tocco "Mattina" e richiudo la sezione
+    // 34 (02, revisione R3): spegnere un riquadro con qualcosa di scritto chiede prima («Annulla» lo lascia acceso), così niente si perde
+    // senza avviso (lo scopo di D-017 n. 10); un solo «Salva» salva tutti i riquadri accesi
     await page.locator('[data-cosa="secLav"]').click();
     await page.click('#evLav [data-lt]:not([data-lt=""])');
-    await page.locator('[data-cosa="secLav"]').click();
-    // spesa: scrivo l'importo e richiudo la sezione senza toccare "+ Aggiungi spesa"
     await page.locator('[data-cosa="secSpese"]').click();
     await page.fill('#spPImp', '4,50');
     await page.locator('[data-cosa="secSpese"]').click();
-    expect(await aperte(page, '#evModal')).toBe(0);
-    // 34 (02, revisione del piano R3, N3): con la griglia «Cosa aggiungi?» un riquadro spento non si salva, ma quello che c'è scritto resta
-    await page.click('#evSave');
-    await expect(page.locator('#toast')).toHaveText('Non c’è niente da salvare: scegli cosa aggiungi e compilalo.'); await expect(page.locator('#evModal')).toBeVisible();
-    await page.locator('[data-cosa="secLav"]').click(); await page.locator('[data-cosa="secSpese"]').click();
-    await expect(page.locator('#spPImp')).toHaveValue('4,50');
+    await expect(page.locator('#dlgMsg')).toHaveText('Togliere quello che hai scritto in Spese giornaliere?');
+    await page.click('#dlgBtns button:has-text("Annulla")');
+    await expect(page.locator('[data-cosa="secSpese"]')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#spPImp')).toHaveValue('4,50');
     await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden();
     const r = await page.evaluate(([lid, d]) => [turniDi(lid).filter(t => t.data === d).length, Object.values(D().spesePers || {}).filter(s => s.data === d).map(s => s.importo)], [lid, d]);

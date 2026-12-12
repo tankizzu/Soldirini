@@ -146,6 +146,8 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     expect(r).toEqual({ imp: true, btn: true, sotto: true, larga: true });
     // 34: le pillole del giorno sono nel resoconto sotto la griglia (la finestra del giorno non si apre più dal calendario)
     await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await expect(page.locator('#calGiorno #dayTurni')).toBeVisible();
+    // revisione R3 di 02: le pastiglie sono dentro «Cambia questo giorno», chiusa all'arrivo
+    await page.locator('#calGiorno details.cambia34 > summary').first().click();
     const c = await page.locator('#calGiorno #dayTurni .tuchips').first().evaluate(t => { const L = [...t.children].map(b => ({ t: b.textContent, r: b.getBoundingClientRect() })), w = L.filter(x => x.t !== 'Altro…').map(x => Math.round(x.r.width)), a = L.find(x => x.t === 'Altro…');
       return { uguali: new Set(w).size === 1, due: new Set(L.filter(x => x.t !== 'Altro…').map(x => Math.round(x.r.left))).size === 2, ultima: L.every(x => x === a || x.r.bottom <= a.r.top + 1), larga: Math.round(a.r.width) === Math.round(t.getBoundingClientRect().width), alte: L.every(x => x.r.height >= 44) }; });
     expect(c).toEqual({ uguali: true, due: true, ultima: true, larga: true, alte: true });
@@ -230,7 +232,7 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     const T = { rie: '#v-rie .monthbar button, #v-rie .mbact button, #heroDet button, #v-rie .inarr button, .subnav button', cal: '#v-cal .monthbar button, #v-cal .mbact button, #grid .day', dlav: '#v-dlav .per button, #v-dlav .inarr button, #v-dlav .indietro', tas: '#v-tas .monthbar button, #v-tas summary' };
     for (const [v, sel] of Object.entries(T)) { await vai(page, v); expect(await piccoli(sel), v).toEqual([]); }
     expect(await piccoli('nav.tabs button')).toEqual([]);
-    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button')).toEqual([]); // 34: resoconto sotto la griglia
+    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await page.locator('#calGiorno details.cambia34 > summary').first().click(); expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button, #calGiorno summary')).toEqual([]); // 34: resoconto sotto la griglia
     await page.evaluate(() => { chiudiSheets(); ask('Togliere questa voce?', [{ t: 'Annulla', v: false, cls: 'ghost' }, { t: 'Togli', v: true }]); });
     expect(await piccoli('#dlgBtns .btn')).toEqual([]);
     expect(errori).toEqual([]);
