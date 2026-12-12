@@ -153,9 +153,9 @@ test('senza rete: l\'app si apre dalla copia sul telefono e la politica resta at
   await expect(page.locator('nav.tabs')).toBeVisible();
   expect(await page.evaluate(() => [navigator.onLine, !!navigator.serviceWorker.controller, document.head.children[1].getAttribute('http-equiv')])).toEqual([false, true, 'Content-Security-Policy']);
   await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<img src="x-non-esiste" onerror="window.__img=1">'));
-  await page.waitForTimeout(200);
+  // sotto carico (runner di GitHub) il blocco arriva anche dopo 200 ms: si aspetta il blocco, poi si controlla che l'onerror non sia partito
+  await expect.poll(() => blocchi.some(b => b.direttiva === 'script-src-attr'), { timeout: 10000 }).toBe(true);
   expect(await page.evaluate(() => window.__img)).toBeUndefined();
-  expect(blocchi.some(b => b.direttiva === 'script-src-attr')).toBe(true);
   await ctx.close();
 });
 
