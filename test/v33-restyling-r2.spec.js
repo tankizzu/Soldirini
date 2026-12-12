@@ -121,7 +121,7 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     await d.locator('summary').click(); await expect(d.locator('.kv.big b')).toHaveText('−510,00 €');
     // vista Anno: stessa forma, senza «Dai mesi prima»
     await page.locator('#rieSeg [data-m="anno"]').click();
-    await expect(page.locator('#rieRimPosto details')).toHaveCount(0);
+    await expect(page.locator('#rieRim')).toHaveCount(0); await expect(page.locator('#rieRimPosto details')).toHaveAttribute('data-fold', 'rie:annonota'); // al suo posto «Come conta l’anno»
     await expect(page.locator('#rieTot .rim small.dm')).toHaveText('somma dei mesi da gennaio a dicembre');
     expect((await page.locator('#rieQuad .heroDet > button.hcel').count())).toBeGreaterThan(0);
     expect(errori).toEqual([]);
@@ -145,6 +145,36 @@ test.describe('33 · Tasse (§2.6)', () => {
     await page.evaluate(() => { render(); render(); });
     await expect(page.locator('#tasBox')).toHaveCount(1); await expect(page.locator('details[data-fold="tasc:Soglie dell’anno"]')).toHaveCount(1);
     for (const s of await page.locator('#v-tas details.fold > summary').all()) expect((await s.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(errori).toEqual([]);
+  });
+
+  test('revisione di 02 (G1): nella vista Anno la frase lunga diventa la riga chiusa «Come conta l’anno» in fondo', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { rieMode = 'anno'; render(); });
+    await expect(page.locator('#rieTot p.annonote')).toHaveCount(0);
+    await expect(page.locator('#rieTot .rim .dm')).toHaveText('somma dei mesi da gennaio a dicembre');
+    const d = page.locator('#rieRimPosto details[data-fold="rie:annonota"]');
+    await expect(d.locator('summary')).toContainText('Come conta l’anno'); expect(await d.evaluate(e => e.open)).toBe(false);
+    expect(await page.evaluate(() => $('rieRimPosto').getBoundingClientRect().top >= document.querySelector('#v-rie .subnav').getBoundingClientRect().bottom)).toBe(true);
+    await d.locator('summary').click(); await expect(d).toContainText('Ogni lavoro conta nell’anno in cui ti pagano'); await expect(d).toContainText('Così dicembre 2025 pagato a gennaio entra nel 2026.');
+    await page.evaluate(() => { rieMode = 'mese'; render(); }); await expect(page.locator('#rieAnnoNota')).toHaveCount(0);
+    expect(errori).toEqual([]);
+  });
+
+  test('revisione di 02: con la Partita IVA il riquadro dice «… per i compensi» e «Senza la Partita IVA…»; senza, come prima', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => vaiA('tas'));
+    await expect(page.locator('#tasBox small.tit')).toHaveText('Da mettere da parte'); await expect(page.locator('#tasBox small.senza')).toHaveCount(0);
+    await page.evaluate(() => { const ora = Date.now(); const p = nuovoProgetto({ id: 'pv', nome: 'Studio Esempio' }); p.ore.attivo = true; p.ore.categoria = 'piva'; p.ore.ritenuta = 0; D().progetti.pv = p;
+      D().eventi.e9 = { id: 'e9', pid: 'pv', data: '2026-03-02', tipo: 'altro', titolo: 'Consulenza', ore: true, fisso: '18000', fasce: [], rimborso: false, spese: [], created: ora, updatedAt: ora };
+      D().pagamenti['pv|2026-03|o'] = { pagato: true, data: '2026-03-10', updatedAt: ora };
+      D().piva = { conf: { attiva: true, regime: 'forf', anno: '2019', att: 'prof', ateco: '', aliq: 15, prev: 'gs', altraPrev: false, rid35: false, updatedAt: ora }, y2026: { versati: 2000, impPrec: 1500, redPrec: 15000, updatedAt: ora } };
+      changed(); render(); });
+    const tb = page.locator('#v-tas > #tasBox');
+    await expect(tb).toHaveCount(1); await expect(tb.locator('small.tit')).toHaveText(/^(Da mettere da parte per i compensi|Probabile rimborso sui compensi|In pari sui compensi)$/);
+    await expect(tb.locator('small.senza')).toHaveText('Senza la Partita IVA, che ha il suo conto qui sotto.');
+    expect(await tb.locator('small.senza').evaluate(e => getComputedStyle(e).color)).toBe('rgba(255, 255, 255, 0.8)');
+    await page.evaluate(() => render()); await expect(tb.locator('small.senza')).toHaveCount(1); await expect(page.locator('#v-tas #tasBox')).toHaveCount(1); // un solo riquadro e una sola riga a ogni disegno
     expect(errori).toEqual([]);
   });
 

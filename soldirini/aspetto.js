@@ -43,9 +43,14 @@ function quadrati(){
     if(!b.getAttribute('aria-label'))b.setAttribute('aria-label',nome+', apri');}
   const V=[...document.querySelectorAll('#v-rie .subnav > button')].filter(b=>!b.hidden);V.forEach((b,i)=>b.classList.toggle('dispari',i===V.length-1&&V.length%2===1));
   // «Dai mesi prima» (S5): la riga va in fondo, rossa se sotto zero
+  // vista Anno (G1, 02): la frase lunga esce da sopra il riquadro e diventa la riga chiusa «Come conta l’anno» in fondo
+  const nota=tot.querySelector(':scope > p.annonote');let annoRiga=null;
+  if(nota){annoRiga=document.createElement('div');annoRiga.className='cards';annoRiga.id='rieAnnoNota';
+    annoRiga.innerHTML=`<div class="card" data-fid="annonota" data-sum=""><h3>Come conta l’anno</h3><p class="muted sm">${nota.innerHTML}</p></div>`;nota.remove();foldify(annoRiga,'rie');}
   const posto=$('rieRimPosto'),rim=tot.querySelector('#rieRim');
   if(posto){if(rim){const d=rim.querySelector('details');if(d){const s=d.querySelector('summary .sum');if(s)s.classList.toggle('neg',/^[−-]/.test(s.textContent.trim()));}posto.replaceChildren(rim);}
-    else if(!tot.querySelector('#rieRim'))posto.replaceChildren();}
+    else if(annoRiga)posto.replaceChildren(annoRiga);
+    else posto.replaceChildren();}
 }
 const _rr33=renderRiepilogo;
 renderRiepilogo=function(){const r=_rr33.apply(this,arguments);try{quadrati();}catch(e){console.warn('Soldirini:',e);}return r;};
@@ -55,7 +60,11 @@ renderRiepilogo=function(){const r=_rr33.apply(this,arguments);try{quadrati();}c
 function tasse(){
   const L=$('tasList'),C=$('tasComm');if(!L)return;const b=L.querySelector('#tasBox');
   // un riquadro nuovo (appena disegnato in #tasList) prende il posto di quello di prima
-  if(b){document.querySelectorAll('#v-tas > #tasBox').forEach(x=>x.remove());L.before(b);}
+  if(b){document.querySelectorAll('#v-tas > #tasBox').forEach(x=>x.remove());L.before(b);
+    // con la Partita IVA il riquadro conta solo i compensi fuori dalla partita IVA (02, seconda revisione R2): lo dice, senza somme
+    if(L.querySelector('[data-fold$=":piva"],[data-fid="piva"]')){const t=b.querySelector('small.tit'),v=t.textContent;
+      t.textContent=v==='Da mettere da parte'?v+' per i compensi':v+' sui compensi';
+      b.querySelector(':scope > b').insertAdjacentHTML('afterend','<small class="senza">Senza la Partita IVA, che ha il suo conto qui sotto.</small>');}}
   // «Soglie dell'anno» sale prima delle Certificazioni Uniche (nessun ascoltatore di #tasComm la riguarda)
   // «Nessuna» CU in grigio (02, punto 15 della prova generale)
   const cs=L.querySelector('details[data-fold="tas:cu"] summary .sum');if(cs)cs.classList.toggle('nessuna',cs.textContent.trim()==='Nessuna');
