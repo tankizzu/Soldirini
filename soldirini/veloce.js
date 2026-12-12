@@ -1,6 +1,6 @@
 'use strict';
 // ================= Soldirini 24c.43 · D-188 n. 14: spesa veloce da un link o da «Condividi» =================
-// Link: …/?spesa=12,50&dove=Bar&data=2026-11-19 (anche da MacroDroid, Tasker o Comandi). Condividi: destinazione del menu
+// Link: …/#spesa=12,50&dove=Bar&data=2026-11-19 (dalla 31; …/?spesa=… vale ancora) (anche da MacroDroid, Tasker o Comandi). Condividi: destinazione del menu
 // «Condividi» di Android (share_target nel manifesto; il service worker riceve il POST e porta qui con ?condividi=1).
 // Requisiti di 03 (t36): L1 mai salvare senza conferma · L2 solo spesa, dove, data (plus.js ignora gli altri e anche nuovo/tab) ·
 // L3 importo con al massimo 2 decimali, > 0, tetto 5.000 €; ambiguo o non valido = campo vuoto · L4 «dove» solo testo, max 60,
@@ -101,5 +101,5 @@ function lega(){if(!$v('vlModal'))return;
 lega();
 // si apre quando tutti i file e i dati sono pronti (dopo l'avvio dell'archivio)
 const prima=g.dopoAvvioArchivio;g.dopoAvvioArchivio=()=>{if(typeof prima==='function')prima();avvio();};
-g.Veloce={importo,dove,data,daTesto,prepara,TETTO};
+g.Veloce={importo,dove,data,daTesto,prepara,TETTO,daLink:x=>arriva(prepara(x,'link'))}; // 31: link con # ad app già aperta (plus.js, hashchange)
 })(window);

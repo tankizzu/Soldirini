@@ -666,12 +666,12 @@ for (const sito of [null, ...PRIMA]) test(`v30 · XP12: un telefono con la versi
 // ======================= 10 · cosa non cambia =======================
 test('v30 · versione 30, FORMATO_DATI 2, CSP uguale; senza partita IVA niente di nuovo; informativa con carta, note e Sistema TS', async ({ browser }) => {
   const { ctx, page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
-  expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, $('ncModal').hidden, !!document.querySelector('#pvSan, #fatBody .fats, #fatBody .fatsr')])).toEqual([2, '30', true, false]);
+  expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, $('ncModal').hidden, !!document.querySelector('#pvSan, #fatBody .fats, #fatBody .fatsr')])).toEqual([2, '31', true, false]);
   await page.evaluate(() => { tab = 'pro'; render(); }); await expect(page.locator('#pvSan')).toHaveCount(0);
   const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
   expect(html).toContain(`content="default-src 'self'`);
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-  expect(t).toContain('(versione 30)'); expect(t).toContain('fatture su carta</b> (solo per i sanitari) <b>e note di credito'); expect(t).toContain('Sistema Tessera Sanitaria');
+  expect(t).toContain('(versione 31)'); expect(t).toContain('fatture su carta</b> (solo per i sanitari) <b>e note di credito'); expect(t).toContain('Sistema Tessera Sanitaria');
   expect(errori).toEqual([]); await ctx.close();
 });
 

@@ -672,9 +672,14 @@ function zoom(src){$('zoomImg').src=src;$('zoom').hidden=false;}
   // 24c.43 (D-188 n. 14, 03 t36 L2 e L7): spesa da un link (?spesa=…&dove=…&data=…) o da Condividi (?condividi=1). Si tengono solo
   // questi tre valori, in memoria, e l'indirizzo si pulisce subito (niente cronologia, niente ricarica, niente posto salvato);
   // con la spesa si ignorano tutti gli altri parametri, anche nuovo e tab. La finestra da confermare la apre veloce.js.
-  const arrivo=q.has('spesa')||q.has('dove')||q.get('condividi')==='1';
-  if(arrivo){window.ARRIVO_SPESA=q.get('condividi')==='1'&&!q.has('spesa')?{condividi:true}:{spesa:q.get('spesa'),dove:q.get('dove'),data:q.get('data')};
+  // 31 (R1 di 03): la spesa anche dopo # (…/#spesa=…&dove=…&data=…), parte che il browser non manda mai al sito; se c'è, vale lei
+  const h=new URLSearchParams(location.hash.slice(1)),dalH=h.has('spesa')||h.has('dove');
+  const arrivo=dalH||q.has('spesa')||q.has('dove')||q.get('condividi')==='1';
+  if(arrivo){const s=dalH?h:q;window.ARRIVO_SPESA=!dalH&&q.get('condividi')==='1'&&!q.has('spesa')?{condividi:true}:{spesa:s.get('spesa'),dove:s.get('dove'),data:s.get('data')};
     history.replaceState(history.state,'',location.pathname);for(const k of [...q.keys()])q.delete(k);}
+  // 31: un link con # ad app già aperta non ricarica la pagina (cambia solo la parte dopo #): la spesa si legge qui, poi si pulisce
+  addEventListener('hashchange',()=>{const x=new URLSearchParams(location.hash.slice(1));if(!(x.has('spesa')||x.has('dove'))||!window.Veloce)return;
+    history.replaceState(history.state,'',location.pathname);Veloce.daLink({spesa:x.get('spesa'),dove:x.get('dove'),data:x.get('data')});});
   // 24c.42 · D-188 n. 16 (domanda 26 A): un ?tab= che non è una pagina dell'app apre il Calendario, non una pagina bianca
   if(q.get('tab'))tab=['cal','rie','pro','tas','dsp','dfx','dlav','drim','drit','dinc','doc','pen','ris'].includes(q.get('tab'))?q.get('tab'):'cal';
   else if(!q.get('nuovo')){const p=leggiPosto();window.postoIniziale=p;if(p){if(p.tab)tab=p.tab;if(p.cur)cur=p.cur;rieMode=p.rieMode;}} // 24c.4 (D-130)

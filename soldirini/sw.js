@@ -1,6 +1,6 @@
 // Soldirini funziona anche senza rete.
 // Quando cambi i file su GitHub, aumenta il numero di versione qui sotto.
-const VERSIONE = 'soldirini-30';
+const VERSIONE = 'soldirini-31';
 const FILE = ['./', 'index.html', 'archivio.js', 'config.js', 'numeri.js', 'app.js', 'plus.js', 'tasse.js', 'ui.js', 'word.js', 'pdfdoc.js', 'stipcalc.js', 'pencalc.js', 'buste.js', 'stipendio.js', 'scelte.js', 'attivita.js', 'programma.js', 'fototurni.js', 'scontrino.js', 'gcal.js', 'stime.js', 'soldi.js', 'risparmi.js', 'pensione.js', 'entrate.js', 'extra.js', 'banca.js', 'veloce.js', 'copia.js', 'ponte.js', 'pivacalc.js', 'piva.js', 'fattcalc.js', 'fatture.js', 'clienti.js', 'fattnuova.js', 'fattpdf.js', 'p7m.js', 'fattxml.js', 'fattallega.js', 'fattnota.js', 'commcalc.js', 'comm.js', 'primoavvio.js', 'eliminamese.js', 'animazioni.js', 'xlsx.js', 'modelli.js', 'docs.js', 'fonts.css', 'nunito.woff2', 'manifest.json', 'privacy.html', 'termini.html',
   'licenze/', 'licenze/index.html', 'licenze/OFL-Nunito.txt', 'licenze/OFL-Carlito.txt', 'licenze/LICENSE-Liberation.txt', 'licenze/GUST-FONT-LICENSE.txt', 'licenze/LPPL-1.3c.txt',
   'licenze/LICENSE-jszip.txt', 'licenze/MIT-pako.txt', 'licenze/MIT-jspdf.txt', 'licenze/MIT-html2canvas.txt', 'licenze/MIT-pdf-lib.txt', 'licenze/Apache-2.0.txt',
@@ -33,6 +33,7 @@ async function riceviCondivisione(req) {
   } catch (e) { try { await (await caches.open(CONDIVIDI)).put('rifiutato', new Response('1')); } catch (e2) { } }
   return Response.redirect(new URL('./?condividi=1', self.registration.scope).href, 303);
 }
+const senzaParametri = x => { const u = new URL(x); u.search = ''; u.hash = ''; return u.href; };
 // Prima la rete (così prendi sempre l'ultima versione), se non c'è rete la copia salvata
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -40,7 +41,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     // chiedo sempre al sito se il file è cambiato (evita di mescolare file vecchi e nuovi)
-    fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(res => {
+    // 31 (R1 di 03): le pagine si chiedono al sito senza «?…» (spesa, dove, data, tab…): la pagina li legge lo stesso dal suo indirizzo
+    fetch(new Request(req.mode === 'navigate' ? senzaParametri(req.url) : req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(res => {
       // 24c.42 · D-188 n. 16 (03 t36 L8): la copia si salva sotto l'indirizzo senza parametri (?tab=, ?nuovo=…), mai quello completo
       if (res.ok) { const copy = res.clone(), u = new URL(req.url); u.search = ''; u.hash = ''; caches.open(VERSIONE).then(c => c.put(u.href, copy)); }
       return res;
