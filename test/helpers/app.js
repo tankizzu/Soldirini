@@ -100,7 +100,10 @@ async function confermaEsci(page) {
   for (let i = 0; i < 2; i++) {
     const b = page.locator('#dlgBtns button', { hasText: /^Esci( e perdi le modifiche)?$/ }).first();
     try { await b.waitFor({ state: 'visible', timeout: i ? 1000 : 5000 }); } catch (e) { return; }
-    await b.click(); await page.waitForTimeout(50);
+    // 34: la domanda di prima può essere ancora visibile mentre scende (M7, 220 ms) e sparire durante il tocco: allora è già chiusa,
+    // e il tocco senza limite aspettava fino al tempo massimo della prova (v24c43:413 con la macchina carica)
+    try { await b.click({ timeout: 3000 }); } catch (e) { if (await b.isVisible()) throw e; }
+    await page.waitForTimeout(50);
   }
 }
 // Apre (o chiude) una sezione <details> toccando il suo <summary> e aspetta l'evento «toggle», con cui l'app ricorda la
