@@ -228,7 +228,8 @@ test.describe('v24b · Esci, versioni vecchie e vecchia copia (R3)', () => {
     await page.evaluate(() => { logout(); }); await confermaEsci(page);
     await dlg.locator('#dlgBtns button', { hasText: 'Esci e cancella' }).click();
     await page.evaluate(() => Archivio.salvato());
-    await expect.poll(() => B.evaluate(() => window.Archivio && Archivio.avviata ? Object.keys(D().eventi).length : -1).catch(() => -1)).toBe(0); // l'altra scheda si è ricaricata
+    // l'altra scheda si ricarica e riparte: con la macchina carica (runner di GitHub) ci mette più dei 5 s di base di expect.poll
+    await expect.poll(() => B.evaluate(() => window.Archivio && Archivio.avviata ? Object.keys(D().eventi).length : -1).catch(() => -1), { timeout: 30000 }).toBe(0); // l'altra scheda si è ricaricata
     await B.close();
     const d = await recDati(page);
     expect([Object.keys(d.data.eventi).length, d.meta.account]).toEqual([0, null]);
