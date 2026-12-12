@@ -54,7 +54,7 @@ test.describe('24c.52 · punto 5 (al posto della 24c.49 · S3): sezioni di «Nuo
     const { page, errori } = await telefono(browser);
     await nuova(page);
     expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
-    await page.locator('#secSpese > summary').click(); await page.fill('#spPImp', '4,50'); await page.click('#evSave');
+    await page.locator('[data-cosa="secSpese"]').click(); await page.fill('#spPImp', '4,50'); await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden();
     await nuova(page, '2026-12-09');
     await expect(page.locator('#evModal')).toBeVisible();
@@ -67,11 +67,11 @@ test.describe('24c.52 · punto 5 (al posto della 24c.49 · S3): sezioni di «Nuo
     const { page, errori } = await telefono(browser);
     const pid = await page.evaluate(() => { const p = nuovoProgetto(); p.nome = 'Squadra Esempio'; p.rimborso.attivo = false; Object.assign(p.ore, { attivo: true, tariffa: 12, ritenuta: 20, fasce: [{ id: 'f1', nome: 'Sera', da: '19:00', a: '21:00' }] }); D().progetti[p.id] = p; D().eventi = {}; changed(); return p.id; });
     const eventi = () => page.evaluate(pid => Object.values(D().eventi).filter(e => e.pid === pid && !e.deleted).length, pid);
-    await nuova(page); await page.locator('#secProg > summary').click(); await page.click('#evSave');
+    await nuova(page); await page.locator('[data-cosa="secProg"]').click(); await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden(); expect(await eventi()).toBe(1);
     await nuova(page, '2026-12-11');
     expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
-    await page.locator('#secSpese > summary').click(); await page.fill('#spPImp', '3'); await page.click('#evSave');
+    await page.locator('[data-cosa="secSpese"]').click(); await page.fill('#spPImp', '3'); await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden();
     expect(await eventi()).toBe(1); // nessuna attività vuota
     expect(await page.evaluate(() => Object.values(D().spesePers || {}).filter(s => s.data === '2026-12-11').length)).toBe(1);

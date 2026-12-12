@@ -39,7 +39,7 @@ test('390 px: un turno si legge (icona e sigla visibili, non a dimensione 0)', a
   expect(await sig.evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBe(13);
   expect(await ev.locator('.tui').evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBe(17);
   await expect(ev.locator('.tun')).toBeHidden();
-  const box = await ev.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(30);
+  const box = await ev.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(26); // 34: casella da 66 px (prima si allungava fino in fondo allo schermo)
   // scritta del colore normale e riga colorata in basso
   const st = await ev.evaluate(e => { const c = getComputedStyle(e); return { col: c.color, ink: getComputedStyle(document.body).color, ombra: c.boxShadow }; });
   expect(st.col).toBe(st.ink);

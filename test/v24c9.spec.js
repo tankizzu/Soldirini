@@ -38,12 +38,12 @@ test.describe('24c.9 · D-146: feste più visibili', () => {
       for (const x of m.slice(0, 3)) {
         expect(x.numero, `numero del ${x.d}`).toBeGreaterThanOrEqual(4.5);
         expect(x.bordoFuori, `bordo del ${x.d}`).toBeGreaterThanOrEqual(3);
-        expect(x.segno).toBeGreaterThanOrEqual(16);
+        expect(x.segno).toBeGreaterThanOrEqual(13); // 34 (02 §2.4): 🎉 in alto a destra nella casella da 66 px, accanto al numero
       }
       expect(m[3]).toMatchObject({ festa: false, segno: 0 }); // giorno normale
       // il 25 è oggi: cerchio rosso, numero col colore della casella; l'8 è il giorno scelto: contorno visibile
       expect(await page.evaluate(() => { const n = getComputedStyle(document.querySelector('[data-day="2026-12-25"] .n')); const s = getComputedStyle(document.querySelector('[data-day="2026-12-08"]'));
-        return { cerchio: n.borderRadius !== '0px' && n.backgroundColor !== 'rgba(0, 0, 0, 0)', oggi: document.querySelector('[data-day="2026-12-25"]').classList.contains('today'), sel: document.querySelector('[data-day="2026-12-08"]').classList.contains('sel'), contorno: parseFloat(s.outlineWidth) >= 2 }; }))
+        return { cerchio: n.borderRadius !== '0px' && n.backgroundColor !== 'rgba(0, 0, 0, 0)', oggi: document.querySelector('[data-day="2026-12-25"]').classList.contains('today'), sel: document.querySelector('[data-day="2026-12-08"]').classList.contains('sel'), contorno: parseFloat(s.outlineWidth) >= 2 || /inset/.test(s.boxShadow) }; /* 34 (02 §2.4): bordo interno --gold-scuro */ }))
         .toEqual({ cerchio: true, oggi: true, sel: true, contorno: true });
       // scelta spenta: niente rosso e niente segno
       await page.evaluate(() => { impost().festeCal = false; changed(); render(); });

@@ -165,9 +165,12 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
     const { page } = await telefono(browser); await giornoBase(page);
     await page.evaluate(() => openEv(['2026-11-09']));
     await expect(page.locator('#evGia')).toBeVisible();
-    await expect(page.locator('#evGiaT')).toHaveText('Già segnato in questo giorno');
+    // 34 (02, N2): una riga «Già segnato: 2 voci» con «Modifica», che apre l'elenco di sempre; sotto «Cosa aggiungi?» al posto di «Aggiungi»
+    await expect(page.locator('#evGiaT')).toHaveText('Già segnato:2 voci');
     await expect(page.locator('#evGia .hd span')).toHaveText('2 voci');
-    await expect(page.locator('#evAggiungi')).toBeVisible();
+    await expect(page.locator('#evCosaT')).toBeVisible();
+    for (const b of await page.locator("#evGia button:visible").all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await page.locator('#evGiaApri').click();
     await expect(righe(page)).toHaveCount(2);
     // ordine di 02: turni e assenze, poi le spese
     await expect(righe(page).nth(0).locator('b')).toHaveText('Mattina');
@@ -216,12 +219,12 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
     const { page } = await telefono(browser); await giornoBase(page);
     await page.evaluate(() => openEv(['2026-11-09']));
     await expect(page.locator('#secLav')).not.toHaveAttribute('open', '');
-    await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secLav"]').click();
     await expect(page.locator('#secLav')).toHaveAttribute('open', '');
     await expect(page.locator('#evLav [data-lt]').first()).toBeVisible();
-    await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secLav"]').click();
     await expect(page.locator('#secLav')).not.toHaveAttribute('open', '');
-    await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secLav"]').click();
     await page.locator('#evClose').click();
     await page.evaluate(() => openEv(['2026-11-09']));
     await expect(page.locator('#secLav')).not.toHaveAttribute('open', '');
@@ -232,6 +235,7 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
     await page.evaluate(() => { for (let i = 2; i <= 6; i++) D().spesePers['s' + i] = { id: 's' + i, data: '2026-11-09', cat: 'spesa', importo: i, nota: 'Spesa ' + i, created: i, updatedAt: 1 };
       changed(); render(); openEv(['2026-11-09']); });
     await expect(page.locator('#evGia .hd span')).toHaveText('7 voci');
+    await page.locator('#evGiaApri').click();
     await expect(righe(page)).toHaveCount(4);
     const piu = page.locator('#evGiaPiu');
     await expect(piu).toHaveText('Mostra le altre 3'); await expect(piu).toHaveAttribute('aria-expanded', 'false');
@@ -240,6 +244,7 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
     await expect(piu).toHaveText('Mostra meno'); await expect(piu).toHaveAttribute('aria-expanded', 'true');
     await page.locator('#evClose').click();
     await page.evaluate(() => openEv(['2026-11-09']));
+    await page.locator('#evGiaApri').click();
     await expect(righe(page)).toHaveCount(4);
     await page.locator('#evClose').click();
     await page.evaluate(() => openEv(['2026-11-09', '2026-11-10']));
@@ -253,6 +258,7 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
       D().entrateExtra = { x1: { id: 'x1', data: '2026-11-09', importo: 80, tipo: 'vendita', nota: 'bici usata', created: 1, updatedAt: 1 } };
       changed(); render(); openEv(['2026-11-09']); });
     await expect(page.locator('#evGia .hd span')).toHaveText('4 voci');
+    await page.locator('#evGiaApri').click();
     // ordine: turno, attività del progetto, entrata extra, spesa
     await expect(righe(page).locator('b')).toHaveText(['Mattina', 'Squadra Esempio · AllenamentoPrevista', 'Vendita', 'Colazione']);
     await expect(righe(page).nth(1).locator('small')).toHaveText('17:00–19:00 · 2 ore');
@@ -263,7 +269,7 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
     await expect(page.locator('#xeModal')).toBeVisible(); await expect(page.locator('#xeTit')).toHaveText('Entrata extra');
     await page.locator('#xeClose').click();
     // del testo nelle spese → domanda; "Resta qui" non tocca niente
-    await page.locator('#secSpese > summary').click(); await page.locator('#spPImp').fill('3');
+    await page.locator('[data-cosa="secSpese"]').click(); await page.locator('#spPImp').fill('3');
     await righe(page).nth(1).getByRole('button').click();
     await expect(page.locator('#dlgMsg')).toContainText('Aprire l’attività?');
     await expect(page.locator('#dlgMsg')).toContainText('In questa finestra hai scritto qualcosa (Spese giornaliere). Se apri l’attività, quello che hai scritto non viene salvato.');

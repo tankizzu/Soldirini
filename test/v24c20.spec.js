@@ -13,7 +13,7 @@ async function telefono(browser, ora = '2026-12-20T10:00:00+01:00') {
 // apre una sezione (e quelle che la contengono) toccando i titoli, come una persona
 const apriSez = async (page, sel) => {
   const n = await page.locator(sel).evaluate(e => { const L = []; for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) L.unshift(d); return L.map(d => { d.dataset.zz = Math.random().toString(36).slice(2); return d.dataset.zz; }); });
-  for (const z of n) { const d = page.locator(`details[data-zz="${z}"]`); if (!(await d.getAttribute('open') !== null)) await d.locator(':scope > summary').click(); }
+  for (const z of n) { const d = page.locator(`details[data-zz="${z}"]`); if (!(await d.getAttribute('open') !== null)) { const id = await d.getAttribute('id'), q = page.locator(`#evCosa [data-cosa="${id}"]`); if (id && await q.count()) await q.click(); /* 34: riquadro di «Cosa aggiungi?» */ else await d.locator(':scope > summary').click(); } }
 };
 const vuota = x => x === undefined || (x !== null && typeof x === 'object' && !Array.isArray(x) && !Object.keys(x).length);
 const diversiDa = (page, prima) => page.evaluate(prima => { const a = JSON.parse(prima), b = D();

@@ -15,8 +15,8 @@ const catDi=(k,x)=>(window.Scelte&&Scelte.cat(k,x))||CATS.find(c=>c[0]===k)||CAT
 window.catSpesa=catDi; // 24c.53: per il cestino (tasse.js)
 const CAT_ALTRO=CATS[CATS.length-1],CATS_PRONTE=CATS.slice(0,-1);
 // chip delle spese giornaliere: scelte pronte, poi le proprie, poi «Altro» sempre ultima; sotto «Modifica» e «Togli» (02 §2.1-§2.3)
-const chipsSpese=(sel,attr)=>[...CATS_PRONTE.map(c=>`<button type="button" class="chip ${sel===c[0]?'on':''}" data-${attr}="${c[0]}" aria-pressed="${sel===c[0]}">${c[1]} ${esc(c[2])}</button>`),
-  window.Scelte?Scelte.chips('spese',sel,attr):'',`<button type="button" class="chip ${sel==='altro'?'on':''}" data-${attr}="altro" aria-pressed="${sel==='altro'}">${CAT_ALTRO[1]} ${esc(CAT_ALTRO[2])}</button>`,
+const chipsSpese=(sel,attr)=>[...CATS_PRONTE.map(c=>`<button type="button" class="chip ${sel===c[0]?'on':''}" data-${attr}="${c[0]}" aria-pressed="${sel===c[0]}"><span class="ce" aria-hidden="true">${c[1]} </span>${esc(c[2])}</button>`),
+  window.Scelte?Scelte.chips('spese',sel,attr):'',`<button type="button" class="chip ${sel==='altro'?'on':''}" data-${attr}="altro" aria-pressed="${sel==='altro'}"><span class="ce" aria-hidden="true">${CAT_ALTRO[1]} </span>${esc(CAT_ALTRO[2])}</button>`,
   window.Scelte?Scelte.azioni('spese',sel):''].join('');
 // tocco su un chip: m = {set(cat), imp (id del campo importo), ridisegna}
 function toccaSpesa(b,attr,m){const scmod=b.closest('[data-scmod]'),sctogli=b.closest('[data-sctogli]');
@@ -86,7 +86,7 @@ openEv=function(dates,e,tieni){
   $('evFoto').hidden=modifica||!lavoriTurni().length;
   if(window.FissaEv&&!tieni)FissaEv.prepara(md.dates,modifica); // tornando dalla creazione di un progetto restano i campi compilati
   if(window.ExtraEv&&!tieni)ExtraEv.prepara(md.dates,modifica); // 24c.13 (D-074): entrata extra
-  if(!tieni)giaTutte=false;
+  if(!tieni){giaTutte=false;giaAperto=false;}
   renderLav();renderSp();aggiornaSum();renderGia();
   if(!tieni)ordineFisso();
 };
@@ -106,7 +106,7 @@ function ordineFisso(){
 // Disegno e testi di 02 (tornata 57): elenco corto (due righe per voce) con "Modifica"; sotto "Aggiungi" e le sezioni.
 // Solo con un giorno solo e una nuova attività; su un giorno senza voci scritte (l'orario abituale e le feste non contano)
 // l'elenco non c'è. Nessun dato cambia: "Modifica" apre la finestra di ogni voce.
-let giaTutte=false,animaDa=null; // "Mostra le altre N" aperto (si richiude a ogni apertura, D-010); righe che entrano con "apri"
+let giaTutte=false,giaAperto=false,animaDa=null; // "Mostra le altre N" aperto (si richiude a ogni apertura, D-010); righe che entrano con "apri"
 const TUR=()=>D().turni||{};
 const oreTesto=h=>nf(h,h%1?2:0);
 const gm=d=>{const x=parseYmd(d);return `${x.getDate()} ${MESI[x.getMonth()]}`;};
@@ -145,7 +145,9 @@ function renderGia(){
   const una=md&&!md.id&&md.dates.length===1,V=una?vociGia(md.dates[0]):[];
   box.hidden=!V.length;$('evAggiungi').hidden=!V.length;if(!V.length){box.innerHTML='';return;}
   const molte=V.length>5,vis=molte&&!giaTutte?V.slice(0,4):V;
-  box.innerHTML=`<div class="hd"><h3 id="evGiaT">Già segnato in questo giorno</h3><span>${V.length===1?'1 voce':V.length+' voci'}</span></div>`+
+  // 34 (02, N2): una riga sola «Già segnato: 2 voci» con «Modifica», che apre l'elenco di sempre al suo posto
+  box.classList.toggle('chiuso34',!giaAperto);
+  box.innerHTML=`<div class="hd"><h3 id="evGiaT">Già segnato:<span>${V.length===1?'1 voce':V.length+' voci'}</span></h3>${giaAperto?'':'<button type="button" class="btn ghost sm" id="evGiaApri" aria-expanded="false" aria-label="Modifica quello che è già segnato in questo giorno">Modifica</button>'}</div>`+
     vis.map((v,i)=>`<div class="rg${animaDa!=null&&i>=animaDa?' nuova':''}">${v.c?`<span class="bar" style="--c:${colOk(v.c)}"></span>`:''}<span class="em" aria-hidden="true">${esc(v.em)}</span><span class="tx"><b>${v.t1}</b>${v.t2?`<small>${v.t2}</small>`:''}</span>`+
       `<button type="button" class="btn ghost sm" ${v.att} aria-label="${esc(v.lab)}">Modifica</button></div>`).join('')+
     (animaDa=null,'')+(molte?`<div class="more"><button type="button" class="btn ghost sm" id="evGiaPiu" aria-expanded="${giaTutte}">${giaTutte?'Mostra meno':`Mostra le altre ${V.length-4}`}</button></div>`:'');
@@ -158,8 +160,10 @@ function sezioniScritte(){letturaLav();const n=[];
   if(window.FissaEv&&FissaEv.compilata())n.push('Uscita fissa');
   if(window.ExtraEv&&ExtraEv.compilata())n.push('Entrata extra');
   return n;}
+window.giornoCambiatoEv=()=>{if(!md||md.noProj===undefined)return;letturaLav();renderLav();renderGia();}; // 34 (N1): frecce del giorno
 window.sezioniScritteEv=sezioniScritte; // 24c.52 · punto 3: per la domanda prima di chiudere (app.js closeEvUtente)
 async function giaClick(e){
+  if(e.target.closest('#evGiaApri')){giaAperto=true;animaDa=0;renderGia();($('evGia').querySelector('.rg button')||$('evGiaT')).focus();return;}
   const piu=e.target.closest('#evGiaPiu');if(piu){giaTutte=!giaTutte;animaDa=giaTutte?4:null;renderGia();$('evGiaPiu')?.focus();return;}
   const tu=e.target.closest('[data-giatu]');if(tu){const [lid,id]=tu.dataset.giatu.split('|');const t=TUR()[id];if(t)Stip15.apriTurno([t.data],lid,t);return;}
   const sp=e.target.closest('[data-giasp]');if(sp){apriSpesa(sp.dataset.giasp);return;}
@@ -224,8 +228,9 @@ function renderSp(){
   const tot=S.sp.reduce((a,x)=>a+x.importo,0);
   $('evSpP').innerHTML=(window.Scontrino?Scontrino.bottone():'')+`<p class="muted sm" style="margin-top:0">Le tue spese personali (non rimborsate): servono per vedere quanto spendi e quanto risparmi.</p>`+
     S.sp.map((x,i)=>{const c=catDi(x.cat,x);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span><b>${eur(x.importo)}</b><button type="button" class="x" data-sprm="${i}" aria-label="Togli">×</button></div>`;}).join('')+
-    `<div class="spcats" id="spPCats">${chipsSpese(S.cat,'spc')}</div>
-    <div class="g2"><label>Importo €<input id="spPImp" inputmode="decimal" placeholder="0,00"></label><label>Nota<input id="spPNota" placeholder="es. regalo, pranzo"></label></div>
+    `<label class="spimp34" for="spPImp">Quanto hai speso</label><div class="speur34"><input id="spPImp" inputmode="decimal" placeholder="0,00" autocomplete="off"><span aria-hidden="true">€</span></div>
+    <p class="sptit34" id="spPCatsT">Che spesa è?</p><div class="spcats" id="spPCats" role="group" aria-labelledby="spPCatsT">${chipsSpese(S.cat,'spc')}</div>
+    <label>Nota<input id="spPNota" placeholder="es. regalo, pranzo"></label>
     <div class="acts"><button type="button" class="btn ghost sm" id="spPAdd">+ Aggiungi spesa</button>${tot?`<span class="muted sm" style="align-self:center">Totale ${eur(tot)}</span>`:''}</div>
     <div class="acts"><button type="button" class="btn ghost sm" data-bcimp>🏦 Importa movimenti della banca</button></div><p class="sm bcerr" role="alert" hidden></p>`; // 24c.10 (D-147): banca.js
 }
@@ -276,17 +281,22 @@ const _saveEv16=saveEv;
 saveEv=async function(){
   if(md.id)return _saveEv16();
   letturaLav();
+  // 34 (02, N3): con la griglia «Cosa aggiungi?» si salva solo quello che è nei riquadri accesi (spento = non si salva, ma resta scritto)
+  const spento=id=>$('evModal').classList.contains('griglia34')&&!$(id).open;
   // v23 (D-017 n. 10): si salva ciò che è compilato, anche se la sezione è stata richiusa
-  if($('spPImp')&&num($('spPImp').value)>0)aggiungiSp();
+  if(!spento('secSpese')&&$('spPImp')&&num($('spPImp').value)>0)aggiungiSp();
   const dates=[...md.dates];
-  const st=S.lav&&S.lav.tipo!==undefined?S.lav:null;
-  const sp=S.sp;
+  const st=!spento('secLav')&&S.lav&&S.lav.tipo!==undefined?S.lav:null;
+  const sp=spento('secSpese')?[]:S.sp;
   const fx=!!(window.FissaEv&&FissaEv.compilata()); // v24 (D-060): uscita fissa da qui
   if(fx&&!FissaEv.valida())return;
   const xe=!!(window.ExtraEv&&ExtraEv.compilata()); // 24c.13 (D-074): entrata extra da qui
   if(xe&&!ExtraEv.valida())return;
-  const progOn=!md.noProj&&($('secProg').open||!!md.progToccato);
-  if(!progOn&&!st&&!sp.length&&!fx&&!xe){toast('Non c’è niente da salvare: apri una sezione e compilala.','err');return;}
+  const progOn=!md.noProj&&!spento('secProg')&&($('secProg').open||!!md.progToccato);
+  if(!progOn&&!st&&!sp.length&&!fx&&!xe){
+    // 34 (02, §2.5): con «Spese giornaliere» accesa e vuota, l'errore è sul campo (come la 24c.54)
+    if($('evModal').classList.contains('griglia34')&&!spento('secSpese')&&$('spPImp')){toast('Scrivi quanto hai speso.','err');vaiAlCampo('spPImp');return;}
+    toast($('evModal').classList.contains('griglia34')?'Non c’è niente da salvare: scegli cosa aggiungi e compilalo.':'Non c’è niente da salvare: apri una sezione e compilala.','err');return;}
   if(st){const l=lav0(st.lid),t=st.tipo?C.tipoDi(l,st.tipo):null;
     if(!t&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi l’orario (dalle–alle) o le ore.','err');$('secLav').open=true;vaiAlCampo(document.querySelector('#evLav [data-lk="da"]')||document.querySelector('#evLav [data-lk="ore"]'));return;}
     if(t&&serveOre(t,l)&&!(st.da&&st.a)&&!st.ore){toast('Lavoro: scrivi quante ore.','err');$('secLav').open=true;vaiAlCampo('#evLav [data-lk="ore"]');return;}}

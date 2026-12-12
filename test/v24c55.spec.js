@@ -6,7 +6,7 @@ const { DriveFinto, nuovoDispositivo, dopoAvvio, accedi } = require('./helpers/a
 
 const ORA = '2026-12-09T08:00:00+01:00';
 async function telefono(browser) { const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: ORA, telefono: true }); await accedi(d.page); await dopoAvvio(d.page); return d; }
-async function apriSez(page, id) { if ((await page.locator('#' + id).getAttribute('open')) === null) await page.click('#' + id + ' > summary'); }
+async function apriSez(page, id) { if ((await page.locator('#' + id).getAttribute('open')) === null) await page.click('[data-cosa="' + id + '"]'); }
 async function piu(page) { await page.click('nav.tabs button:has-text("Calendario")'); await page.click('#fab'); }
 async function spesa(page, imp) { await piu(page); await apriSez(page, 'secSpese'); await page.click('#evModal button:has-text("Supermercato")'); await page.fill('#spPImp', imp); await page.click('#spPAdd'); await page.click('#evSave'); }
 async function extra(page, imp) { await piu(page); await apriSez(page, 'secExtra'); await page.locator('#evExTipi button, #evExTipi label').first().click(); await page.fill('#evExImp', imp); await page.click('#evSave'); }

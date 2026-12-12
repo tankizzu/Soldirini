@@ -232,7 +232,7 @@ test.describe('24c.26 · lavoro chiuso sopra i turni (D-209)', () => {
     await page.fill('#tuAl', '2026-01-03'); await page.locator('#tuAl').blur(); await expect(page.locator('#tuAlErr')).toBeHidden();
     expect(await voci(page)).toEqual([]);
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); openEv(['2026-10-30']); });
-    await page.locator('#secLav > summary').click(); await page.locator('#evLav [data-lt="chiuso"]').click();
+    await page.locator('[data-cosa="secLav"]').click(); await page.locator('#evLav [data-lt="chiuso"]').click();
     await page.fill('#evLav [data-lk="al"]', '2026-10-20'); await page.click('#evSave');
     await expect(page.locator('#evLav [data-lkerr="al"]')).toHaveText('L’ultimo giorno non può essere prima del primo.');
     await expect(page.locator('#evModal')).toBeVisible(); expect(await voci(page)).toEqual([]);

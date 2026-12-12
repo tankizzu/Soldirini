@@ -193,7 +193,7 @@ test.describe('24c.24 · D-203, finestra del giorno, Nuova attività e calendari
   test('da Nuova attività con «Dal–Al» a cavallo di due mesi; poi si cancella un giorno solo', async ({ browser }) => {
     const { page, errori } = await conLavoro(browser);
     await page.evaluate(() => openEv(['2026-10-30']));
-    await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secLav"]').click();
     await page.locator('#evLav [data-lt="chiuso"]').click();
     await expect(page.locator('#evLav [data-lk="dal"]')).toHaveValue('2026-10-30');
     await expect(page.locator('#evLav')).toContainText('Non scala ferie né permessi.');

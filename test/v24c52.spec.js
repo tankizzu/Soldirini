@@ -12,7 +12,7 @@ async function telefono(browser) {
 const spese = page => page.evaluate(() => Object.values(D().spesePers || {}).filter(x => !x.deleted).map(x => [x.data, x.importo, x.cat, x.nota]).sort());
 // apre una sezione di «Nuova attività» col tocco, se è chiusa
 const apriSez = async (page, t) => { const d = page.locator('#evModal details', { has: page.locator('summary', { hasText: t }) }).first();
-  if ((await d.getAttribute('open')) === null) await d.locator('summary').first().click(); await expect(d).toHaveAttribute('open', ''); };
+  if ((await d.getAttribute('open')) === null) await page.click(`#evCosa [data-cosa="${await d.getAttribute('id')}"]`); /* 34: riquadro di «Cosa aggiungi?» */ await expect(d).toHaveAttribute('open', ''); };
 const nuovaSpesa = async (page, cat, imp, nota = '') => {
   await page.click('nav.tabs button:has-text("Calendario")'); await page.click('#fab'); await expect(page.locator('#evModal')).toBeVisible();
   await apriSez(page, 'Spese giornaliere'); await page.click(`#evModal button:has-text("${cat}")`); await page.fill('#spPImp', imp); if (nota) await page.fill('#spPNota', nota);
@@ -50,7 +50,7 @@ test.describe('24c.52 · 4: una spesa si modifica con un tocco', () => {
   const unaSpesa = async page => { await nuovaSpesa(page, 'Supermercato', '25,50', 'spesa prova'); await page.click('#spPAdd'); await page.click('#evSave'); await expect(page.locator('#evModal')).toBeHidden(); };
   test('dal giorno del calendario: si tocca la riga e si apre la spesa; niente «Nessuna attività.»', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await unaSpesa(page);
-    await page.click('#grid [data-day="2026-12-08"]'); await expect(page.locator('#dayModal')).toBeVisible();
+    await page.click('#grid [data-day="2026-12-08"]'); await expect(page.locator('#calGiorno #daySpese')).toBeVisible(); await expect(page.locator('#dayModal')).toBeHidden(); // 34: il giorno è sotto la griglia
     await expect(page.locator('#dayList > p.muted')).toBeHidden(); // «Nessuna attività.»
     const riga = page.locator('#daySpese [data-spapri]'); expect((await riga.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await riga.click(); await expect(page.locator('#spModal')).toBeVisible(); await expect(page.locator('#spmImp')).toHaveValue('25,5');
@@ -59,7 +59,7 @@ test.describe('24c.52 · 4: una spesa si modifica con un tocco', () => {
     await expect(page.locator('#daySpese')).toContainText('30,00 €');
     // la × resta per eliminare, con la domanda
     await page.click('#daySpese [data-spdel]'); await expect(page.locator('#dlg')).toBeVisible(); await page.click('#dlgBtns button:has-text("Elimina")');
-    expect(await spese(page)).toEqual([]); await expect(page.locator('#dayList > p.muted')).toBeVisible(); await expect(page.locator('#dayList')).toContainText('Nessuna attività');
+    expect(await spese(page)).toEqual([]); await expect(page.locator('#calVuoto')).toBeVisible(); await expect(page.locator('#calVuoto')).toHaveText('Niente di segnato in questo giorno.'); // 34: testo di 02 per il giorno vuoto
     expect(errori).toEqual([]);
   });
   test('dalla pagina Spese: la categoria si apre e mostra le spese, una si tocca e si modifica', async ({ browser }) => {

@@ -16,8 +16,10 @@ const P={
   rit:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>',
   fx:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
   fat:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12h6M9 15.5h6"/>',
-  cu:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'};
+  cu:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  pro:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'}; // 34: Progetti (cartella)
 const svg=k=>`<svg class="qi" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[k]}</svg>`;
+window.IconaQ=svg; // 34: le stesse icone per i riquadri di «Nuova attività» (nuova.js)
 // pagina della casella → icona e colore (S4 approvato da 02: bianco su ogni colore ≥ 4,5:1)
 const PAG={dlav:['lav','ent'],pen:['pen','ent'],dinc:['inc','ent'],drim:['rim','ent'],drit:['rit','ent'],dsp:['sp','sp'],dfx:['fx','sp'],ris:['ris','ris']};
 

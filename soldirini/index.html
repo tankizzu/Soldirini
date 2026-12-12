@@ -984,6 +984,89 @@ body.nascondi :is(#rieQuad b,#rieTot .rim .barra,#tasBox b){filter:blur(7px);use
 #v-tas details.fold>summary{min-height:52px;box-sizing:border-box;padding:0 14px;font-size:15px;font-weight:750}
 #v-tas details.fold>summary .sum.supera{color:var(--warn);font-size:13px;font-weight:800}
 #v-tas .back.indietro span{font-weight:700}
+
+/* ================= 34 · Restyling R3: Calendario (§2.4, D3; piano C1-C5 di 01 e revisione di 02) ================= */
+/* C1-C2: caselle alte 66 px con il bordo, numero in alto a sinistra (oggi: pastiglia piena --sez), giorno scelto con il bordo interno giallo */
+#v-cal .grid .day{height:66px;border-radius:12px;padding:4px;gap:2px}
+#v-cal .grid .day .n{align-self:flex-start;font-size:13px;font-weight:750;line-height:20px;min-width:20px;text-align:center}
+#v-cal .grid .day.today .n{background:var(--sez);color:#fff;border-radius:999px;min-width:22px;width:auto;height:22px;line-height:22px;padding:0 4px;box-sizing:border-box;display:block}
+#v-cal .grid .day.today.festa .n{background:var(--festa);color:var(--card)}
+#v-cal .grid .day.sel{outline:0;box-shadow:inset 0 0 0 2px var(--gold-scuro)}
+#v-cal .grid .day .fst{position:absolute;top:3px;right:1px;order:0;margin:0;font-size:13px;line-height:16px}
+/* spese e uscite fisse: una barretta grigia in fondo alla casella */
+#v-cal .grid .day .evs{flex:1;min-height:0}
+#v-cal .grid .day .ev.tu:not(.bar){flex:1 1 26px;min-height:0;max-height:30px;box-sizing:border-box}/* un turno solo resta alto 26-30 px nella casella da 66 px; due si dividono lo spazio */
+#v-cal .grid .day .ev:is(.sp,.fx){order:9;flex:none;font-size:0;height:4px;min-height:0;padding:0;border:0;border-radius:3px;background:var(--mut);opacity:.55}
+#v-cal .grid .day .evs::after{content:"";order:8;flex:1 1 0;min-height:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #grid .ev.tu:not(.bar){background:color-mix(in srgb,var(--c) 30%,var(--card))}}
+:root[data-theme="dark"] #grid .ev.tu:not(.bar){background:color-mix(in srgb,var(--c) 30%,var(--card))}
+/* C5: in fondo spazio per il «+» e la barra sospesa (64 + 12 + 60 + 12), così non coprono l'ultima riga né il resoconto */
+#v-cal{padding-bottom:150px}
+/* C3: resoconto del giorno sotto la griglia */
+#calGiorno{margin-top:12px;padding:14px 16px}
+#calGiorno .cgtesta{display:flex;align-items:flex-start;gap:12px}
+#calGiorno .cgtesta h3{margin:0;flex:1;font-size:17px;font-weight:800}
+#calGiorno .cgspesi{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+#calGiorno .cgspesi small{font-size:12px;color:var(--mut)}#calGiorno .cgspesi b{font-size:16px;font-variant-numeric:tabular-nums}
+#calGiorno #dayFesta{margin:4px 0 0;color:var(--festa);font-size:13px}
+#calGiorno #dayFesta .fda{display:block;color:var(--mut)}
+#calGiorno .daysum{margin:4px 0 0;font-size:13px;color:var(--mut)}#calGiorno .daysum b{color:var(--mut);font-weight:700}
+#calGiorno .daysum [data-sptot]{display:none}
+#calGiorno #dayBox{margin-top:10px}
+#calGiorno .tubox{border:0;border-radius:0;padding:0;margin:0 0 6px}
+#calGiorno .tuh{margin:6px 0 2px;font-size:14px}
+#calGiorno :is(.tuv,.evrow,.sprow){min-height:44px;box-sizing:border-box}
+#calGiorno :is(.tuv,.evrow) .bar{width:12px;height:12px;flex:none;align-self:center;border-radius:4px;background:var(--c)}
+#calGiorno .evrow{border-bottom:1px dashed var(--line)}
+#calGiorno .cgvuoto{margin:10px 0 0}
+#calGiorno .cgagg{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;margin-top:12px;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+#calGiorno .cgagg span{font-size:20px;line-height:1}
+#calGiorno .cgagg:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+#calGiorno .apri34{animation:apri calc(280ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
+/* ================= 34 · Restyling R3: Nuova attività (§2.5; piano N1-N5 e revisione di 02, N3 a scelta multipla) ================= */
+/* N1 · giorno con le frecce; il campo data è sopra il testo, invisibile: toccando il testo si apre il calendario del telefono */
+#evDateRow.vuota34{display:none}
+.giorno34{display:flex;align-items:center;gap:4px;margin:0 0 12px}.giorno34[hidden]{display:none}
+.giorno34 .gfr{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:22px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center}
+.giorno34 .gtx{flex:1;min-width:0;position:relative;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px}
+.giorno34 .gtx span{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding:0 4px}
+.giorno34 .gtx input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;cursor:pointer;min-height:0}
+.giorno34 .gtx:focus-within{outline:2px solid var(--gold-scuro);outline-offset:2px}
+/* N2 · «Già segnato: 2 voci» su una riga, «Modifica» apre l’elenco al suo posto */
+.gia .hd h3 span{font-size:inherit;color:inherit;font-weight:inherit;margin-left:.2em}
+.gia.chiuso34{padding:6px 8px 6px 14px}.gia.chiuso34 .hd{align-items:center;margin:0}.gia.chiuso34 .hd h3{font-size:15px}
+.gia.chiuso34 :is(.rg,.more){display:none}.gia #evGiaApri{min-height:44px;flex:none}
+/* N3 · «Cosa aggiungi?»: riquadri da 60 px, due per riga; acceso = bordo di 2 px e fondo al 10% del suo colore; nessuno sbiadito */
+#evModal.griglia34 :is(#evAggiungi,#evAggiungi+p.muted){display:none!important}
+.cosa34{margin:4px 0 12px}.cosa34[hidden]{display:none}.cosa34 h3{margin:0}
+.cosa34 .cosasub{margin:2px 0 10px;font-size:13px;color:var(--mut)}
+.cosagrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cosaq{min-height:60px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:750;line-height:1.2;text-align:left;cursor:pointer;min-width:0}
+.cosaq[hidden]{display:none}
+.cosaq .qq{flex:none;width:36px;height:36px;border-radius:10px;background:var(--c);color:#fff;display:grid;place-items:center}.cosaq .qq .qi{width:20px;height:20px}
+.cosaq .qt{min-width:0;overflow-wrap:anywhere}
+.cosaq.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}
+:root[data-theme="dark"] .cosaq.on{border-color:color-mix(in srgb,var(--c) 60%,#fff);background:color-mix(in srgb,var(--c) 22%,var(--card))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cosaq.on{border-color:color-mix(in srgb,var(--c) 60%,#fff);background:color-mix(in srgb,var(--c) 22%,var(--card))}}
+.cosaq:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+.cosaq:active{transform:scale(.97);transition:transform calc(120ms*var(--t))}
+/* i moduli dei riquadri accesi: il titolo resta (senza emoji), non apre e non chiude */
+#evModal.griglia34 details.sez>summary{cursor:default}
+#evModal.griglia34 details.sez>summary .ce{display:none}
+#evModal.griglia34 details.sez>summary::after{content:none}
+#evModal.griglia34 details.sez>summary::-webkit-details-marker{display:none}
+#evModal details.sez.apri34{animation:apri calc(280ms*var(--t)) cubic-bezier(.2,.8,.2,1) both}
+/* N4 · spesa: «Quanto hai speso» grande con € a destra, «Che spesa è?» a pastiglie senza emoji (scelta piena --pri) */
+.spimp34{display:block;font-weight:750;margin:4px 0 6px}
+.speur34{position:relative;margin-bottom:10px}
+.speur34 input{width:100%;box-sizing:border-box;font-size:24px;font-weight:800;min-height:56px;padding-right:44px;font-variant-numeric:tabular-nums}
+.speur34 span{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:22px;font-weight:800;color:var(--mut);pointer-events:none}
+.sptit34{font-weight:750;margin:6px 0 2px}
+#spPCats .ce{display:none}
+#spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
+#spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+#calGiorno .vuoto34 .tubox>p.muted{display:none}
 </style>
 </head>
 <body>

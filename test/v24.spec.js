@@ -213,9 +213,11 @@ test.describe('v24 · uscite fisse', () => {
     await page.evaluate(() => { D().entrate = { 'v24|risposta': { risposta: 'no', updatedAt: 1 } }; changed(); });
     await page.evaluate(() => openEv(['2026-11-27']));
     const s = page.locator('#secFix');
-    await expect(s).toBeVisible(); await expect(s).not.toHaveAttribute('open', '');
+    // 34: la sezione si accende dal suo riquadro di «Cosa aggiungi?»
+    const q = page.locator('[data-cosa="secFix"]');
+    await expect(q).toBeVisible(); await expect(q).toHaveAttribute('aria-pressed', 'false'); await expect(s).toBeHidden(); await expect(s).not.toHaveAttribute('open', '');
     await expect(page.locator('#secSpese summary')).toContainText('Spese giornaliere');
-    await s.locator('summary').click();
+    await q.click(); await expect(s).toBeVisible();
     await expect(page.locator('#evFixGiorno')).toHaveValue('27');
     await expect(page.locator('#evFixDal')).toHaveValue('2026-11');
     await expect(s).toContainText('Conta nei soldi rimanenti di ogni mese, già dal primo giorno del mese.');
@@ -232,6 +234,7 @@ test.describe('v24 · uscite fisse', () => {
     expect(await page.evaluate(() => contiMese('2026-11').fTot)).toBe(13);
     await page.evaluate(() => openEv(['2026-11-03', '2026-11-04']));
     await expect(page.locator('#secFix')).toBeHidden();
+    await expect(page.locator('[data-cosa="secFix"]')).toBeHidden();
   });
 
   // 24.1 (D-073, D-076): un solo pulsante "Termina" che apre una finestra con l'ultimo giorno (di base oggi). Testi di 02 (report 02-ux-finestra-termina-d073).

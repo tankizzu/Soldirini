@@ -36,9 +36,10 @@ for (const colorScheme of ['light', 'dark']) {
       await page.evaluate(() => vaiA('tas'));
       for (const c of await misure(page, `#v-tas :is(${CAMPI})`)) expect(c.h, c.id).toBeGreaterThanOrEqual(44);
       await page.evaluate(() => openEv(['2026-12-08']));
+      for (const id of ['secSpese', 'secExtra', 'secFix']) await page.click(`[data-cosa="${id}"]`); // 34: i moduli si aprono dai riquadri di «Cosa aggiungi?»
       const ev = await misure(page, `#evModal :is(${CAMPI})`);
       expect(ev.length).toBeGreaterThan(2);
-      for (const c of ev) { expect(c.h, c.id).toBeGreaterThanOrEqual(44); expect(c.h, c.id).toBeLessThan(46); }
+      for (const c of ev) { expect(c.h, c.id).toBeGreaterThanOrEqual(44); expect(c.h, c.id).toBeLessThan(c.id === 'spPImp' ? 58 : 46); } // 34 (02 §2.5): «Quanto hai speso» è il campo grande (24 px)
       // le spunte tengono la loro misura
       for (const c of await misure(page, '.check input')) expect(c.h, c.id).toBeLessThan(30);
       expect(errori).toEqual([]);

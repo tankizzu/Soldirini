@@ -165,8 +165,8 @@ test.describe('24c.13', () => {
     const { page, errori } = await telefono(browser);
     const f0 = await fisco(page);
     await page.evaluate(() => openEv(['2026-11-12']));
-    await expect(page.locator('#secExtra')).toBeVisible();
-    await page.locator('#secExtra > summary').click();
+    await expect(page.locator('[data-cosa="secExtra"]')).toBeVisible(); // 34: riquadro di «Cosa aggiungi?»
+    await page.locator('[data-cosa="secExtra"]').click();
     expect(await page.locator('#evExImp').getAttribute('inputmode')).toBe('decimal');
     await page.locator('#evExTipi [data-ext="vendita"]').click();
     await expect(page.locator('#evExVendita')).toBeVisible();
@@ -178,7 +178,7 @@ test.describe('24c.13', () => {
     expect(await page.evaluate(() => [contiMese('2026-11').ext, Object.values(D().entrateExtra)[0].tipo])).toEqual([80, 'vendita']);
     // un giorno nel futuro: errore e niente salvato
     await page.evaluate(() => openEv(['2026-11-25']));
-    await page.locator('#secExtra > summary').click(); // 24c.52 · punto 5: sezioni sempre chiuse, si aprono col tocco
+    await page.locator('[data-cosa="secExtra"]').click(); // 24c.52 · punto 5: sezioni sempre chiuse, si aprono col tocco
     await page.locator('#evExImp').fill('10');
     await page.click('#evSave');
     await expect(page.locator('#evExErr')).toHaveText('La data non può essere nel futuro: i soldi devono essere già arrivati.');

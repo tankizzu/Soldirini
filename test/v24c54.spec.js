@@ -10,7 +10,7 @@ async function telefono(browser) {
   await accedi(d.page); await d.page.waitForFunction(() => window.Stip15 && window.Entrate && Archivio.avviata); await dopoAvvio(d.page);
   return d;
 }
-const apriSez = async (page, id) => { if ((await page.locator('#' + id).getAttribute('open')) === null) await page.click(`#${id} > summary`); await expect(page.locator('#' + id)).toHaveAttribute('open', ''); };
+const apriSez = async (page, id) => { if ((await page.locator('#' + id).getAttribute('open')) === null) await page.click(`[data-cosa="${id}"]`); await expect(page.locator('#' + id)).toHaveAttribute('open', ''); };
 const nuovaAttivita = async page => { await page.click('nav.tabs button:has-text("Calendario")'); await page.click('#fab'); await expect(page.locator('#evModal')).toBeVisible(); };
 // il campo è quello col cursore, ha il bordo rosso ed è tutto dentro lo schermo
 async function portatoAl(page, sel) {

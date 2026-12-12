@@ -32,13 +32,13 @@ test.describe('24c.53 · cestino per spese, entrate extra e uscite fisse', () =>
   test('spesa eliminata dal giorno: va nel cestino con nome, importo e data; «Ripristina» la rimette e i conti tornano', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await conDati(page);
     const prima = await rimasti(page);
-    await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => apriGiorno('2026-12-09'));
-    await page.click('#dayModal [data-spdel]'); await expect(page.locator('#dlgMsg')).toHaveText('Eliminare la spesa di 30,00 €?');
+    await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => { selDay = '2026-12-09'; render(); }) /* 34: il giorno è sotto la griglia */;
+    await page.click('#calGiorno [data-spdel]'); await expect(page.locator('#dlgMsg')).toHaveText('Eliminare la spesa di 30,00 €?');
     await page.click('#dlgBtns button:has-text("Elimina")');
     await expect(page.locator('#toast')).toHaveText('✓ Spesa eliminata: è nel cestino per 30 giorni.');
     expect(await vive(page, 'spesePers')).toEqual([]);
     expect(await page.evaluate(() => { const s = D().spesePers.s1; return [s.deleted, s.importo, s.cat, typeof s.deletedAt]; })).toEqual([true, 30, 'spesa', 'number']);
-    await page.click('#dayClose');
+    // 34: niente finestra del giorno da chiudere (il giorno è sotto la griglia)
     const box = await apriCestino(page);
     await expect(page.locator('#datCest > p')).toHaveText('Le attività, i progetti, i lavori (con i loro turni e le buste), le spese, le entrate extra e le uscite fisse eliminati restano qui 30 giorni.');
     const riga = box.locator('.due', { hasText: 'Supermercato' });
@@ -56,7 +56,7 @@ test.describe('24c.53 · cestino per spese, entrate extra e uscite fisse', () =>
 
   test('spesa eliminata dalla sua finestra (pagina Spese) e uscita fissa eliminata da Impostazioni: anche loro nel cestino', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await conDati(page);
-    await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => apriGiorno('2026-12-09')); await page.click('#dayModal [data-spapri]');
+    await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => { selDay = '2026-12-09'; render(); }) /* 34: il giorno è sotto la griglia */; await page.click('#calGiorno [data-spapri]');
     await page.locator('.modal:not([hidden]) button:has-text("Elimina")').last().click();
     await page.click('#dlgBtns button:has-text("Elimina")'); await expect(page.locator('#toast')).toHaveText('✓ Spesa eliminata: è nel cestino per 30 giorni.');
     if (await page.isVisible('#dayModal')) await page.click('#dayClose');
@@ -77,8 +77,8 @@ test.describe('24c.53 · cestino per spese, entrate extra e uscite fisse', () =>
 
   test('entrata extra: resta intera nel cestino 30 giorni (prima spariva subito), poi resta solo il segno (D-164)', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await conDati(page);
-    await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => apriGiorno('2026-12-09'));
-    await page.locator('#dayModal [data-xe]').first().click(); await page.click('#xeDel'); await page.click('#dlgBtns button:has-text("Elimina")');
+    await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => { selDay = '2026-12-09'; render(); }) /* 34: il giorno è sotto la griglia */;
+    await page.locator('#calGiorno [data-xe]').first().click(); await page.click('#xeDel'); await page.click('#dlgBtns button:has-text("Elimina")');
     await expect(page.locator('#toast')).toHaveText('✓ Entrata extra eliminata: è nel cestino per 30 giorni.');
     expect(await page.evaluate(() => contiMese('2026-12').ext)).toBe(0);
     expect(await page.evaluate(() => { const x = D().entrateExtra.x1; return [x.deleted, x.importo, x.tipo, x.nota]; })).toEqual([true, 100, 'regalo', 'prova']);

@@ -85,9 +85,12 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     await vai(page, 'cal');
     const g = await page.locator('#grid [data-day="2026-12-25"]').evaluate(d => { const r = d.getBoundingClientRect(), n = d.querySelector('.n').getBoundingClientRect(), f = d.querySelector('.fst')?.getBoundingClientRect();
       return { n: Math.abs((n.left + n.right) / 2 - (r.left + r.right) / 2), f: f && Math.abs((f.left + f.right) / 2 - (r.left + r.right) / 2), basso: f && r.bottom - f.bottom, nTop: n.top - r.top }; });
-    expect(g.n).toBeLessThanOrEqual(1); expect(g.f).toBeLessThanOrEqual(1); expect(g.basso).toBeLessThanOrEqual(6); expect(g.nTop).toBeLessThanOrEqual(6);
-    const oggi = await page.locator('#grid .day.today .n').evaluate(n => { const r = n.getBoundingClientRect(), d = n.parentElement.getBoundingClientRect(); return [Math.round(r.width) >= 20 && getComputedStyle(n).borderRadius !== '0px', Math.abs((r.left + r.right) / 2 - (d.left + d.right) / 2) <= 1]; });
-    expect(oggi).toEqual([true, true]); // il cerchio di «oggi» resta, centrato (l'08/12 è festa: 20 px)
+    // 34 (02 §2.4) al posto di A4: numero in alto a sinistra, 🎉 in alto a destra
+    const g2 = await page.locator('#grid [data-day="2026-12-25"]').evaluate(d => { const r = d.getBoundingClientRect(), n = d.querySelector('.n').getBoundingClientRect(), f = d.querySelector('.fst').getBoundingClientRect();
+      return { sx: n.left - r.left <= 10, su: n.top - r.top <= 8, dx: r.right - f.right <= 8, fsu: f.top - r.top <= 8 }; });
+    expect(g2).toEqual({ sx: true, su: true, dx: true, fsu: true }); expect(g.nTop).toBeLessThanOrEqual(8);
+    const oggi = await page.locator('#grid .day.today .n').evaluate(n => { const r = n.getBoundingClientRect(), d = n.parentElement.getBoundingClientRect(); return [Math.round(r.width) >= 20 && getComputedStyle(n).borderRadius !== '0px', r.left - d.left <= 10]; });
+    expect(oggi).toEqual([true, true]); // 34: la pastiglia di «oggi» resta, in alto a sinistra
     expect(errori).toEqual([]);
   });
 
@@ -141,8 +144,9 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     const r = await page.locator('#v-dlav .inarr .ir.old').first().evaluate(ir => { const q = s => ir.querySelector(s).getBoundingClientRect(), c = x => (x.top + x.bottom) / 2, t = q('.tx > b'), i = q('b.imp'), b = q('.btn'), w = q('small.w'), R = ir.getBoundingClientRect();
       return { imp: Math.abs(c(i) - c(t)) <= 1, btn: Math.abs(c(b) - c(t)) <= 1, sotto: w.top >= b.bottom - 6, larga: Math.round(w.left - R.left) === 0 && w.width > R.width - 2 }; });
     expect(r).toEqual({ imp: true, btn: true, sotto: true, larga: true });
-    await page.evaluate(() => apriGiorno('2026-12-04')); await expect(page.locator('#dayModal')).toBeVisible();
-    const c = await page.locator('#dayTurni .tuchips').first().evaluate(t => { const L = [...t.children].map(b => ({ t: b.textContent, r: b.getBoundingClientRect() })), w = L.filter(x => x.t !== 'Altro…').map(x => Math.round(x.r.width)), a = L.find(x => x.t === 'Altro…');
+    // 34: le pillole del giorno sono nel resoconto sotto la griglia (la finestra del giorno non si apre più dal calendario)
+    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await expect(page.locator('#calGiorno #dayTurni')).toBeVisible();
+    const c = await page.locator('#calGiorno #dayTurni .tuchips').first().evaluate(t => { const L = [...t.children].map(b => ({ t: b.textContent, r: b.getBoundingClientRect() })), w = L.filter(x => x.t !== 'Altro…').map(x => Math.round(x.r.width)), a = L.find(x => x.t === 'Altro…');
       return { uguali: new Set(w).size === 1, due: new Set(L.filter(x => x.t !== 'Altro…').map(x => Math.round(x.r.left))).size === 2, ultima: L.every(x => x === a || x.r.bottom <= a.r.top + 1), larga: Math.round(a.r.width) === Math.round(t.getBoundingClientRect().width), alte: L.every(x => x.r.height >= 44) }; });
     expect(c).toEqual({ uguali: true, due: true, ultima: true, larga: true, alte: true });
     expect(errori).toEqual([]);
@@ -154,11 +158,11 @@ test.describe('24c.49 · animazioni (02 §2)', () => {
     const { page, errori } = await telefono(browser, MUOVE);
     const k = await page.evaluate(() => { for (const s of document.styleSheets) { let R; try { R = [...s.cssRules]; } catch (e) { continue; } const L = R.filter(r => r instanceof CSSKeyframesRule && r.name === 'sheetUp'); if (L.length) return [...L.pop().cssRules].map(r => r.keyText + ' ' + r.style.transform); } });
     expect(k).toEqual(['0% translateY(100%)', '100% none']);
-    await page.evaluate(() => apriGiorno('2026-12-04'));
-    const a = await page.locator('#dayModal > .sheet').evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration]);
+    await page.evaluate(() => $('listBtn').click()); // 34: la finestra del giorno non si apre più dal calendario; stessa finestra dal basso: l'elenco
+    const a = await page.locator('#listModal > .sheet').evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration]);
     expect(a).toEqual(['sheetUp', '0.224s']);
     await page.waitForTimeout(400);
-    const chiusa = await page.evaluate(async () => { const m = $('dayModal'), s = m.querySelector('.sheet'); chiudiSheets();
+    const chiusa = await page.evaluate(async () => { const m = $('listModal'), s = m.querySelector('.sheet'); chiudiSheets();
       // 24c.52: si guarda fotogramma per fotogramma (al massimo 200 ms, dentro i 220 della chiusura) invece di una sola misura dopo 40 ms,
       // che con la macchina carica (suite completa) arrivava prima che la finestra si muovesse di 1 px
       const sub = await new Promise(res => { const t0 = performance.now(); const f = () => { const r = s.getBoundingClientRect(); const o = { display: getComputedStyle(m).display, tocchi: getComputedStyle(m).pointerEvents, giu: r.top > innerHeight - r.height + 1 };
@@ -209,10 +213,10 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     const { page, errori } = await telefono(browser); // nuovoDispositivo accende «Riduci movimento»
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
     for (const [s, p] of [['nav.tabs', 'transitionDuration'], ['#rieSeg', 'transitionDuration']]) expect((await prima(page, s, p)).split(', ').every(x => x === '0.001s')).toBe(true);
-    await page.evaluate(() => apriGiorno('2026-12-04'));
-    expect(await page.locator('#dayModal > .sheet').evaluate(e => getComputedStyle(e).animationDuration)).toBe('0.001s');
+    await page.evaluate(() => $('listBtn').click()); // 34: l'elenco al posto della finestra del giorno
+    expect(await page.locator('#listModal > .sheet').evaluate(e => getComputedStyle(e).animationDuration)).toBe('0.001s');
     await page.evaluate(() => chiudiSheets());
-    await expect.poll(() => page.evaluate(() => getComputedStyle($('dayModal')).display), { intervals: [20], timeout: 120 }).toBe('none'); // al massimo un paio di fotogrammi
+    await expect.poll(() => page.evaluate(() => getComputedStyle($('listModal')).display), { intervals: [20], timeout: 120 }).toBe('none'); // al massimo un paio di fotogrammi
     await vai(page, 'dlav');
     await page.locator('#v-dlav .inarr [data-en="lav|lx|2026-08"]').click(); await page.click('#enSave');
     await expect(page.locator('#v-dlav .inarr [data-en="lav|lx|2026-08"]')).toHaveCount(0, { timeout: 100 });
@@ -226,7 +230,7 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     const T = { rie: '#v-rie .monthbar button, #v-rie .mbact button, #heroDet button, #v-rie .inarr button, .subnav button', cal: '#v-cal .monthbar button, #v-cal .mbact button, #grid .day', dlav: '#v-dlav .per button, #v-dlav .inarr button, #v-dlav .indietro', tas: '#v-tas .monthbar button, #v-tas summary' };
     for (const [v, sel] of Object.entries(T)) { await vai(page, v); expect(await piccoli(sel), v).toEqual([]); }
     expect(await piccoli('nav.tabs button')).toEqual([]);
-    await page.evaluate(() => apriGiorno('2026-12-04')); expect(await piccoli('#dayModal .tuchips .chip, #dayModal .x')).toEqual([]);
+    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button')).toEqual([]); // 34: resoconto sotto la griglia
     await page.evaluate(() => { chiudiSheets(); ask('Togliere questa voce?', [{ t: 'Annulla', v: false, cls: 'ghost' }, { t: 'Togli', v: true }]); });
     expect(await piccoli('#dlgBtns .btn')).toEqual([]);
     expect(errori).toEqual([]);
@@ -236,7 +240,7 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     const { page, errori } = await telefono(browser, { viewport: { width: w, height: 812 } });
     const largo = () => page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.modal:not([hidden]) .sheet')].map(s => s.scrollWidth - s.clientWidth)].filter(x => x > 0));
     for (const v of ['cal', 'rie', 'dlav', 'dsp', 'drit', 'dinc', 'pen', 'ris', 'tas', 'pro']) { await vai(page, v); expect(await largo(), v).toEqual([]); }
-    await page.evaluate(() => apriGiorno('2026-12-04')); expect(await largo(), 'giorno').toEqual([]);
+    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); expect(await largo(), 'giorno').toEqual([]); // 34: resoconto sotto la griglia
     await page.evaluate(() => { chiudiSheets(); vaiA('cal'); }); await page.click('#fab'); await expect(page.locator('#evModal')).toBeVisible(); expect(await largo(), 'nuova attività').toEqual([]);
     await page.evaluate(() => { $('evModal').hidden = true; ask('<b>Novità: i soldi contano quando entrano</b><br>Segno come entrati stipendi e pensioni dei mesi passati?', [{ t: 'No, li segno io', v: 'no', cls: 'ghost' }, { t: 'Sì, segnali come entrati', v: 'si' }], true); });
     await expect(page.locator('#dlg')).toBeVisible(); expect(await largo(), 'domanda').toEqual([]);

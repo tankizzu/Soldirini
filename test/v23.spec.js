@@ -58,34 +58,38 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     await accedi(page); await conLavoro(page);
     await page.evaluate(d => openEv([d]), oggi());
     expect(await aperte(page, '#evModal')).toBe(0);
-    await page.locator('#secLav > summary').click(); await page.click('#evClose');
+    await page.locator('[data-cosa="secLav"]').click(); await page.click('#evClose');
     await page.evaluate(d => openEv([d]), oggi());
     expect(await aperte(page, '#evModal')).toBe(0); // non ricorda la volta prima
   });
 
-  test('Nuova attività: si salva ciò che è compilato, anche con le sezioni richiuse; la sezione con un errore si apre', async ({ browser }) => {
+  test('Nuova attività: si salva ciò che è compilato nei riquadri accesi (34: uno spento non si salva ma resta scritto); la sezione con un errore resta aperta', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); const lid = await conLavoro(page);
     const d = oggi();
     await page.evaluate(d => openEv([d]), d);
     // lavoro: tocco "Mattina" e richiudo la sezione
-    await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secLav"]').click();
     await page.click('#evLav [data-lt]:not([data-lt=""])');
-    await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secLav"]').click();
     // spesa: scrivo l'importo e richiudo la sezione senza toccare "+ Aggiungi spesa"
-    await page.locator('#secSpese > summary').click();
+    await page.locator('[data-cosa="secSpese"]').click();
     await page.fill('#spPImp', '4,50');
-    await page.locator('#secSpese > summary').click();
+    await page.locator('[data-cosa="secSpese"]').click();
     expect(await aperte(page, '#evModal')).toBe(0);
+    // 34 (02, revisione del piano R3, N3): con la griglia «Cosa aggiungi?» un riquadro spento non si salva, ma quello che c'è scritto resta
+    await page.click('#evSave');
+    await expect(page.locator('#toast')).toHaveText('Non c’è niente da salvare: scegli cosa aggiungi e compilalo.'); await expect(page.locator('#evModal')).toBeVisible();
+    await page.locator('[data-cosa="secLav"]').click(); await page.locator('[data-cosa="secSpese"]').click();
+    await expect(page.locator('#spPImp')).toHaveValue('4,50');
     await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden();
     const r = await page.evaluate(([lid, d]) => [turniDi(lid).filter(t => t.data === d).length, Object.values(D().spesePers || {}).filter(s => s.data === d).map(s => s.importo)], [lid, d]);
     expect(r).toEqual([1, [4.5]]);
     // errore: "Orario diverso" senza orario né ore → la sezione Lavoro si riapre da sola
     await page.evaluate(d => openEv([d]), d);
-    await page.locator('#secLav > summary').click(); // 24c.52 · punto 5: sezioni sempre chiuse, si aprono col tocco
+    await page.locator('[data-cosa="secLav"]').click(); // 24c.52 · punto 5: sezioni sempre chiuse, si aprono col tocco
     await page.click('#evLav [data-lt=""]');
-    await page.locator('#secLav > summary').click();
     await page.click('#evSave');
     await expect(page.locator('#secLav')).toHaveAttribute('open', '');
     await expect(page.locator('#evModal')).toBeVisible();
@@ -119,7 +123,7 @@ test.describe('B · contrasti e tocchi', () => {
     let tutti = [];
     for (const s of ['nav.tabs button', '#prev', '#next', '#listBtn', '#oggi', '#occhio', '#sync']) tutti = tutti.concat(await misura(s));
     await page.evaluate(d => openEv([d]), oggi());
-    await page.locator('#secSpese > summary').click(); await page.locator('#secLav > summary').click();
+    await page.locator('[data-cosa="secSpese"]').click(); await page.locator('[data-cosa="secLav"]').click();
     for (const s of ['#evClose', '#evModal .spcats .chip', '#evLav .chip', '#evFotoBtn']) tutti = tutti.concat(await misura(s));
     await page.click('#evClose');
     await page.evaluate(() => openProj(null));
