@@ -54,7 +54,7 @@ test.describe('32 · testata (§2.1)', () => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => { DB.meta.drivePausa = true; renderSync(); });
     expect(await nuvola(page)).toMatchObject({ n: 'giallo', testo: 'Drive in pausa' });
-    await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(212, 154, 18)');
+    await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(143, 100, 0)'); // 02, revisione R1: #8f6400 nel chiaro
     await page.evaluate(() => { DB.meta.drivePausa = false; lastErr = 'Errore finto'; renderSync(); });
     expect(await nuvola(page)).toMatchObject({ n: 'err', testo: 'Errore · riprova' });
     await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(163, 58, 40)');
@@ -109,6 +109,8 @@ test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
     expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(35, 36, 40)');
     expect(await stile(page, 'nav.tabs', 'borderTopColor')).toBe('rgb(52, 53, 58)');
     expect(await stile(page, 'header.top', 'backgroundColor')).toBe('rgb(15, 16, 17)');
+    await page.evaluate(() => { DB.meta.drivePausa = true; renderSync(); });
+    await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(212, 154, 18)'); // nello scuro la nuvola gialla resta --gold-scuro
     expect(errori).toEqual([]);
   });
 

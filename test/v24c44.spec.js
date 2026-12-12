@@ -140,7 +140,7 @@ test.describe('Avviso del ponte con Google Drive (A, B, H; R-T2)', () => {
     await expect(why.locator('b')).toHaveText('2 buste paga o cedolini non sono ancora su Google Drive');
     // B4 prima di B3: Drive in pausa (con il gesto vero)
     await page.evaluate(() => { DB.meta.drivePausa = { gen: 2, il: '2026-12-01' }; renderSync(); });
-    await expect(why).toHaveText('Google Drive non riceve i datiSoldirini non riesce a inviare le ultime modifiche. Tocca «Drive in pausa» in alto e rispondi alla domanda.');
+    await expect(why).toHaveText('Google Drive non riceve i datiSoldirini non riesce a inviare le ultime modifiche. Tocca la nuvola in alto e rispondi alla domanda.');
     // B2 prima di tutto il resto: senza rete
     await ctx.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect(why).toHaveText('Sei senza connessioneLe ultime modifiche partono appena torna internet. Poi puoi passare.');

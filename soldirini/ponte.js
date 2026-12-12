@@ -38,7 +38,7 @@
     return null;
   }
   function gestoB4() { // testi di 02 t87 §2 (2-4): il gesto vero per far ripartire Drive
-    if (DB.meta.drivePausa) return 'Tocca «Drive in pausa» in alto e rispondi alla domanda.';
+    if (DB.meta.drivePausa) return 'Tocca la nuvola in alto e rispondi alla domanda.'; // 32: testo di 02 (revisione R1)
     if (needLogin) return 'Tocca la scritta «Accedi di nuovo» in alto e accedi con Google.';
     return 'Tocca la scritta in alto: Soldirini riprova a inviare le modifiche.';
   }

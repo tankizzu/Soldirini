@@ -855,6 +855,8 @@ header.top #sync[data-nuvola="gira"]{color:var(--ink)}
 header.top #sync[data-nuvola="fatto"]{color:var(--ok)}
 header.top #sync[data-nuvola="err"]{color:var(--err)}
 header.top #sync[data-nuvola="giallo"]{color:var(--gold-scuro)}
+:root:not([data-theme="dark"]) header.top #sync[data-nuvola="giallo"]{color:#8f6400} /* 02, revisione R1: nel chiaro contrasto ~4,5:1 */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) header.top #sync[data-nuvola="giallo"]{color:var(--gold-scuro)}}
 header.top #sync .pallino{position:absolute;top:10px;right:9px;width:9px;height:9px;box-sizing:border-box;border-radius:50%;background:var(--gold);border:2px solid var(--bg)}
 /* M8 · nuvola che sincronizza: ondeggia e dentro girano due frecce, finché dura; la spunta compare con un piccolo rimbalzo */
 @keyframes r1gira{to{transform:rotate(360deg)}}

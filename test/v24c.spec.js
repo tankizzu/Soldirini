@@ -334,11 +334,11 @@ test.describe('v24c · Sostituisci tutto con Google Drive (C8, V11-V14)', () => 
     await expect(B.page.locator('#cpTit')).toHaveText('I dati sono stati sostituiti su un altro dispositivo');
     await expect(B.page.locator('#cpBody')).toContainText('Il 18/11/2026, su un altro telefono o tablet');
     await B.page.click('[data-cp=annulla]');
-    await expect(B.page.locator('#toast')).toHaveText('Drive in pausa: le modifiche restano su questo telefono finché non rispondi. Tocca «Drive in pausa» in alto quando vuoi.');
+    await expect(B.page.locator('#toast')).toHaveText('Drive in pausa: le modifiche restano su questo telefono finché non rispondi. Quando vuoi, tocca la nuvola in alto.');
     await expect(B.page.locator('#sync')).toHaveText('Drive in pausa');
     await expect(B.page.locator('#sync')).toHaveClass(/pausa/);
     await expect(B.page.locator('#sync')).toHaveAttribute('aria-label', 'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti');
-    expect(await B.page.locator('#sync').evaluate(e => [e.dataset.nuvola, getComputedStyle(e).color])).toEqual(['giallo', 'rgb(212, 154, 18)']); // 32: nuvola gialla al posto della pillola gialla
+    await expect.poll(() => B.page.locator('#sync').evaluate(e => [e.dataset.nuvola, getComputedStyle(e).color])).toEqual(['giallo', 'rgb(143, 100, 0)']); // 32: nuvola gialla al posto della pillola gialla
     // Impostazioni → Account: riga "Google Drive · In pausa" con "Rispondi ora" (02, tornata 24 V3)
     await B.page.evaluate(() => { tab = 'pro'; render(); });
     await expect(B.page.locator('#accBox .drpausa b')).toHaveText('Google Drive · In pausa');

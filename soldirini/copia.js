@@ -31,7 +31,7 @@
     salva: 'Non è stato possibile salvare la copia. Controlla che ci sia spazio sul telefono e riprova.',
     // 02, tornata 24 (V1-V4)
     driveNo: 'Soldirini non è riuscita a salvare su Google Drive i dati di adesso, quindi non ha sostituito niente. Controlla la connessione e riprova.',
-    pausa: 'Drive in pausa: le modifiche restano su questo telefono finché non rispondi. Tocca «Drive in pausa» in alto quando vuoi.', // provvisorio (decisione 1 di 02)
+    pausa: 'Drive in pausa: le modifiche restano su questo telefono finché non rispondi. Quando vuoi, tocca la nuvola in alto.', // 32: testo di 02 (revisione R1, scelta 3)
     cifraNo: 'Questo navigatore non riesce a proteggere la copia con una password. Aggiorna il navigatore e riprova.',
     apriNo: 'Questo navigatore non riesce ad aprire le copie protette. Aggiorna il navigatore e riprova.',
     parte: 'Soldirini non è riuscita a mettere da parte i dati di adesso, quindi non ha cambiato niente.', // 02, tornata 29 §2
@@ -473,7 +473,7 @@
       <p>Per avere gli stessi dati anche qui, Soldirini prende quelli di Google Drive. I dati di questo telefono restano da parte: puoi rimetterli da Impostazioni → Dati e copie di sicurezza → Copia di sicurezza.</p>
       <p class="err" id="cpErr" role="alert" hidden></p>
       <div class="foot"><button class="btn ghost" data-cp="annulla">Non ora</button><button class="btn" data-cp="prendi">Prendi i dati di Drive</button></div>
-      <p class="muted sm">Con "Non ora" questo telefono non si sincronizza con Drive: la domanda torna toccando "Drive in pausa" o al prossimo avvio.</p>`, false);
+      <p class="muted sm">Con "Non ora" questo telefono non si sincronizza con Drive: la domanda torna toccando la nuvola in alto o al prossimo avvio.</p>`, false);
   }
   async function prendiDrive(btn) {
     if (!navigator.onLine || !tokenOk()) { errore(MSG.driveCon); return; }
