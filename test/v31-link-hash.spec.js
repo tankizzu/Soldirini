@@ -90,7 +90,7 @@ test.describe('31 · spesa dal link dopo #', () => {
     expect(t).toContain('in alcuni casi (la prima apertura su un telefono, dopo aver cancellato i dati del sito, con un ricaricamento forzato) il link intero arriva anche a GitHub, come ogni pagina che apri. Se mandi il link in una chat, anche l’app della chat lo legge.');
     expect(t).not.toContain('Il link non manda dati a nessuno');
     expect(t).not.toContain('dalla barra e dalla cronologia');
-    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['31', '31']);
+    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['31', '32']);
   });
 });
 

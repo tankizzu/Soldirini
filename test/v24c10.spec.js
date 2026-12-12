@@ -89,6 +89,7 @@ test.describe('24c.10 · D-147: movimenti della banca dal CSV', () => {
     const n = await page.evaluate(() => JSON.stringify([D().spesePers, D().entrate, pagamenti()]));
     await page.setInputFiles('#bcFile', file(CSV));
     await expect(page.locator('#bcModal')).toBeVisible();
+    await expect(page.locator('#bcList .bcrow')).toHaveCount(7); // 32: sotto carico le righe arrivano dopo la finestra (rosso noto)
     const R = await righe(page);
     expect(R.length).toBe(7); expect(R.every(r => r.gia && r.spento && !r.on && r.scelta === null)).toBe(true);
     await expect(page.locator('#bcList .bcinfo').first()).toHaveText('Già importato Questo movimento è già in Soldirini.'); // 24c.12: testi di 02

@@ -338,7 +338,7 @@ test.describe('v24c · Sostituisci tutto con Google Drive (C8, V11-V14)', () => 
     await expect(B.page.locator('#sync')).toHaveText('Drive in pausa');
     await expect(B.page.locator('#sync')).toHaveClass(/pausa/);
     await expect(B.page.locator('#sync')).toHaveAttribute('aria-label', 'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti');
-    expect(await B.page.locator('#sync').evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(243, 201, 105)');
+    expect(await B.page.locator('#sync').evaluate(e => [e.dataset.nuvola, getComputedStyle(e).color])).toEqual(['giallo', 'rgb(212, 154, 18)']); // 32: nuvola gialla al posto della pillola gialla
     // Impostazioni → Account: riga "Google Drive · In pausa" con "Rispondi ora" (02, tornata 24 V3)
     await B.page.evaluate(() => { tab = 'pro'; render(); });
     await expect(B.page.locator('#accBox .drpausa b')).toHaveText('Google Drive · In pausa');

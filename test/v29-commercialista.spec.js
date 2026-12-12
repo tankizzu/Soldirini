@@ -554,14 +554,14 @@ test.describe('v29 · testi di 02 e cose che non cambiano', () => {
 
   test('versione 30, FORMATO_DATI 2, CSP uguale, informativa versione 30 con «Per il commercialista»; modello dell’elenco nel service worker', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE])).toEqual([2, '31']);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE])).toEqual([2, '32']);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(t).toContain('Aggiornata il 12 dicembre 2026 (versione 31)');
     expect(t).toContain('Con «Per il commercialista» Soldirini prepara sul tuo dispositivo un resoconto (PDF), un elenco (Excel) e uno zip con i file delle fatture del periodo. Non li conserva e non li invia: li mandi tu, con il menu del telefono, a chi scegli.');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text()));
-    for (const s of ["'soldirini-31'", 'commcalc.js', 'comm.js', 'tpl/elenco.xlsx']) expect(sw).toContain(s);
+    for (const s of ["'soldirini-32'", 'commcalc.js', 'comm.js', 'tpl/elenco.xlsx']) expect(sw).toContain(s);
     expect(errori).toEqual([]);
   });
 });

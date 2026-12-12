@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='31';
+const APP_VERSIONE='32';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -192,7 +192,7 @@ const _renderProg11=renderProgetti;
 // v21b: piede con i collegamenti Privacy e Licenze (stessa finestra), versione e nota d'autore su due righe (02, indicazione B)
 renderProgetti=function(){_renderProg11();let v=$('appVer');if(!v){v=document.createElement('div');v.id='appVer';v.className='piede';document.querySelector('#v-pro .two > .stack:last-child').appendChild(v);}
   v.innerHTML=`<nav class="lnk" aria-label="Informazioni legali"><a href="privacy.html">Privacy</a><span class="muted" aria-hidden="true">·</span><a href="termini.html">Termini</a><span class="muted" aria-hidden="true">·</span><a href="licenze/">Licenze</a></nav>
-    <p class="muted sm">Soldirini · versione ${APP_VERSIONE}</p><p class="muted sm">© 2026 Stefano Tanca · Ideato da Stefano Tanca</p>`;};
+    ${DB.meta.account?`<p class="muted sm" id="accPiede">Google: <span title="${esc(DB.meta.account.email)}">${esc((DB.meta.account.name||DB.meta.account.email).split(' ')[0])}</span></p>`:''}<p class="muted sm">Soldirini · versione ${APP_VERSIONE}</p><p class="muted sm">© 2026 Stefano Tanca · Ideato da Stefano Tanca</p>`;};
 
 // 24c.31 (U4, D-221): focus nelle finestre, un solo meccanismo per tutte le .modal.
 // Aprendo: il focus va al titolo della finestra (alla prima scelta nelle domande #dlg), se il codice non l'ha già messo dentro.

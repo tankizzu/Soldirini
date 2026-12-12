@@ -840,13 +840,67 @@ body.primo-on #welcome{display:flex;flex-direction:column;min-height:calc(100dvh
 .pacons{align-items:center;flex-wrap:wrap;gap:4px 10px}.pacons span{flex:1;min-width:180px;font-size:14px}.pacons a{color:inherit}
 .paho .btn{width:100%;min-height:48px;margin-top:10px}.paho h2{margin:0 0 4px}.paho p.sm{margin:6px 0 0}
 #sync.tel{background:#fff;color:#1b1c1e}
+/* ===== 32 · Restyling R1, solo aspetto (02, consegne/02-restyling-2026-12-10.md: G1-G5, §2.1, §2.2, §3 M1 e M5-M10, §4) ===== */
+/* G4 · niente barra di scorrimento visibile: si scorre lo stesso con il dito */
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+/* §2.1 · testata sul fondo della pagina: icona 32 px, «Soldirini», occhio e nuvola da 44 px; il nome dell'account va in fondo alle Impostazioni (D1) */
+header.top{background:var(--bg);color:var(--ink);gap:8px;min-height:56px;box-sizing:border-box;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px 16px}
+header.top img{width:32px;height:32px}
+header.top h1{font-size:18px;font-weight:800;letter-spacing:0}
+header.top .eye{color:var(--mut);width:44px;height:44px;border-radius:50%}
+header.top #sync,header.top #sync.pausa{width:44px;height:44px;min-height:44px;max-width:none;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mut);display:inline-flex;align-items:center;justify-content:center;position:relative;overflow:visible;flex:none;transition:color calc(300ms*var(--t)) ease}
+header.top #sync.pausa::before{content:none}
+header.top #sync svg{width:22px;height:22px;flex:none;overflow:visible}
+header.top #sync[data-nuvola="gira"]{color:var(--ink)}
+header.top #sync[data-nuvola="fatto"]{color:var(--ok)}
+header.top #sync[data-nuvola="err"]{color:var(--err)}
+header.top #sync[data-nuvola="giallo"]{color:var(--gold-scuro)}
+header.top #sync .pallino{position:absolute;top:10px;right:9px;width:9px;height:9px;box-sizing:border-box;border-radius:50%;background:var(--gold);border:2px solid var(--bg)}
+/* M8 · nuvola che sincronizza: ondeggia e dentro girano due frecce, finché dura; la spunta compare con un piccolo rimbalzo */
+@keyframes r1gira{to{transform:rotate(360deg)}}
+@keyframes r1nuvola{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes r1pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+#sync[data-nuvola="gira"] svg{animation:r1nuvola calc(900ms*var(--t)) ease-in-out infinite}
+#sync .frecce{transform-box:fill-box;transform-origin:50% 50%;animation:r1gira calc(900ms*var(--t)) linear infinite}
+#sync[data-nuvola="fatto"] svg{animation:r1pop calc(320ms*var(--t)) cubic-bezier(.2,.8,.2,1) both}
+/* §2.2 · barra in basso scura e sospesa: 12 px dai bordi e dal fondo, raggio 22, tre colonne uguali; scorrendo in giù si stringe (M6) */
+:root{--barh:76px}
+nav.tabs,nav.tabs:is(*){left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom));width:min(366px,calc(100% - 24px));height:64px;box-sizing:border-box;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:0 6px;border:0;border-radius:22px;background:#1f2125;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:width calc(260ms*var(--t)) cubic-bezier(.2,.8,.2,1),height calc(260ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+nav.tabs button,nav.tabs button.on{height:100%;min-height:44px;padding:0 2px;gap:2px;border-radius:16px;background:transparent;color:#a09e9a;font-size:12px}
+nav.tabs button.on{color:#fff}
+nav.tabs button span{display:block;max-height:16px;line-height:16px;overflow:hidden;transition:max-height calc(200ms*var(--t)) ease,opacity calc(200ms*var(--t)) ease}
+body.barStretta nav.tabs{width:min(222px,calc(100% - 24px));height:52px}
+body.barStretta nav.tabs button span{max-height:0;opacity:0}
+nav.tabs button:focus-visible{outline-color:var(--gold-chiaro)}
+@media (hover:hover){nav.tabs button:not(.on):hover{background:rgba(255,255,255,.06);color:#fff}}
+:root[data-theme="dark"] nav.tabs{background:#232428;border:1px solid #34353a;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs{background:#232428;border:1px solid #34353a;box-shadow:0 8px 24px rgba(0,0,0,.4)}}
+/* M5 · la pastiglia bianca al 14% scivola sotto la voce scelta (240 ms) */
+@supports selector(:has(a)){
+nav.tabs::before{top:6px;bottom:6px;left:10px;width:calc((100% - 12px)/3 - 8px);border-radius:16px;background:rgba(255,255,255,.14)}
+nav.tabs:has(>button:nth-child(2).on)::before{transform:translateX(calc(100% + 8px))}
+nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 16px))}
+/* M5 · Mese | Anno del Riepilogo: la pastiglia bianca scivola (200 ms) */
+#rieSeg{display:inline-grid;grid-template-columns:1fr 1fr}
+#rieSeg button.on::before{content:none}
+#rieSeg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+#rieSeg:has(>button:nth-child(2).on)::before{transform:translateX(100%)}
+}
+/* il «+» giallo, 60 px, sopra la barra a destra (solo nel Calendario, come oggi) */
+.fab{width:60px;height:60px;right:max(18px,env(safe-area-inset-right))}
+/* M10 · piccola pressione al tocco: scala .97 (120 ms) */
+button:active:not(:disabled),.btn:active,.chip:active,.prow:active,.subnav button:active{transform:scale(.97)}
+nav.tabs button:active:not(:disabled){transform:scale(.97)}
+/* M1 · la pagina entra a cascata: 420 ms, +60 ms per elemento (prima 340 ms e +50 ms) */
+.cascata :is(.cards,#rieTot,.stack,#docList,#tasList,#risBody)>*,.cascata.pagrie>*{animation-duration:calc(420ms*var(--t))}
+.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(2){animation-delay:calc(60ms*var(--t))}.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(3){animation-delay:calc(120ms*var(--t))}
+.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(4){animation-delay:calc(180ms*var(--t))}.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(n+5){animation-delay:calc(240ms*var(--t))}
 </style>
 </head>
 <body>
 <header class="top">
   <img src="soldirini-tonda-192.png" alt="">
   <h1>Soldirini</h1>
-  <span id="acc"></span>
   <button id="occhio" class="ib eye" aria-label="Nascondi gli importi" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sbarra" d="M3 3l18 18"/></svg></button>
   <button id="sync" class="chip sync" aria-label="Google Drive: controllo lo stato">…</button>
 </header>

@@ -162,13 +162,12 @@ for (const t of ['light', 'dark']) {
       // M4: messaggio di errore
       const te = await provaStile(page, '<div class="toast err">x</div>', '.toast', ['color', 'backgroundColor']);
       expect(te).toEqual({ color: 'rgb(255, 255, 255)', backgroundColor: 'rgb(163, 58, 40)' }); expect(contrasto(te.color, te.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-      // M5: "Drive in pausa" resta alto 32 px, ma il tocco è di 44 px
+      // M5: "Drive in pausa" era alto 32 px con il tocco allargato a 44; dalla 32 (R1 §2.1) è la nuvola di 44 × 44 px
       await accedi(page); await sincronizza(page);
       await page.evaluate(() => { DB.meta.drivePausa = { gen: 1, il: '2026-11-16' }; persist(); renderSync(); });
       const sy = page.locator('#sync'); await expect(sy).toHaveClass(/pausa/);
-      const h = (await sy.boundingBox()).height; expect(h).toBeLessThan(44);
-      const pr = await sy.evaluate(e => { const s = getComputedStyle(e, '::before'); return { content: s.content, position: s.position, top: s.top, bottom: s.bottom }; });
-      expect(pr).toEqual({ content: '""', position: 'absolute', top: '-6px', bottom: '-6px' }); expect(h + 12).toBeGreaterThanOrEqual(44);
+      const b = await sy.boundingBox(); expect([Math.round(b.width), Math.round(b.height)]).toEqual([44, 44]);
+      await expect(sy).toHaveAttribute('data-nuvola', 'giallo');
       expect(errori).toEqual([]);
     });
 

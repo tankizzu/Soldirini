@@ -19,7 +19,7 @@ test.describe('24c.28 · barra delle sezioni in basso (D-214)', () => {
     for (const t of ['cal', 'rie', 'pro']) {
       await vai(page, t);
       expect(await nav.evaluate(e => getComputedStyle(e).position)).toBe('fixed');
-      const b = await box(page, 'nav.tabs'); expect(Math.round(b.y + b.height)).toBe(800); expect(b.height).toBeGreaterThanOrEqual(56);
+      const b = await box(page, 'nav.tabs'); expect(Math.round(b.y + b.height)).toBe(788); expect(b.height).toBeGreaterThanOrEqual(56); // 32 (R1 §2.2): galleggia 12 px sopra il bordo
       const bb = []; for (let i = 0; i < 3; i++) bb.push(await nav.locator('button').nth(i).boundingBox());
       for (const x of bb) { expect(x.height).toBeGreaterThanOrEqual(44); expect(Math.abs(x.width - bb[0].width)).toBeLessThan(1); }
       const sv = await nav.locator('button svg').evaluateAll(L => L.map(s => [s.getAttribute('width'), s.getAttribute('stroke-width'), s.getAttribute('aria-hidden')]));

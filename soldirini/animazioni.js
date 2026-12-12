@@ -29,3 +29,5 @@ render=function(){
 };
 render();
 })();
+// 32 (restyling R1, §2.2 di 02): scorrendo in giù la barra in basso si stringe (solo icone); torna larga in cima
+(function(){let su=null;const f=()=>{const v=window.scrollY>24;if(v!==su){su=v;document.body.classList.toggle('barStretta',v);}};addEventListener('scroll',f,{passive:true});f();})();

@@ -666,7 +666,7 @@ for (const sito of [null, ...PRIMA]) test(`v30 · XP12: un telefono con la versi
 // ======================= 10 · cosa non cambia =======================
 test('v30 · versione 30, FORMATO_DATI 2, CSP uguale; senza partita IVA niente di nuovo; informativa con carta, note e Sistema TS', async ({ browser }) => {
   const { ctx, page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
-  expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, $('ncModal').hidden, !!document.querySelector('#pvSan, #fatBody .fats, #fatBody .fatsr')])).toEqual([2, '31', true, false]);
+  expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, $('ncModal').hidden, !!document.querySelector('#pvSan, #fatBody .fats, #fatBody .fatsr')])).toEqual([2, '32', true, false]);
   await page.evaluate(() => { tab = 'pro'; render(); }); await expect(page.locator('#pvSan')).toHaveCount(0);
   const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
   expect(html).toContain(`content="default-src 'self'`);

@@ -165,7 +165,7 @@ test.describe('24c.49 · animazioni (02 §2)', () => {
   test('M3: lo sfondo della barra in basso scivola sotto la scheda scelta (240 ms × --t)', async ({ browser }) => {
     const { page, errori } = await telefono(browser, MUOVE);
     expect(await prima(page, 'nav.tabs', 'transitionDuration')).toBe('0.168s, 0.168s');
-    const pos = async () => { const n = await box(page, 'nav.tabs button.on'), b = await box(page, 'nav.tabs'); const t = tx(await prima(page, 'nav.tabs', 'transform')); return Math.abs(Math.round(Math.max(6, b.l) + t - n.l)); };
+    const pos = async () => { const n = await box(page, 'nav.tabs button.on'), b = await box(page, 'nav.tabs'); const t = tx(await prima(page, 'nav.tabs', 'transform')); return Math.abs(Math.round(b.l + 10 + t - (n.l + 4))); }; // 32 (R1 §2.2): barra galleggiante, pillola 4 px dentro la voce scelta
     for (const t of ['cal', 'rie', 'pro']) { await page.click(`nav.tabs [data-tab="${t}"]`); await expect.poll(pos).toBe(0); }
     expect(await page.locator('nav.tabs button.on').evaluate(b => getComputedStyle(b).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     expect(errori).toEqual([]);

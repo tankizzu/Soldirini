@@ -87,7 +87,7 @@ test('senza :has() (browser vecchi) due turni restano grandi, uno sotto l\'altro
   const tolte = await page.evaluate(() => { let n = 0;
     const giro = l => { for (let i = l.cssRules.length - 1; i >= 0; i--) { const r = l.cssRules[i]; if (r.cssRules && !r.selectorText) giro(r); else if (/:has\(/.test(r.selectorText || '')) { l.deleteRule(i); n++; } } };
     for (const s of document.styleSheets) { try { giro(s); } catch (e) {} } return n; });
-  expect(tolte).toBe(9); // 24c.49: più le 5 regole dello sfondo che scivola (02 M3 e M4); v25: anche la scheda scelta del primo avvio (.paopt:has), che senza :has() resta con la sola casella spuntata
+  expect(tolte).toBe(12); // 32 (R1): più le 3 della pastiglia della barra sospesa e di Mese/Anno; // 24c.49: più le 5 regole dello sfondo che scivola (02 M3 e M4); v25: anche la scheda scelta del primo avvio (.paopt:has), che senza :has() resta con la sola casella spuntata
   const due = casella(page, '2026-11-10').locator('.ev.tu');
   for (const i of [0, 1]) {
     expect(await due.nth(i).evaluate(e => getComputedStyle(e).flexDirection)).toBe('column');
