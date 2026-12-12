@@ -59,8 +59,8 @@ test.describe('24c.46 · lo stipendio nel mese in cui entra (D-253)', () => {
     expect(stima[1].fonte).toBe('stima');
     await vaiRie(page, '2027-01');
     const eur = await page.evaluate(v => eur(v), stima[1].imp);
-    await expect(page.locator('#rieTot .hero')).toContainText('Lavoro dipendente');
-    await expect(page.locator('#rieTot .hero')).toContainText(eur);
+    await expect(page.locator('#rieQuad')).toContainText('Lavoro dipendente');
+    await expect(page.locator('#rieQuad')).toContainText(eur);
     await vaiPag(page, '2027-01');
     await expect(page.locator('#v-dlav .lavcard').first().locator('[data-mesepaga]')).toHaveText('Stipendio di dicembre · entra a gennaio');
     expect(errori).toEqual([]);

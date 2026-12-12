@@ -43,10 +43,11 @@ for (const t of ['light', 'dark']) {
       await expect(f).toHaveText('🙁Mi dispiace che non hai entrate');
       await expect(f.locator('.em')).toHaveAttribute('aria-hidden', 'true');
       const s = await stile(f, 'backgroundColor', 'borderTopStyle', 'borderTopColor', 'borderRadius', 'minHeight', 'color', 'gridColumnStart', 'gridColumnEnd');
-      expect(s).toEqual({ backgroundColor: 'rgba(0, 0, 0, 0)', borderTopStyle: 'dashed', borderTopColor: 'rgba(255, 255, 255, 0.28)', borderRadius: '11px', minHeight: '58px', color: 'rgba(255, 255, 255, 0.92)', gridColumnStart: '1', gridColumnEnd: '-1' });
+      // 33 (S4): la frase sta tra i quadrati, sul fondo della pagina: tratteggio e testo grigi del tema
+      expect(s).toEqual({ backgroundColor: 'rgba(0, 0, 0, 0)', borderTopStyle: 'dashed', borderTopColor: rgb(await vare(page, '--line')), borderRadius: '14px', minHeight: '58px', color: rgb(await vare(page, '--mut')), gridColumnStart: '1', gridColumnEnd: '-1' });
       // la casella accanto è un pulsante con il fondo pieno del riquadro: le due si distinguono
       const c = await stile(page.locator('#heroDet > button.hcel').first(), 'backgroundColor', 'borderRadius', 'minHeight');
-      expect(c).toEqual({ backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: '11px', minHeight: '58px' });
+      expect(c).toEqual({ backgroundColor: 'rgb(91, 100, 117)', borderRadius: '18px', minHeight: '104px' }); // 33 (S4): quadrato «Spese» pieno
       expect(errori).toEqual([]);
     });
 
@@ -62,11 +63,10 @@ for (const t of ['light', 'dark']) {
       // colori e fondi: la scheda ha il fondo, il bordo e il raggio delle altre schede; il quadrato ha il colore di "Ancora da incassare" e il disegno bianco come Tasse
       const card = await stile(sc, 'backgroundColor', 'borderTopColor', 'borderRadius');
       expect(card).toEqual({ backgroundColor: rgb(await vare(page, '--card')), borderTopColor: rgb(await vare(page, '--line')), borderRadius: (await stile(page.locator('.card').first(), 'borderRadius')).borderRadius });
-      const ico = await stile(sc.locator('.inhead .ico'), 'backgroundColor', 'color', 'width', 'height', 'borderRadius');
-      const tas = await stile(page.locator('.subnav button[data-goto="tas"] .ico'), 'color', 'width', 'height', 'borderRadius');
-      expect(ico).toEqual({ backgroundColor: 'rgb(119, 106, 82)', ...tas });
+      // 33 (S3): nel Riepilogo la testa resta per il lettore di schermo (aria-labelledby) ma non si vede: la riga parla da sola
+      expect((await sc.locator('.inhead').boundingBox()).width).toBeLessThanOrEqual(1);
       const riga = sc.locator('.ir').first();
-      await expect(riga.locator('.tx b')).toHaveText('Compensi di ottobre'); await expect(riga.locator('.tx small')).toHaveText('Squadra · previsti a ottobre'); // "previsti a" c'era già: resta
+      await expect(riga.locator('.tx b')).toHaveText('Compensi di ottobre'); await expect(riga.locator('.tx small')).toHaveText('96,00 € · Squadra · previsti a ottobre'); // "previsti a" c'era già: resta; 33 (S3): l'importo apre la riga piccola
       await expect(riga.locator('.imp')).toHaveText('96,00 €');
       const b = riga.locator('button');
       await expect(b).toHaveText('Entrati'); await expect(b).toHaveAttribute('aria-label', 'Segna come entrati i compensi di ottobre, Squadra');
@@ -112,7 +112,7 @@ for (const t of ['light', 'dark']) {
       for (const p of PAGINE) {
         await vai(page, p);
         const b = page.locator(`#v-${p} > .back`);
-        await expect(b).toBeVisible(); await expect(b).toHaveText('Indietro'); await expect(b).toHaveAttribute('aria-label', 'Indietro al Riepilogo');
+        await expect(b).toBeVisible(); await expect(b).toHaveText(p === 'tas' ? 'Riepilogo' : 'Indietro'); // 33 (§2.6): in Tasse «‹ Riepilogo» await expect(b).toHaveAttribute('aria-label', 'Indietro al Riepilogo');
         await expect(b.locator('svg[aria-hidden="true"] path')).toHaveCount(1); await expect(b).toHaveClass(/indietro/);
         expect(await b.locator('svg').evaluate(e => [e.getBoundingClientRect().width, e.querySelector('path').getAttribute('d')])).toEqual([20, 'M15 5l-7 7 7 7']);
         expect(await stile(b, 'paddingLeft', 'paddingRight', 'columnGap', 'fontSize', 'fontWeight', 'animationName')).toEqual({ paddingLeft: '10px', paddingRight: '14px', columnGap: '6px', fontSize: '15px', fontWeight: '650', animationName: 'none' });
@@ -128,15 +128,12 @@ for (const t of ['light', 'dark']) {
     test('02 A1: le caselle-pulsante del riquadro hanno lo stesso aspetto delle caselle <div> (colonna, fondo, raggio, misure)', async ({ browser }) => {
       const { page, errori } = await telefono(browser); await tema(page, t); await page.evaluate(DATI);
       await vai(page, 'rie'); await apri(page);
-      const P = ['display', 'flexDirection', 'backgroundColor', 'borderRadius', 'minHeight', 'alignItems'];
+      // 33 (S4): le caselle sono quadrati pieni, tutti uguali (colonna, raggio 18, almeno 104 px); l'unica <div> rimasta è la riga larga della CU
+      const P = ['display', 'flexDirection', 'backgroundColor', 'borderRadius', 'minHeight'];
       const bt = await stile(page.locator('#heroDet > button.hcel').first(), ...P);
-      const dv = await page.evaluate(P => { const d = document.createElement('div'); d.innerHTML = '<small>Prova</small><b>1,00 €</b>'; $('heroDet').append(d); const s = getComputedStyle(d);
-        const r = Object.fromEntries(P.map(k => [k, s[k]])); r.small = [getComputedStyle(d.querySelector('small')).fontSize, getComputedStyle(d.querySelector('small')).opacity]; r.b = getComputedStyle(d.querySelector('b')).fontSize; d.remove(); return r; }, P);
-      expect(bt).toEqual(Object.fromEntries(P.map(k => [k, dv[k]])));
-      expect(bt).toMatchObject({ flexDirection: 'column', backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: '11px', minHeight: '58px' });
-      const c = page.locator('#heroDet > button.hcel').first();
-      expect([await c.locator('small').first().evaluate(e => getComputedStyle(e).fontSize), await c.locator('small').first().evaluate(e => getComputedStyle(e).opacity)]).toEqual(dv.small);
-      expect(await c.locator('b').evaluate(e => getComputedStyle(e).fontSize)).toBe(dv.b);
+      expect(bt).toEqual({ display: 'flex', flexDirection: 'column', backgroundColor: 'rgb(110, 96, 121)', borderRadius: '18px', minHeight: '104px' });
+      const tutte = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.map(b => { const s = getComputedStyle(b); return [s.borderRadius, s.minHeight, getComputedStyle(b.querySelector('small')).fontSize, getComputedStyle(b.querySelector('b')).fontSize]; }));
+      expect(new Set(tutte.map(x => x.join())).size).toBe(1); expect(tutte[0]).toEqual(['18px', '104px', '13px', '19px']);
       // A4: frecce del Riepilogo con l'etichetta
       await expect(page.locator('#rPrev')).toHaveAttribute('aria-label', 'Periodo prima'); await expect(page.locator('#rNext')).toHaveAttribute('aria-label', 'Periodo dopo');
       expect(errori).toEqual([]);

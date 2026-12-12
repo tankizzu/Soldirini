@@ -1,0 +1,196 @@
+// 33 · Restyling R2 di 02 (consegne/02-restyling-2026-12-10.md §2.3 Riepilogo, §2.6 Tasse, G1; piano S1-S10 e revisione di 02).
+// Solo aspetto: i numeri sono quelli di sempre. Prove del §7: tocchi ≥ 44 px, «Riduci movimento», niente scorrimento orizzontale
+// a 375 e 390 px, aria-label. Orologio fisso al 12/12/2026, telefono 390 × 844, dati inventati.
+const { test, expect } = require('./helpers/prova');
+const { DriveFinto, nuovoDispositivo } = require('./helpers/app');
+
+const OGGI = '2026-12-12T10:00:00+01:00';
+const MUOVE = { reducedMotion: 'no-preference' };
+async function telefono(browser, contesto, { entrato = false, novembre = true } = {}) {
+  const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: OGGI, contesto });
+  await d.page.waitForFunction(() => window.Entrate && window.Stip15 && window.Archivio && Archivio.avviata);
+  await d.page.evaluate(([entrato, novembre]) => {
+    const l = Stip15.nuovoLavoro('fisso'); l.id = 'lx'; l.nome = 'Ditta Esempio'; l.dal = '2026-11-01'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 };
+    for (const g of [1, 2, 3, 4, 5]) l.settimana[g] = { da: '09:00', a: '17:00', pausa: '60' };
+    D().lavori = { lx: l }; D().buste = {};
+    D().spesePers = { s1: { id: 's1', data: '2026-12-02', importo: 480, cat: 'spesa', nota: 'Spesa inventata', created: 1, updatedAt: 1 } };
+    if (novembre) D().spesePers.s0 = { id: 's0', data: '2026-11-03', importo: 30, cat: 'spesa', nota: 'Spesa inventata', created: 1, updatedAt: 1 };
+    const p = nuovoProgetto(); p.id = 'pq'; p.nome = 'Squadra Esempio'; p.ore.attivo = true; D().progetti = { pq: p };
+    D().eventi = { e1: { id: 'e1', pid: 'pq', data: '2026-12-04', tipo: 'altro', titolo: 'Allenamento', ore: true, fasce: [], rimborso: false, spese: [], fisso: 40, created: 1, updatedAt: 1 } };
+    D().entrate = { 'v24|risposta': { risposta: 'no', updatedAt: 1 } };
+    if (entrato) D().entrate['lav|lx|2026-11'] = { entrato: true, data: '2026-12-10', importo: 1500, updatedAt: 1 };
+    changed(); cur = '2026-12'; rieMode = 'mese'; vaiA('rie'); scrollTo(0, 0);
+  }, [entrato, novembre]);
+  return d;
+}
+const box = (page, sel) => page.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, w: r.width, h: r.height }; });
+const stile = (page, sel, p, ps) => page.locator(sel).first().evaluate((e, [p, ps]) => getComputedStyle(e, ps || null)[p], [p, ps]);
+// ordine dall'alto in basso dei blocchi visibili del Riepilogo
+const ordine = page => page.evaluate(() => [['rim', '#rieTot .rim'], ['arrivo', '#rieIn'], ['quadrati', '#rieQuad'], ['pagine', '#v-rie .subnav'], ['mesiPrima', '#rieRimPosto']]
+  .map(([k, s]) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? [k, r.top] : null; }).filter(Boolean).sort((a, b) => a[1] - b[1]).map(x => x[0]));
+
+test.describe('33 · Riepilogo (§2.3)', () => {
+  test('riga del mese con Mese | Anno a destra; riquadro scuro fisso «Sei sotto di», cifra 40 px, barra, due importi; poi stipendi, quadrati, pagine, «Dai mesi prima»', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    const m = await box(page, '#v-rie .monthbar h2'), s = await box(page, '#rieSeg');
+    expect(Math.abs((m.t + m.b) / 2 - (s.t + s.b) / 2)).toBeLessThanOrEqual(2); expect(m.l).toBeLessThan(120); expect(s.r).toBeGreaterThan(360);
+    expect(await ordine(page)).toEqual(['rim', 'arrivo', 'quadrati', 'pagine', 'mesiPrima']);
+    // S1: non è più un pulsante che apre e chiude; i quadrati si vedono sempre
+    await expect(page.locator('#rieTot button.rim, #rieTot [aria-expanded]')).toHaveCount(0);
+    await page.locator('#rieTot .rim').click(); await expect(page.locator('#rieQuad .heroDet')).toBeVisible();
+    // S2 con il ritocco di 02: sotto zero «Sei sotto di», cifra rosa col segno meno
+    await expect(page.locator('#rieTot .rim small.tit')).toHaveText('Sei sotto di');
+    await expect(page.locator('#rieTot .rim b')).toHaveText('−480,00 €');
+    expect(await stile(page, '#rieTot .rim b', 'fontSize')).toBe('40px');
+    expect(await stile(page, '#rieTot .rim b', 'color')).toBe('rgb(255, 180, 171)');
+    await expect(page.locator('#rieTot .rim small.det')).toHaveText('Entrate 0,00 € · Uscite 480,00 €');
+    // barra: tutta rosa (solo uscite), alta 10 px
+    const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i');
+    expect(Math.round(b.h)).toBe(10); expect(Math.round(i.w)).toBe(Math.round(b.w));
+    expect(await stile(page, '#rieTot .rim .barra', 'backgroundColor')).toBe('rgb(116, 192, 140)');
+    expect(await stile(page, '#rieTot .rim .barra i', 'backgroundColor')).toBe('rgb(255, 180, 171)');
+    expect(errori).toEqual([]);
+  });
+
+  test('«Ti restano» con la cifra positiva; la barra divide entrate e uscite; con 0 e 0 la barra è grigia', async ({ browser }) => {
+    const { page, errori } = await telefono(browser, undefined, { entrato: true });
+    await expect(page.locator('#rieTot .rim small.tit')).toHaveText('Ti restano');
+    await expect(page.locator('#rieTot .rim b')).toHaveText('1.020,00 €');
+    const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i');
+    expect(Math.abs(i.w / b.w - 480 / 1980)).toBeLessThan(0.01);
+    await page.evaluate(() => { cur = '2027-03'; render(); });
+    await expect(page.locator('#rieTot .rim .barra')).toHaveClass(/vuota/);
+    expect(errori).toEqual([]);
+  });
+
+  test('stipendi in arrivo: una riga per stipendio con «importo · stima» e il pulsante giallo; testata solo per il lettore di schermo', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    const r = page.locator('#rieIn section[aria-labelledby="inStT"] .ir').first();
+    await expect(r.locator('.tx > b')).toHaveText('Stipendio di novembre');
+    await expect(r.locator('.tx > small').first()).toHaveText(/^[\d.]+,\d\d € · Ditta Esempio · stima$/);
+    const btn = r.locator('.btn'); expect(await btn.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(224, 169, 58)');
+    const bb = await btn.boundingBox(); expect(bb.height).toBeGreaterThanOrEqual(44);
+    expect(await page.locator('#inStT').evaluate(e => e.closest('.inhead').getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+    // i compensi: stessa forma, «Entrati» non pieno
+    const c = page.locator('#rieIn section[aria-labelledby="inCmpT"] .ir').first();
+    await expect(c.locator('.btn')).toHaveText('Entrati'); await expect(c.locator('.btn')).toHaveClass(/ghost/);
+    expect(errori).toEqual([]);
+  });
+
+  test('quadrati: alti almeno 104 px, colore della sezione, testo bianco; Tasse e Risparmi senza cifra con «Tasse, apri»; un tocco apre la pagina', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    const Q = await page.locator('#rieQuad .heroDet > button.hcel').evaluateAll(L => L.map(e => [e.dataset.vai, Math.round(e.getBoundingClientRect().height), getComputedStyle(e).backgroundColor, getComputedStyle(e).color, !!e.querySelector('svg.qi')]));
+    expect(Q.map(q => q[0])).toEqual(['dlav', 'drit', 'dsp']); // ordine del §1.5
+    for (const q of Q) { expect(q[1]).toBeGreaterThanOrEqual(104); expect(q[3]).toBe('rgb(255, 255, 255)'); expect(q[4]).toBe(true); }
+    expect(Q.map(q => q[2])).toEqual(['rgb(110, 96, 121)', 'rgb(110, 96, 121)', 'rgb(91, 100, 117)']);
+    // l'ultimo, da solo nella riga, a tutta larghezza
+    const sp = await box(page, '#rieQuad [data-vai="dsp"]'), q = await box(page, '#rieQuad .heroDet'); expect(Math.round(sp.w)).toBe(Math.round(q.w));
+    // nota corta su una riga, intera nell'aria-label
+    const nota = page.locator('#rieQuad [data-vai="dlav"] small.nota');
+    expect(await nota.evaluate(e => getComputedStyle(e).whiteSpace)).toBe('nowrap');
+    expect(await page.locator('#rieQuad [data-vai="dlav"]').getAttribute('aria-label')).toMatch(/^Lavoro dipendente, 0,00 €, [\d.]+,\d\d € in arrivo, apri la pagina$/);
+    // quadrati delle pagine (D2)
+    const tas = page.locator('#v-rie .subnav [data-goto="tas"]');
+    await expect(tas).toHaveAttribute('aria-label', 'Tasse, apri');
+    await expect(page.locator('#v-rie .subnav [data-goto="ris"]')).toHaveAttribute('aria-label', 'Risparmi, apri');
+    expect(await tas.evaluate(e => [getComputedStyle(e).backgroundColor, Math.round(e.getBoundingClientRect().height), e.innerText.trim()])).toEqual(['rgb(125, 92, 82)', 104, 'Tasse']); // G1: la frase sotto il nome non si vede più
+    await page.locator('#rieQuad [data-vai="dsp"]').click(); await expect.poll(() => page.evaluate(() => tab)).toBe('dsp');
+    await page.evaluate(() => vaiA('rie')); await tas.click(); await expect.poll(() => page.evaluate(() => tab)).toBe('tas');
+    expect(errori).toEqual([]);
+  });
+
+  test('«Dai mesi prima»: riga in fondo con l\'importo a destra, rossa sotto zero; si apre al suo posto con le righe di sempre', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    const d = page.locator('#rieRimPosto details.rimprima');
+    await expect(d.locator('summary .st')).toHaveText('Dai mesi prima');
+    await expect(d.locator('summary .sum')).toHaveText('−30,00 €'); await expect(d.locator('summary .sum')).toHaveClass(/neg/);
+    expect(await d.locator('summary .sum').evaluate(e => getComputedStyle(e).color)).toBe('rgb(163, 58, 40)');
+    await d.locator('summary').click(); await expect(d.locator('.kv.big b')).toHaveText('−510,00 €');
+    // vista Anno: stessa forma, senza «Dai mesi prima»
+    await page.locator('#rieSeg [data-m="anno"]').click();
+    await expect(page.locator('#rieRimPosto details')).toHaveCount(0);
+    await expect(page.locator('#rieTot .rim small.dm')).toHaveText('somma dei mesi da gennaio a dicembre');
+    expect((await page.locator('#rieQuad .heroDet > button.hcel').count())).toBeGreaterThan(0);
+    expect(errori).toEqual([]);
+  });
+});
+
+test.describe('33 · Tasse (§2.6)', () => {
+  test('«‹ Riepilogo», riquadro scuro col risultato e il 27%; «Come è calcolato» chiusa; righe nell\'ordine di 02', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => vaiA('tas'));
+    await expect(page.locator('#v-tas .back.indietro')).toHaveText('Riepilogo');
+    const tb = page.locator('#v-tas > #tasBox'); await expect(tb).toHaveCount(1);
+    await expect(tb.locator('small.tit')).toHaveText('Da mettere da parte');
+    expect(await tb.locator('> b').evaluate(e => getComputedStyle(e).fontSize)).toBe('40px');
+    await expect(tb.locator('small.det')).toHaveText(/^Cioè circa il \d+% di ogni compenso netto$/);
+    const righe = await page.locator('#v-tas details.fold > summary .st').evaluateAll(L => L.map(e => e.textContent.trim()));
+    expect(righe.filter(t => !/Partita IVA/.test(t))).toEqual(['Come è calcolato', 'Dichiarazione dell’anno (stima)', 'Soglie dell’anno', 'Certificazioni Uniche', 'Per il commercialista']);
+    const come = page.locator('#tasList details[data-fold="tas:stima"]'); expect(await come.evaluate(e => e.open)).toBe(false);
+    await come.locator('summary').click(); await expect(come.locator('#tasAdd')).toBeVisible(); await expect(come.locator('.kv.big span')).toHaveText('Probabile da pagare');
+    // ridisegno (render): un riquadro solo, le soglie restano al loro posto
+    await page.evaluate(() => { render(); render(); });
+    await expect(page.locator('#tasBox')).toHaveCount(1); await expect(page.locator('details[data-fold="tasc:Soglie dell’anno"]')).toHaveCount(1);
+    for (const s of await page.locator('#v-tas details.fold > summary').all()) expect((await s.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(errori).toEqual([]);
+  });
+
+  test('«Probabile rimborso» e «In pari» senza la frase del %; soglia superata: «1 superata» in --warn sulla riga', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: -50 }); vaiA('tas'); });
+    await expect(page.locator('#tasBox small.tit')).toHaveText('Probabile rimborso'); await expect(page.locator('#tasBox > b')).toHaveText('50,00 €');
+    await expect(page.locator('#tasBox small.det')).toHaveCount(0);
+    await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: 0 }); render(); });
+    await expect(page.locator('#tasBox small.tit')).toHaveText('In pari');
+    await page.evaluate(() => { const I = impost(); I.soglie = I.soglie.map(s => Object.assign({}, s, { limite: 10 })); render(); });
+    const s = page.locator('details[data-fold="tasc:Soglie dell’anno"] summary .sum');
+    await expect(s).toHaveText('1 superata'); expect(await s.evaluate(e => getComputedStyle(e).color)).toBe(await page.evaluate(() => { const x = document.createElement('i'); x.style.color = 'var(--warn)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; }));
+    expect(errori).toEqual([]);
+  });
+});
+
+test.describe('33 · prove del §7', () => {
+  for (const w of [375, 390]) test(`a ${w} px: niente scorrimento orizzontale, tocchi di almeno 44 px in Riepilogo e Tasse`, async ({ browser }) => {
+    const { page, errori } = await telefono(browser, { viewport: { width: w, height: 812 } });
+    const largo = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const piccoli = sel => page.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.width < 44 || r.height < 44); }).map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)), sel);
+    expect(await largo()).toBe(0);
+    expect(await piccoli('#v-rie .monthbar button, #rieSeg button, #rieIn .btn, #rieQuad button, #v-rie .subnav button, #rieRimPosto summary')).toEqual([]);
+    await page.locator('#rieSeg [data-m="anno"]').click(); expect(await largo()).toBe(0);
+    await page.evaluate(() => vaiA('tas')); expect(await largo()).toBe(0);
+    expect(await piccoli('#v-tas .back, #v-tas .monthbar button, #v-tas summary')).toEqual([]);
+    expect(errori).toEqual([]);
+  });
+
+  test('animazioni: la barra si riempie (700 ms × --t) all\'arrivo; con «Riduci movimento» niente', async ({ browser }) => {
+    const { page, errori } = await telefono(browser, MUOVE);
+    await page.evaluate(() => { vaiA('cal'); vaiA('rie'); });
+    expect(await stile(page, '#rieTot .rim .barra i', 'animationName')).toBe('r2barra');
+    expect(await stile(page, '#rieTot .rim .barra i', 'animationDuration')).toBe('0.49s');
+    const d = await telefono(browser); // nuovoDispositivo accende «Riduci movimento»
+    await d.page.evaluate(() => { vaiA('cal'); vaiA('rie'); });
+    expect(await d.page.locator('#rieTot .rim .barra i').evaluate(e => getComputedStyle(e).animationName === 'none' || getComputedStyle(e).animationDuration === '0.001s')).toBe(true);
+    expect(errori).toEqual([]); expect(d.errori).toEqual([]);
+  });
+
+  test('M2 e M3: le cifre grandi del Riepilogo e delle Tasse contano fino al valore; «È entrato» diventa verde con la ✓ e un piccolo rimbalzo', async ({ browser }) => {
+    const { page, errori } = await telefono(browser, MUOVE);
+    // M2: la cifra grande conta all'arrivo e quando cambia (qui: dopo «È entrato» passa da −480,00 € a 1.020,00 €)
+    const segui = () => page.evaluate(() => { window._v = []; const t = $('rieTot'); new MutationObserver(() => { const b = t.querySelector('.rim > b'); if (b && window._v.at(-1) !== b.textContent) window._v.push(b.textContent); }).observe(t, { childList: true, characterData: true, subtree: true }); });
+    await page.evaluate(() => vaiA('cal')); await page.evaluate(() => vaiA('rie'));
+    await expect(page.locator('#rieTot .rim > b')).toHaveText('−480,00 €');
+    await page.evaluate(() => vaiA('tas'));
+    const fin = await page.evaluate(() => eur(Math.abs(stimaTasse('2026').saldo)));
+    await expect(page.locator('#tasBox > b')).toHaveText(fin);
+    // M3: dal Riepilogo, «È entrato» sullo stipendio di novembre
+    await page.evaluate(() => vaiA('rie')); await segui();
+    const bt = page.locator('#rieIn .ir').filter({ hasText: 'Stipendio di novembre' }).locator('button');
+    await bt.click(); await page.locator('#enImp').fill('1500'); await page.locator('#enSave').click();
+    await expect(bt).toHaveClass(/fatto/); await expect(bt).toHaveText('✓ Entrato');
+    expect(await bt.evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration])).toEqual(['r2rimb', '0.224s']); // 320 ms × --t (0,7)
+    await expect(page.locator('#rieIn .ir').filter({ hasText: 'Stipendio di novembre' })).toHaveCount(0);
+    await expect(page.locator('#rieTot .rim .tit')).toHaveText('Ti restano'); await expect(page.locator('#rieTot .rim > b')).toHaveText('1.020,00 €');
+    const v = await page.evaluate(() => window._v); expect(v.length, JSON.stringify(v)).toBeGreaterThanOrEqual(3); expect(v.at(-1)).toBe('1.020,00 €');
+    expect(errori).toEqual([]);
+  });
+});

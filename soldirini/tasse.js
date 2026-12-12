@@ -368,9 +368,11 @@ function confrontoCU(c){
 function renderTasse(){
   const y=cur.slice(0,4);$('tasTitle').textContent='Tasse '+y;
   const S=stimaTasse(y);let h='';
-  const verdetto=S.saldo>0?`Da mettere da parte: ${eur(S.saldo)}`:S.saldo<0?`Probabile rimborso: ${eur(-S.saldo)}`:'In pari';
-  h+=`<div class="card" data-sum="${S.saldo>0?eur(S.saldo):'—'}" data-fid="stima"><h3>Quanto mettere da parte</h3>
-    <div class="hero small"><div><small>${y}</small><b>${verdetto}</b></div>${S.saldo>0&&S.mesiRest?`<div><small>Al mese, da qui a dicembre</small><b>${eur(r2(S.saldo/S.mesiRest))}</b></div>`:''}${S.saldo>0&&S.A.tot.netto?`<div><small>Cioè circa</small><b>${Math.round(S.saldo/S.A.tot.netto*100)}% di ogni compenso netto</b></div>`:''}</div>
+  // 33 (restyling R2 §2.6, S8-S9 con i testi di 02): riquadro scuro con il risultato; la scheda di sempre diventa «Come è calcolato», chiusa
+  const pct=S.saldo>0&&S.A.tot.netto?Math.round(S.saldo/S.A.tot.netto*100):null;
+  h+=`<div class="tasBox" id="tasBox"><small class="tit">${S.saldo>0?'Da mettere da parte':S.saldo<0?'Probabile rimborso':'In pari'}</small><b>${eur(Math.abs(S.saldo))}</b>${pct!=null?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}</div>`;
+  h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
+    ${S.saldo>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.saldo/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
     ${S.by.sportivo?`<div class="kv"><span>Compensi sportivi (esenti fino a ${eur(soglia('sport15'))})</span><b>${eur(S.by.sportivo)}</b></div>`:''}
     ${S.by.altro?`<div class="kv"><span>Altri compensi</span><b>${eur(S.by.altro)}</b></div>`:''}

@@ -116,7 +116,7 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     await expect(p.locator('.mesibox')).toContainText('Niente in questo anno.');
     // soglie e "Per il commercialista" sono in Tasse
     await page.evaluate(() => { cur = '2026-11'; vaiA('tas'); });
-    await expect(page.locator('#tasComm')).toContainText('Soglie dell’anno');
+    await expect(page.locator('#tasList')).toContainText('Soglie dell’anno'); // 33 (§2.6): le soglie salgono fra le righe di Tasse
     expect(errori).toEqual([]);
   });
 

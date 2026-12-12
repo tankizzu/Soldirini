@@ -124,9 +124,8 @@ function rigaStimaCatena(ym){const M=mesiConStima(ym);if(!M.length)return '';
 // 24c.4 (D-127, sostituisce "chiuso a ogni apertura" di D-085): aperto a ogni apertura dell'app e ogni volta che si torna
 // al Riepilogo da un'altra scheda; toccandolo si chiude. Lo stato resta solo in memoria, non si salva.
 let heroAperto=true;
-function heroStato(h){const b=h.querySelector('.rim'),d=h.querySelector('#heroDet');if(!b||!d)return;
-  // 24.2b (testi di 02): lo stato si comunica solo con aria-expanded; il testo nascosto ", dettagli" resta fisso
-  h.classList.toggle('aperto',heroAperto);b.setAttribute('aria-expanded',String(heroAperto));d.hidden=!heroAperto;}
+// 33 (restyling R2, S1; D-127 superata): il riquadro non si apre e non si chiude più, i quadrati si vedono sempre
+function heroStato(h){h.classList.add('aperto');}
 const _renderRie18=renderRiepilogo;
 renderRiepilogo=function(){_renderRie18();
   const anno=rieMode==='anno',y=cur.slice(0,4);const hero=$('rieTot').querySelector('.hero');if(!hero)return;
@@ -218,12 +217,15 @@ renderRiepilogo=function(){_renderRie18();
     cellaCU(anno,y,cella);
   // D-092: anche nella vista Anno il titolo è "Soldi rimanenti"; sotto zero il segno è "−" (02)
   const imp=eur(C.rimanenti).replace(/^-/,'−');
-  hero.innerHTML=`<button type="button" class="rim${C.rimanenti<0?' neg':''}" aria-controls="heroDet"><small class="tit">Soldi rimanenti</small>${sotto?`<small class="dm">${sotto}</small>`:''}<b>${imp}</b><small class="det">Entrate ${eur(r2(C.entrate-C.risPreso))} · Uscite ${eur(r2(C.usciti-C.risPreso))}</small><span class="vh">, dettagli</span></button><div id="heroDet" class="heroDet">${det}</div>`;
+  // 33 (restyling R2 §2.3 di 02, S1-S2): riquadro scuro fisso, «Ti restano» (sotto zero «Sei sotto di»), barra entrate/uscite;
+  // le caselle diventano i quadrati sotto il riquadro (aspetto.js li mette al loro posto). Gli importi sono quelli di sempre
+  const eV=r2(C.entrate-C.risPreso),uV=r2(C.usciti-C.risPreso),pU=eV+uV>0?Math.round(Math.max(0,uV)/(Math.max(0,eV)+Math.max(0,uV))*1000)/10:null;
+  hero.innerHTML=`<div class="rim${C.rimanenti<0?' neg':''}"><small class="tit">${C.rimanenti<0?'Sei sotto di':'Ti restano'}</small>${sotto?`<small class="dm">${sotto}</small>`:''}<b>${imp}</b><div class="barra${pU==null?' vuota':''}" aria-hidden="true"><i style="width:${pU??0}%"></i></div><small class="det"><span class="e">Entrate ${eur(eV)}</span><span class="vh"> · </span><span class="u">Uscite ${eur(uV)}</span></small></div><div id="heroDet" class="heroDet">${det}</div>`;
   heroStato(hero);
   // 24c.11 (D-151): sezione "Rimasti dai mesi prima", solo nella vista Mese, sotto il riquadro e chiusa a ogni apertura (D-010).
   // Il numero grande resta solo del mese (D-067); qui si somma a catena quello che è rimasto nei mesi prima.
   if(!anno){const X=rimastiPrima(cur);if(X!=null){const s=v=>eur(v).replace(/^-/,'−'),T=r2(X+C.rimanenti);
-    hero.insertAdjacentHTML('afterend',`<div class="cards" id="rieRim"><div class="card rimprima" data-fid="rimasti" data-sum="${s(X)}"><h3><span aria-hidden="true">↪️</span> Rimasti dai mesi prima</h3>
+    hero.insertAdjacentHTML('afterend',`<div class="cards" id="rieRim"><div class="card rimprima" data-fid="rimasti" data-sum="${s(X)}"><h3>Dai mesi prima</h3>
       <div class="kv"><span>Rimasti dai mesi prima</span><b>${s(X)}</b></div><div class="kv"><span>Soldi rimanenti di ${esc(MESI[+cur.slice(5)-1])}</span><b>${s(C.rimanenti)}</b></div>
       <div class="kv big"><span>Totale</span><b>${s(T)}</b></div><p class="muted sm">${fraseRimasti(cur)}</p>${rigaStimaCatena(cur)}</div></div>`);
     foldify($('rieRim'),'rie');}}
@@ -353,8 +355,8 @@ function bind18(){
   // la barra del mese e i totali, come prima della 24c.49
   for(const el of [document.querySelector('#v-rie .monthbar'),$('rieTot')])swipe(el,()=>$('rNext').click(),()=>$('rPrev').click());
   document.querySelectorAll('.pagrie').forEach(p=>{const vai=c=>()=>{const per=p.querySelector('.per');if(per&&!per.hidden&&per.offsetParent)per.querySelector(c)?.click();};if(p.querySelector('.per'))swipe(p.querySelector('.per'),vai('.pgNext'),vai('.pgPrev'));});
-  $('rieTot').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Incassato dai progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;} // 24b.1 (D-098)
-    const h=e.target.closest('.hero');if(!h||!h.querySelector('#heroDet')||e.target.closest('[data-b]'))return;heroAperto=!heroAperto;heroStato(h);});
+  // 33 (R2): i quadrati stanno sotto il riquadro, fuori da #rieTot: l'ascolto è su tutto il Riepilogo; niente più apri/chiudi
+  $('v-rie').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Incassato dai progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;}}); // 24b.1 (D-098)
   // D-127: tornando al Riepilogo da un'altra scheda (Calendario, Impostazioni) il riquadro è di nuovo aperto; dalle sue pagine resta com'era.
   // In cattura, così vale la scheda di prima: app.js cambia `tab` nel suo ascolto.
   document.querySelector('.tabs')?.addEventListener('click',e=>{if(e.target.closest('button[data-tab="rie"]')&&tab!=='rie'&&SUB[tab]!=='rie')heroAperto=true;},true);

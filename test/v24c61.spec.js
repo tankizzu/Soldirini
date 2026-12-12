@@ -21,7 +21,7 @@ const LAVORO = (page, stesso) => page.evaluate(stesso => {
 const entra = (page, k, data, importo) => page.evaluate(([k, data, importo]) => { D().entrate[k] = { entrato: true, data, importo, updatedAt: Date.now() }; changed(); }, [k, data, importo]);
 const lav = (page, ym) => page.evaluate(ym => contiMese(ym).lav.v, ym);
 const cella = (page, ym) => page.evaluate(ym => { cur = ym; rieMode = 'mese'; tab = 'rie'; render();
-  const c = document.querySelector('#rieTot [data-vai="dlav"]'); return c ? c.innerText.replace(/\s+/g, ' ').replace(' , apri la pagina', '').trim() : null; }, ym);
+  const c = document.querySelector('#rieQuad [data-vai="dlav"]'); return c ? c.innerText.replace(/\s+/g, ' ').replace(' , apri la pagina', '').trim() : null; }, ym);
 
 test.describe('24c.61 · lo stipendio entrato in anticipo conta nel mese di paga', () => {
   test('conti: «il mese dopo» → gennaio; «lo stesso mese» → dicembre; in ritardo → mese della data', async ({ browser }) => {

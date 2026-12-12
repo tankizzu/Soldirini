@@ -208,7 +208,7 @@ test.describe('24c.14', () => {
     const righe = await page.locator('#rieRim .kv').evaluateAll(K => K.map(k => [...k.children].map(c => c.textContent.trim()).join(' ')));
     expect(righe).toEqual(['Rimasti dai mesi prima −30,00 €', 'Soldi rimanenti di ottobre 50,00 €', 'Totale 20,00 €']);
     expect(await page.locator('#rieRim .kv b').first().evaluate(b => getComputedStyle(b).color === getComputedStyle(document.body).color)).toBe(true);
-    expect(await page.locator('#rieRim summary .st span[aria-hidden="true"]').textContent()).toBe('↪️');
+    await expect(page.locator('#rieRim summary .st span[aria-hidden="true"]')).toHaveCount(0); // 33 (S5): «Dai mesi prima» senza ↪️
     // "Inizia i conti da": frase definitiva
     await expect(page.locator('#contiDaNota')).toHaveText('Vale solo per “Rimasti dai mesi prima” nel Riepilogo: somma i mesi da qui in poi. I dati dei mesi prima restano nell’app. Vuoto: dal primo mese con dati.');
     // P6: uscita fissa 10 € "dal 1900-01" → la somma dei 1.200 mesi fino a ottobre 2026, non dei mesi 1900-1999

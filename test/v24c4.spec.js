@@ -42,23 +42,22 @@ test.describe('24c.4 · D-128: temi dichiarati al browser', () => {
 });
 
 test.describe('24c.4 · D-127: riquadro "Soldi rimanenti" aperto', () => {
-  test('aperto all\'avvio (Mese e Anno); un tocco lo chiude; tornando da un\'altra scheda è di nuovo aperto; dalle sue pagine resta com\'era', async ({ browser }) => {
+  test('aperto all\'avvio (Mese e Anno); 33 (R2): D-127 superata, le caselle restano sempre visibili (nessun tocco le chiude)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const rim = page.locator('#rieTot .rim'), det = page.locator('#heroDet');
     await page.click('.tabs button[data-tab="rie"]');
-    await expect(det).toBeVisible(); await expect(rim).toHaveAttribute('aria-expanded', 'true');
+    await expect(det).toBeVisible(); await expect(rim).not.toHaveAttribute('aria-expanded', /./);
     await expect(page.locator('#rieTot .hero')).toHaveClass(/aperto/);
-    await rim.click(); await expect(det).toBeHidden(); await expect(rim).toHaveAttribute('aria-expanded', 'false');
-    // in una pagina dei blocchi e ritorno con "Indietro": resta chiuso, come l'ha lasciato
+    await rim.click(); await expect(det).toBeVisible();
+    // in una pagina dei blocchi e ritorno con "Indietro"
     await page.evaluate(() => vaiA('dfx')); await page.locator('#v-dfx .indietro, .indietro:visible').first().click();
-    await expect(page.locator('#rieTot')).toBeVisible(); await expect(det).toBeHidden();
-    // un'altra scheda e ritorno: di nuovo aperto
+    await expect(page.locator('#rieTot')).toBeVisible(); await expect(det).toBeVisible();
+    // un'altra scheda e ritorno
     await page.click('.tabs button[data-tab="cal"]'); await page.click('.tabs button[data-tab="rie"]');
-    await expect(det).toBeVisible(); await expect(rim).toHaveAttribute('aria-expanded', 'true');
-    // vista Anno: aperto anche lì
+    await expect(det).toBeVisible();
+    // vista Anno
     await page.evaluate(() => { rieMode = 'anno'; render(); }); await expect(det).toBeVisible();
-    // riaprendo l'app: aperto
-    await rim.click(); await expect(det).toBeHidden();
+    // riaprendo l'app
     await page.reload(); await page.waitForFunction(() => window.Entrate && window.Stip15);
     await page.click('.tabs button[data-tab="rie"]'); await expect(page.locator('#heroDet')).toBeVisible();
     expect(errori).toEqual([]);

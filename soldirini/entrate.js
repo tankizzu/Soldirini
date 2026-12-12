@@ -140,11 +140,11 @@ function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').v
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:true,data:d,importo:imp,...mc,updatedAt:now}; // T-P6: l'importo si salva sempre
   else EN()[v.key]={entrato:true,data:d,importo:imp,...mc,updatedAt:now};
   const P=parole(v);chiudi();changed();const fine=()=>{render();toast(`${P.si} il ${gm(d)}: conta nei soldi di ${monthName(v.tipo==='lav'?meseConta(v.key,leggi(EN()[v.key])):mc.meseConto||d.slice(0,7))}.`);};
-  // 24c.49 (02 M5): il pulsante «È entrato» della pagina si riempie di verde e mostra ✓, poi la voce lascia «In arrivo»
+  // 24c.49 (02 M5): il pulsante «È entrato» della pagina si riempie di verde e mostra ✓, poi la voce lascia «In arrivo»; 33 (M3): 320 ms, la ✓ con un piccolo rimbalzo
   const b=[...document.querySelectorAll('main .inarr [data-en]')].find(x=>x.getAttribute('data-en')===v.key&&x.offsetParent); // 24c.52: il pulsante della pagina aperta (ora c'è anche nel Riepilogo)
   if(!b||matchMedia('(prefers-reduced-motion: reduce)').matches){fine();return;}
   b.classList.add('fatto');b.textContent='✓ '+(v.tipo==='pen'?'Entrata':v.tipo==='prog'?'Entrati':'Entrato');
-  setTimeout(fine,280*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t'))||0.7));}
+  setTimeout(fine,320*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t'))||0.7));}
 function nonEntrato(){const v=aperta;if(!v)return;const now=Date.now();
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:false,data:'',updatedAt:now};
   else EN()[v.key]={entrato:false,data:'',updatedAt:now}; // segnata, non cancellata: vince anche sugli altri telefoni
@@ -164,21 +164,23 @@ function provenienza(v){const f=v.pr.fonte;const i=v.pr.imp!=null?eur(v.pr.imp):
 // stipendio e pensione in arrivo in cima alle pagine Lavoro dipendente e Pensione (stesse righe, stesso "È entrato")
 // 24c.1 (02, tornata 27 §2-3): importo a destra; sotto il titolo progetto, lavoro ("· stima") o "dal cedolino"/"stima";
 // pulsanti alti 44 px con un'etichetta che dice quale voce si segna (con più righe tutti i pulsanti dicevano solo "Entrati")
-function rigaInArrivo(v,ora){const vecchia=mesiTra(v.ym,ora)>2,f=v.pr.fonte;
+function rigaInArrivo(v,ora,rie){const vecchia=mesiTra(v.ym,ora)>2,f=v.pr.fonte;
     const da=v.tipo==='pen'?(f==='cedolino'?'dal cedolino':f==='stima'?'stima':''):[esc(v.fonteNome),f==='stima'?'stima':''].filter(Boolean).join(' · ');
     const det=[da,v.pr.imp==null?'importo da scrivere':'',v.tipo==='prog'&&v.previsto?'previsti a '+esc(MESE(v.previsto)):''].filter(Boolean).join(' · ');
     const tit=esc(v.titolo),lab=v.tipo==='prog'?`Segna come entrati i ${tit.charAt(0).toLowerCase()+tit.slice(1)}, ${esc(v.fonteNome)}`:v.tipo==='pen'?`${tit}: è entrata`:`${tit}, ${esc(v.fonteNome)}: è entrato`;
+    // 33 (restyling R2 §2.3 punto 3, S3): nel Riepilogo una riga sola con titolo, «importo · stima» sotto e il pulsante a destra
+    if(rie)return `<div class="ir${vecchia?' old':''}"><span class="tx"><b>${tit}</b><small>${[v.pr.imp!=null?`<span class="imp">${eur(v.pr.imp)}</span>`:'',det].filter(Boolean).join(' · ')}</small>${vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':''}</span><button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;
     return `<div class="ir${vecchia?' old':''}"><span class="tx"><b>${tit}</b>${det?`<small>${det}</small>`:''}${vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':''}</span>${v.pr.imp!=null?`<b class="imp">${eur(v.pr.imp)}</b>`:''}<button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;}
 // 24c.49 · S1 (02, D-257): con più di 2 voci vecchie (più di 2 mesi) una riga sola le raccoglie, con [Controlla]; le voci si aprono sotto.
 // La riga aperta resta aperta dopo «È entrato» (raccAperte), finché le voci vecchie sono più di 2
 const raccAperte=new Set();
 const PAROLE_RACC={lav:['stipendi','entrati'],pen:['pensioni','entrate'],prog:['compensi','entrati']};
-function righeInArrivo(L,ora,id){const V=L.filter(v=>mesiTra(v.ym,ora)>2);
-  if(V.length<=2)return L.map(v=>rigaInArrivo(v,ora)).join('');
+function righeInArrivo(L,ora,id,rie){const V=L.filter(v=>mesiTra(v.ym,ora)>2);
+  if(V.length<=2)return L.map(v=>rigaInArrivo(v,ora,rie)).join('');
   const a=V[0].ym,b=V[V.length-1].ym,anni=a.slice(0,4)!==b.slice(0,4)||a.slice(0,4)!==ora.slice(0,4),m=ym=>MESE(ym)+(anni?' '+ym.slice(0,4):'');
   const [cosa,verbo]=PAROLE_RACC[V[0].tipo]||PAROLE_RACC.lav,quando=a===b?`di ${m(a)}`:`da ${m(a)} a ${m(b)}`,aperta=raccAperte.has(id);
   return `<div class="irrac"><p class="w">⚠ ${V.length} ${cosa} ${quando}: controlla se sono ${verbo}</p><button type="button" class="btn ghost sm" data-irrac="${id}" aria-expanded="${aperta}" aria-controls="irv-${id}">${aperta?'Chiudi':'Controlla'}</button></div>`+
-    `<div class="irvec" id="irv-${id}"${aperta?'':' hidden'}>${V.map(v=>rigaInArrivo(v,ora)).join('')}</div>`+L.filter(v=>!V.includes(v)).map(v=>rigaInArrivo(v,ora)).join('');}
+    `<div class="irvec" id="irv-${id}"${aperta?'':' hidden'}>${V.map(v=>rigaInArrivo(v,ora,rie)).join('')}</div>`+L.filter(v=>!V.includes(v)).map(v=>rigaInArrivo(v,ora,rie)).join('');}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-irrac]');if(!b)return;const id=b.dataset.irrac,box=$('irv-'+id);if(!box)return;
   const apri=box.hidden;box.hidden=!apri;if(apri)raccAperte.add(id);else raccAperte.delete(id);b.setAttribute('aria-expanded',String(apri));b.textContent=apri?'Chiudi':'Controlla';});
 // clessidra a linea, stesso tratto dei disegni dei pulsanti Tasse e Risparmi (02, tornata 27 §2)
@@ -195,8 +197,8 @@ function renderInArrivo(){
   // 24c.52 · punto 2 (piano di stabilizzazione): stipendio e pensione in arrivo anche nel Riepilogo, con «È entrato» proprio qui
   // (prima solo nella pagina Lavoro dipendente / Pensione); stesse righe e stesso pulsante. Non contano finché non si tocca «È entrato»
   const SP=[...di('lav'),...di('pen')],chi=SP.every(v=>v.tipo==='pen')?'Pensione in arrivo':SP.some(v=>v.tipo==='pen')?'Stipendio e pensione in arrivo':SP.length>1?'Stipendi in arrivo':'Stipendio in arrivo';
-  const stip=SP.length?`<section class="card inarr insub" aria-labelledby="inStT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inStT">${chi}</b><small>${somma(SP)} · conta nei soldi rimanenti quando tocchi «È entrato»</small></span></div>${righeInArrivo(SP,ora,'st')}</section>`:'';
-  box.innerHTML=stip+(P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora,'cmp')}</section>`:'');
+  const stip=SP.length?`<section class="card inarr insub" aria-labelledby="inStT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inStT">${chi}</b><small>${somma(SP)} · conta nei soldi rimanenti quando tocchi «È entrato»</small></span></div>${righeInArrivo(SP,ora,'st',true)}</section>`:'';
+  box.innerHTML=stip+(P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora,'cmp',true)}</section>`:'');
   for(const [b,L,id] of [[lav,di('lav'),'inLavT'],[pen,di('pen'),'inPenT']])if(b)b.innerHTML=L.length?`<section class="card inarr" aria-labelledby="${id}"><h3 id="${id}">In arrivo <small class="muted">· non contato nei soldi rimanenti</small></h3>${righeInArrivo(L,ora,id)}</section>`:'';}
 
 // ---------- primo avvio della v24 (E-10, D-051, D-071) ----------

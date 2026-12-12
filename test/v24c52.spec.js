@@ -64,7 +64,7 @@ test.describe('24c.52 · 4: una spesa si modifica con un tocco', () => {
   });
   test('dalla pagina Spese: la categoria si apre e mostra le spese, una si tocca e si modifica', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await unaSpesa(page);
-    await page.click('nav.tabs button:has-text("Riepilogo")'); await page.click('#rieTot :text("Spese")'); await expect(page.locator('#v-dsp')).toBeVisible();
+    await page.click('nav.tabs button:has-text("Riepilogo")'); await page.click('#rieQuad :text("Spese")'); await expect(page.locator('#v-dsp')).toBeVisible();
     await page.click('#v-dsp .spcat summary:has-text("Supermercato")');
     const r = page.locator('#v-dsp .spcat [data-spapri]'); await expect(r).toContainText('spesa prova'); await r.click();
     await expect(page.locator('#spModal')).toBeVisible(); await page.fill('#spmNota', 'spesa grande'); await page.click('#spModal button:has-text("Salva")');
@@ -96,7 +96,7 @@ test.describe('24c.52 · 2: stipendio in arrivo e «È entrato» direttamente ne
     const sez = page.locator('#rieIn section', { hasText: 'Stipendio in arrivo' });
     await expect(sez).toBeVisible(); await expect(sez).toContainText('Stipendio di novembre');
     const imp = (await sez.locator('.ir .imp').first().textContent()).trim(); expect(imp).toMatch(/^1\.\d{3},\d{2} €$/);
-    await expect(page.locator('#rieTot')).toContainText(imp + ' in arrivo');
+    await expect(page.locator('#rieQuad')).toContainText(imp + ' in arrivo');
     await expect(page.locator('#rieTot')).toContainText('Entrate 0,00 €'); // non conta finché non si segna
     await sez.locator('[data-en]').first().click();
     const fin = page.locator('.modal:not([hidden])', { hasText: 'Stipendio di novembre' }); await expect(fin).toBeVisible();

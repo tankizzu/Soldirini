@@ -35,7 +35,7 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
       pagamenti()[`${p.id}|2026-10|o`] = { pagato: true, data: '2026-11-05', importo: 300, updatedAt: 1 }; changed(); }, lid);
     await vaiRie(page);
     const rim = page.locator('#rieTot .hero .rim');
-    await expect(rim.locator('.tit')).toHaveText('Soldi rimanenti');
+    await expect(rim.locator('.tit')).toHaveText('Ti restano'); // 33 (S2)
     await expect(rim.locator('.dm')).toHaveCount(0);
     await expect(rim.locator('b')).toHaveText('1.150,00 €');
     await expect(rim.locator('.det')).toHaveText('Entrate 1.800,00 € · Uscite 650,00 €');
@@ -161,7 +161,7 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
       D().eventi[id] = { id, pid: p.id, data: '2026-10-12', tipo: 'altro', titolo: '', ore: true, fasce: [], fisso: '375', rimborso: false, spese: [], created: 1, updatedAt: 1 }; changed(); return `${p.id}|2026-10|o`; });
     await vaiRie(page);
     const riga = page.locator('#rieIn .ir').filter({ hasText: 'Compensi di ottobre' });
-    await expect(riga.locator('small').first()).toHaveText('Squadra · previsti a novembre'); await expect(riga.locator('.imp')).toHaveText('300,00 €'); // 24c.1: importo a destra
+    await expect(riga.locator('small').first()).toHaveText('300,00 € · Squadra · previsti a novembre'); await expect(riga.locator('.imp')).toHaveText('300,00 €'); // 33 (S3): l'importo apre la riga piccola
     await riga.locator('button').click();
     await expect(page.locator('#enImpNota')).toContainText('La data decide anche l’anno per le tasse.');
     await page.locator('#enSave').click();
@@ -197,7 +197,7 @@ test.describe('v24 · vista Anno (E-13 a)', () => {
     await page.evaluate(DATI);
     await vaiRie(page, '2026-11', 'anno');
     const rim = page.locator('#rieTot .hero .rim');
-    await expect(rim.locator('.tit')).toHaveText('Soldi rimanenti'); // D-092
+    await expect(rim.locator('.tit')).toHaveText('Sei sotto di'); // D-092; 33 (S2): sotto zero «Sei sotto di»
     await expect(rim.locator('.dm')).toHaveText('somma dei mesi da gennaio a novembre');
     await expect(page.locator('#heroDet > *').last()).toHaveText('Uscite fisse ancora da addebitare entro dicembre570,00 €Non contate nei soldi rimanenti: dicembre non è ancora iniziato., apri la pagina Uscite fisse');
     await expect(page.locator('#rieFix .kv').filter({ hasText: 'dicembre 2026' })).toContainText('non ancora contato');

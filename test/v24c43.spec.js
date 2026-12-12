@@ -168,7 +168,7 @@ test.describe('Spese stimate: casi E1-E13 (novembre 2026, mese passato)', () => 
     const { page, errori } = await telefono(browser, { login: false });
     await dati(page, { mesi: { '2026-11': { spese: [100, 40] } }, stime: { '2026-11': 400 } });
     await vai(page, '2026-11', 'rie');
-    const cella = page.locator('#rieTot [data-vai="dsp"]');
+    const cella = page.locator('#rieQuad [data-vai="dsp"]');
     await expect(cella.locator('b')).toHaveText('1.000,00 € stima');
     await expect(cella).toHaveAttribute('aria-label', 'Spese di novembre: 1.000,00 €, stimate. Uscite fisse 600,00 €, spese giornaliere 400,00 € stimate. Apri le spese.');
     await expect(page.locator('#rieTot .rim b')).toHaveText('500,00 €');
@@ -453,7 +453,7 @@ test('senza stima: conti del mese, catena, vista Anno, casella «Spese» e sched
   });
   expect(await page.evaluate(() => [['2026-09', '2026-10', '2026-11', '2026-12'].map(m => contiMese(m).rimanenti), rimastiPrima('2026-12'), contiAnno('2026').rimanenti, contiAnno('2026').usciti]))
     .toEqual([[580, 524.5, 430, 887.7], 1534.5, 2422.2, 3577.8]);
-  await expect(page.locator('#rieTot [data-vai="dsp"] b')).toHaveText('612,30 €');
+  await expect(page.locator('#rieQuad [data-vai="dsp"] b')).toHaveText('612,30 €');
   await expect(page.locator('#rieRim .kv').first().locator('b')).toHaveText('1.534,50 €');
   await page.evaluate(() => { cur = '2026-10'; vaiA('dsp'); });
   await expect(page.locator('#rieSpese .kv.big b')).toHaveText('175,50 €');

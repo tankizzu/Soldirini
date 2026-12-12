@@ -28,31 +28,18 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
   test('aperto all\'avvio (24c.4, D-127); un tocco lo chiude: "Soldi rimanenti", importo, "Entrate · Uscite"; un tocco riapre le caselle, un altro le chiude', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(DATI); await vaiRie(page);
-    const hero = page.locator('#rieTot .hero'), rim = hero.locator('button.rim'), det = page.locator('#heroDet');
+    const hero = page.locator('#rieTot .hero'), rim = hero.locator('.rim'), det = page.locator('#heroDet');
     const conti = await page.evaluate(() => contiMese('2026-11'));
     expect([conti.entrate, conti.usciti, conti.rimanenti]).toEqual([1800, 650, 1150]); // il calcolo non cambia (stessi numeri della v24, T-R1)
-    // 24c.4 (D-127): aperto all'avvio; un tocco lo chiude
-    await expect(det).toBeVisible(); await expect(rim).toHaveAttribute('aria-expanded', 'true');
-    await rim.click();
-    // chiuso
-    await expect(rim.locator('.tit')).toHaveText('Soldi rimanenti');
+    // 33 (R2, D-127 superata): il riquadro non si apre e non si chiude più; le caselle sono sempre sotto, nei quadrati
+    await expect(det).toBeVisible();
+    await expect(rim.locator('.tit')).toHaveText('Ti restano');
     await expect(rim).not.toContainText('del mese');
     await expect(rim).not.toContainText(':');
     await expect(rim.locator('b')).toHaveText('1.150,00 €');
     await expect(rim.locator('.det')).toHaveText('Entrate 1.800,00 € · Uscite 650,00 €');
-    await expect(det).toBeHidden();
-    await expect(rim).toHaveAttribute('aria-expanded', 'false');
-    await expect(rim).toHaveAttribute('aria-controls', 'heroDet');
-    await expect(rim.locator('.vh')).toHaveText(', dettagli'); // 24.2b (02): testo fisso, lo stato è solo aria-expanded
-    await expect(rim.locator('.hchev')).toHaveCount(0); // 24b.1 (D-098 punto 2): niente freccia, si tocca la parte grande
-    await expect(page.locator('#rieTot .hero button:visible')).toHaveCount(1); // un solo pulsante visibile (il riquadro) finché è chiuso
-    const box = await rim.boundingBox(); expect(box.height).toBeGreaterThanOrEqual(44);
-    // aperto
-    await rim.click();
-    await expect(det).toBeVisible();
-    await expect(rim).toHaveAttribute('aria-expanded', 'true');
-    await expect(rim.locator('.vh')).toHaveText(', dettagli');
-    expect(await rim.evaluate(b => b.getAttribute('aria-label'))).toBeNull(); // il nome letto è il testo visibile
+    await expect(page.locator('#rieTot .hero button')).toHaveCount(0); // niente più pulsante nel riquadro
+    await rim.click(); await expect(det).toBeVisible();
     // 24b.2 (D-101): solo le caselle con un valore nel mese (a novembre niente rimborsi, ritenuta e compensi da incassare)
     expect(await caselle(page)).toEqual(['Lavoro dipendente', 'Spese']); // 24c.1 (4b): prima le entrate, poi le uscite; 24c.14 (D-168): una sola casella "Spese"
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
@@ -70,35 +57,22 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await expect(page.locator('#v-dlav h2')).toHaveText('Lavoro dipendente'); await expect(page.locator('#v-dlav .pgper')).toHaveText('novembre 2026');
     await page.locator('#v-dlav .back').click();
     await expect(page.locator('#v-rie')).toBeVisible();
-    // un tocco sul riquadro (non su una casella) lo richiude
-    await rim.click();
-    await expect(det).toBeHidden();
-    // da tastiera
-    await rim.focus(); await page.keyboard.press('Enter');
-    await expect(det).toBeVisible();
-    await page.keyboard.press('Space');
-    await expect(det).toBeHidden();
-    // resta come l'ha lasciato l'utente cambiando mese (chiuso e aperto); riaprendo l'app è di nuovo aperto (24c.4, D-127)
-    await page.evaluate(() => $('rNext').click());
-    await expect(page.locator('#heroDet')).toBeHidden();
-    await page.locator('#rieTot .hero button.rim').click(); await page.evaluate(() => $('rPrev').click());
-    await expect(page.locator('#heroDet')).toBeVisible();
-    await page.locator('#rieTot .hero button.rim').click(); await expect(page.locator('#heroDet')).toBeHidden();
+    // 33: un tocco sul riquadro non chiude niente; cambiando mese e riaprendo l'app le caselle restano visibili
+    await rim.click(); await expect(det).toBeVisible();
+    await page.evaluate(() => $('rNext').click()); await expect(page.locator('#heroDet')).toBeVisible();
+    await page.evaluate(() => $('rPrev').click()); await expect(page.locator('#heroDet')).toBeVisible();
     await page.reload(); await pronto(page); await vaiRie(page);
     await expect(page.locator('#heroDet')).toBeVisible();
-    await expect(page.locator('#rieTot .hero button.rim')).toHaveAttribute('aria-expanded', 'true');
     expect(errori).toEqual([]);
   });
 
   test('vista Anno (D-092): "Soldi rimanenti" con "somma dei mesi da gennaio a novembre"; aperto "Incassato dai progetti" dopo Pensione e la riga di dicembre con la nota', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(DATI); await vaiRie(page, '2026-11', 'anno');
-    const rim = page.locator('#rieTot .hero button.rim');
-    await expect(rim.locator('.tit')).toHaveText('Soldi rimanenti');
+    const rim = page.locator('#rieTot .hero .rim');
+    await expect(rim.locator('.tit')).toHaveText('Ti restano'); // 33 (S2): «Ti restano»
     await expect(rim.locator('.dm')).toHaveText('somma dei mesi da gennaio a novembre');
-    await expect(page.locator('#heroDet')).toBeVisible(); // 24c.4 (D-127): aperto anche nella vista Anno; un tocco lo chiude e uno lo riapre
-    await rim.click(); await expect(page.locator('#heroDet')).toBeHidden();
-    await rim.click();
+    await expect(page.locator('#heroDet')).toBeVisible(); // 33: sempre visibile, anche nella vista Anno
     expect(await caselle(page)).toEqual(['Lavoro dipendente', 'Incassato dai progetti', 'Ritenuta d’acconto', 'Spese', 'Uscite fisse ancora da addebitare entro dicembre']); // 24b.2 (D-101): niente rimborsi nell'anno
     await expect(page.locator('#heroDet > .lungo small.nota')).toHaveText('Non contate nei soldi rimanenti: dicembre non è ancora iniziato.');
     await expect(page.locator('#heroDet > .lungo b')).toHaveText('570,00 €');
@@ -110,8 +84,8 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await page.evaluate(() => { D().fissi = {}; const id = uid(); D().spesePers = { [id]: { id, data: '2026-11-04', cat: 'bar', importo: '90', nota: '', created: 1, updatedAt: 1 } };
       D().entrate = { 'v24|risposta': { risposta: 'no', updatedAt: 1 } }; changed(); });
     await vaiRie(page);
-    const rim = page.locator('#rieTot .hero button.rim');
-    await expect(rim).toHaveClass(/neg/);
+    const rim = page.locator('#rieTot .hero .rim');
+    await expect(rim).toHaveClass(/neg/); await expect(rim.locator('.tit')).toHaveText('Sei sotto di'); // 33 (S2)
     await expect(rim.locator('b')).toHaveText('−90,00 €'); // segno "−" (02)
     expect(await rim.locator('b').evaluate(b => getComputedStyle(b).color)).toBe('rgb(255, 180, 171)'); // #ffb4ab
     await rim.click();

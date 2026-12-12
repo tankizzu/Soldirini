@@ -897,6 +897,86 @@ nav.tabs button:active:not(:disabled){transform:scale(.97)}
 .cascata :is(.cards,#rieTot,.stack,#docList,#tasList,#risBody)>*,.cascata.pagrie>*{animation-duration:calc(420ms*var(--t))}
 .cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(2){animation-delay:calc(60ms*var(--t))}.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(3){animation-delay:calc(120ms*var(--t))}
 .cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(4){animation-delay:calc(180ms*var(--t))}.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(n+5){animation-delay:calc(240ms*var(--t))}
+/* ===== 33 · Restyling R2 (02, consegne/02-restyling-2026-12-10.md §2.3 Riepilogo, §2.6 Tasse, G1; piano S1-S10 approvato da 02) ===== */
+/* Riepilogo · riga del mese: ‹ mese › a sinistra, Mese | Anno a destra, sulla stessa riga */
+#v-rie{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;column-gap:8px}
+#v-rie>*{flex:0 0 100%;min-width:0;margin-top:0;margin-bottom:12px}
+#v-rie>:empty:not(.hero){display:none}
+/* ‹ Dicembre 2026 › a sinistra e Mese/Anno a destra sulla stessa riga; se il mese è lungo e lo schermo stretto, Mese/Anno va a capo, a destra */
+#v-rie>.monthbar{flex:0 0 auto;grid-template-columns:44px auto 44px;justify-content:start;gap:0;margin-bottom:12px}
+#v-rie>.monthbar>h2{font-size:17px;font-weight:800;text-align:left;padding:0 2px;white-space:nowrap}
+#v-rie #rieSeg button{padding:0 10px;min-width:52px}
+#v-rie>.monthbar>.ib{width:44px;min-width:44px;height:44px;border:0;background:transparent;box-shadow:none;color:var(--mut);font-size:22px}
+#v-rie>.mbact{flex:0 0 auto;margin-left:auto;margin-bottom:12px}
+#rieTot>*{margin-bottom:0}#rieTot>*+*{margin-top:12px}
+/* riquadro scuro fisso (S1-S2): «Ti restano» / «Sei sotto di», cifra 40 px, barra entrate/uscite (M4), due importi col pallino */
+#rieTot .hero{display:block;background:none;padding:0;border-radius:0;color:inherit;box-shadow:none}
+#rieTot .hero .rim{display:block;margin:0;border:0;border-radius:18px;padding:16px 18px;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--sez) 70%,#16181b),#1f2125)}
+#rieTot .hero .rim small.tit{display:block;font-size:14px;font-weight:600;opacity:.85}
+#rieTot .hero .rim small.dm{display:block;font-size:12.5px;opacity:.75}
+#rieTot .hero .rim b{display:block;font-size:40px;font-weight:800;letter-spacing:-.5px;line-height:1.15;font-variant-numeric:tabular-nums}
+#rieTot .hero .rim.neg b{color:#ffb4ab}
+#rieTot .rim .barra{margin-top:10px;height:10px;border-radius:999px;background:#74c08c;overflow:hidden}
+#rieTot .rim .barra.vuota{background:rgba(255,255,255,.18)}
+#rieTot .rim .barra i{display:block;height:100%;background:#ffb4ab;border-radius:999px;transform-origin:left center}
+.cascata #rieTot .rim .barra i{animation:r2barra calc(700ms*var(--t)) cubic-bezier(.2,.8,.2,1) both}
+@keyframes r2barra{from{transform:scaleX(0)}}
+#rieTot .hero .rim small.det{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;font-weight:600;opacity:1}
+#rieTot .rim small.det>span:not(.vh){display:inline-flex;align-items:center;gap:6px}
+#rieTot .rim small.det>span:not(.vh)::before{content:"";width:8px;height:8px;border-radius:50%;background:#74c08c;flex:none}
+#rieTot .rim small.det>span.u::before{background:#ffb4ab}
+/* stipendi in arrivo (S3): una riga con titolo, «importo · stima» e il pulsante giallo; la testata resta solo per il lettore di schermo */
+#rieIn .insub{padding:10px 10px 10px 14px;border-radius:14px}
+#rieIn .insub .inhead{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#rieIn .insub .ir{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+#rieIn .insub .ir:first-of-type{border-top:0;padding-top:0}
+#rieIn .insub .ir>.tx>b{grid-row:1;grid-column:1;font-size:15px;font-weight:800}
+#rieIn .insub .ir>.tx>small:not(.w){grid-row:2;grid-column:1;margin-top:0;font-size:13px;color:var(--mut)}
+#rieIn .insub .ir>.tx>small .imp{font-weight:inherit}
+#rieIn .insub .ir>.tx>small.w{grid-row:3;grid-column:1/-1}
+#rieIn .insub .ir>.btn{grid-row:1/3;grid-column:2;height:44px;border-radius:11px;padding:0 16px;font-size:15px;font-weight:800}
+#rieIn .insub .ir>.btn:not(.ghost):not(.fatto){background:var(--gold);border-color:var(--gold);color:#2a1e00}
+/* quadrati (S4): le caselle di sempre, due per riga, alti 104 px, fondo pieno del colore della sezione e testo bianco */
+#rieQuad .heroDet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#rieQuad .heroDet>button.hcel{height:auto;min-height:104px;box-sizing:border-box;border:0;border-radius:18px;padding:14px;color:#fff;background:#6e6079;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;text-align:left;width:100%;min-width:0;font:inherit;cursor:pointer;position:relative}
+#rieQuad .heroDet>button.hcel::after{content:none}
+#rieQuad .heroDet>button.q-sp{background:#5b6475}#rieQuad .heroDet>button.q-ris{background:#5c7d52}
+#rieQuad .heroDet .qi{flex:none;order:-1}/* l’icona è in fondo nel codice (le caselle restano «small» per prima), in cima a vista */
+#rieQuad .heroDet>button.hcel>small:not(.nota){margin-top:10px;font-size:13px;font-weight:700;opacity:.85}
+#rieQuad .heroDet>button.hcel>b{font-size:19px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
+#rieQuad .heroDet>button.hcel>b .stima{font-size:11px;font-weight:700;opacity:.85;margin-left:4px}
+#rieQuad .heroDet>button.hcel>small.nota{display:block;max-width:100%;font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rieQuad .heroDet>.dispari{grid-column:1/-1}
+#rieQuad .heroDet>button.hcel:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+#rieQuad .heroDet>:is(.qriga,div:not(.nient)){grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:58px;box-sizing:border-box;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left;width:100%;font:inherit}
+#rieQuad .heroDet>:is(.qriga,div:not(.nient)) .qi{color:var(--mut);margin-bottom:4px}
+#rieQuad .heroDet>:is(.qriga,div:not(.nient)) small{font-size:13px;color:var(--mut)}#rieQuad .heroDet>:is(.qriga,div:not(.nient)) b{font-size:16px}
+#rieQuad .heroDet>.nient{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;margin:0;padding:10px 12px;border-radius:14px;border:1px dashed var(--line);color:var(--mut);font-weight:650}
+#rieQuad .heroDet>*{animation:none}
+/* quadrati delle pagine, senza cifra (D2): Fatture, Tasse, Risparmi, Pensione */
+#v-rie .subnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#v-rie .subnav>button{height:104px;box-sizing:border-box;border:0;border-radius:18px;padding:14px;box-shadow:none;color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;min-width:0}
+#v-rie .subnav>button.dispari{grid-column:1/-1}
+#v-rie .subnav>button.q-tas{background:#7d5c52}#v-rie .subnav>button.q-ris{background:#5c7d52}#v-rie .subnav>button.q-pen{background:#58665f}#v-rie .subnav>button.q-fat{background:#776a52}
+#v-rie .subnav .ico{width:auto;height:auto;border-radius:0;background:none!important;display:block}
+#v-rie .subnav .tx{flex:none}#v-rie .subnav .tx b{font-size:13px;font-weight:700;opacity:.85}
+#v-rie .subnav .tx small,#v-rie .subnav .chev{display:none}
+#v-rie .subnav>button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+/* «Dai mesi prima» (S5): riga con l'importo a destra, rosso se sotto zero */
+#rieRimPosto>.cards{margin:0}
+#rieRimPosto details.fold>summary .sum.neg{color:var(--err)}
+body.nascondi :is(#rieQuad b,#rieTot .rim .barra,#tasBox b){filter:blur(7px);user-select:none}
+/* M3 · «È entrato»: il pulsante diventa verde con la ✓ e un piccolo rimbalzo (320 ms × --t), poi la cifra conta (M2) */
+@keyframes r2rimb{0%{transform:scale(.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+.inarr .ir .btn[data-en].fatto{animation:r2rimb calc(320ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+/* Tasse (§2.6, S7-S10): riquadro scuro col risultato; poi le righe che si aprono al loro posto */
+#tasBox{border-radius:18px;padding:16px 18px;margin:0 0 12px;color:#fff;background:linear-gradient(135deg,#6a4c44,#1f2125)}
+#tasBox small.tit{display:block;font-size:14px;font-weight:600;opacity:.85}
+#tasBox>b{display:block;font-size:40px;font-weight:800;letter-spacing:-.5px;line-height:1.15;font-variant-numeric:tabular-nums}
+#tasBox small.det{display:block;margin-top:6px;font-size:14px;font-weight:600;opacity:.9}#tasBox small.det b{font-size:16px}
+#v-tas details.fold>summary{min-height:52px;box-sizing:border-box;padding:0 14px;font-size:15px;font-weight:750}
+#v-tas details.fold>summary .sum.supera{color:var(--warn);font-size:13px;font-weight:800}
+#v-tas .back.indietro span{font-weight:700}
 </style>
 </head>
 <body>
@@ -951,6 +1031,8 @@ nav.tabs button:active:not(:disabled){transform:scale(.97)}
     <div class="mbact"><div class="seg" id="rieSeg"><button data-m="mese">Mese</button><button data-m="anno">Anno</button></div></div>
     <div class="rem pacons" id="paAgg" role="status" hidden></div>
     <div id="rieTot"></div>
+    <!-- 33 (restyling R2 §2.3): i quadrati (le caselle del riquadro, aspetto.js) e sotto i quadrati delle pagine; poi «Dai mesi prima» -->
+    <div id="rieQuad" class="quadrati"></div>
     <div class="subnav">
       <!-- v27 · P2a Partita IVA (02 t93 §1): primo pulsante, solo con la partita IVA accesa (fatture.js) -->
       <button type="button" id="faVai" hidden><span class="ico" style="background:#776a52"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12h6M9 15.5h6M9 9h2"/></svg></span><span class="tx"><b>Fatture</b><small></small></span><span class="chev">›</span></button>
@@ -958,6 +1040,7 @@ nav.tabs button:active:not(:disabled){transform:scale(.97)}
       <button data-goto="ris"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9c1.2.3 2 1.3 2 2.5V13h-2l-1 3h-3v2h-3v-2H8l-1-2c-1.7-.7-3-2.5-3-4.5C4 6.5 7.6 5 11 5c2 0 3.6.5 4.8 1.3L18 5v3.2"/><circle cx="15.5" cy="10.5" r=".8" fill="currentColor"/></svg></span><span class="tx"><b>Risparmi</b><small>Obiettivi, salvadanaio, andamento</small></span><span class="chev">›</span></button>
       <button data-goto="pen"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span><span class="tx"><b>Pensione</b><small>Fondo pensione, pensione futura</small></span><span class="chev">›</span></button>
     </div>
+    <div id="rieRimPosto"></div>
   </section>
 
   <!-- 24c.14 (D-168): una sola pagina "Spese" con due parti, Uscite fisse e Spese giornaliere (prima v-dfx e v-dsp) -->
@@ -1053,7 +1136,7 @@ nav.tabs button:active:not(:disabled){transform:scale(.97)}
 
 
   <section id="v-tas" hidden>
-    <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
+    <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Riepilogo</span></button>
     <div class="monthbar"><button class="ib" id="tPrev" aria-label="Anno prima">‹</button><h2 id="tasTitle"></h2><button class="ib" id="tNext" aria-label="Anno dopo">›</button></div>
     <div class="cards" id="tasList"></div>
     <!-- 24c.62 (M9, 02): i limiti delle soglie stanno in fondo a «Soglie dell’anno» (renderComm li sposta lì) -->

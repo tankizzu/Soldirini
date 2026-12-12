@@ -36,8 +36,10 @@ const tx = m => (m === 'none' ? 0 : +m.match(/matrix\(([^)]+)\)/)[1].split(',')[
 test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
   test('A1: 12 px tra le schede, 24 px prima del gruppo Tasse/Risparmi e di «Per la pensione»; in Tasse le schede non si toccano più', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    const S = await superfici(page);
-    expect(S.map(x => x[0]), JSON.stringify(S)).toEqual(S.map((x, j) => (j === S.findIndex(y => y[1] === 'BUTTON') ? 24 : 12))); // 24 px solo prima di Tasse
+    // 33 (R2): nel Riepilogo i blocchi (riquadro, in arrivo, quadrati, quadrati delle pagine, mesi prima) sono a 12 px l'uno dall'altro, anche fra i quadrati
+    const S = await page.evaluate(() => { const q = x => x.getBoundingClientRect(); const L = [...document.querySelectorAll('#v-rie > *')].filter(e => q(e).height > 0 && !e.matches('.monthbar, .mbact'));
+      return { blocchi: L.slice(1).map((e, i) => Math.round(q(e).top - q(L[i]).bottom)), quadrati: ['#rieQuad .heroDet', '#v-rie .subnav'].map(x => getComputedStyle(document.querySelector(x)).rowGap) }; });
+    expect(S.blocchi.length).toBeGreaterThanOrEqual(2); expect(new Set(S.blocchi)).toEqual(new Set([12])); expect(S.quadrati).toEqual(['12px', '12px']);
     await vai(page, 'tas');
     const a = await page.locator('#tasList > *').last().evaluate(e => e.getBoundingClientRect().bottom), b = await page.locator('#tasComm > *').first().evaluate(e => e.getBoundingClientRect().top);
     expect(Math.round(b - a)).toBe(12);
@@ -54,13 +56,16 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
       await vai(page, v);
       const r = await page.locator(bar).evaluate((b, t) => { const q = x => x.getBoundingClientRect(), B = q(b), [s, d] = [...b.querySelectorAll(':scope > .ib, :scope > button')].map(q), T = document.querySelector(t), R = document.createRange(); R.selectNodeContents(T); const P = R.getBoundingClientRect();
         return { centro: Math.abs((P.left + P.right) / 2 - (B.left + B.right) / 2), s: [s.width, s.height, s.left - B.left], d: [d.width, d.height, B.right - d.right], peso: getComputedStyle(T).fontWeight, size: getComputedStyle(T).fontSize, maiusc: T.textContent.trim()[0] === T.textContent.trim()[0].toUpperCase() || getComputedStyle(T).textTransform === 'capitalize' }; }, tit);
+      if (v === 'rie') { // 33 (S1): nel Riepilogo ‹ dicembre 2026 › sta a sinistra, titolo 17 px pesante, frecce di 44 px
+        expect(r.s, v).toEqual([44, 44, 0]); expect(r.d.slice(0, 2), v).toEqual([44, 44]);
+        expect([r.peso, r.size, r.maiusc], v).toEqual(['800', '17px', true]); continue; }
       expect(r.centro, v).toBeLessThanOrEqual(1);
       expect(r.s, v).toEqual([44, 44, 0]); expect(r.d, v).toEqual([44, 44, 0]);
       expect([r.peso, r.size, r.maiusc], v).toEqual(['750', '17px', true]);
     }
     await vai(page, 'rie');
     const mb = await box(page, '#v-rie .monthbar'), seg = await box(page, '#rieSeg'), act = await box(page, '#v-rie .mbact');
-    expect(seg.t).toBeGreaterThanOrEqual(mb.b); expect(Math.round(act.r - seg.r)).toBe(0);
+    expect(seg.l).toBeGreaterThanOrEqual(mb.r); expect(Math.abs(seg.t - mb.t)).toBeLessThanOrEqual(1); expect(Math.round(act.r - seg.r)).toBe(0); // 33 (S1): Mese/Anno sulla stessa riga, a destra
     await vai(page, 'cal');
     const cb = await box(page, '#v-cal .monthbar'), lente = await box(page, '#listBtn'), oggi = await box(page, '#oggi'), cal = await box(page, '#calBtn'), riga = await box(page, '#v-cal .mbact');
     for (const x of [lente, oggi, cal]) { expect(x.t).toBeGreaterThanOrEqual(cb.b); expect(x.b).toBeLessThanOrEqual(riga.b + 0.5); }
@@ -74,8 +79,9 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
 
   test('A3 e A4: caselle del riquadro con il testo in alto; numeri del calendario centrati e 🎉 in basso al centro', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    const c = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.slice(0, 2).map(b => ({ top: b.querySelector('small').getBoundingClientRect().top - b.getBoundingClientRect().top, alta: b.getBoundingClientRect().height })));
-    expect(c[0].alta).toBe(c[1].alta); expect(Math.abs(c[0].top - c[1].top)).toBeLessThanOrEqual(1); expect(c[1].top).toBeLessThanOrEqual(12); // l'etichetta in alto anche senza nota
+    // 33 (S4): nei quadrati l'icona sta in alto, l'etichetta e la cifra in basso; due quadrati vicini sono alti uguali e allineati
+    const c = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.slice(0, 2).map(b => ({ ico: b.querySelector('.qi').getBoundingClientRect().top - b.getBoundingClientRect().top, top: b.querySelector('small').getBoundingClientRect().top - b.getBoundingClientRect().top, alta: b.getBoundingClientRect().height })));
+    expect(c[0].alta).toBe(c[1].alta); expect(Math.abs(c[0].top - c[1].top)).toBeLessThanOrEqual(1); expect(c[1].ico).toBeLessThanOrEqual(14); expect(c[1].top).toBeGreaterThan(c[1].ico + 24);
     await vai(page, 'cal');
     const g = await page.locator('#grid [data-day="2026-12-25"]').evaluate(d => { const r = d.getBoundingClientRect(), n = d.querySelector('.n').getBoundingClientRect(), f = d.querySelector('.fst')?.getBoundingClientRect();
       return { n: Math.abs((n.left + n.right) / 2 - (r.left + r.right) / 2), f: f && Math.abs((f.left + f.right) / 2 - (r.left + r.right) / 2), basso: f && r.bottom - f.bottom, nTop: n.top - r.top }; });

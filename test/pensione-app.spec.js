@@ -245,7 +245,7 @@ test('Riepilogo: riga "Pensione · mese" con la stima, poi il netto del cedolino
   await expect(card.locator('summary')).toContainText('898,11 €');
   await expect(card.locator('summary')).toContainText('stima');
   expect(await page.evaluate(m => contiMese(m).entrate, mesePassato)).toBe(0); // in attesa: non conta
-  await expect(page.locator('#rieTot .hero')).toContainText('Pensione');
+  await expect(page.locator('#rieQuad')).toContainText('Pensione');
   await page.evaluate(m => { D().cedolini = { [m]: { mese: m, pensioneLorda: '1000', irpef: '95', netto: '905', updatedAt: Date.now() } }; changed(); render(); }, mesePassato);
   await expect(card.locator('summary')).toContainText('905,00 €');
   await expect(card.locator('summary')).not.toContainText('stima');

@@ -46,7 +46,7 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     expect(await stima(page)).toEqual({ daApp: true, altri: 30512.16, irp: 1439.55, add: 75, rit: 600, saldo: 914.55, detr: 0 });
     const c = coerenza(page); expect(await c).toEqual({ con: 914.55, senza: 0, saldo: 914.55 });
     const r = riquadro(page);
-    await expect(r.locator('.hero')).toContainText('Da mettere da parte: ' + eurIt(914.55));
+    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(914.55)); // 33 (S8): il riquadro scuro in cima a Tasse
     await expect(r.locator('.kv', { hasText: 'Redditi di lavoro e pensione presi da Soldirini' })).toContainText(eurIt(30512.16));
     await expect(r.locator('.kv', { hasText: 'IRPEF in più stimata (sopra lavoro e pensione)' })).toContainText(eurIt(1439.55));
     await expect(r.locator('.kv.big')).toContainText('Probabile da pagare'); await expect(r.locator('.kv.big')).toContainText(eurIt(914.55));
@@ -63,7 +63,7 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     await dati(page, { lavori: [['a', 2400, '2026-01-01', '2026-06-30'], ['b', 2400, '2026-07-01']], compenso: 6000 });
     expect(await stima(page)).toEqual({ daApp: true, altri: 26153.28, irp: 2344.08, add: 150, rit: 1200, saldo: 1294.08, detr: 0 });
     expect(await coerenza(page)).toEqual({ con: 2560.46, senza: 1266.38, saldo: 1294.08 });
-    await expect(riquadro(page).locator('.hero')).toContainText('Da mettere da parte: ' + eurIt(1294.08)); // prima: «Probabile rimborso: 917,94 €»
+    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(1294.08)); // 33 (S8): il riquadro scuro in cima a Tasse // prima: «Probabile rimborso: 917,94 €»
     expect(errori).toEqual([]);
   });
 
@@ -82,7 +82,7 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     // d: solo il progetto → detrazione di base, saldo −600
     await dati(page, { compenso: 3000 });
     expect(await stima(page)).toEqual({ daApp: false, altri: 0, irp: 0, add: 0, rit: 600, saldo: -600, detr: 690 });
-    await expect(r.locator('.hero')).toContainText('Probabile rimborso: ' + eurIt(600));
+    await expect(page.locator('#tasBox')).toContainText('Probabile rimborso' + eurIt(600)); // 33 (S8): il riquadro scuro in cima a Tasse
     await expect(r.locator('.kv', { hasText: 'Detrazione di base (senza lavoro né pensione)' })).toContainText('− ' + eurIt(690));
     await expect(r.locator('label', { has: page.locator('#tasAltri') })).toContainText('Lavoro o pensione che non segni in Soldirini, 2026 (€)');
     await expect(r).toContainText('Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.');
@@ -103,7 +103,7 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     const { page, errori } = await telefono(browser);
     await dati(page, { lavori: [['a', 2800, '2026-01-01']] });
     expect(await stima(page)).toMatchObject({ daApp: true, irp: 0, add: 0, rit: 0, saldo: 0 });
-    await expect(riquadro(page).locator('.hero')).toContainText('In pari'); await expect(riquadro(page).locator('#tasAltri')).toHaveCount(0);
+    await expect(page.locator('#tasBox')).toContainText('In pari'); await expect(riquadro(page).locator('#tasAltri')).toHaveCount(0); // 33 (S8)
     // sportivo dilettante: i suoi compensi entrano nel riquadro come nel 730 (prR di dati730)
     await dati(page, { lavori: [['a', 2800, '2026-01-01']], sport: 500 });
     const x = await page.evaluate(() => { const S = stimaTasse('2026'), X = dati730('2026'); return { sport: S.by.sportivo, prR: X ? X.dati.progetti.R : null, imp: S.imp }; });

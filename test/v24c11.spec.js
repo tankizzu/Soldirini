@@ -63,7 +63,7 @@ test.describe('24c.11', () => {
     const sez = page.locator('#rieRim details');
     await expect(sez).toHaveCount(1); expect(await sez.evaluate(d => d.open)).toBe(false); // chiusa (D-010)
     await expect(page.locator('#rieTot .hero .rim b')).toHaveText('50,00 €'); // D-067: il numero grande resta del mese
-    await expect(sez.locator('summary')).toContainText('Rimasti dai mesi prima'); await expect(sez.locator('summary .sum')).toHaveText('70,00 €');
+    await expect(sez.locator('summary')).toContainText('Dai mesi prima'); await expect(sez.locator('summary .sum')).toHaveText('70,00 €'); // 33 (S5): titolo corto, senza emoji
     await sez.locator('summary').click();
     expect(await sez.locator('.kv').evaluateAll(K => K.map(k => [...k.children].map(c => c.textContent.trim()).join(' '))))
       .toEqual(['Rimasti dai mesi prima 70,00 €', 'Soldi rimanenti di ottobre 50,00 €', 'Totale 120,00 €']);
