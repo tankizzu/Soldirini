@@ -57,6 +57,8 @@ function tasse(){
   // un riquadro nuovo (appena disegnato in #tasList) prende il posto di quello di prima
   if(b){document.querySelectorAll('#v-tas > #tasBox').forEach(x=>x.remove());L.before(b);}
   // «Soglie dell'anno» sale prima delle Certificazioni Uniche (nessun ascoltatore di #tasComm la riguarda)
+  // «Nessuna» CU in grigio (02, punto 15 della prova generale)
+  const cs=L.querySelector('details[data-fold="tas:cu"] summary .sum');if(cs)cs.classList.toggle('nessuna',cs.textContent.trim()==='Nessuna');
   const sg=C&&C.querySelector('details[data-fold="tasc:Soglie dell’anno"]');
   if(sg){L.querySelectorAll('details[data-fold="tasc:Soglie dell’anno"]').forEach(x=>x.remove());const cu=L.querySelector('details[data-fold="tas:cu"]');if(cu)cu.before(sg);else L.append(sg);
     // «N superata» in --warn sulla riga (S10)

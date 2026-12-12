@@ -175,14 +175,19 @@ function rigaInArrivo(v,ora,rie){const vecchia=mesiTra(v.ym,ora)>2,f=v.pr.fonte;
 // La riga aperta resta aperta dopo «È entrato» (raccAperte), finché le voci vecchie sono più di 2
 const raccAperte=new Set();
 const PAROLE_RACC={lav:['stipendi','entrati'],pen:['pensioni','entrate'],prog:['compensi','entrati']};
-function righeInArrivo(L,ora,id,rie){const V=L.filter(v=>mesiTra(v.ym,ora)>2);
+function righeInArrivo(L,ora,id,rie){
+  // 33 (revisione R2 di 02, punto 2): nel Riepilogo al massimo 2 righe (le più vecchie, con l'avviso), poi «Altri {N} in arrivo» che si apre al suo posto
+  if(rie){if(L.length<=2)return L.map(v=>rigaInArrivo(v,ora,true)).join('');const n=L.length-2,aperta=raccAperte.has(id),piu=`Altri ${n} in arrivo`;
+    return L.slice(0,2).map(v=>rigaInArrivo(v,ora,true)).join('')+`<div class="irvec" id="irv-${id}"${aperta?'':' hidden'}>${L.slice(2).map(v=>rigaInArrivo(v,ora,true)).join('')}</div>`+
+      `<button type="button" class="irpiu" data-irrac="${id}" data-piu="${piu}" aria-expanded="${aperta}" aria-controls="irv-${id}"><span>${aperta?'Chiudi':piu}</span><i aria-hidden="true">›</i></button>`;}
+  const V=L.filter(v=>mesiTra(v.ym,ora)>2);
   if(V.length<=2)return L.map(v=>rigaInArrivo(v,ora,rie)).join('');
   const a=V[0].ym,b=V[V.length-1].ym,anni=a.slice(0,4)!==b.slice(0,4)||a.slice(0,4)!==ora.slice(0,4),m=ym=>MESE(ym)+(anni?' '+ym.slice(0,4):'');
   const [cosa,verbo]=PAROLE_RACC[V[0].tipo]||PAROLE_RACC.lav,quando=a===b?`di ${m(a)}`:`da ${m(a)} a ${m(b)}`,aperta=raccAperte.has(id);
   return `<div class="irrac"><p class="w">⚠ ${V.length} ${cosa} ${quando}: controlla se sono ${verbo}</p><button type="button" class="btn ghost sm" data-irrac="${id}" aria-expanded="${aperta}" aria-controls="irv-${id}">${aperta?'Chiudi':'Controlla'}</button></div>`+
     `<div class="irvec" id="irv-${id}"${aperta?'':' hidden'}>${V.map(v=>rigaInArrivo(v,ora,rie)).join('')}</div>`+L.filter(v=>!V.includes(v)).map(v=>rigaInArrivo(v,ora,rie)).join('');}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-irrac]');if(!b)return;const id=b.dataset.irrac,box=$('irv-'+id);if(!box)return;
-  const apri=box.hidden;box.hidden=!apri;if(apri)raccAperte.add(id);else raccAperte.delete(id);b.setAttribute('aria-expanded',String(apri));b.textContent=apri?'Chiudi':'Controlla';});
+  const apri=box.hidden;box.hidden=!apri;if(apri)raccAperte.add(id);else raccAperte.delete(id);b.setAttribute('aria-expanded',String(apri));if(b.dataset.piu)b.firstElementChild.textContent=apri?'Chiudi':b.dataset.piu;else b.textContent=apri?'Chiudi':'Controlla';});
 // clessidra a linea, stesso tratto dei disegni dei pulsanti Tasse e Risparmi (02, tornata 27 §2)
 const CLESSIDRA='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12"/><path d="M7 3c0 4 5 5.5 5 9s-5 5-5 9M17 3c0 4-5 5.5-5 9s5 5 5 9"/></svg>';
 function contenitore(id,dove){let box=$(id);if(!dove)return box;if(!box){box=document.createElement('div');box.id=id;box.className='cards';}if(dove.previousElementSibling!==box)dove.before(box);return box;}

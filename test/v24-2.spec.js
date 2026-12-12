@@ -86,7 +86,7 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await vaiRie(page);
     const rim = page.locator('#rieTot .hero .rim');
     await expect(rim).toHaveClass(/neg/); await expect(rim.locator('.tit')).toHaveText('Sei sotto di'); // 33 (S2)
-    await expect(rim.locator('b')).toHaveText('−90,00 €'); // segno "−" (02)
+    await expect(rim.locator('b')).toHaveText('90,00 €'); // 33 (revisione R2 di 02): con «Sei sotto di» niente meno
     expect(await rim.locator('b').evaluate(b => getComputedStyle(b).color)).toBe('rgb(255, 180, 171)'); // #ffb4ab
     await rim.click();
     // 24b.2 (D-101): nessuna entrata → solo le spese e la frase dell'utente al posto delle caselle delle entrate
@@ -101,7 +101,7 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
       D().eventi = { [id]: { id, pid: p.id, data: '2026-11-02', tipo: 'altro', titolo: '', ore: true, fasce: [], fisso: '100', rimborso: false, spese: [], created: 1, updatedAt: 1 } }; changed(); render(); });
     expect(await caselle(page)).toEqual(['Ritenuta d’acconto', 'Spese']); // 24c.58: «Ancora da incassare» non è più nel riquadro
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
-    await expect(rim.locator('b')).toHaveText('−90,00 €');
+    await expect(rim.locator('b')).toHaveText('90,00 €');
     expect(errori).toEqual([]);
   });
 });

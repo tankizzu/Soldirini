@@ -216,7 +216,8 @@ renderRiepilogo=function(){_renderRie18();
     (anno&&C.fResto?cella('Uscite fisse ancora da addebitare entro dicembre',eur(C.fResto),'lungo','Non contate nei soldi rimanenti: dicembre non è ancora iniziato.','dfx').h():'')+
     cellaCU(anno,y,cella);
   // D-092: anche nella vista Anno il titolo è "Soldi rimanenti"; sotto zero il segno è "−" (02)
-  const imp=eur(C.rimanenti).replace(/^-/,'−');
+  // 33 (revisione R2 di 02, punto 1): con «Sei sotto di» la cifra va senza il meno; il colore e il titolo dicono già che è sotto zero
+  const imp=eur(Math.abs(C.rimanenti));
   // 33 (restyling R2 §2.3 di 02, S1-S2): riquadro scuro fisso, «Ti restano» (sotto zero «Sei sotto di»), barra entrate/uscite;
   // le caselle diventano i quadrati sotto il riquadro (aspetto.js li mette al loro posto). Gli importi sono quelli di sempre
   const eV=r2(C.entrate-C.risPreso),uV=r2(C.usciti-C.risPreso),pU=eV+uV>0?Math.round(Math.max(0,uV)/(Math.max(0,eV)+Math.max(0,uV))*1000)/10:null;

@@ -30,6 +30,19 @@ const ordine = page => page.evaluate(() => [['rim', '#rieTot .rim'], ['arrivo', 
   .map(([k, s]) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? [k, r.top] : null; }).filter(Boolean).sort((a, b) => a[1] - b[1]).map(x => x[0]));
 
 test.describe('33 · Riepilogo (§2.3)', () => {
+  test('revisione di 02: al massimo 2 righe in arrivo, poi «Altri N in arrivo» che si apre al suo posto', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => { D().lavori.lx.dal = '2026-08-01'; changed(); render(); });
+    const sc = page.locator('#rieIn section[aria-labelledby="inStT"]'), righe = sc.locator('.ir:visible'), piu = sc.locator('button.irpiu');
+    await expect(righe).toHaveCount(2); await expect(righe.first()).toContainText('Stipendio di agosto'); await expect(righe.first()).toContainText('Da più di 2 mesi');
+    await expect(piu).toHaveText('Altri 2 in arrivo›'); await expect(piu).toHaveAttribute('aria-expanded', 'false'); expect((await piu.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => { const r = $('rieQuad').getBoundingClientRect(); return r.top < innerHeight; })).toBe(true); // i quadrati si vedono senza scorrere
+    await piu.click(); await expect(righe).toHaveCount(4); await expect(piu).toHaveAttribute('aria-expanded', 'true'); await expect(piu.locator('span')).toHaveText('Chiudi');
+    await piu.click(); await expect(righe).toHaveCount(2);
+    await page.evaluate(() => { D().lavori.lx.dal = '2026-10-01'; changed(); render(); }); await expect(righe).toHaveCount(2); await expect(piu).toHaveCount(0); // con 2 non cambia niente
+    expect(errori).toEqual([]);
+  });
+
   test('riga del mese con Mese | Anno a destra; riquadro scuro fisso «Sei sotto di», cifra 40 px, barra, due importi; poi stipendi, quadrati, pagine, «Dai mesi prima»', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const m = await box(page, '#v-rie .monthbar h2'), s = await box(page, '#rieSeg');
@@ -40,7 +53,7 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     await page.locator('#rieTot .rim').click(); await expect(page.locator('#rieQuad .heroDet')).toBeVisible();
     // S2 con il ritocco di 02: sotto zero «Sei sotto di», cifra rosa col segno meno
     await expect(page.locator('#rieTot .rim small.tit')).toHaveText('Sei sotto di');
-    await expect(page.locator('#rieTot .rim b')).toHaveText('−480,00 €');
+    await expect(page.locator('#rieTot .rim b')).toHaveText('480,00 €'); // revisione di 02: con «Sei sotto di» niente meno
     expect(await stile(page, '#rieTot .rim b', 'fontSize')).toBe('40px');
     expect(await stile(page, '#rieTot .rim b', 'color')).toBe('rgb(255, 180, 171)');
     await expect(page.locator('#rieTot .rim small.det')).toHaveText('Entrate 0,00 € · Uscite 480,00 €');
@@ -135,6 +148,15 @@ test.describe('33 · Tasse (§2.6)', () => {
     expect(errori).toEqual([]);
   });
 
+  test('revisione di 02: Certificazioni Uniche senza CU dice «Nessuna», in grigio', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(() => vaiA('tas'));
+    const s = page.locator('#tasList details[data-fold="tas:cu"] summary .sum');
+    await expect(s).toHaveText('Nessuna'); await expect(s).toHaveClass(/nessuna/);
+    expect(await s.evaluate(e => getComputedStyle(e).color)).toBe(await page.evaluate(() => { const x = document.createElement('i'); x.style.color = 'var(--mut)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; }));
+    expect(errori).toEqual([]);
+  });
+
   test('«Probabile rimborso» e «In pari» senza la frase del %; soglia superata: «1 superata» in --warn sulla riga', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: -50 }); vaiA('tas'); });
@@ -175,10 +197,10 @@ test.describe('33 · prove del §7', () => {
 
   test('M2 e M3: le cifre grandi del Riepilogo e delle Tasse contano fino al valore; «È entrato» diventa verde con la ✓ e un piccolo rimbalzo', async ({ browser }) => {
     const { page, errori } = await telefono(browser, MUOVE);
-    // M2: la cifra grande conta all'arrivo e quando cambia (qui: dopo «È entrato» passa da −480,00 € a 1.020,00 €)
+    // M2: la cifra grande conta all'arrivo e quando cambia (qui: dopo «È entrato» passa da «Sei sotto di 480,00 €» a 1.020,00 €)
     const segui = () => page.evaluate(() => { window._v = []; const t = $('rieTot'); new MutationObserver(() => { const b = t.querySelector('.rim > b'); if (b && window._v.at(-1) !== b.textContent) window._v.push(b.textContent); }).observe(t, { childList: true, characterData: true, subtree: true }); });
     await page.evaluate(() => vaiA('cal')); await page.evaluate(() => vaiA('rie'));
-    await expect(page.locator('#rieTot .rim > b')).toHaveText('−480,00 €');
+    await expect(page.locator('#rieTot .rim > b')).toHaveText('480,00 €');
     await page.evaluate(() => vaiA('tas'));
     const fin = await page.evaluate(() => eur(Math.abs(stimaTasse('2026').saldo)));
     await expect(page.locator('#tasBox > b')).toHaveText(fin);
@@ -190,7 +212,8 @@ test.describe('33 · prove del §7', () => {
     expect(await bt.evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration])).toEqual(['r2rimb', '0.224s']); // 320 ms × --t (0,7)
     await expect(page.locator('#rieIn .ir').filter({ hasText: 'Stipendio di novembre' })).toHaveCount(0);
     await expect(page.locator('#rieTot .rim .tit')).toHaveText('Ti restano'); await expect(page.locator('#rieTot .rim > b')).toHaveText('1.020,00 €');
-    const v = await page.evaluate(() => window._v); expect(v.length, JSON.stringify(v)).toBeGreaterThanOrEqual(3); expect(v.at(-1)).toBe('1.020,00 €');
+    // la cifra passa per valori intermedi e finisce sul valore giusto (il primo disegno ha già la cifra finale, poi il conteggio riparte)
+    await expect.poll(() => page.evaluate(() => [window._v.length >= 3, window._v.at(-1)])).toEqual([true, '1.020,00 €']);
     expect(errori).toEqual([]);
   });
 });

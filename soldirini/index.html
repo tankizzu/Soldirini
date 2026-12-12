@@ -966,6 +966,12 @@ nav.tabs button:active:not(:disabled){transform:scale(.97)}
 #rieRimPosto>.cards{margin:0}
 #rieRimPosto details.fold>summary .sum.neg{color:var(--err)}
 body.nascondi :is(#rieQuad b,#rieTot .rim .barra,#tasBox b){filter:blur(7px);user-select:none}
+/* revisione R2 di 02: «Altri {N} in arrivo» si apre al suo posto; CU «Nessuna» in grigio */
+#rieIn .irpiu{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin:0;padding:4px 0 0;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;text-align:left}
+#rieIn .irpiu i{font-style:normal;color:var(--mut);font-size:20px;transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+#rieIn .irpiu[aria-expanded="true"] i{transform:rotate(90deg)}
+#rieIn .irpiu:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+#v-tas summary .sum.nessuna{color:var(--mut);font-weight:600}
 /* M3 · «È entrato»: il pulsante diventa verde con la ✓ e un piccolo rimbalzo (320 ms × --t), poi la cifra conta (M2) */
 @keyframes r2rimb{0%{transform:scale(.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
 .inarr .ir .btn[data-en].fatto{animation:r2rimb calc(320ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
