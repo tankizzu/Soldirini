@@ -134,11 +134,18 @@ test.describe('CSP · documenti identici alla 23b', () => {
 test('senza rete: l\'app si apre dalla copia sul telefono e la politica resta attiva', async ({ browser }) => {
   const blocchi = consentiBlocchiCsp();
   const ctx = await browser.newContext({ serviceWorkers: 'allow', locale: 'it-IT' });
+  // senza primo avvio, come le altre prove: col primo avvio (v25) nav.tabs si nasconde dopo l'avvio (body.primo-on) e, sotto
+  // carico, la prova la guardava quando era già nascosta (run 48958249216)
+  await ctx.addInitScript(() => { window.__provePrimoAvvio = 'fatto'; });
   await require('./helpers/google-finto').collega(ctx, {});
   const page = await ctx.newPage();
   await page.goto(BASE);
   await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }, null, { timeout: 30000 });
-  await page.waitForFunction(async () => (await caches.keys()).some(k => k.startsWith('soldirini-')), null, { timeout: 30000 });
+  // tutti i file dell'elenco FILE di sw.js nella copia della versione, non solo la cache aperta
+  const sw = fs.readFileSync(path.join(SITO, 'sw.js'), 'utf8');
+  const versione = /const VERSIONE = '([^']+)'/.exec(sw)[1], file = eval(/const FILE = (\[[\s\S]*?\]);/.exec(sw)[1]);
+  await page.waitForFunction(async ([v, F]) => { if (!(await caches.has(v))) return false; const c = await caches.open(v);
+    for (const f of F) if (!(await c.match(new URL(f, location.href).href))) return false; return true; }, [versione, file], { timeout: 30000 });
   await page.reload(); // ora la pagina è servita dal service worker
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 30000 });
   await ctx.setOffline(true);
