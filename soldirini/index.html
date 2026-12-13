@@ -897,6 +897,9 @@ nav.tabs button:active:not(:disabled){transform:scale(.97)}
 .cascata :is(.cards,#rieTot,.stack,#docList,#tasList,#risBody)>*,.cascata.pagrie>*{animation-duration:calc(420ms*var(--t))}
 .cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(2){animation-delay:calc(60ms*var(--t))}.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(3){animation-delay:calc(120ms*var(--t))}
 .cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(4){animation-delay:calc(180ms*var(--t))}.cascata :is(.cards,.stack,#docList,#tasList,#risBody)>*:nth-child(n+5){animation-delay:calc(240ms*var(--t))}
+/* 35 · M1 nelle tre pagine della barra (Calendario, Riepilogo, Impostazioni) diventa la dissolvenza d’ingresso pezzetto per pezzetto,
+   fatta in animazioni.js (02 prova-ingresso-dissolvenza §3); qui la vecchia cascata (salita + opacità) non si muove più. Resta la barra che si riempie (M4). */
+:is(#v-cal,#v-rie,#v-pro).cascata :is(.cards,#rieTot,.stack,#docList,#tasList,#risBody)>*{animation:none}
 /* ===== 33 · Restyling R2 (02, consegne/02-restyling-2026-12-10.md §2.3 Riepilogo, §2.6 Tasse, G1; piano S1-S10 approvato da 02) ===== */
 /* Riepilogo · riga del mese: ‹ mese › a sinistra, Mese | Anno a destra, sulla stessa riga */
 #v-rie{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;column-gap:8px}
