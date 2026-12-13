@@ -20,7 +20,8 @@ function conta(b,da,a){const neg=b.textContent.trim().startsWith('−');const du
 // 36 (§4, Ste: «più lento, consecutivo dall'alto verso il basso per ogni singolo pezzo»): si animano solo le foglie (i pezzetti senza altri
 // pezzetti dentro; i contenitori restano fermi, niente opacità annidata); ordine per bordo alto (4 px di tolleranza, o centri
 // alla stessa altezza), poi da sinistra.
-// Variante A: ogni pezzetto D × --t di sola opacità; il pezzetto n parte dopo n × passo × --t, passo = min(P, (MAX − D) / (N − 1)) sugli N visibili.
+// Variante A: ogni pezzetto D = 500 ms di sola opacità; il pezzetto n parte dopo n × passo, passo = min(P, (MAX − D) / (N − 1)) sugli N visibili.
+// Tempi veri, senza × --t (00, 13/12): sono i numeri che Ste ha visto e approvato (con --t 0,7 l'ingresso durerebbe 1,26 s invece di 1,8).
 // Sotto lo schermo e con «Riduci animazioni» niente.
 const D_PZ=500,P_PZ=60,MAX_PZ=1800;
 const INGRESSO={
@@ -40,8 +41,8 @@ function pezzi(t){const s=$('v-'+t);if(!s)return [];const vis=new Set();
   const pari=(A,B)=>Math.abs(A.top-B.top)<=4||Math.abs(A.top+A.bottom-B.top-B.bottom)<=8;
   return V.filter(el=>!V.some(x=>x!==el&&el.contains(x))).sort((a,b)=>{const A=R.get(a),B=R.get(b);return pari(A,B)?A.left-B.left:A.top-B.top;});}
 function ingresso(t){for(const a of inCorso)a.cancel();inCorso=[];if(ridotte()||!Element.prototype.animate)return;
-  const P=pezzi(t),passo=P.length>1?Math.min(P_PZ,(MAX_PZ-D_PZ)/(P.length-1)):0,k=T();
-  P.forEach((el,n)=>inCorso.push(el.animate([{opacity:0},{opacity:1}],{duration:D_PZ*k,delay:n*passo*k,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})));
+  const P=pezzi(t),passo=P.length>1?Math.min(P_PZ,(MAX_PZ-D_PZ)/(P.length-1)):0;
+  P.forEach((el,n)=>inCorso.push(el.animate([{opacity:0},{opacity:1}],{duration:D_PZ,delay:n*passo,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})));
   const s=$('v-'+t);if(s)s.dataset.pezzi=P.length;} // quanti pezzetti sono entrati (per le prove)
 const _render19=render;
 render=function(){

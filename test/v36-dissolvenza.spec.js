@@ -1,6 +1,6 @@
 // 35-36 · dissolvenza d'ingresso «ogni pezzetto da solo» (scelte di Ste del 13/12; 02 prova-ingresso-dissolvenza §3 e §4).
 // A ogni tocco sulla barra in basso: le foglie visibili di Calendario, Riepilogo e Impostazioni compaiono una dopo l'altra dall'alto in basso
-// (bordo alto, 4 px di tolleranza, poi da sinistra); variante A: 500 ms × --t, passo = min(60, 1300 / (N − 1)) × --t. Contenitori fermi;
+// (bordo alto, 4 px di tolleranza, poi da sinistra); variante A: 500 ms, passo = min(60, 1300 / (N − 1)), tempi veri senza × --t. Contenitori fermi;
 // sotto lo schermo e con «Riduci animazioni» niente. Dati inventati.
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo } = require('./helpers/app');
@@ -30,7 +30,7 @@ const apri = (page, t) => page.evaluate(t => {
     sotto: [...document.querySelectorAll(`#v-${t} *`)].filter(e => e.getBoundingClientRect().top > innerHeight + 40 && e.getAnimations().length).length };
 }, t);
 
-const T = 0.7, D = 500, P = 60, MAX = 1800;
+const D = 500, P = 60, MAX = 1800;
 const passoDi = N => N > 1 ? Math.min(P, (MAX - D) / (N - 1)) : 0;
 const fermo = page => page.evaluate(() => document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length);
 // dall'alto in basso: il bordo alto non risale mai (oltre i 4 px di tolleranza); a pari altezza da sinistra
@@ -45,8 +45,8 @@ test.describe('36 · dissolvenza d’ingresso dall’alto in basso (variante A)'
     const r = await apri(page, 'cal');
     const N = r.L.length; expect(N).toBe(r.n); expect(N).toBeGreaterThan(45);
     const passo = passoDi(N);
-    r.L.forEach((a, i) => { expect(a.delay).toBeCloseTo(i * passo * T, 3); expect(a.dur).toBeCloseTo(D * T, 3); expect(a.k).toEqual([0, 1]); });
-    expect(r.L[N - 1].delay + r.L[N - 1].dur).toBeLessThanOrEqual(MAX * T + 0.01);
+    r.L.forEach((a, i) => { expect(a.delay).toBeCloseTo(i * passo, 3); expect(a.dur).toBeCloseTo(D, 3); expect(a.k).toEqual([0, 1]); });
+    expect(r.L[N - 1].delay + r.L[N - 1].dur).toBeLessThanOrEqual(MAX + 0.01);
     expect(r.L.filter(a => a.cont)).toEqual([]); // nessun contenitore animato: niente opacità annidata
     expect(r.L.some(a => a.el === '#calGiorno')).toBe(false); // la scheda del resoconto resta ferma, entra il suo contenuto
     dallAlto(r.L);
@@ -76,7 +76,7 @@ test.describe('36 · dissolvenza d’ingresso dall’alto in basso (variante A)'
     expect(errori).toEqual([]);
   });
 
-  test('Riepilogo: il riquadro resta fermo e le sue parti entrano dall’alto in basso; poi i quadrati; passo 60 ms × --t', async ({ browser }) => {
+  test('Riepilogo: il riquadro resta fermo e le sue parti entrano dall’alto in basso; poi i quadrati; passo 60 ms', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const r = await apri(page, 'rie');
     expect(r.L.filter(a => a.cont)).toEqual([]); dallAlto(r.L);
@@ -87,7 +87,7 @@ test.describe('36 · dissolvenza d’ingresso dall’alto in basso (variante A)'
     expect(tit).toBeGreaterThan(2); expect(tit).toBeLessThan(cifra); expect(cifra).toBeLessThan(barra);
     expect(pos('.e:Entrate')).toBeLessThan(pos('.u:Uscite'));
     const q = r.L.map((a, i) => [a.el, i]).filter(([e]) => e.startsWith('.hcel')); expect(q.length).toBeGreaterThanOrEqual(2); expect(q[0][1]).toBeGreaterThan(pos('.u:Uscite'));
-    expect(passoDi(r.L.length)).toBe(60); expect(r.L[1].delay).toBeCloseTo(60 * T, 3);
+    expect(passoDi(r.L.length)).toBe(60); expect(r.L[1].delay).toBeCloseTo(60, 3);
     await page.waitForTimeout(1900); expect(await fermo(page)).toBe(0); expect(await page.locator('#v-rie .hero b').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
     expect(errori).toEqual([]);
   });
@@ -113,6 +113,21 @@ test.describe('36 · dissolvenza d’ingresso dall’alto in basso (variante A)'
     const { page, errori } = await telefono(browser);
     const n = await page.evaluate(() => { vaiA('tas'); return document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length; });
     expect(n).toBe(0);
+    expect(errori).toEqual([]);
+  });
+  test('durata vera con --t 0,7 (00): con molti pezzetti l’ultimo finisce tra 1,5 e 1,8 s dopo il tocco, non prima', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t').trim())).toBe('.7');
+    await page.locator('.tabs button[data-tab="rie"]').click(); await page.waitForTimeout(2000);
+    const t = await page.evaluate(() => new Promise(ok => {
+      document.querySelector('.tabs button[data-tab="cal"]').click(); const t0 = performance.now();
+      const A = document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition));
+      const fine = Math.max(...A.map(a => a.effect.getComputedTiming().endTime));
+      Promise.all(A.map(a => a.finished)).then(() => ok({ n: A.length, fine, vero: performance.now() - t0 }));
+    }));
+    expect(t.n).toBeGreaterThan(45);
+    expect(t.fine).toBeGreaterThanOrEqual(1500); expect(t.fine).toBeLessThanOrEqual(1800.01); // tempi scritti nelle animazioni
+    expect(t.vero).toBeGreaterThanOrEqual(1500); expect(t.vero).toBeLessThan(2300); // misurati sull’orologio della pagina (margine per il carico)
     expect(errori).toEqual([]);
   });
 });
