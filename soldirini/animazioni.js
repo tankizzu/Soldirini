@@ -93,11 +93,14 @@ const _render19=render;
 render=function(){
   _render19();
   const chiave=tab+'|'+cur+'|'+(typeof rieMode!=='undefined'?rieMode:'');
+  // 42 (Ste 14/12): nel Riepilogo, cambiando periodo (frecce, scorrimento col dito, Mese↔Anno) la cascata riparte
+  // uguale all'apertura, al posto dello scorrimento di lato. Tocchi veloci: ingresso() annulla quella in corso e ne parte una nuova.
+  const periodo=tab==='rie'&&ultima.startsWith('rie|')&&chiave!==ultima;
   if(dir&&tab==='cal')anima($('grid'),dir);
-  if(dir&&tab==='rie')for(const id of ['rieTot','rieAnno'])anima($(id),dir);
+  if(dir&&tab==='rie'&&!periodo)for(const id of ['rieTot','rieAnno'])anima($(id),dir);
   if(dir&&$('v-'+tab)?.classList.contains('pagrie'))for(const c of $('v-'+tab).querySelectorAll(':scope>.cards'))anima(c,dir); // 24b.1 (D-098)
   dir=0;
-  const apre=apertura===tab&&PAGINE[tab];apertura='';
+  const apre=(apertura===tab&&PAGINE[tab])||periodo;apertura='';
   if((chiave!==ultima||apre)&&!ridotte()){const s=$('v-'+tab);if(s){s.classList.remove('cascata');void s.offsetWidth;s.classList.add('cascata');clearTimeout(s._c);s._c=setTimeout(()=>s.classList.remove('cascata'),apre?MAX_PZ+100:900);}}
   if(apre)ingresso(tab);
   if(!ridotte())document.querySelectorAll('#v-'+tab+' :is(.hero b,#tasBox > b)').forEach(b=>{const p=b.parentElement,k=tab+'|'+(p.id||p.classList[0]||''); /* 33: il titolo cambia («Ti restano» / «Sei sotto di»), il riquadro no */const nuovo=leggi(b.textContent);if(nuovo==null)return;
