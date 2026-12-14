@@ -1,0 +1,92 @@
+'use strict';
+// ================= Soldirini 43 · F1: calcoli delle tasse (Tasse e 730), senza schermate =================
+// Le stesse regole di tasse.js, spostate qui come funzioni pure: ricevono i dati già raccolti e restituiscono numeri; niente DOM,
+// niente D(), niente orologio (il giorno di oggi arriva come argomento). Le usa tasse.js nel sito e le userà l'app nativa
+// (piano F1, report/01-sviluppo-piano-app-nativa-2026-12-14.md §2.1). Per la stima del 730 usa StipCalc (stipcalc.js, già puro),
+// se c'è; serve numeri.js prima.
+(function (g) {
+  const { r2 } = g.Comuni; // numeri.js (44, nota di 04)
+  // numero scritto a mano (campo «Altri redditi»): come itNumParse di tasse.js
+  const itNumParse = s => { s = String(s ?? '').trim().replace(/[€\s]/g, ''); if (!s) return 0; if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return +s || 0; };
+
+  // ---------- IRPEF a scaglioni ----------
+  const SCAGLIONI = y => (+y >= 2026 ? [[28000, 23], [50000, 33], [Infinity, 43]] : [[28000, 23], [50000, 35], [Infinity, 43]]);
+  function irpef(x, y) { let t = 0, prev = 0; for (const [lim, al] of SCAGLIONI(y)) { if (x > prev) t += (Math.min(x, lim) - prev) * al / 100; prev = lim; } return t; }
+
+  // ---------- CU (24c.66 · M4, 04 R-CU-1…11) ----------
+  const cuN = v => v === '' || v == null ? 0 : (+v || 0);
+  // CU di lavoro dipendente collegate a un lavoro (lid): le quattro voci di quel datore (R-CU-1). Le CU senza lavoro restano fuori (R-CU-6)
+  function cuDip730(L) {
+    const out = {}; for (const c of L) if (c.tipo === 'dipendente' && !c.sport && c.lid)
+      out[c.lid] = { R: r2(cuN(c.p1) + cuN(c.p2)), irpef: cuN(c.p21), cuneo: cuN(c.p725), ti: cuN(c.p391) }; return out;
+  }
+  // CU da lavoro autonomo fuori dal 730: punto 10 (R-CU-9b), causale A (R-CU-11), compensi sportivi. pids = progetti vivi della CU,
+  // catDi(pid) = categoria del progetto
+  const cuAutFuori = (c, pids, catDi) => cuN(c.p10) > 0 ? 'p10' : String(c.causale || '').trim().toUpperCase() === 'A' ? 'A' : pids.some(id => catDi(id) === 'sportivo') ? 'sport' : '';
+  // CU da autonomo collegate a progetti: reddito = punto 8 (o 4 − 7), ritenute = punto 9 (R-CU-8); R-CU-10b: solo quelle salvate dalla 24c.66 (v66)
+  function cuAut730(L, pidsDi, catDi) {
+    return L.filter(c => c.tipo === 'autonomo' && c.v66 && pidsDi(c).length && !cuAutFuori(c, pidsDi(c), catDi))
+      .map(c => ({ c, pids: pidsDi(c), R: r2(c.p8 !== '' && c.p8 != null ? cuN(c.p8) : Math.max(0, cuN(c.p4) - cuN(c.p7))), rit: cuN(c.p9) }));
+  }
+
+  // ---------- 730 con più redditi: i redditi dell'anno messi insieme (raccolta730 di tasse.js) ----------
+  // x = {y, L (redditiLavori730), Pn (pensione730 o null), CD (cuDip730), extra (lavori con CU ma senza mesi: [{id,tipo,lv}]),
+  //      per ([{pid,cat,lordo,rit,nome}] dei progetti dell'anno), CA (cuAut730), sportL, soglia (sport15), addMano (campo «addizionale»)}
+  function raccolta730(x) {
+    let L = x.L; const Pn = x.Pn, CD = x.CD, cuNomi = [];
+    L = Object.assign({}, L, { lavori: L.lavori.map(l => CD[l.id] ? Object.assign({}, l, { cu: CD[l.id], dicDopo: false, dicSenza: false }) : l) });
+    for (const e of x.extra) {
+      if (L.lavori.some(l => l.id === e.id)) continue; const lv = e.lv, TR = e.tipo;
+      if (!lv || TR === 'sport' || TR === 'dom') continue;
+      L.lavori.push({ id: e.id, tipo: TR, R: 0, dal: lv.dal || null, al: lv.al || null, nome: lv.nome, cong: lv.conguaglio === 'si', b15: 0, dicDopo: false, dic: 0, dicSenza: false, cu: CD[e.id] });
+    }
+    for (const l of L.lavori) if (l.cu) cuNomi.push(l.nome);
+    const by = { occasionale: 0, sportivo: 0, altro: 0 };
+    const CA = x.CA, coperti = new Set(CA.flatMap(c => c.pids)); // R-CU-10: la CU sostituisce i numeri dell'app di quei progetti
+    for (const t of x.per) { if (coperti.has(t.pid)) continue; if (by[t.cat] != null) by[t.cat] = r2(by[t.cat] + (+t.lordo || 0)); }
+    for (const c of CA) for (const nome of c.nomi) if (!cuNomi.includes(nome)) cuNomi.push(nome);
+    const sportL = x.sportL;
+    const prSenza = r2(by.occasionale + by.altro + Math.max(0, by.sportivo + sportL - x.soglia));
+    const prR = r2(prSenza + CA.reduce((a, c) => a + c.R, 0));
+    // v26: senza i progetti «Partita IVA» · 24c.66 (R-CU-10): senza i progetti coperti da una CU, più le ritenute delle CU
+    const prRit = r2(x.per.filter(t => t.cat !== 'piva' && !coperti.has(t.pid)).reduce((a, t) => a + (+t.rit || 0), 0) + CA.reduce((a, c) => a + c.rit, 0) + (+L.ritSport || 0));
+    const n = L.lavori.length + (Pn ? 1 : 0) + (prR > 0 ? 1 : 0);
+    const cuTutti = cuNomi.length > 0 && L.lavori.every(l => l.cu) && !Pn && !(prSenza > 0);
+    const add = Pn && (String(Pn.add.reg ?? '').trim() || String(Pn.add.com ?? '').trim()) ? { reg: Pn.add.reg, com: Pn.add.com, unica: false } : { reg: x.addMano, com: null, unica: true };
+    return { dati: { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null }, n, sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
+  }
+
+  // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
+  // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
+  //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15)}
+  function stimaTasse(x) {
+    const y = x.y, X = x.X; const by = { occasionale: 0, sportivo: 0, altro: 0 };
+    for (const t of x.per) by[t.cat] = r2(by[t.cat] + t.lordo);
+    // 24c.56 (04 §5 n. 2): i lavori «Sportivo dilettante» sono compensi sportivi, con le loro ritenute, come nel 730
+    if (X && X.sportL) by.sportivo = r2(by.sportivo + X.sportL);
+    const dip = x.dip; // 24c.42 · D-188 n. 15 (domanda 51 A): la CU dei compensi sportivi non si somma due volte
+    const altri = dip.length ? dip.reduce((a, c) => a + (+c.p1 || 0), 0) : itNumParse(x.altriMano);
+    const sportEcc = Math.max(0, by.sportivo - x.soglia);
+    const imp = r2(by.occasionale + by.altro + sportEcc);
+    const mesiRest = String(+x.oggi.slice(0, 4)) === String(y) ? 12 - (+x.oggi.slice(5, 7) - 1) : 12;
+    const addP = r2(imp * (+String(x.add).replace(',', '.') || 0) / 100), rit = r2(x.per.filter(t => t.cat !== 'piva').reduce((a, t) => a + (+t.rit || 0), 0) + (X ? X.ritSport : 0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2)
+    // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
+    // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
+    const SC = g.StipCalc;
+    if (X && (X.dati.lavori.length || X.dati.pensione) && SC && SC.stima730) {
+      const netto = S => S.netta - S.cuneo.spetta - S.ti.spetta;
+      const senza = SC.stima730(Object.assign({}, X.dati, { progetti: { R: 0, rit: 0 } }));
+      const con = X.dati.progetti.R > 0 ? SC.stima730(X.dati) : senza;
+      const irp = imp > 0 ? r2(netto(con) - netto(senza)) : 0, add = imp > 0 ? addP : 0;
+      return { by, altri: senza.R, daApp: true, daCU: false, sportEcc, imp, irpL: irp, detr: 0, irp, add, rit, saldo: r2(irp + add - rit), mesiRest };
+    }
+    // 24c.42 · D-188 n. 15 (domanda 7 A): senza lavoro dipendente si toglie la detrazione di base dei redditi senza detrazione
+    // di lavoro (art. 13 c. 5 TUIR, la stessa della stima del 730); con IRPEF netta zero niente addizionali (come la pensione, D-042)
+    const irpL = r2(irpef(altri + imp, y) - irpef(altri, y)); const detr = !altri && imp > 0 && SC && SC.detrOcc730 ? r2(Math.min(irpL, SC.detrOcc730(imp))) : 0;
+    const irp = r2(irpL - detr); const add = detr && !irp ? 0 : addP;
+    const saldo = r2(irp + add - rit);
+    return { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, irpL, detr, irp, add, rit, saldo, mesiRest };
+  }
+
+  g.TasseCalc = { SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
+})(typeof window !== 'undefined' ? window : globalThis);

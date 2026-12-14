@@ -5,6 +5,7 @@
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 globalThis.window = globalThis;
+require(path.join(__dirname, '..', 'soldirini', 'scontrinocalc.js'));
 require(path.join(__dirname, '..', 'soldirini', 'scontrino.js'));
 const S = globalThis.Scontrino;
 const OGGI = '2026-11-30';

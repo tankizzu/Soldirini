@@ -436,7 +436,7 @@ test('le nuove raccolte (stime, mesi completi, periodi) vanno nella copia di sic
     const m = mergeData(a, b); return [Object.keys(m.stimeSpese).sort(), m.speseMesi['2026-10'].stato, Object.keys(m.bancaPeriodi)];
   });
   expect(r).toEqual([['2026-11', '2026-12'], '', ['p1']]);
-  const fonte = await page.evaluate(async () => (await fetch('copia.js')).text());
+  const fonte = await page.evaluate(async () => (await fetch('copiacalc.js')).text());
   for (const k of ['stimeSpese', 'speseMesi', 'bancaPeriodi']) expect(fonte).toContain(`'${k}'`);
   expect(errori).toEqual([]);
 });

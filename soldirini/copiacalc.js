@@ -1,0 +1,99 @@
+'use strict';
+// ================= Soldirini 45 · F1: regole della copia di sicurezza, senza schermate =================
+// Le regole di copia.js che non dipendono da pagina, dati dell'app, file o cifratura, spostate qui così come sono: costanti del
+// formato (FORMATO 1, PBKDF2-SHA-256 600.000 iterazioni, AES-GCM 256), controllo della password (D-059, V3), pulizia dei dati di un
+// file «non fidato» (V5-V8), file attesi, voci tolte da «Sostituisci tutto» che restano come cancellate, conteggi. L'ora e i dati
+// vuoti arrivano come argomenti. Le usa copia.js nel sito e le userà l'app nativa (piano F1 §2.1). La cifratura e lo zip restano
+// in copia.js (WebCrypto e JSZip): per l'app vanno scelti con 03.
+(function (g) {
+  const FORMATO = 1, ITER = 600000, ITER_MAX = 5000000, MAX_FILE = 200 * 1024 * 1024, MAX_ESTRATTO = 500 * 1024 * 1024, GG = 864e5;
+  const VIETATI = new Set(['__proto__', 'constructor', 'prototype']);
+  // parti conosciute di DB.data (V6): le altre si scartano
+  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti']; // 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
+  const OGGETTI = ['impost', 'profilo', 'root', 'pensione'];
+  // raccolte in cui chi legge salta già le voci "deleted": qui una voce tolta da "Sostituisci tutto" resta come cancellata
+  // (domanda 1 di 03, consiglio). Pagamenti, entrate, mesi e file di Drive non hanno questo segno: lì la voce si toglie e basta.
+  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti'];
+  const TIPI = { 'application/pdf': [0x25, 0x50, 0x44, 0x46], 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47] };
+  const piano = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const parseSicuro = t => JSON.parse(t, (k, v) => VIETATI.has(k) ? undefined : v);
+  const haChiave = (o, k) => piano(o) && Object.prototype.hasOwnProperty.call(o, k);
+  const vive = x => Object.values(x || {}).filter(v => piano(v) && !v.deleted);
+  // errore con il tipo del messaggio (MSG di copia.js): copia.js lo trasforma nel suo errore per l'utente
+  const errore = t => Object.assign(new Error(t), { tipo: t });
+
+  // ---------- conteggi (21b, 21c, 22): sempre ricalcolati dai dati, mai presi dal file ----------
+  function conteggi(d) {
+    const ev = vive(d.eventi), date = ev.map(e => e.data).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x || '')).sort();
+    return { att: ev.length, dal: date[0] || '', al: date[date.length - 1] || '', prog: vive(d.progetti).length, lav: vive(d.lavori).length,
+      buste: vive(d.buste).length, ced: vive(d.cedolini).length, fissi: vive(d.fissi).length, spese: vive(d.spesePers).length, extra: vive(d.entrateExtra).length };
+  }
+  // ---------- password (D-059, ritocco B di 03, V3) ----------
+  function controllaPassword(p) {
+    if ([...p].length < 8) return 'corta';
+    const c = [...p.toLowerCase()];
+    if (c.every(x => x === c[0])) return 'facile';
+    const cod = c.map(x => x.codePointAt(0)), passo = cod[1] - cod[0];
+    if ((passo === 1 || passo === -1) && (/^[0-9]+$/.test(p) || /^[a-z]+$/i.test(p)) && cod.every((x, i) => !i || x - cod[i - 1] === passo)) return 'facile';
+    return '';
+  }
+  // ora = l'ora di adesso in millisecondi, da chi chiama; vuoti() = i dati vuoti dell'app (emptyData)
+  function pulisci(o, ora, vuoti) {
+    if (!piano(o)) throw errore('rovinato');
+    const lim = ora;
+    const fix = v => { if (v.updatedAt != null && !(+v.updatedAt <= lim)) v.updatedAt = Number.isFinite(+v.updatedAt) ? ora : 0; return v; };
+    const d = vuoti();
+    for (const k of RACCOLTE) {
+      if (o[k] == null) continue; if (!piano(o[k])) throw errore('rovinato');
+      const m = {};
+      for (const [id, v] of Object.entries(o[k])) {
+        if (VIETATI.has(id) || !piano(v)) continue;
+        if (k === 'eventi' && !v.deleted && (typeof v.data !== 'string' || typeof v.pid !== 'string')) continue;
+        // impronte: solo codici SHA-256 (64 caratteri 0-9a-f) con {updatedAt} ed eventualmente deleted, niente altro
+        if (k === 'bancaImpronte') { if (!/^[0-9a-f]{64}$/.test(id)) continue; m[id] = fix({ updatedAt: Number.isFinite(+v.updatedAt) ? +v.updatedAt : 0, ...(v.deleted ? { deleted: true } : {}) }); continue; }
+        m[id] = fix(v);
+      }
+      d[k] = m;
+    }
+    for (const k of OGGETTI) {
+      if (o[k] === null && k === 'root') { d.root = null; continue; }
+      if (o[k] == null) continue; if (!piano(o[k])) throw errore('rovinato');
+      d[k] = fix(o[k]);
+    }
+    if (d.impost.soglie != null && !Array.isArray(d.impost.soglie)) d.impost.soglie = null;
+    if (Array.isArray(o.storico)) d.storico = o.storico.filter(x => piano(x) && typeof x.id === 'string' && Number.isFinite(+x.t)).slice(-400);
+    return d;
+  }
+  // v27: fattura salvata (non bozza, non cancellata) che ha il suo PDF
+  const fatturaConPdf = (d, id) => haChiave(d.fatture, id) && piano(d.fatture[id]) && !d.fatture[id].deleted && ['emessa', 'pagata', 'scartata'].includes(d.fatture[id].stato);
+  const MAX_PDF = 5 * 1024 * 1024;
+  // v28: fattura salvata con un file allegato (allegata, o copia di cortesia con l'XML)
+  const TIPI_ALL = { 'application/xml': 'xml', 'application/pkcs7-mime': 'p7m', 'application/pdf': 'pdf' };
+  const fatturaConFile = (d, id) => fatturaConPdf(d, id) && piano(d.fatture[id].allegato) && Object.values(TIPI_ALL).includes(d.fatture[id].allegato.tipo);
+  // V8: solo i file di buste, cedolini e contratti presenti nei dati e ancora da caricare; v27: i PDF delle fatture salvate
+  function fileAtteso(d, k) {
+    let m;
+    if ((m = /^fatt\|(.+)$/.exec(k))) return fatturaConPdf(d, m[1]);
+    if ((m = /^fattx\|(.+)$/.exec(k))) return fatturaConFile(d, m[1]);
+    if ((m = /^ced\|(\d{4}-\d{2})$/.exec(k))) return haChiave(d.cedolini, m[1]) && !d.cedolini[m[1]].deleted && !!d.cedolini[m[1]].daCaricare;
+    if ((m = /^contr\|(.+)$/.exec(k))) return haChiave(d.lavori, m[1]) && !d.lavori[m[1]].deleted && !!(d.lavori[m[1]].contrattoFile && d.lavori[m[1]].contrattoFile.daCaricare);
+    if (/^[^|]+\|\d{4}-\d{2}$/.test(k)) return haChiave(d.buste, k) && !d.buste[k].deleted && !!d.buste[k].daCaricare;
+    return false;
+  }
+  // le voci che c'erano e che nei dati nuovi non ci sono restano come cancellate (domanda 1 di 03, consiglio: provvisorio)
+  function conCancellate(nuovi, vecchi, ora) {
+    const o = Object.assign({}, nuovi);
+    for (const k of CON_CANCELLATE) {
+      const v = (vecchi && vecchi[k]) || {}; let m = null;
+      for (const [id, x] of Object.entries(v)) {
+        if (VIETATI.has(id) || !piano(x) || x.deleted || haChiave(o[k], id)) continue;
+        m = m || Object.assign({}, o[k] || {}); m[id] = Object.assign({}, x, { deleted: true, updatedAt: ora });
+        delete m[id].deletedAt; // non finisce nel cestino: è una voce tolta dalla sostituzione
+      }
+      if (m) o[k] = m;
+    }
+    return o;
+  }
+  g.CopiaCalc = { FORMATO, ITER, ITER_MAX, MAX_FILE, MAX_ESTRATTO, GG, VIETATI, RACCOLTE, OGGETTI, CON_CANCELLATE, TIPI, TIPI_ALL, MAX_PDF,
+    piano, parseSicuro, haChiave, vive, conteggi, controllaPassword, pulisci, fatturaConPdf, fatturaConFile, fileAtteso, conCancellate };
+})(typeof window !== 'undefined' ? window : globalThis);

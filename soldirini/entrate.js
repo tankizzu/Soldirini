@@ -11,21 +11,15 @@
 const EN=()=>D().entrate||(D().entrate={});
 const num=v=>leggiNumero(v); // 24c.6 (P2): "1.260,00" e "1 260" valgono 1260 (numeri.js)
 const ymOra=()=>today().slice(0,7);
-const addMese=(ym,n)=>{const d=new Date(+ym.slice(0,4),+ym.slice(5)-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
-const mesiTra=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5));
+// 43 (F1): le regole sono in entratecalc.js (funzioni pure, le stesse che userà l'app nativa); qui si leggono i dati dell'app
+const EC=window.EntrateCalc,addMese=EC.addMese,mesiTra=EC.mesiTra;
 const gm=d=>{const [y,m,g]=d.split('-');return `${g}/${m}/${y}`;};
 const MESE=ym=>MESI[+ym.slice(5)-1];
 
 // ---------- lettura dei dati (03, requisito 1: i dati del file su Drive non sono fidati) ----------
-const RE_YM=/^\d{4}-(0[1-9]|1[0-2])$/;
-function dataValida(d){if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const [y,m,g]=d.split('-').map(Number);const x=new Date(y,m-1,g);
-  return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===g;}
-const importoValido=v=>typeof v==='number'&&isFinite(v);
-// voce entrata: {data, importo|null} se valida; altrimenti null (= in attesa)
-// 24c.6 (R-D3, D-052): una data dopo oggi vale "non ancora entrata" fino a quel giorno (Riepilogo, In arrivo e conti uguali)
-// 24c.11 (D-152): mese = mese in cui conta nei soldi ("meseConto" dell'importazione della banca, se valido; altrimenti quello della data)
-function leggi(r){if(!r||typeof r!=='object'||r.entrato!==true||!dataValida(r.data)||r.data>today())return null;return {data:r.data,importo:importoValido(r.importo)?r.importo:null,mese:meseContoDi(r.data,r.meseConto)};}
-function leggiPag(g){if(!g||typeof g!=='object'||g.pagato!==true||!dataValida(g.data)||g.data>today())return null;return {data:g.data,importo:importoValido(g.importo)?g.importo:null,mese:meseContoDi(g.data,g.meseConto)};}
+const RE_YM=EC.RE_YM,dataValida=EC.dataValida;
+// voce entrata: {data, importo|null, mese} se valida; altrimenti null (= in attesa). Regole in entratecalc.js (R-D3, D-052, D-152)
+const leggi=r=>EC.leggi(r,today()),leggiPag=g=>EC.leggiPag(g,today());
 
 // ---------- le voci del mese (E-1) ----------
 const lavoroDi=id=>lavori().find(l=>l.id===id);
@@ -33,20 +27,11 @@ function primoMeseLavoro(l){const c=[];if(l.dal&&RE_YM.test(String(l.dal).slice(
   for(const t of turniDi(l.id))if(t.data)c.push(t.data.slice(0,7));
   for(const b of Object.values(D().buste||{}))if(b&&b.lid===l.id&&!b.deleted&&RE_YM.test(b.mese||''))c.push(b.mese);
   return c.length?c.sort()[0]:null;}
-function mesiDa(da,a){const out=[];if(!da||da>a)return out;for(let ym=da;ym<=a;ym=addMese(ym,1))out.push(ym);return out;}
+const mesiDa=EC.mesiDa;
 // stipendio di un lavoro per il mese di competenza: importo proposto (E-3) e da dove viene
 // 24c.21 (D-187): la stima è quella di StipCalc.stimaStipendio (stimaLavoro in stipendio.js); la busta del mese vince sempre.
 // Fuori dal contratto (prima di «dal», dopo «al») nessuna stima (SP-K); nei mesi futuri la stima c'è anche senza turni (D-189).
-function propostaLav(l,ym){const {M,S,busta}=datiMeseLavoro(l,ym);const T=M.T||{};
-  const c=!!busta||(T.lav||0)>0||(T.pagate||0)>0||(M.lordo||0)>0||!!S;if(!c)return null;
-  // 24c.36 (02 TFR §2, T13): la busta del mese dopo «Al» senza il TFR di fine contratto: la stima del TFR resta e si somma
-  if(busta&&busta.netto!==''&&num(busta.netto)!=null)return S&&S.tfrFine?{imp:r2(num(busta.netto)+S.totale),fonte:'busta',st:S}:{imp:num(busta.netto),fonte:'busta'};
-  if(S)return {imp:S.totale,fonte:'stima',st:S};
-  // 24c.35b: busta del mese salvata senza un netto leggibile e senza stima: il mese resta in «In arrivo» con il netto da scrivere
-  // (prima spariva senza avviso, per esempio a novembre con la paga a giornata e senza turni)
-  if(busta)return {imp:null,fonte:'busta',lordo:M.lordo||null};
-  if(!StipCalc.SP.inContratto(l,ym))return null;
-  return {imp:null,fonte:M.lordo?'lordo':null,lordo:M.lordo||null};}
+function propostaLav(l,ym){const {M,S,busta}=datiMeseLavoro(l,ym);return EC.propostaLav({M,S,busta,inContratto:()=>StipCalc.SP.inContratto(l,ym)});}
 // 24c.36: nel mese dopo «Al» la voce è il TFR di fine contratto (stima), non uno stipendio
 const titoloLav=(pr,ym)=>pr&&pr.st&&pr.st.tfrFine&&pr.fonte==='stima'?'TFR di fine contratto':`Stipendio di ${MESE(ym)}`;
 function propostaPen(ym){const x=pensioneMese(ym);if(!x||!(x.v>0))return null;return {imp:x.v,fonte:x.ced?'cedolino':'stima'};}
@@ -57,10 +42,7 @@ function mesiPen(){const P=window.Pensione;const p=P&&P.profilo?P.profilo():null
 // 24c.46 (D-253, Ste 07/12/2026): ogni mese mostra lo stipendio che entra in quel mese. Di base arriva il mese dopo
 // (busta di novembre → soldi di dicembre); con «Lo stesso mese» nel lavoro, nello stesso mese. Il TFR di fine contratto ha già
 // il suo mese (quello dopo «Al») e non si sposta. Solo per mostrare: i conti contano sempre quando è segnato «Entrato».
-const pagaDopo=l=>!l||l.pagaMese!=='stesso';
-const meseLavoroIn=(l,ym)=>pagaDopo(l)?addMese(ym,-1):ym; // mese di lavoro (della busta) dello stipendio che entra in ym
-const tfrVoce=v=>!!(v.pr&&v.pr.st&&v.pr.st.tfrFine&&v.pr.fonte==='stima');
-const mesePaga=v=>v.tipo==='lav'&&pagaDopo(v.l)&&!tfrVoce(v)?addMese(v.ym,1):v.ym; // mese in cui si mostra la voce
+const {pagaDopo,meseLavoroIn,tfrVoce,mesePaga}=EC; // mesePaga: mese in cui si mostra la voce
 // tutte le voci fino al mese `fino` compreso
 function voci(fino){fino=fino||ymOra();const out=[];const E=EN();
   for(const l of lavori()){for(const ym of mesiDa(primoMeseLavoro(l),fino)){const pr=propostaLav(l,ym);if(!pr)continue;const k=`lav|${l.id}|${ym}`;
@@ -79,27 +61,16 @@ function voce(key){const m=/^(lav)\|([^|]+)\|(\d{4}-\d{2})$/.exec(key)||/^(pen)\
   return {key,tipo:'prog',t,ym,pid,titolo:`${t==='r'?'Rimborsi':'Compensi'} di ${MESE(ym)}`,fonteNome:p.nome,pr:{imp:d?d.imp:null,fonte:'calcolo'},previsto:meseIncasso(pid,ym,t),ent:leggiPag(pagamenti()[pk])};}
 // 24c.45 (Ste, 07/12/2026): con la busta del mese che ha il netto conta la busta, sempre: anche se lo stipendio era già
 // segnato «Entrato» con la stima o con un'altra cifra (prima restava la cifra segnata e la busta dava solo un avviso, T-S7)
-const dallaBusta=pr=>!!pr&&pr.fonte==='busta'&&pr.imp!=null;
-const importoDi=v=>v.ent?(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:v.ent.importo!=null?v.ent.importo:(v.pr.imp||0)):0;
+const {dallaBusta,importoDi}=EC;
 
 // ---------- soldi entrati per mese della data di entrata (E-2) ----------
 // Una sola lettura di tutti i dati: contiAnno la usa per i 12 mesi.
 // 24c.61 (Ste, 10/12/2026): lo stipendio può entrare in anticipo (dal 20 del mese), ma conta nel suo mese di paga, per tenere
 // separati i mesi; se entra in ritardo conta nel mese in cui è segnato. Mese che conta = il più tardi tra mese di paga e mese
 // della data (o meseConto della banca). Solo lavoro dipendente; i dati salvati non cambiano. La voce si calcola solo se serve.
-function meseConta(k,e){const m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);if(!m||!e)return e&&e.mese;const l=lavoroDi(m[1]);
-  if(!l||e.mese>m[2])return e.mese;const mp=!pagaDopo(l)?m[2]:(v=>v?mesePaga(v):m[2])(voce(k));return mp>e.mese?mp:e.mese;}
-function indice(){const I={};const add=(ym,k,v)=>{const x=I[ym]||(I[ym]={lav:0,pen:0,prog:0});x[k]=r2(x[k]+v);};const E=EN();
-  for(const [k,r] of Object.entries(E)){const e=leggi(r);if(!e)continue;
-    let m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);
-    if(m){const l=lavoroDi(m[1]);if(!l)continue;
-      // leggere non crea raccolte in D(): la busta si guarda solo se c'è (v24c17:546)
-      const B=D().buste,pr=e.importo==null||(B&&B[`${m[1]}|${m[2]}`])?propostaLav(l,m[2]):null;const imp=dallaBusta(pr)?pr.imp:e.importo!=null?e.importo:(pr||{}).imp||0;const mc=meseConta(k,e);add(mc,'lav',imp);
-      if(mc!==e.mese){const da=I[e.mese]||(I[e.mese]={lav:0,pen:0,prog:0}),a=I[mc];(da.lavAnt||(da.lavAnt=[])).push({data:e.data,imp,a:mc});(a.lavPrima||(a.lavPrima=[])).push({data:e.data,imp});} // 24c.61: per le note del Riepilogo
-      continue;}
-    m=/^pen\|(\d{4}-\d{2})$/.exec(k);if(m){const imp=e.importo!=null?e.importo:(propostaPen(m[1])||{}).imp||0;add(e.mese,'pen',imp);}}
-  for(const d of dovuti()){const e=leggiPag(d.pag);if(!e)continue;add(e.mese,'prog',e.importo!=null?e.importo:d.imp);}
-  return I;}
+const meseConta=(k,e)=>{const m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);return EC.meseConta(k,e,m?lavoroDi(m[1]):null,voce);};
+// leggere non crea raccolte in D(): la busta si guarda solo se c'è (v24c17:546)
+function indice(){const B=D().buste;return EC.indice({E:EN(),oggi:today(),lavoroDi,haBusta:(lid,ym)=>!!(B&&B[`${lid}|${ym}`]),propostaLav,propostaPen,voce,dovuti:dovuti()});}
 
 // ---------- finestra "È entrato / È entrata / Entrati" (E-3, E-4, E-5, D-052) ----------
 let aperta=null;

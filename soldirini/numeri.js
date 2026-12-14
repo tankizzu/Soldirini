@@ -56,6 +56,16 @@
   // 24c.42 · D-188 n. 16 (domanda 26 A, R-D4 di 03): importo di una spesa o di un'uscita fissa letto da Drive. Conta solo se è
   // più di 0 e al massimo 1.000.000 €; altrimenti (file rovinato) conta 0 e la voce mostra «⚠ Controlla l'importo». Drive non cambia (R-D6)
   const importoUscita=v=>{const n=leggiNumero(v);return n!=null&&n>0&&n<=1e6?n:0;};
+  // 44 (nota di 04 sulla 43): piccoli aiuti in comune ai file di calcolo puri (stimecalc, entratecalc, tassecalc), una volta sola.
+  // Sono uguali, carattere per carattere nel comportamento, a quelli del resto dell'app: r2 e pad di app.js, mesePrima di attivita.js,
+  // meseDopo e addMese di soldi.js (la prova v44 li confronta). r2 «preciso» (1,005 → 1,01): NON è il r2 semplice di scontrino,
+  // dividi, prodotti e buste (Math.round(v*100)/100, 1,005 → 1), che resta dov'è.
+  const pad=n=>String(n).padStart(2,'0');
+  const r2=n=>{const x=+n||0;return Math.sign(x)*Math.round(+(Math.abs(x)*100).toPrecision(12))/100;};
+  const mesePrima=m=>{let y=+m.slice(0,4),n=+m.slice(5)-1;if(!n){n=12;y--;}return `${y}-${pad(n)}`;};
+  const meseDopo=m=>{let y=+m.slice(0,4),n=+m.slice(5)+1;if(n>12){n=1;y++;}return `${y}-${pad(n)}`;};
+  const addMese=(ym,n)=>{const d=new Date(+ym.slice(0,4),+ym.slice(5)-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
+  const Comuni=Object.freeze({pad,r2,mesePrima,meseDopo,addMese});
   // sia sull'oggetto globale sia su window (nelle prove in Node window può essere un oggetto a parte)
-  for(const o of [g,typeof window!=='undefined'?window:null])if(o){o.capisciNumero=capisciNumero;o.leggiNumero=leggiNumero;o.leggiNumeroPunto=leggiNumeroPunto;o.importoUscita=importoUscita;}
+  for(const o of [g,typeof window!=='undefined'?window:null])if(o){o.capisciNumero=capisciNumero;o.leggiNumero=leggiNumero;o.leggiNumeroPunto=leggiNumeroPunto;o.importoUscita=importoUscita;o.Comuni=Comuni;}
 })(globalThis);

@@ -121,36 +121,17 @@ function csvAnno(y){
 }
 
 // ---------- tasse: quanto mettere da parte ----------
-const SCAGLIONI=y=>(+y>=2026?[[28000,23],[50000,33],[Infinity,43]]:[[28000,23],[50000,35],[Infinity,43]]);
-function irpef(x,y){let t=0,prev=0;for(const [lim,al] of SCAGLIONI(y)){if(x>prev)t+=(Math.min(x,lim)-prev)*al/100;prev=lim;}return t;}
+// 43 (F1): i calcoli sono in tassecalc.js (funzioni pure, le stesse che userà l'app nativa); qui si raccolgono i dati dell'app
+const TC=window.TasseCalc,SCAGLIONI=TC.SCAGLIONI,irpef=TC.irpef;
 const tasseImp=y=>{const I=impost();I.tasse=I.tasse||{};return Object.assign({altri:'',add:2.5},I.tasse[y]||{});};
 const cuList=y=>Object.values(D().cu||{}).filter(c=>!c.deleted&&(!y||String(c.anno)===String(y))).sort((a,b)=>(a.tipo+a.comm).localeCompare(b.tipo+b.comm));
 function stimaTasse(y){
-  const A=aggrega(y);const T=tasseImp(y);const by={occasionale:0,sportivo:0,altro:0};
-  for(const t of Object.values(A.per))by[catOf(t.p)]=r2(by[catOf(t.p)]+t.lordo);
-  // 24c.56 (04 §5 n. 2): i lavori «Sportivo dilettante» sono compensi sportivi, con le loro ritenute, come nel 730
+  const A=aggrega(y);const T=tasseImp(y);
   let X=null;try{X=raccolta730(y);}catch(e){X=null;}
-  if(X&&X.sportL)by.sportivo=r2(by.sportivo+X.sportL);
-  const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport); // 24c.42 · D-188 n. 15 (domanda 51 A): la CU dei compensi sportivi non si somma due volte
-  const altri=dip.length?dip.reduce((a,c)=>a+(+c.p1||0),0):itNumParse(T.altri);
-  const sportEcc=Math.max(0,by.sportivo-soglia('sport15'));
-  const imp=r2(by.occasionale+by.altro+sportEcc);
-  const t=new Date();const mesiRest=String(t.getFullYear())===String(y)?12-t.getMonth():12;
-  const addP=r2(imp*(+String(T.add).replace(',','.')||0)/100),rit=r2(Object.values(A.per).filter(t=>catOf(t.p)!=='piva').reduce((a,t)=>a+(+t.rit||0),0)+(X?X.ritSport:0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2)
-  // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
-  // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
-  if(X&&(X.dati.lavori.length||X.dati.pensione)&&window.StipCalc&&StipCalc.stima730){
-    const netto=S=>S.netta-S.cuneo.spetta-S.ti.spetta;
-    const senza=StipCalc.stima730(Object.assign({},X.dati,{progetti:{R:0,rit:0}}));
-    const con=X.dati.progetti.R>0?StipCalc.stima730(X.dati):senza;
-    const irp=imp>0?r2(netto(con)-netto(senza)):0,add=imp>0?addP:0;
-    return {A,by,altri:senza.R,daApp:true,daCU:false,sportEcc,imp,irpL:irp,detr:0,irp,add,rit,saldo:r2(irp+add-rit),mesiRest,T};}
-  // 24c.42 · D-188 n. 15 (domanda 7 A): senza lavoro dipendente si toglie la detrazione di base dei redditi senza detrazione
-  // di lavoro (art. 13 c. 5 TUIR, la stessa della stima del 730); con IRPEF netta zero niente addizionali (come la pensione, D-042)
-  const irpL=r2(irpef(altri+imp,y)-irpef(altri,y));const detr=!altri&&imp>0&&window.StipCalc&&StipCalc.detrOcc730?r2(Math.min(irpL,StipCalc.detrOcc730(imp))):0;
-  const irp=r2(irpL-detr);const add=detr&&!irp?0:addP;
-  const saldo=r2(irp+add-rit);
-  return {A,by,altri,daApp:false,daCU:!!dip.length,sportEcc,imp,irpL,detr,irp,add,rit,saldo,mesiRest,T};
+  const t=new Date(),oggi=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+  const per=Object.values(A.per).map(t=>({cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
+  const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport);
+  return Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15')}));
 }
 
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
@@ -159,43 +140,25 @@ function stimaTasse(y){
 function dati730(y){const X=raccolta730(y);return X.n<2&&!X.dati.lavori.some(l=>l.tipo==='dom')?null:{dati:X.dati,solo:X.n<2,cu:X.cu};}
 // 24c.56 (A1, 04 R-DP-1): i redditi dell'anno nell'app anche quando c'è un reddito solo (serve a «Quanto mettere da parte»)
 // ---------- 24c.66 · M4: le CU collegate entrano nella stima del 730 (04, consegne/04-cu-nel-730.md, R-CU-1…11) ----------
-const cuN=v=>v===''||v==null?0:(+v||0);
+const cuN=TC.cuN;
 const cuPids=c=>(Array.isArray(c.pids)?c.pids:c.pid?[c.pid]:[]).filter(id=>prog(id)&&!prog(id).deleted); // R-CU-10: il pid vecchio vale come lista di uno
 // CU di lavoro dipendente collegate a un lavoro (lid): le quattro voci di quel datore (R-CU-1). Le CU senza lavoro restano fuori (R-CU-6)
-function cuDip730(y){const out={};for(const c of cuList(y))if(c.tipo==='dipendente'&&!c.sport&&c.lid)
-  out[c.lid]={R:r2(cuN(c.p1)+cuN(c.p2)),irpef:cuN(c.p21),cuneo:cuN(c.p725),ti:cuN(c.p391)};return out;}
-// CU da lavoro autonomo collegate a progetti: reddito = punto 8 (o 4 − 7), ritenute = punto 9 (R-CU-8). Fuori: punto 10 (R-CU-9b),
-// causale A (R-CU-11), compensi sportivi (e)
-const cuAutFuori=c=>cuN(c.p10)>0?'p10':String(c.causale||'').trim().toUpperCase()==='A'?'A':cuPids(c).some(id=>catOf(prog(id))==='sportivo')?'sport':'';
+function cuDip730(y){return TC.cuDip730(cuList(y));}
+const cuAutFuori=c=>TC.cuAutFuori(c,cuPids(c),id=>catOf(prog(id)));
 // R-CU-10b: le CU da autonomo salvate prima della 24c.66 restano fuori finché l'utente non le salva di nuovo (c.v66)
-function cuAut730(y){return cuList(y).filter(c=>c.tipo==='autonomo'&&c.v66&&cuPids(c).length&&!cuAutFuori(c))
-  .map(c=>({c,pids:cuPids(c),R:r2(c.p8!==''&&c.p8!=null?cuN(c.p8):Math.max(0,cuN(c.p4)-cuN(c.p7))),rit:cuN(c.p9)}));}
+function cuAut730(y){return TC.cuAut730(cuList(y),cuPids,id=>catOf(prog(id)));}
 window.cuAut730=cuAut730;window.cuDip730=cuDip730;
 function raccolta730(y){
   let L={lavori:[],luglio:false,ritSport:0},Pn=null;
   try{if(typeof window.redditiLavori730==='function')L=window.redditiLavori730(y)||L;}catch(e){}
   try{if(typeof window.pensione730==='function')Pn=window.pensione730(y);}catch(e){}
-  // 24c.66 · M4: lavori con la CU collegata (anche quelli senza mesi nell'app, come i lavori aggiunti dalla CU, R-CU-7); con la CU niente
-  // righe sulla busta di dicembre (R-CU-2)
-  const CD=cuDip730(y),cuNomi=[];
-  L=Object.assign({},L,{lavori:L.lavori.map(l=>CD[l.id]?Object.assign({},l,{cu:CD[l.id],dicDopo:false,dicSenza:false}):l)});
-  for(const lid of Object.keys(CD)){if(L.lavori.some(l=>l.id===lid))continue;const lv=(window.lavori?window.lavori():[]).find(x=>x.id===lid);
-    const TR=lv&&window.StipCalc?StipCalc.tipoRapportoDi(lv):null;if(!lv||TR==='sport'||TR==='dom')continue;
-    L.lavori.push({id:lid,tipo:TR,R:0,dal:lv.dal||null,al:lv.al||null,nome:lv.nome,cong:lv.conguaglio==='si',b15:0,dicDopo:false,dic:0,dicSenza:false,cu:CD[lid]});}
-  for(const l of L.lavori)if(l.cu)cuNomi.push(l.nome);
-  const A=aggrega(y);const by={occasionale:0,sportivo:0,altro:0};
-  const CA=cuAut730(y),coperti=new Set(CA.flatMap(x=>x.pids));// R-CU-10: la CU sostituisce i numeri dell'app di quei progetti
-  for(const [pid,t] of Object.entries(A.per)){if(coperti.has(pid))continue;if(by[catOf(t.p)]!=null)by[catOf(t.p)]=r2(by[catOf(t.p)]+(+t.lordo||0));}
-  for(const x of CA)for(const pid of x.pids)if(!cuNomi.includes(prog(pid).nome))cuNomi.push(prog(pid).nome);
+  // 24c.66 · M4: lavori con la CU collegata (anche quelli senza mesi nell'app, come i lavori aggiunti dalla CU, R-CU-7)
+  const CD=cuDip730(y),tutti=window.lavori?window.lavori():[];
+  const extra=Object.keys(CD).map(lid=>{const lv=tutti.find(x=>x.id===lid);return {id:lid,lv,tipo:lv&&window.StipCalc?StipCalc.tipoRapportoDi(lv):null};});
+  const A=aggrega(y);const per=Object.entries(A.per).map(([pid,t])=>({pid,cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
+  const CA=cuAut730(y).map(x=>Object.assign({},x,{nomi:x.pids.map(pid=>prog(pid).nome)}));
   const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
-  const prSenza=r2(by.occasionale+by.altro+Math.max(0,by.sportivo+sportL-soglia('sport15')));
-  const prR=r2(prSenza+CA.reduce((a,x)=>a+x.R,0));
-  // v26: senza i progetti «Partita IVA» · 24c.66 (R-CU-10): senza i progetti coperti da una CU, più le ritenute delle CU
-  const prRit=r2(Object.entries(A.per).filter(([pid,t])=>catOf(t.p)!=='piva'&&!coperti.has(pid)).reduce((a,[,t])=>a+(+t.rit||0),0)+CA.reduce((a,x)=>a+x.rit,0)+(+L.ritSport||0));
-  const n=L.lavori.length+(Pn?1:0)+(prR>0?1:0);
-  const cuTutti=cuNomi.length>0&&L.lavori.every(l=>l.cu)&&!Pn&&!(prSenza>0);
-  const T=tasseImp(y);const add=Pn&&(String(Pn.add.reg??'').trim()||String(Pn.add.com??'').trim())?{reg:Pn.add.reg,com:Pn.add.com,unica:false}:{reg:T.add,com:null,unica:true};
-  return {dati:{y:+y,lavori:L.lavori,pensione:Pn,progetti:{R:prR,rit:prRit},add,luglio:L.luglio?'lavoro':Pn&&Pn.luglio?'pensione':null},n,sportL:r2(sportL),ritSport:+L.ritSport||0,cu:{nomi:cuNomi,tutti:cuTutti}};
+  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,soglia:soglia('sport15'),addMano:tasseImp(y).add});
 }
 function card730(y){
   const D7=dati730(y);if(!D7)return '';let S;try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
