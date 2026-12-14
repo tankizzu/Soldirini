@@ -113,6 +113,9 @@ const CRON='soldirini-avviso-link-cronologia';
 function avvisoCronologia(){const p=$v('vlCron');if(!p)return;
   try{if(localStorage.getItem(CRON)==='1')return;localStorage.setItem(CRON,'1');}catch(e){return;}
   p.hidden=false;}
+// 40: link nel formato vecchio (?spesa=…): non si apre e non se ne legge niente (plus.js passa solo {vecchio:true}); testi di 02
+function linkVecchio(){ask('<b>Questo link non funziona più</b><br>È scritto alla vecchia maniera, con la spesa dopo il segno ?, e così i dati arrivano anche al sito. Per questo Soldirini non lo apre e non salva niente.'+
+  '<span class="dlgpiu">Se il link l’hai fatto tu, per esempio in un’automazione del telefono, cambia ? con #:</span><code class="dlgcod">…/Soldirini/#spesa=12,50&amp;dove=Bar</code>',[{t:'Ho capito',v:true}],true);}
 async function arriva(nuova){const prima=A||leggiAttesa();
   if(prima&&!(prima.imp===nuova.imp&&prima.dove===nuova.dove&&prima.data===nuova.data)){
     const tieni=await ask('<b>Sostituire la spesa in attesa?</b><br>È arrivata un’altra spesa mentre questa aspettava. Se la sostituisci, quella di prima non si salva.',
@@ -129,6 +132,7 @@ async function condivisa(){if(!g.caches)return;let file=null,testo='',no=false;
   if(testo)arriva(prepara(daTesto(testo),'condividi'));}
 function avvio(){const x=g.ARRIVO_SPESA;g.ARRIVO_SPESA=null;
   if(x&&x.condividi){condivisa();return;}
+  if(x&&x.vecchio){linkVecchio();return;}
   if(g.caches)caches.delete(CACHE).catch(()=>{}); // 03 t86 (1a): una condivisione rimasta a metà non resta sul telefono
   if(x){arriva(prepara(x,'link'));avvisoCronologia();}
   else{const p=leggiAttesa();if(p){A=p;mostra();}}} // pagina ricaricata con una spesa in attesa: torna la stessa finestra

@@ -297,11 +297,12 @@ test.describe('SS-14: «Messi da parte» fuori dalla stima', () => {
 });
 
 // ================= Link veloce (03 L1-L10, 02 §5) =================
+// 40: i link con ?spesa= non si leggono più (v40-link-vecchi); queste prove usano il formato con #, stesse regole
 test.describe('Spesa da un link', () => {
   const apri = async (page, q) => { await page.goto(BASE + q); await page.waitForFunction(() => window.Veloce && Archivio.avviata); };
   test('L1, L2, L7: finestra da confermare, indirizzo pulito subito, nuovo e tab ignorati; si salva solo con «Salva la spesa»', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { login: false });
-    await apri(page, '?spesa=12,50&dove=Bar%20Esempio&data=2026-12-02&tab=tas&nuovo=1&cancella=tutto');
+    await apri(page, '#spesa=12,50&dove=Bar%20Esempio&data=2026-12-02&tab=tas&nuovo=1&cancella=tutto');
     await expect(page.locator('#vlModal')).toBeVisible();
     expect(page.url()).toBe(BASE);
     await expect(page.locator('#vlTit')).toHaveText('Nuova spesa da confermare');
@@ -322,20 +323,20 @@ test.describe('Spesa da un link', () => {
     const { page, errori } = await telefono(browser, { login: false });
     const V = await page.evaluate(() => ['12,50', '12.50', '1.234,56', '5000', '4,5', '5000,01', '50000', '12.500', '1.234', '12,345', '-5', '0', 'dodici', '', '1e3'].map(x => Veloce.importo(x)));
     expect(V).toEqual([{ v: 12.5 }, { v: 12.5 }, { v: 1234.56 }, { v: 5000 }, { v: 4.5 }, { err: 'tetto' }, { err: 'tetto' }, { err: 'nonvalido' }, { err: 'nonvalido' }, { err: 'nonvalido' }, { err: 'nonvalido' }, { err: 'nonvalido' }, { err: 'nonvalido' }, { err: 'nonvalido' }, { err: 'nonvalido' }]);
-    await apri(page, '?spesa=50000&dove=Esempio');
+    await apri(page, '#spesa=50000&dove=Esempio');
     await expect(page.locator('#vlImp')).toHaveValue('');
     await expect(page.locator('#vlImpE')).toHaveText('L’importo del link è più alto di 5.000 €: controllalo e scrivilo tu.');
     await page.click('#vlOk'); await expect(page.locator('#vlImpE')).toHaveText('Scrivi un importo più grande di 0.');
     await page.fill('#vlImp', '5.200,00'); await page.click('#vlOk'); // scritto dall'utente: vale
     expect(await page.evaluate(() => Object.values(D().spesePers).map(s => s.importo))).toEqual([5200]);
-    await apri(page, '?spesa=12.500');
+    await apri(page, '#spesa=12.500');
     await expect(page.locator('#vlImpE')).toHaveText('L’importo del link non si legge con sicurezza: scrivilo tu.');
     await page.click('#vlNo');
     expect(errori).toEqual([]);
   });
   test('L4, L5: «dove» solo testo (max 60, senza caratteri nascosti); data nel futuro o non valida = oggi con la frase; oltre un anno = avviso', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { login: false });
-    await apri(page, '?spesa=3&dove=' + encodeURIComponent('<img src=x onerror="window.__x=1">‮abc\u0007' + 'x'.repeat(80)) + '&data=2027-01-01');
+    await apri(page, '#spesa=3&dove=' + encodeURIComponent('<img src=x onerror="window.__x=1">‮abc\u0007' + 'x'.repeat(80)) + '&data=2027-01-01');
     await expect(page.locator('#vlModal')).toBeVisible();
     const d = await page.locator('#vlDove').inputValue();
     expect(d.length).toBe(60); expect(d.startsWith('<img src=x onerror="window.__x=1"> abc x')).toBe(true);
@@ -345,7 +346,7 @@ test.describe('Spesa da un link', () => {
     await page.click('#vlNo');
     expect(await page.evaluate(() => [Veloce.data('2026-02-30', '2026-12-04'), Veloce.data('02/12/2026', '2026-12-04'), Veloce.data('', '2026-12-04'), Veloce.data('2025-12-03', '2026-12-04'), Veloce.data('2025-12-04', '2026-12-04')]))
       .toEqual([{ v: '2026-12-04', err: true }, { v: '2026-12-02' }, { v: '2026-12-04' }, { v: '2025-12-03', vecchia: true }, { v: '2025-12-04' }]);
-    await apri(page, '?spesa=3&data=2025-06-01');
+    await apri(page, '#spesa=3&data=2025-06-01');
     await expect(page.locator('#vlDataW')).toHaveText('⚠ La data del link è di più di un anno fa. Controllala prima di salvare.');
     await page.click('#vlModal', { position: { x: 5, y: 5 } }); // toccare fuori = non salvare
     await expect(page.locator('#vlModal')).toBeHidden();
@@ -354,25 +355,25 @@ test.describe('Spesa da un link', () => {
   });
   test('L9 e doppione: un secondo link con una spesa in attesa chiede prima; una spesa uguale chiede «È la stessa?»', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { login: false });
-    await apri(page, '?spesa=4,50&dove=Bar%20Uno&data=2026-12-02');
+    await apri(page, '#spesa=4,50&dove=Bar%20Uno&data=2026-12-02');
     await expect(page.locator('#vlImp')).toHaveValue('4,50');
-    await apri(page, '?spesa=7&dove=Bar%20Due');
+    await apri(page, '#spesa=7&dove=Bar%20Due');
     await expect(page.locator('#dlgMsg')).toHaveText('Sostituire la spesa in attesa?È arrivata un’altra spesa mentre questa aspettava. Se la sostituisci, quella di prima non si salva.');
     await page.locator('#dlgBtns button', { hasText: 'Tieni quella di prima' }).click();
     await expect(page.locator('#vlDove')).toHaveValue('Bar Uno');
-    await apri(page, '?spesa=7&dove=Bar%20Due');
+    await apri(page, '#spesa=7&dove=Bar%20Due');
     await page.locator('#dlgBtns button', { hasText: 'Sostituisci' }).click();
     await expect(page.locator('#vlDove')).toHaveValue('Bar Due');
     await page.click('#vlNo');
     expect(await page.evaluate(() => sessionStorage.getItem('soldirini-spesa-attesa'))).toBeNull();
     // doppione
     await page.evaluate(() => { D().spesePers = { a: { id: 'a', data: '2026-12-02', importo: 4.5, cat: 'bar', nota: 'Caffè', created: 1, updatedAt: 1 } }; changed(); });
-    await apri(page, '?spesa=4,50&dove=Bar%20Uno&data=2026-12-02');
+    await apri(page, '#spesa=4,50&dove=Bar%20Uno&data=2026-12-02');
     await page.click('#vlOk');
     await expect(page.locator('#vlDoppioT')).toHaveText('C’è già una spesa di 4,50 € il 02/12 (Caffè). È la stessa?');
     await page.click('#vlStessa');
     expect(await page.evaluate(() => Object.keys(D().spesePers).length)).toBe(1);
-    await apri(page, '?spesa=4,50&dove=Bar%20Uno&data=2026-12-02');
+    await apri(page, '#spesa=4,50&dove=Bar%20Uno&data=2026-12-02');
     await page.click('#vlOk'); await page.click('#vlAltra');
     expect(await page.evaluate(() => Object.keys(D().spesePers).length)).toBe(2);
     expect(errori).toEqual([]);
@@ -416,7 +417,7 @@ test.describe('Condividi verso Soldirini', () => {
     await page.goto(BASE); await page.waitForFunction(() => window.Veloce);
     await expect.poll(() => vuota(page)).toBe(false);
     await expect(page.locator('#vlModal')).toBeHidden();
-    await page.goto(BASE + '?spesa=4,50&dove=Bar%20Esempio'); await page.waitForFunction(() => window.Veloce && !$('vlModal').hidden);
+    await page.goto(BASE + '#spesa=4,50&dove=Bar%20Esempio'); await page.waitForFunction(() => window.Veloce && !$('vlModal').hidden);
     expect(await page.evaluate(() => !!sessionStorage.getItem('soldirini-spesa-attesa'))).toBe(true);
     await metti(page, 'testo', 'resto');
     await page.evaluate(() => { logout(); }); await confermaEsci(page);

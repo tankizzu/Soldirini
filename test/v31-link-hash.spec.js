@@ -1,5 +1,5 @@
 // 31 · R1 di 03 (consegne/03-revisione-piano-app-android.md e 03-revisione-piano-r1.md): la spesa dal link si scrive dopo #
-// (…/#spesa=…&dove=…&data=…), parte che il browser non manda mai al sito; ?spesa= vale ancora per i link vecchi, e il service
+// (…/#spesa=…&dove=…&data=…), parte che il browser non manda mai al sito; ?spesa= valeva per i link vecchi fino alla 39 (dalla 40 avviso «formato vecchio»), e il service
 // worker chiede le pagine al sito senza «?…». Casi H1-H7 del piano report/01-sviluppo-piano-r1-spesa-hash-2026-12-12.md.
 // Solo dati inventati (D-089). SOLDIRINI_SITO: per la controprova sul codice di prima.
 const path = require('path'), fs = require('fs'), vm = require('vm');
@@ -52,7 +52,7 @@ test.describe('31 · spesa dal link dopo #', () => {
     await page.reload(); await page.waitForFunction(() => window.Veloce); await expect(page.locator('#vlModal')).toBeHidden();
     expect(errori).toEqual([]);
   });
-  test('H2: con ? e # insieme vale #; H3: un # senza spesa né dove non apre niente; H4: ?spesa= vale ancora', async ({ browser }) => {
+  test('H2: con ? e # insieme vale #; H3: un # senza spesa né dove non apre niente; H4: ?spesa= dalla 40 non vale più', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await apri(page, '?spesa=99&dove=Dal%20Punto%20Domanda#spesa=4,20&dove=Dal%20Cancelletto');
     await expect(page.locator('#vlModal')).toBeVisible();
@@ -62,9 +62,10 @@ test.describe('31 · spesa dal link dopo #', () => {
     await apri(page, '#altro=1');
     await page.waitForTimeout(300); await expect(page.locator('#vlModal')).toBeHidden();
     expect(page.url()).toBe(BASE + '#altro=1');
+    // 40: ?spesa= non si legge più: avviso «formato vecchio», niente finestra della spesa, indirizzo pulito
     await apri(page, '?spesa=8,40&dove=Link%20Vecchio');
-    await expect(page.locator('#vlModal')).toBeVisible();
-    await expect(page.locator('#vlImp')).toHaveValue('8,40'); await expect(page.locator('#vlDove')).toHaveValue('Link Vecchio');
+    await expect(page.locator('#dlgMsg b')).toHaveText('Questo link non funziona più');
+    await expect(page.locator('#vlModal')).toBeHidden();
     expect(page.url()).toBe(BASE);
     expect(errori).toEqual([]);
   });
@@ -78,19 +79,20 @@ test.describe('31 · spesa dal link dopo #', () => {
     await page.click('#vlNo');
     viste.length = 0;
     await apri(page, '?spesa=5,10&dove=Link%20Vecchio');
-    await expect(page.locator('#vlModal')).toBeVisible();
+    // il link vecchio arriva comunque al sito (non si può evitare): dalla 40 però non si apre, avvisa e basta
     expect(viste.filter(u => /spesa=/.test(u)).length).toBeGreaterThan(0);
+    await expect(page.locator('#dlgMsg b')).toHaveText('Questo link non funziona più'); await expect(page.locator('#vlModal')).toBeHidden();
     expect(errori).toEqual([]);
   });
   test('H6: informativa 31 con la frase di 03 (D1); Primo.PRIVACY 31', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<i>Aggiornata il 14 dicembre 2026 (versione 38)</i>');
+    expect(t).toContain('<i>Aggiornata il 14 dicembre 2026 (versione 40)</i>');
     expect(t).toContain('poi toglie i dati della spesa dall’indirizzo nella barra. Scrivi i dati <b>dopo il segno #</b> (per esempio …/Soldirini/#spesa=12,50&amp;dove=Bar&amp;data=2026-12-12): quella parte del link non arriva al sito. Il browser però la salva nella sua <b>cronologia</b>'); // 38: prova H4 (cronologia di Chrome)
-    expect(t).toContain('in alcuni casi (la prima apertura su un telefono, dopo aver cancellato i dati del sito, con un ricaricamento forzato) il link intero arriva anche a GitHub, come ogni pagina che apri. Se mandi il link in una chat, anche l’app della chat lo legge.');
+    expect(t).toContain('I link scritti con <b>?</b> (…/Soldirini/?spesa=…), il formato di prima, <b>non si aprono più</b>: quella parte del link arriva a GitHub, che ospita l’app, già quando lo apri, e resta nella cronologia del browser. Se ne apri uno, Soldirini toglie subito i dati dall’indirizzo, non li legge e ti spiega come rifare il link con #. Usa i link con # e, meglio ancora, falli aprire all’app Soldirini per Android.'); // 40
     expect(t).not.toContain('Il link non manda dati a nessuno');
     expect(t).not.toContain('dalla barra e dalla cronologia');
-    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['38', '39']);
+    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['40', '40']);
   });
 });
 

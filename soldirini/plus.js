@@ -669,13 +669,16 @@ function zoom(src){$('zoomImg').src=src;$('zoom').hidden=false;}
 (async()=>{
   bind();bindPlus();applyTema();
   const q=new URLSearchParams(location.search);
-  // 24c.43 (D-188 n. 14, 03 t36 L2 e L7): spesa da un link (?spesa=…&dove=…&data=…) o da Condividi (?condividi=1). Si tengono solo
+  // 24c.43 (D-188 n. 14, 03 t36 L2 e L7): spesa da un link (?spesa=…&dove=…&data=…, fino alla 39) o da Condividi (?condividi=1). Si tengono solo
   // questi tre valori, in memoria, e l'indirizzo si pulisce subito (niente cronologia, niente ricarica, niente posto salvato);
   // con la spesa si ignorano tutti gli altri parametri, anche nuovo e tab. La finestra da confermare la apre veloce.js.
   // 31 (R1 di 03): la spesa anche dopo # (…/#spesa=…&dove=…&data=…), parte che il browser non manda mai al sito; se c'è, vale lei
   const h=new URLSearchParams(location.hash.slice(1)),dalH=h.has('spesa')||h.has('dove');
-  const arrivo=dalH||q.has('spesa')||q.has('dove')||q.get('condividi')==='1';
-  if(arrivo){const s=dalH?h:q;window.ARRIVO_SPESA=!dalH&&q.get('condividi')==='1'&&!q.has('spesa')?{condividi:true}:{spesa:s.get('spesa'),dove:s.get('dove'),data:s.get('data')};
+  // 40 (03, scelta di Ste del 14/12): il formato vecchio ?spesa=… non si legge più (quella parte arriva anche al sito): si pulisce
+  // l'indirizzo e si avvisa di rifare il link con #. Nessun valore del link vecchio viene tenuto.
+  const vecchio=!dalH&&(q.has('spesa')||q.has('dove'));
+  const arrivo=dalH||vecchio||q.get('condividi')==='1';
+  if(arrivo){window.ARRIVO_SPESA=dalH?{spesa:h.get('spesa'),dove:h.get('dove'),data:h.get('data')}:vecchio?{vecchio:true}:{condividi:true};
     history.replaceState(history.state,'',location.pathname);for(const k of [...q.keys()])q.delete(k);}
   // 38: lo stato dell'app per Android NON passa più dall'indirizzo ma dal canale di androide.js (strada A). Un vecchio
   // #app=android (app 1.2 o scritto a mano) non vale niente: si toglie solo dall'indirizzo
