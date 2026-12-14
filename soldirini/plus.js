@@ -89,6 +89,11 @@ const _fillEv=fillEv;
 fillEv=function(e){_fillEv(e);if(!md.e.spese)md.e.spese=e.spese||[];renderSpese();const p=prog(e.pid);$('evCalcKm').hidden=!p.rimborso.origine;};
 const _readEv=readEv;
 readEv=function(){const e=_readEv();e.spese=md.e.spese||[];return e;};
+// 41: solo i campi cambiati in questa modifica passano alle successive (giorno, stato, serie, scontrini e id restano di ciascuna)
+const SOLO_SUA=new Set(['id','data','created','updatedAt','stato','serie','spese','deleted','deletedAt']);
+const vuotoSerie=v=>v==null||v===''||v===0||v===false||(Array.isArray(v)&&!v.length); // «niente» scritto in modi diversi non è un cambio
+function cambiSerie(a,b){const c={};for(const k of new Set([...Object.keys(a),...Object.keys(b)]))
+  if(!SOLO_SUA.has(k)&&!(vuotoSerie(a[k])&&vuotoSerie(b[k]))&&JSON.stringify(a[k])!==JSON.stringify(b[k]))c[k]=b[k];return c;}
 saveEv=async function(){
   const e=readEv();const p=prog(e.pid);
   if(e.rimborso){
@@ -102,11 +107,21 @@ saveEv=async function(){
   }
   if(e.ore&&!isFisso(e)&&!(oreFasce(e.fasce)>0)){toast('Indica almeno un orario (es. 9:45 → 14:00).','err');vaiAlCampo([...document.querySelectorAll('#evFasce input[type=time]')].find(i=>!i.value)||'evFasceAdd');return;}
   if(!e.rimborso&&!e.ore&&!(e.spese||[]).length&&!await conferma('Non hai scelto né rimborsi né ore: la salvo solo come promemoria?','Salva'))return;
-  const now=Date.now();const old=md.ev;let n=0;
+  const now=Date.now();const old=md.ev;let n=0,mod=0;
   if(md.id){
+    // 41 (scelta di Ste del 14/12): un’attività che si ripete si modifica «solo questa» o «questa e le successive»,
+    // come l'eliminazione. Le successive sono quelle della stessa serie, dopo questa data, ancora «previste»: le fatte restano come sono.
+    const dopo=old.serie?eventiTutti().filter(y=>y.serie===old.serie&&y.id!==old.id&&y.data>old.data&&y.stato==='previsto'):[];
+    let quali='una';
+    // testi di 02 (14/12): stessa forma della domanda per l'eliminazione; il numero sta nella seconda riga
+    if(dopo.length){quali=await ask(`<b>Questa attività si ripete. Cosa modifico?</b><br><span class="muted">${dopo.length===1?'Dopo questa ce n’è ancora 1 prevista.':`Dopo questa ce ne sono ancora ${dopo.length} previste.`} Quelle già fatte non cambiano.</span>`,
+      [{t:'Annulla',v:null,cls:'ghost'},{t:'Solo questa',v:'una',cls:'ghost'},{t:'Questa e le successive',v:'dopo'}],true);if(!quali)return;}
     const x=Object.assign({},D().eventi[md.id],e,{data:$('evDate').value||old.data,updatedAt:now});
     if(old.stato==='previsto'){if($('evFatta').checked)delete x.stato;else x.stato='previsto';}
     D().eventi[md.id]=x;markExport([...exportKeysOf(old),...exportKeysOf(x)]);
+    if(quali==='dopo'){const c=cambiSerie(old,x);
+      for(const y of dopo){const z=Object.assign({},y,clone(c),{updatedAt:now});D().eventi[y.id]=z;markExport([...exportKeysOf(y),...exportKeysOf(z)]);}
+      mod=dopo.length;}
   } else {
     let dates=md.dates;let serie=null;
     if($('evRip').checked&&dates.length===1){
@@ -119,7 +134,7 @@ saveEv=async function(){
     dates.forEach((d,i)=>{const x=Object.assign(clone(e),{id:uid(),data:d,created:now+i,updatedAt:now});if(serie){x.serie=serie;if(d>t)x.stato='previsto';}D().eventi[x.id]=x;if(x.stato!=='previsto')markExport(exportKeysOf(x));n++;});
   }
   DB.meta.lastPid=e.pid;closeEv();if(multi){multi=false;selected.clear();}
-  changed();render();toast(n>1?`Aggiunta a ${n} giorni${md.dates.length===1?' (le future restano “previste” finché non le confermi)':''}`:'Salvato');
+  changed();render();toast(mod?(mod===1?'✓ Modificate 2 attività: questa e quella prevista dopo.':`✓ Modificate ${mod+1} attività: questa e le ${mod} previste dopo.`):n>1?`Aggiunta a ${n} giorni${md.dates.length===1?' (le future restano “previste” finché non le confermi)':''}`:'Salvato');
 };
 delEv=async function(){
   if(!md.id)return;const e=D().eventi[md.id];const now=Date.now();

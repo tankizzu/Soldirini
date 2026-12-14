@@ -132,8 +132,8 @@ async function condivisa(){if(!g.caches)return;let file=null,testo='',no=false;
   if(testo)arriva(prepara(daTesto(testo),'condividi'));}
 function avvio(){const x=g.ARRIVO_SPESA;g.ARRIVO_SPESA=null;
   if(x&&x.condividi){condivisa();return;}
+  if(g.caches)caches.delete(CACHE).catch(()=>{}); // 03 t86 (1a): una condivisione rimasta a metà non resta sul telefono (anche col link vecchio, 41)
   if(x&&x.vecchio){linkVecchio();return;}
-  if(g.caches)caches.delete(CACHE).catch(()=>{}); // 03 t86 (1a): una condivisione rimasta a metà non resta sul telefono
   if(x){arriva(prepara(x,'link'));avvisoCronologia();}
   else{const p=leggiAttesa();if(p){A=p;mostra();}}} // pagina ricaricata con una spesa in attesa: torna la stessa finestra
 function lega(){if(!$v('vlModal'))return;

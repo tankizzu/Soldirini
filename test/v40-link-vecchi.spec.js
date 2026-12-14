@@ -46,4 +46,13 @@ test.describe('40 · link delle spese nel formato vecchio', () => {
     expect(page.url()).toBe(BASE);
     expect(errori).toEqual([]);
   });
+  test('V3 (41, nota di 03 t86 1a): anche col link vecchio si cancella una condivisione rimasta a metà', async ({ browser }) => {
+    const { page, errori } = await telefono(browser);
+    await page.evaluate(async () => { const c = await caches.open('condividi-soldirini'); await c.put('testo', new Response('Spesa inventata 3,20')); });
+    await apri(page, '?spesa=9,99&dove=Bar%20Prova');
+    await expect(page.locator('#dlg')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => caches.has('condividi-soldirini'))).toBe(false);
+    await expect(page.locator('#vlModal')).toBeHidden();
+    expect(errori).toEqual([]);
+  });
 });
