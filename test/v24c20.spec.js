@@ -29,7 +29,7 @@ test.describe('24c.20 · D-182 Impostazioni più leggere', () => {
     expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details')].filter(d => d.open).length)).toBe(0);
     // Account: i tuoi dati, firma, poi Google Calendar e Promemoria (sorelle, non una dentro l'altra)
     const acc = page.locator('#v-pro details.fold', { has: page.locator('summary', { hasText: 'Account' }) });
-    expect((await acc.locator('details.subfold > summary').allTextContents()).map(t => t.trim())).toEqual(['🪪 I tuoi dati (per le ricevute)', '✍️ La tua firma', '📅 Google Calendar', '🔔 Promemoria']);
+    expect((await acc.locator('details.subfold > summary').allTextContents()).map(t => t.trim())).toEqual(['🪪 I tuoi dati (per le ricevute)', '✍️ La tua firma', '📅 Google Calendar', '🔔 Promemoria', '🏦 Spese dalla banca']); // 38: Spese dalla banca (solo nell'app, nascosta nel browser)
     await expect(page.locator('#accCal #gcalBody')).toHaveCount(1);
     await expect(page.locator('#accCal #accProm')).toHaveCount(0);
     await expect(page.locator('#accProm #promem')).toHaveCount(1);

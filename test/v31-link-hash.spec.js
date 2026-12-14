@@ -85,12 +85,12 @@ test.describe('31 · spesa dal link dopo #', () => {
   test('H6: informativa 31 con la frase di 03 (D1); Primo.PRIVACY 31', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<i>Aggiornata il 12 dicembre 2026 (versione 31)</i>');
-    expect(t).toContain('poi toglie i dati della spesa dall’indirizzo nella barra. Scrivi i dati <b>dopo il segno #</b> (per esempio …/Soldirini/#spesa=12,50&amp;dove=Bar&amp;data=2026-12-12): quella parte del link resta sul telefono e non arriva a nessuno.');
+    expect(t).toContain('<i>Aggiornata il 14 dicembre 2026 (versione 38)</i>');
+    expect(t).toContain('poi toglie i dati della spesa dall’indirizzo nella barra. Scrivi i dati <b>dopo il segno #</b> (per esempio …/Soldirini/#spesa=12,50&amp;dove=Bar&amp;data=2026-12-12): quella parte del link non arriva al sito. Il browser però la salva nella sua <b>cronologia</b>'); // 38: prova H4 (cronologia di Chrome)
     expect(t).toContain('in alcuni casi (la prima apertura su un telefono, dopo aver cancellato i dati del sito, con un ricaricamento forzato) il link intero arriva anche a GitHub, come ogni pagina che apri. Se mandi il link in una chat, anche l’app della chat lo legge.');
     expect(t).not.toContain('Il link non manda dati a nessuno');
     expect(t).not.toContain('dalla barra e dalla cronologia');
-    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['31', '36']);
+    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['38', '38']);
   });
 });
 

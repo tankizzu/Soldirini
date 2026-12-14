@@ -488,12 +488,12 @@ function sblocca(){bloccato=false;$('lock').hidden=true;document.body.classList.
 async function provaPin(){const c=lockCfg();if(!c)return sblocca();if(await hashPin($('lockPin').value.trim(),c.salt)===c.hash)sblocca();else{$('lockErr').textContent='PIN sbagliato.';$('lockPin').value='';}}
 async function provaBio(){const c=lockCfg();if(!c?.bio)return;try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(c.bio)}],userVerification:'required',timeout:60000}});sblocca();}catch(e){$('lockErr').textContent='Impronta non riconosciuta: usa il PIN.';}}
 async function impostaPin(){
-  const v=await ask(`Scegli un PIN di 4–8 cifre. Serve solo su questo dispositivo; se lo dimentichi esci dall’account e rientra (i dati sono su Drive).<input type="password" inputmode="numeric" id="pin1" placeholder="PIN" style="margin-top:10px"><input type="password" inputmode="numeric" id="pin2" placeholder="Ripeti il PIN" style="margin-top:8px">`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Imposta',v:true}],true);
+  const v=await ask(`Scegli un PIN di 4–8 cifre. Serve solo su questo dispositivo; se lo dimentichi esci dall’account e rientra (i dati sono su Drive).<input type="password" inputmode="numeric" autocomplete="off" id="pin1" placeholder="PIN" style="margin-top:10px"><input type="password" inputmode="numeric" id="pin2" autocomplete="off" placeholder="Ripeti il PIN" style="margin-top:8px">`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Imposta',v:true}],true);
   if(!v)return;const a=$('pin1').value.trim(),b=$('pin2').value.trim();
   if(!/^\d{4,8}$/.test(a)){toast('Il PIN deve avere da 4 a 8 cifre.','err');return;}if(a!==b){toast('I due PIN non coincidono.','err');return;}
   const salt=b64u(crypto.getRandomValues(new Uint8Array(12)));localStorage.setItem(LOCKK,JSON.stringify({salt,hash:await hashPin(a,salt),bio:lockCfg()?.bio||null}));renderSicurezza();toast('PIN impostato: Soldirini si blocca quando la riapri.');}
 async function togliPin(){const c=lockCfg();if(!c)return;
-  const v=await ask('Per togliere il blocco scrivi il PIN attuale.<input type="password" inputmode="numeric" id="pin1" style="margin-top:10px">',[{t:'Annulla',v:false,cls:'ghost'},{t:'Togli blocco',v:true,cls:'danger'}],true);
+  const v=await ask('Per togliere il blocco scrivi il PIN attuale.<input type="password" inputmode="numeric" autocomplete="off" id="pin1" style="margin-top:10px">',[{t:'Annulla',v:false,cls:'ghost'},{t:'Togli blocco',v:true,cls:'danger'}],true);
   if(!v)return;if(await hashPin($('pin1').value.trim(),c.salt)!==c.hash){toast('PIN sbagliato.','err');return;}localStorage.removeItem(LOCKK);renderSicurezza();toast('Blocco tolto');}
 async function attivaBio(on){const c=lockCfg();if(!c){toast('Prima imposta un PIN.','err');renderSicurezza();return;}
   if(!on){c.bio=null;localStorage.setItem(LOCKK,JSON.stringify(c));renderSicurezza();return;}

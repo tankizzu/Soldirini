@@ -99,7 +99,7 @@ function letturaB(T){const {w,h,gr}=T,I=new Float64Array((w+1)*(h+1));
 function caricaScript(url){return new Promise((ok,ko)=>{if(g.Tesseract)return ok();const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>{s.remove();ko(new Error('rete'));};document.head.appendChild(s);});}
 let lettore=null;
 async function chiudiLettore(){const w=lettore;lettore=null;if(w){try{await w.terminate();}catch(e){}}}
-// legge la foto e dà {totale, totaleSicuro, data, dataSicura, negozio}; null se annullata. La foto non resta da nessuna parte:
+// legge la foto e dà {totale, totaleSicuro, data, dataSicura, negozio} (più righe con stato.prodotti, 37); null se annullata. La foto non resta da nessuna parte:
 // l'indirizzo dell'immagine si revoca appena caricata, le tele si svuotano e il lettore si chiude a ogni lettura (S1).
 async function leggi(file,stato={}){let img=null,A=null,B=null,T=null;
   try{
@@ -110,7 +110,10 @@ async function leggi(file,stato={}){let img=null,A=null,B=null,T=null;
     await lettore.setParameters({tessedit_pageseg_mode:'6'});
     const tA=(await lettore.recognize(A)).data.text;if(stato.annullata)return null;
     const tB=(await lettore.recognize(B)).data.text;if(stato.annullata)return null;
-    return analizza(tA,tB,oggiISO());
+    const r=analizza(tA,tB,oggiISO());
+    // 37 (S1): con stato.prodotti anche le righe dei prodotti (prodotti.js); il testo letto non esce da qui (03 P1)
+    if(stato.prodotti&&g.Prodotti)r.righe=g.Prodotti.unisci(g.Prodotti.righe(tA),g.Prodotti.righe(tB),r.totale);
+    return r;
   }finally{for(const c of [A,B])if(c){c.width=c.height=0;}A=B=T=null;if(img)img.src='';await chiudiLettore();}
 }
 const oggiISO=()=>typeof today==='function'?today():new Date().toISOString().slice(0,10);

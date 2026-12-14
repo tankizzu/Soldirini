@@ -1082,6 +1082,48 @@ details.cambia34[open]>summary::after{transform:rotate(90deg)}
 details.cambia34>summary:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px;border-radius:8px}
 details.cambia34>.tuchips{margin-top:4px}
 #spPErr{margin:-4px 0 8px}
+/* ===== 37 · S1 «Dividi per prodotti» (02 consegne/02-scontrino-prodotti.md; dividi.js) ===== */
+:root{--dv0:#3f8a63;--dv1:#4f7ab8;--dv2:#b07a2a;--dv3:#8a5fb0;--dv4:#b0554f;--dv5:#4f9a9a}
+.dvapri{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:56px;margin:12px 0 4px;padding:10px 14px;border:1.5px dashed var(--line);border-radius:14px;background:var(--card);cursor:pointer}
+#vlModal .dvapri{display:flex;margin-top:12px}.dvapri b{font-size:15px}.dvapri span{font-size:13px;color:var(--mut)}
+#vlDiv>p{margin:4px 0 0}.dvleggo{margin:12px 0;text-align:center}.dvleggo p{margin:4px 0}
+#dvModal .dvcifra{margin:6px 0 8px}#dvModal .dvcifra b{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
+.dvbarra{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:2px;background:var(--line);margin-bottom:10px}.dvbarra i{display:block;min-width:4px}
+.dvok{color:var(--ok);font-weight:700;margin:8px 0}.dvw{color:var(--warn)}
+.dvparte{padding:0;margin:10px 0;overflow:hidden}.dvparte details>summary{list-style:none}.dvparte details>summary::-webkit-details-marker{display:none}.dvparte details:not([open])~.dvrighe{display:none}
+.dvtesta{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;cursor:pointer}
+.dvq{flex:0 0 32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:17px}
+/* 38: «Spese dalla banca» in Impostazioni e domanda all'apertura (02 §1-2) */
+#lbTag.no{background:var(--bg);color:var(--mut)}#lbTag.ok{background:color-mix(in srgb,var(--ok) 14%,var(--card));color:var(--ok)}
+#accLettura .acts .btn{min-height:44px}.lbnota{font-size:13px;margin:6px 0 0}
+#lbModal .maniglia{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.lbq1{font-size:20px;font-weight:900;margin:0 0 8px}.lbq2{font-size:15px;margin:0 0 10px}
+.lbq3{list-style:none;margin:0 0 12px;padding:0;font-size:14px}.lbq3 li{display:flex;gap:10px;align-items:flex-start;margin:6px 0}
+.lbq4{background:var(--bg);color:var(--mut);font-size:13px;border-radius:12px;padding:10px 12px}.lbq4 ol{margin:4px 0 0;padding-left:20px}
+.lbq5{display:flex;gap:10px;margin-top:14px}.lbq5 .btn{flex:1;min-height:52px;justify-content:center}
+/* 38: spese dalla banca in attesa (02 §3) */
+.sbbox{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:0 0 10px;padding:10px 14px;border:0;border-left:4px solid var(--gold);border-radius:18px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;box-shadow:var(--sh1,none);animation:apri .28s ease}
+.sbbox .sbt{flex:1;min-width:0;display:flex;flex-direction:column}.sbbox .sbt b{font-size:15px;font-weight:800}.sbbox .sbt span{font-size:13px;color:var(--mut)}.sbbox .sbf{font-size:22px;color:var(--mut)}
+#sbLista{list-style:none;margin:8px 0 0;padding:0}
+.sbriga{display:grid;grid-template-columns:36px 1fr auto;gap:4px 10px;align-items:center;margin:8px 0;padding:10px 12px;border-radius:14px;background:var(--bg);border-left:4px solid transparent;transition:opacity .28s,transform .28s}
+.sbriga.doppia{border-left-color:var(--warn)}.sbriga.via{opacity:0;transform:translateY(-6px)}
+.sbico{width:36px;height:36px;display:grid;place-items:center;font-size:20px}.sbmez{min-width:0;display:flex;flex-direction:column}.sbmez b{font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbimp{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}.sbaz{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}.sbaz .btn{min-height:44px}
+.sbdoppia{grid-column:1/-1;margin:2px 0 0;color:var(--warn)}
+#sbPiede{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:12px -16px calc(-16px - env(safe-area-inset-bottom));padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#sbTutte{width:100%;min-height:52px;justify-content:center}#sbPiede p{margin:6px 0 0}
+.dvn{flex:1;min-width:0;display:flex;flex-direction:column}.dvn b{font-size:15px}.dvn small{font-size:13px;color:var(--mut)}
+.dvv{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}.dvchev{color:var(--mut);transition:transform .2s}details[open]>.dvtesta .dvchev{transform:rotate(90deg)}
+.dvdicui{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 12px 8px 54px;font-size:13px;color:var(--mut)}
+.dvsposta{flex-direction:row;position:relative;font-weight:700;color:var(--ink);min-height:44px;display:flex;align-items:center;white-space:nowrap}.dvsposta select{position:absolute;inset:0;opacity:0;width:100%}
+.dvriga{border-top:1px solid var(--line)}.dvriga.inc{border-left:3px solid var(--warn)}
+.dvrb{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 12px;background:none;border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.dvrn{flex:1;min-width:0;display:flex;flex-direction:column}.dvrn>span{font-size:14px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dvrn small{font-size:12px}
+.dvriga.inc .dvrn>span,.dvriga.inc .dvrb>b{color:var(--warn)}.dvriga.senza .dvrn>span{color:var(--mut)}.dvsc{font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap}
+.dvrb>b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dvmod{display:grid;gap:8px;padding:4px 12px 12px}.dvmod label{margin:0}
+.dvresto{padding:10px 12px;border-top:1px solid var(--line)}.dvresto>div{display:flex;justify-content:space-between;font-weight:700}.dvresto p{margin:2px 0 0}
+.dvpiede{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:stretch;gap:2px;padding-top:10px;background:var(--card);margin-bottom:calc(-16px - env(safe-area-inset-bottom));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -1123,6 +1165,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <div class="monthbar"><button class="ib" id="prev" aria-label="Mese prima">‹</button><h2 id="mese"></h2><button class="ib" id="next" aria-label="Mese dopo">›</button></div>
     <!-- 24c.49 (02 A2, D-258): il titolo del mese al centro tra le frecce; le azioni sotto, su una riga -->
     <div class="mbact"><div id="filtri"></div><span class="mbsp"></span><button class="ib" id="listBtn" aria-label="Elenco e ricerca attività"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="btn ghost sm" id="oggi">Oggi</button></div>
+    <button type="button" class="sbbox" id="sbBox" hidden><span aria-hidden="true">🏦</span><span class="sbt"><b id="sbBoxT"></b><span>Tocca per aggiungerle o ignorarle.</span></span><span class="sbf" aria-hidden="true">›</span></button>
     <button class="confbanner" id="confBanner" hidden></button>
     <div class="rem pacons" id="paCons" role="status" hidden></div>
     <div class="grid" id="grid"></div>
@@ -1284,6 +1327,11 @@ details.cambia34>.tuchips{margin-top:4px}
             <div class="g2"><label>Alle ore<select id="oraProm"><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select></label><div style="align-self:end"><button class="btn ghost sm" id="icsBtn">Aggiungi al calendario del telefono</button></div></div>
             <p class="muted sm" style="margin:0">Questo avviso arriva solo se apri Soldirini dopo l’orario scelto (o, ad app installata, quando Chrome decide di controllare: di solito una volta al giorno, non a un’ora precisa). Per avvisi puntuali ad app chiusa attiva <b>Google Calendar</b> qui sopra e scegli “Avvisami prima di ogni attività”.</p></div>
         </details>
+        <!-- 38: solo nell'app per Android (androide.js; testi di 02 consegne/02-notifiche-da-soldirini.md §2) -->
+        <details class="subfold" id="accLettura" hidden><summary>🏦 Spese dalla banca<span class="tag" id="lbTag" hidden></span></summary>
+          <p class="sm" id="lbTesto" style="margin-top:0"></p>
+          <div class="acts"><button type="button" class="btn sm" id="lbApri">Apri</button></div>
+          <p class="muted lbnota">Si apre una pagina dell’app. Per tornare, tocca Torna a Soldirini.</p></details>
         </div>
         <div class="card"><h3>Aspetto</h3><label>Tema<select id="tema"><option value="auto">Come il telefono</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></label>
           <label class="check"><input type="checkbox" id="festeCal" aria-describedby="festeCalNota"> Mostra le feste nel calendario</label>
@@ -1754,6 +1802,22 @@ details.cambia34>.tuchips{margin-top:4px}
   <div class="foot"><button type="button" class="btn ghost" id="stTogli" hidden>Togli la stima</button><button type="button" class="btn ghost" id="stAnn">Annulla</button><button type="button" class="btn" id="stOk">Salva la stima</button></div>
 </div></div>
 <!-- 24c.43 (D-188 n. 14, 02 t85 §5, 03 t36 L1-L10 e S1-S6): spesa arrivata da un link o da Condividi, da confermare; veloce.js -->
+<!-- 38: la domanda alla prima apertura nell'app (02 §1): senza ×; fuori o Indietro = Non ora -->
+<div class="modal" id="lbModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lbTit">
+  <div class="maniglia" aria-hidden="true"></div>
+  <h2 id="lbTit" class="lbq1">Vuoi che Soldirini legga le spese dalla banca?</h2>
+  <p class="lbq2">Quando paghi con la carta, la banca ti manda una notifica. Soldirini la legge e ti prepara la spesa: tu la controlli e la salvi.</p>
+  <ul class="lbq3"><li><span aria-hidden="true">🏦</span>Legge solo le app di banca che scegli tu.</li><li><span aria-hidden="true">🔒</span>Una spesa si salva solo quando tocchi Aggiungi.</li><li><span aria-hidden="true">⚙️</span>Puoi spegnerla quando vuoi, da Impostazioni.</li></ul>
+  <div class="lbq4"><b>Per accenderla:</b><ol><li>tocca «Accendi»;</li><li>Android ti chiede l’accesso alle notifiche: scegli Soldirini e attivalo;</li><li>torna qui.</li></ol></div>
+  <div class="lbq5"><button type="button" class="btn ghost" id="lbNo">Non ora</button><button type="button" class="btn" id="lbSi">Accendi</button></div>
+</div></div>
+<!-- 38: le spese dalla banca in attesa (spesebanca.js; 02 §3.2). Prima di vlModal: Aggiungi apre quella sopra questa -->
+<div class="modal" id="sbModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sbTit">
+  <div class="sheethead"><h2 id="sbTit">Spese dalla banca</h2><button class="x" id="sbClose" aria-label="Chiudi">×</button></div>
+  <p class="sm muted" style="margin-top:0">Controlla ognuna: Aggiungi la salva, Ignora la toglie.</p>
+  <ul id="sbLista"></ul>
+  <div id="sbPiede" hidden><button type="button" class="btn" id="sbTutte"></button><p class="sm muted" id="sbTutteP"></p></div>
+</div></div>
 <div class="modal" id="vlModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vlTit">
   <div class="sheethead"><h2 id="vlTit">Nuova spesa da confermare</h2><button class="x" id="vlClose" aria-label="Non salvare">×</button></div>
   <p class="sm" id="vlDa" style="margin-top:0"></p>
@@ -1763,6 +1827,12 @@ details.cambia34>.tuchips{margin-top:4px}
   <label>Data<input id="vlData" type="date" aria-describedby="vlDataW"></label>
   <p class="sm warn" id="vlDataW" hidden></p>
   <label>Categoria<select id="vlCat"></select></label>
+  <!-- 37 (S1): «Dividi per prodotti» solo con 🛒 Supermercato (02 §1-2, 03 P7); dividi.js e prodotti.js -->
+  <div id="vlDiv" hidden><label class="dvapri" aria-label="Dividi la spesa per prodotti: fotografa lo scontrino"><b>📷 Dividi per prodotti</b><span>Fotografa lo scontrino: la spesa si divide tra cibo, casa e il resto.</span><input type="file" accept="image/*" capture="environment" hidden id="vlDivFile"></label>
+    <p class="muted sm">Soldirini legge la foto sul telefono per trovare prodotti e prezzi. Non salva la foto né i prodotti: solo le spese divise per categoria.</p>
+    <p class="muted sm" id="vlDivL6" hidden>Se lo scontrino è lungo, fotografa solo la parte con i prodotti.</p></div>
+  <div id="vlLeggo" class="dvleggo" role="status" hidden><p><b>Soldirini sta leggendo lo scontrino…</b></p><p class="muted sm">Sul telefono può volerci fino a mezzo minuto.</p><button type="button" class="btn ghost" id="vlLeggoNo">Annulla</button></div>
+  <div class="vcavv" id="vlDivMsg" hidden><span id="vlDivMsgT"></span><div class="foot" id="vlDivMsgB"><label class="btn ghost" for="vlDivFile">Riprova</label><button type="button" class="btn" id="vlUna">Salva come una spesa sola</button></div></div>
   <div class="vcavv" id="vlDoppio" hidden><span id="vlDoppioT"></span><div class="foot"><button type="button" class="btn ghost" id="vlStessa">È la stessa, non salvare</button><button type="button" class="btn" id="vlAltra">È un’altra, salva</button></div></div>
   <div class="foot" id="vlFoot"><button type="button" class="btn ghost" id="vlNo">Non salvare</button><button type="button" class="btn" id="vlOk">Salva la spesa</button></div>
 </div></div>
