@@ -58,7 +58,7 @@ function mostra(){const a=A;
   $v('vlDoppio').hidden=true;$v('vlFoot').hidden=false;finoLettura();divVisibile();
   $v('vlModal').hidden=false;document.body.classList.add('noscroll');$v('vlModal').querySelector('.sheet').scrollTop=0;}
 function errImp(t){$v('vlImpE').textContent=t;$v('vlImpE').hidden=!t;$v('vlImp').classList.toggle('bad',!!t);}
-function chiudi(){A=null;dopo=null;salvaAttesa();finoLettura();if(g.Dividi)Dividi.chiudi(true);$v('vlModal').hidden=true;for(const id of ['vlImp','vlDove','vlData'])$v(id).value='';
+function chiudi(){A=null;dopo=null;if($v('vlCron'))$v('vlCron').hidden=true;salvaAttesa();finoLettura();if(g.Dividi)Dividi.chiudi(true);$v('vlModal').hidden=true;for(const id of ['vlImp','vlDove','vlData'])$v(id).value='';
   if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
 // importo scritto dall'utente: > 0, al massimo 2 decimali e 1.000.000 € (come le altre spese); il tetto di 5.000 € vale solo per il link
 const impScritto=()=>{const n=leggiNumero($v('vlImp').value,true);return n!=null&&n>0&&n<=1e6&&Math.abs(n*100-Math.round(n*100))<1e-6?Math.round(n*100)/100:null;};
@@ -107,6 +107,12 @@ function salvaParti(parti){const d=valida($v('vlData').value)&&$v('vlData').valu
   tot=Math.round(tot*100)/100;const f=dopo;chiudi();changed();render();if(f)f();
   toast(parti.length>1?`✓ ${parti.length} spese segnate: ${eur(tot)}${nome?' · '+nome:''}.`:`✓ Spesa segnata: ${eur(tot)}${nome?' · '+nome:''}.`);}
 // L9: con una spesa già in attesa (finestra aperta o pagina riaperta) si chiede prima
+// 39 (K1 di 03, scelta di Ste del 14/12): un link con la spesa nell'indirizzo, aperto nel browser, resta nella cronologia.
+// Funziona ancora, ma la PRIMA volta la finestra lo dice (poi mai più: in localStorage solo «già detto» = 1).
+const CRON='soldirini-avviso-link-cronologia';
+function avvisoCronologia(){const p=$v('vlCron');if(!p)return;
+  try{if(localStorage.getItem(CRON)==='1')return;localStorage.setItem(CRON,'1');}catch(e){return;}
+  p.hidden=false;}
 async function arriva(nuova){const prima=A||leggiAttesa();
   if(prima&&!(prima.imp===nuova.imp&&prima.dove===nuova.dove&&prima.data===nuova.data)){
     const tieni=await ask('<b>Sostituire la spesa in attesa?</b><br>È arrivata un’altra spesa mentre questa aspettava. Se la sostituisci, quella di prima non si salva.',
@@ -124,7 +130,7 @@ async function condivisa(){if(!g.caches)return;let file=null,testo='',no=false;
 function avvio(){const x=g.ARRIVO_SPESA;g.ARRIVO_SPESA=null;
   if(x&&x.condividi){condivisa();return;}
   if(g.caches)caches.delete(CACHE).catch(()=>{}); // 03 t86 (1a): una condivisione rimasta a metà non resta sul telefono
-  if(x)arriva(prepara(x,'link'));
+  if(x){arriva(prepara(x,'link'));avvisoCronologia();}
   else{const p=leggiAttesa();if(p){A=p;mostra();}}} // pagina ricaricata con una spesa in attesa: torna la stessa finestra
 function lega(){if(!$v('vlModal'))return;
   $v('vlClose').onclick=chiudi;$v('vlNo').onclick=chiudi;$v('vlOk').onclick=()=>salva(false);
@@ -140,6 +146,8 @@ lega();
 // si apre quando tutti i file e i dati sono pronti (dopo l'avvio dell'archivio)
 const prima=g.dopoAvvioArchivio;g.dopoAvvioArchivio=()=>{if(typeof prima==='function')prima();avvio();};
 g.Veloce={importo,dove,data,daTesto,prepara,TETTO,doppione,daLink:x=>arriva(prepara(x,'link')),
+  // 39: link con # ad app già aperta (plus.js, hashchange): come daLink, più l'avviso della cronologia la prima volta
+  daIndirizzo:x=>{arriva(prepara(x,'link'));avvisoCronologia();},
   // 38: una spesa dall'elenco «Spese dalla banca»: non va in sessionStorage (H7), e fn() parte solo se si salva
   daBanca:(x,fn)=>{A={...prepara(x,'banca'),da:'banca'};dopo=typeof fn==='function'?fn:null;mostra();},
   simile:(imp,d,nome)=>{const y=doppione(imp,d,nome);return y?{nota:y.x?y.x.nota||'':nome}:null;}}; // 31: link con # ad app già aperta (plus.js, hashchange)

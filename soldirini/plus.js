@@ -683,7 +683,7 @@ function zoom(src){$('zoomImg').src=src;$('zoom').hidden=false;}
   // 31: un link con # ad app già aperta non ricarica la pagina (cambia solo la parte dopo #): la spesa si legge qui, poi si pulisce
   addEventListener('hashchange',()=>{const x=new URLSearchParams(location.hash.slice(1)),sp=x.has('spesa')||x.has('dove');
     if(!sp&&x.get('app')!=='android')return;history.replaceState(history.state,'',location.pathname);
-    if(sp&&window.Veloce)Veloce.daLink({spesa:x.get('spesa'),dove:x.get('dove'),data:x.get('data')});});
+    if(sp&&window.Veloce)Veloce.daIndirizzo({spesa:x.get('spesa'),dove:x.get('dove'),data:x.get('data')});});
   // 24c.42 · D-188 n. 16 (domanda 26 A): un ?tab= che non è una pagina dell'app apre il Calendario, non una pagina bianca
   if(q.get('tab'))tab=['cal','rie','pro','tas','dsp','dfx','dlav','drim','drit','dinc','doc','pen','ris'].includes(q.get('tab'))?q.get('tab'):'cal';
   else if(!q.get('nuovo')){const p=leggiPosto();window.postoIniziale=p;if(p){if(p.tab)tab=p.tab;if(p.cur)cur=p.cur;rieMode=p.rieMode;}} // 24c.4 (D-130)

@@ -387,6 +387,8 @@ input.manca,input.nonvale{border-color:var(--err)}
 .pchip.add{font-weight:800;min-width:40px;justify-content:center}
 .tsel{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px}.tsel b{flex:1}
 .tpick{border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px}.tpr{display:flex;gap:6px;align-items:center;padding:4px 0}.tpr .nm{flex:1;min-width:0}.tpr input{padding:6px 8px}
+/* 39: il nome del turno che si scrive sta su una riga sua a tutta larghezza (a 360-412 px era largo 18 px e non si leggeva); orari e pulsanti sotto (classe .connome, senza :has() per i browser vecchi) */
+.tpr.connome{flex-wrap:wrap}.tpr.connome input.nm{flex:1 1 100%}.tpr.connome input[type=time]{flex:1 1 7.5em;min-width:7.5em}
 /* 24c.10 (D-147): righe dei movimenti della banca */
 #bcList .bcrow{padding:8px 0 10px;border-bottom:1px dashed var(--line)}#bcList .bcrow.off .bchk{opacity:.6}#bcList .bcrow.gia{opacity:.6}
 #bcList .bchk{display:flex;align-items:center;gap:8px;padding:2px 0;min-height:44px}#bcList .bcd{color:var(--mut);font-weight:650;font-variant-numeric:tabular-nums}
@@ -1821,6 +1823,7 @@ details.cambia34>.tuchips{margin-top:4px}
 <div class="modal" id="vlModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vlTit">
   <div class="sheethead"><h2 id="vlTit">Nuova spesa da confermare</h2><button class="x" id="vlClose" aria-label="Non salvare">×</button></div>
   <p class="sm" id="vlDa" style="margin-top:0"></p>
+  <p class="sm warn" id="vlCron" role="note" hidden>⚠ Questo link resta nella cronologia del browser e, se hai la sincronizzazione, anche nel tuo account Google. Per non lasciare tracce, fai aprire i link delle spese all’app Soldirini per Android, non al browser. Il link funziona lo stesso.</p>
   <label>Importo €<input id="vlImp" inputmode="decimal" placeholder="es. 12,50" autocomplete="off" aria-describedby="vlImpE"></label>
   <p class="sm err" id="vlImpE" role="alert" hidden></p>
   <label>Dove<input id="vlDove" maxlength="60" placeholder="es. Bar" autocomplete="off"></label>

@@ -1,6 +1,6 @@
 // Soldirini funziona anche senza rete.
 // Quando cambi i file su GitHub, aumenta il numero di versione qui sotto.
-const VERSIONE = 'soldirini-38';
+const VERSIONE = 'soldirini-39';
 const FILE = ['./', 'index.html', 'archivio.js', 'config.js', 'numeri.js', 'app.js', 'plus.js', 'tasse.js', 'ui.js', 'word.js', 'pdfdoc.js', 'stipcalc.js', 'pencalc.js', 'buste.js', 'stipendio.js', 'scelte.js', 'attivita.js', 'programma.js', 'fototurni.js', 'scontrino.js', 'prodotti.js', 'gcal.js', 'stime.js', 'soldi.js', 'risparmi.js', 'pensione.js', 'entrate.js', 'extra.js', 'banca.js', 'veloce.js', 'dividi.js', 'spesebanca.js', 'androide.js', 'copia.js', 'ponte.js', 'pivacalc.js', 'piva.js', 'fattcalc.js', 'fatture.js', 'clienti.js', 'fattnuova.js', 'fattpdf.js', 'p7m.js', 'fattxml.js', 'fattallega.js', 'fattnota.js', 'commcalc.js', 'comm.js', 'primoavvio.js', 'eliminamese.js', 'giorno.js', 'aspetto.js', 'nuova.js', 'animazioni.js', 'xlsx.js', 'modelli.js', 'docs.js', 'fonts.css', 'nunito.woff2', 'manifest.json', 'privacy.html', 'termini.html',
   'licenze/', 'licenze/index.html', 'licenze/OFL-Nunito.txt', 'licenze/OFL-Carlito.txt', 'licenze/LICENSE-Liberation.txt', 'licenze/GUST-FONT-LICENSE.txt', 'licenze/LPPL-1.3c.txt',
   'licenze/LICENSE-jszip.txt', 'licenze/MIT-pako.txt', 'licenze/MIT-jspdf.txt', 'licenze/MIT-html2canvas.txt', 'licenze/MIT-pdf-lib.txt', 'licenze/Apache-2.0.txt',
