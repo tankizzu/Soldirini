@@ -60,7 +60,7 @@ test.describe('45 · buste e copia in file puri', () => {
 
   test('N1 meseContoDi di entratecalc.js = quello di attivita.js', () => {
     const E = carica('entratecalc.js').EntrateCalc;
-    const riga = leggi('attivita.js').split('\n');
+    const riga = fs.readFileSync(path.join(__dirname, 'dati', 'regole-45', 'righe.js'), 'utf8').split('\n'); // 46: le righe della 45 (ora in spesecalc.js)
     const prendi = p => riga.find(x => x.startsWith(p));
     const ctx = { window: {} };
     vm.runInNewContext(["const pad=n=>String(n).padStart(2,'0');", prendi('const RE_MESE='), prendi('const mesePrima='), prendi('window.meseContoDi=')].join('\n'), ctx);

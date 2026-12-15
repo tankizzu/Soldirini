@@ -9,32 +9,12 @@
 // Condividi S1-S6: solo immagini e testo fino a 10 MB; il file condiviso si legge e si cancella subito; l'immagine segue la
 // lettura dello scontrino di oggi (scontrino.js) e non si conserva. Testi di 02 (t85 §5).
 (function(g){
-const TETTO=5000,MAXN=60,ATTESA='soldirini-spesa-attesa',CACHE='condividi-soldirini';
+const ATTESA='soldirini-spesa-attesa',CACHE='condividi-soldirini';
 const $v=id=>document.getElementById(id);
 const oggi=()=>today();
-const valida=d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return false;const x=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)));return x.toISOString().slice(0,10)===d;};
-const annoPrima=d=>`${+d.slice(0,4)-1}${d.slice(4)}`;
-
-// ---------- lettura dei valori (senza interfaccia) ----------
-// L3: {v} oppure {err:'tetto'|'nonvalido'}. «12,50», «12.50», «1.234,56»; «12.500» è ambiguo (migliaia o decimali?) e non si indovina
-function importo(t){t=String(t??'').trim().replace(/^€\s*|\s*(€|eur|euro)$/i,'');let n=null;
-  if(/^\d{1,7}([.,]\d{1,2})?$/.test(t))n=+t.replace(',','.');
-  else if(/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(t))n=+t.replace(/\./g,'').replace(',','.');
-  if(n==null||!(n>0))return {err:'nonvalido'};if(n>TETTO)return {err:'tetto'};return {v:Math.round(n*100)/100};}
-// L4: solo testo, senza caratteri di controllo né quelli che invertono la direzione; al massimo 60
-const dove=t=>String(t??'').replace(/[\u0000-\u001f\u007f-\u009f؜​-‏‪-‮⁦-⁩﻿]/g,' ').replace(/\s+/g,' ').trim().slice(0,MAXN);
-// L5: {v} con v sempre valida; err se non valida o nel futuro (resta oggi); vecchia se oltre un anno fa
-function data(t,o=oggi()){t=String(t??'').trim();if(!t)return {v:o};let d=null;
-  if(/^\d{4}-\d{2}-\d{2}$/.test(t))d=t;else{const m=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(t);if(m)d=`${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;}
-  if(!d||!valida(d)||d>o)return {v:o,err:true};return d<annoPrima(o)?{v:d,vecchia:true}:{v:d};}
-// testo condiviso (es. la notifica della banca copiata): importo solo se ce n'è uno (più importi diversi = non si indovina), data, «presso …»
-function daTesto(t){t=String(t||'').slice(0,2000);
-  const RD=/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})|(\d{4}-\d{2}-\d{2})/;const md=RD.exec(t);
-  const senzaDate=t.replace(new RegExp(RD.source,'g'),' ').replace(/\b\d{1,2}:\d{2}\b/g,' ');
-  const I=[...new Set([...senzaDate.matchAll(/(?:^|[^\d.,])(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,7}[.,]\d{2})(?![\d.,]?\d)/g)].map(m=>m[1]))];
-  const V=[...new Set(I.map(x=>importo(x)).filter(x=>x.v!=null).map(x=>x.v))];
-  const p=/(?:presso|c\/o)\s+(.+?)(?:\s+(?:il|in data|alle|del|con|per)\b|[\n,;]|\.\s|$)/i.exec(t);
-  return {spesa:V.length===1?String(V[0]).replace('.',','):I.length?'?':'',dove:p?p[1]:'',data:md?md[0]:''};}
+// 46 (F4): lettura dei valori (L3-L5) e doppioni in spesecalc.js, le stesse regole dell'app nativa
+const SC=g.SpeseCalc,TETTO=SC.TETTO,valida=SC.valida,importo=SC.importo,dove=SC.dove,daTesto=SC.daTesto;
+const data=(t,o=oggi())=>SC.data(t,o);
 
 // ---------- finestra «Nuova spesa da confermare» (02 t85 §5) ----------
 let A=null; // spesa in attesa: {imp, dove, data, da}
@@ -45,8 +25,7 @@ function opzioni(sel){const C=g.CATS_SPESE||[],P=C.slice(0,-1),U=C[C.length-1],S
   const o=(k,ico,n)=>`<option value="${esc(k)}"${k===sel?' selected':''}>${esc(ico&&ico!=='•'?ico+' '+n:n)}</option>`;
   return [...P.map(c=>o(c[0],c[1],c[2])),...S.map(s=>o('sc:'+s.id,s.ico,s.nome)),U?o(U[0],U[1],U[2]):''].join('');}
 // grezzo = {spesa, dove, data} come arrivati; da = 'link' | 'condividi'
-function prepara(grezzo,da){const i=grezzo.spesa==null||String(grezzo.spesa).trim()===''?{err:'nonvalido'}:importo(grezzo.spesa),d=data(grezzo.data),w=dove(grezzo.dove);
-  return {imp:i.v??null,impErr:i.err||'',dove:w,data:d.v,dataErr:d.err?'err':d.vecchia?'vecchia':'',da};}
+const prepara=(grezzo,da)=>SC.prepara(grezzo,da,oggi());
 function mostra(){const a=A;
   $v('vlDa').textContent=a.da==='condividi'?'Arrivata da Condividi: controlla prima di salvare.':a.da==='banca'?'Arrivata dalla notifica della banca: controlla prima di salvare.':'Arrivata da un link: controlla prima di salvare.';
   $v('vlImp').value=a.imp!=null?a.imp.toFixed(2).replace('.',','):'';$v('vlDove').value=a.dove;$v('vlData').value=a.data;$v('vlData').max=oggi();
@@ -64,11 +43,7 @@ function chiudi(){A=null;dopo=null;if($v('vlCron'))$v('vlCron').hidden=true;salv
 const impScritto=()=>{const n=leggiNumero($v('vlImp').value,true);return n!=null&&n>0&&n<=1e6&&Math.abs(n*100-Math.round(n*100))<1e-6?Math.round(n*100)/100:null;};
 // 37 (03 §4): prima la regola di sempre (stesso importo, stesso giorno), poi la somma delle spese di quel giorno con lo stesso negozio
 // (maiuscole e spazi non contano), per una spesa già divisa per prodotti. Solo un avviso, mai un blocco.
-const chiave=t=>String(t||'').toLowerCase().replace(/\s+/g,'');
-function doppione(imp,d,nome){const c=Math.round(imp*100),L=g.spesePersonali?spesePersonali(s=>s.data===d):[];
-  const x=L.find(s=>Math.round(importoUscita(s.importo)*100)===c);if(x)return {x};
-  const k=chiave(nome);if(!k)return null;const S=L.filter(s=>chiave(s.nota)===k);
-  return S.length>1&&Math.round(S.reduce((a,s)=>a+importoUscita(s.importo),0)*100)===c?{somma:S.length}:null;}
+const doppione=(imp,d,nome)=>SC.doppione(imp,nome,g.spesePersonali?spesePersonali(s=>s.data===d):[]);
 function testoDoppio(imp,d,nome){const y=doppione(imp,d,nome);if(!y)return '';const gg=`${d.slice(8)}/${d.slice(5,7)}`;
   return y.x?`C’è già una spesa di ${eur(imp)} il ${gg}${y.x.nota?' ('+y.x.nota+')':''}. È la stessa?`:`C’è già una spesa di ${eur(imp)} il ${gg} (${nome}, divisa in ${y.somma}). È la stessa?`;}
 function salva(forza){const imp=impScritto(),d=$v('vlData').value;

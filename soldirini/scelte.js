@@ -10,24 +10,12 @@
 //   (copia.js), «Esci» la cancella con gli altri dati, «Elimina i dati di un mese» non la tocca.
 // - Il nome scritto dall'utente si mostra sempre con esc() o textContent e non va mai in console, toast d'errore o diagnostica.
 (function(){
-const MAX=12,MAXL=24; // 02 §2.2: 12 scelte per elenco, 24 lettere per nome
-// 02 §2.2: 24 icone che nell'app non hanno già un altro significato, più «•» (nessuna icona)
-const ICONE=[['•','Nessuna icona'],['☕','Tazza'],['🍕','Pizza'],['🥐','Cornetto'],['🍺','Birra'],['🚌','Autobus'],['🚗','Auto'],['⛽','Benzina'],['🐶','Cane'],
-  ['🏋️','Palestra'],['🎮','Giochi'],['🎵','Musica'],['📚','Libri'],['💊','Medicine'],['✂️','Parrucchiere'],['🎁','Regalo'],['🧒','Bambini'],['🌳','Parco'],
-  ['✈️','Viaggio'],['🎟️','Biglietto'],['👕','Vestiti'],['🔧','Attrezzi'],['🐾','Animali'],['🧴','Cura della persona']];
-const LISTA={spese:'spese giornaliere',fissi:'uscite fisse'};
-// leggere non crea niente (24c.18: le raccolte vuote create leggendo cambiano i dati)
-const tutte=()=>{const o=D().scelte;return o&&typeof o==='object'?Object.values(o).filter(s=>s&&typeof s==='object'&&typeof s.id==='string'):[];};
-const nomeOk=s=>typeof s.nome==='string'&&s.nome.trim()!=='';
-const icoOk=v=>ICONE.some(i=>i[0]===v)?v:'•';
-const elenco=lista=>tutte().filter(s=>s.lista===lista&&!s.deleted&&nomeOk(s)).sort((a,b)=>(a.creata||0)-(b.creata||0)||String(a.id).localeCompare(String(b.id)));
-const prendi=id=>{const s=(D().scelte||{})[id];return s&&typeof s==='object'&&nomeOk(s)?s:null;};
-// categoria di una voce: [chiave, icona, nome]; null se la chiave non è di una scelta propria
-function cat(k,voce){if(typeof k!=='string'||!k.startsWith('sc:'))return null;const s=prendi(k.slice(3));
-  if(s)return [k,icoOk(s.ico),s.nome.trim()];
-  return [k,voce&&typeof voce.catIco==='string'?icoOk(voce.catIco):'•',voce&&typeof voce.catNome==='string'&&voce.catNome.trim()?voce.catNome.trim().slice(0,MAXL):'Altro'];}
-// copia di nome e icona da salvare nella voce
-function copia(k){const c=cat(k);return c?{catNome:c[2],catIco:c[1]}:{};}
+// 46 (F4): regole in sceltecalc.js, le stesse dell'app nativa (icone, nomi, elenco, categoria di una voce, controlli dei campi)
+const SC=window.ScelteCalc,{MAX,MAXL,ICONE,LISTA,icoOk}=SC;
+const elenco=lista=>SC.elenco(D().scelte,lista);
+const prendi=id=>SC.prendi(D().scelte,id);
+const cat=(k,voce)=>SC.cat(D().scelte,k,voce);
+const copia=k=>SC.copia(D().scelte,k);
 // chip delle scelte proprie (attr = nome dell'attributo data-… del modulo)
 function chips(lista,sel,attr){return elenco(lista).map(s=>{const k='sc:'+s.id,on=sel===k;
   return `<button type="button" class="chip ${on?'on':''}" data-${attr}="${esc(k)}" aria-pressed="${on}">${icoOk(s.ico)} ${esc(s.nome.trim())}</button>`;}).join('');}
@@ -37,16 +25,10 @@ function azioni(lista,sel){const c=typeof sel==='string'&&sel.startsWith('sc:')?
 
 // ---------- finestra «Nuova scelta» / «Modifica scelta» ----------
 let st=null; // {lista, id (modifica), ico, fatto(id)}
-const lettere=v=>[...v].length;
 function errore(campo,t){const e=$('sc'+campo+'Err');e.textContent=t||'';e.hidden=!t;$('sc'+campo).classList.toggle('bad',!!t);$('sc'+campo).setAttribute('aria-invalid',t?'true':'false');return !t;}
-function controllaNome(){const v=$('scNome').value.trim();if(!v)return errore('Nome','Scrivi un nome per la scelta.');
-  if(lettere(v)>MAXL)return errore('Nome',`Il nome può avere al massimo ${MAXL} lettere.`);
-  const n=v.toLocaleLowerCase('it'),pronte=st.lista==='spese'?(window.CATS_SPESE||[]):(window.FCAT_PRONTE||[]);
-  const doppio=pronte.some(c=>String(c[2]).toLocaleLowerCase('it')===n)||elenco(st.lista).some(s=>s.id!==st.id&&s.nome.trim().toLocaleLowerCase('it')===n);
-  return errore('Nome',doppio?'C’è già una scelta con questo nome. Scrivine un altro.':'');}
-function controllaImp(){const v=$('scImp').value.trim();if(!v)return errore('Imp','');const n=leggiNumero(v,true);return errore('Imp',n>0?'':'Scrivi un importo più grande di 0.');}
-function controllaGiorno(){if(st.lista!=='fissi')return true;const v=$('scGiorno').value.trim();if(!v)return errore('Giorno','');const g=Number(v);
-  return errore('Giorno',Number.isInteger(g)&&g>=1&&g<=31?'':'Scrivi il giorno di addebito (1–31).');}
+function controllaNome(){const pronte=st.lista==='spese'?(window.CATS_SPESE||[]):(window.FCAT_PRONTE||[]);return errore('Nome',SC.erroreNome(D().scelte,st.lista,st.id,$('scNome').value,pronte));}
+function controllaImp(){return errore('Imp',SC.erroreImporto($('scImp').value));}
+function controllaGiorno(){if(st.lista!=='fissi')return true;return errore('Giorno',SC.erroreGiorno(st.lista,$('scGiorno').value));}
 function disegnaIcone(){$('scIco').innerHTML=ICONE.map(([i,n])=>`<button type="button" class="scic" data-scico="${i}" aria-label="${esc(n)}" aria-pressed="${st.ico===i}"><span aria-hidden="true">${i}</span></button>`).join('');}
 function apri(lista,id,fatto){const s=id?prendi(id):null;if(id&&!s)return;
   st={lista,id:s?s.id:null,ico:s?icoOk(s.ico):'•',fatto};
@@ -61,10 +43,9 @@ function chiudi(){$('scModal').hidden=true;st=null;if([...document.querySelector
 function salva(){if(!st||$('scSave').disabled)return;const ok=[controllaNome(),controllaImp(),controllaGiorno()];
   if(ok.includes(false)){const e=['Nome','Imp','Giorno'][ok.indexOf(false)];$('sc'+e).focus();return;}
   if(!st.id&&elenco(st.lista).length>=MAX)return;
-  const nome=$('scNome').value.trim(),imp=$('scImp').value.trim()?String(Math.round(leggiNumero($('scImp').value,true)*100)/100):'';
-  const giorno=st.lista==='fissi'&&$('scGiorno').value.trim()?String(Number($('scGiorno').value.trim())):'';
+  const v=SC.voce(st.lista,$('scNome').value,st.ico,$('scImp').value,$('scGiorno').value),nome=v.nome;
   const scelte=D().scelte||(D().scelte={}),id=st.id||uid(),prima=scelte[id]||{};
-  scelte[id]=Object.assign({},prima,{id,lista:st.lista,nome,ico:st.ico,importo:imp,giorno,creata:prima.creata||Date.now(),deleted:false,updatedAt:Date.now()});
+  scelte[id]=Object.assign({},prima,{id},v,{creata:prima.creata||Date.now(),deleted:false,updatedAt:Date.now()});
   const fatto=st.fatto;chiudi();changed();toast(`✓ Scelta salvata: ${nome}.`);if(fatto)fatto(id);}
 // «Togli dalle scelte» con la conferma (02 §2.3)
 async function togli(id,fatto){const s=prendi(id);if(!s||s.deleted)return;const n=esc(s.nome.trim());

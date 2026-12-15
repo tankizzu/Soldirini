@@ -8,10 +8,12 @@ const vm = require('vm');
 const { SITO } = require('./helpers/google-finto');
 
 const leggi = f => fs.readFileSync(path.join(SITO, f), 'utf8');
+// 46: le righe di attivita.js e soldi.js di prima sono in dati/regole-45 (le regole ora stanno in spesecalc.js e soldicalc.js)
+const leggiR = f => f === 'regole-45' ? fs.readFileSync(path.join(__dirname, 'dati', 'regole-45', 'righe.js'), 'utf8') : leggi(f);
 function carica(...file) { const ctx = { window: {} }; for (const f of ['numeri.js', ...file]) vm.runInNewContext(leggi(f), ctx); return ctx.window; }
 // la definizione di una riga «const nome=…;» presa dal file così com'è (con pad, se serve)
 function definizione(file, nome) {
-  const r = leggi(file).split('\n').find(x => x.startsWith(`const ${nome}=`));
+  const r = leggiR(file).split('\n').find(x => x.startsWith(`const ${nome}=`));
   if (!r) throw new Error(`${nome} non trovato in ${file}`);
   return vm.runInNewContext(`var pad=n=>String(n).padStart(2,'0');${r.replace(/^const /, 'var ')};${nome}`, {});
 }
@@ -22,7 +24,7 @@ test.describe('44 · aiuti in comune e scontrino puro', () => {
   test('C1 Comuni (numeri.js) = r2 e pad di app.js, mesePrima di attivita.js, meseDopo e addMese di soldi.js', () => {
     const { Comuni } = carica();
     const r2 = definizione('app.js', 'r2'), pad = definizione('app.js', 'pad');
-    const mesePrima = definizione('attivita.js', 'mesePrima'), meseDopo = definizione('soldi.js', 'meseDopo'), addMese = definizione('soldi.js', 'addMese');
+    const mesePrima = definizione('regole-45', 'mesePrima'), meseDopo = definizione('regole-45', 'meseDopo'), addMese = definizione('regole-45', 'addMese');
     const N = [0, -0, 1.005, -1.005, 2.675, 0.125, 1e-9, 123456.785, -0.005, NaN, '12,5', null, undefined, '3.335',
       ...casuali(2000).map((v, i) => (i % 2 ? -1 : 1) * Math.round(v * 1e7) / 1000)];
     for (const v of N) expect(Comuni.r2(v), String(v)).toBe(r2(v));

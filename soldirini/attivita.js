@@ -6,10 +6,10 @@
 const C=window.StipCalc;
 const SP=()=>D().spesePers||(D().spesePers={});
 // 24c.6 (R-D5): una spesa senza data o con la data non di testo (file su Drive rovinato) si salta in silenzio, senza errori
-const dataSpesa=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d);
-const speseDel=fn=>Object.values(SP()).filter(s=>s&&typeof s==='object'&&!s.deleted&&dataSpesa(s.data)&&fn(s)).sort((a,b)=>(a.data+a.created).localeCompare(b.data+b.created));
+const SC=window.SpeseCalc; // 46 (F4): regole delle spese in spesecalc.js, le stesse dell'app nativa
+const speseDel=fn=>SC.speseDel(SP(),fn);
 // 24c.11 (D-150): "Online" al posto di "Online / Amazon"; stesso codice e stessa icona. Un solo elenco, usato anche da banca.js
-const CATS=window.CATS_SPESE=[['online','📦','Online'],['negozio','🛍️','Negozio'],['spesa','🛒','Supermercato'],['bar','☕','Bar e ristoranti'],['amici','🍻','Amici e uscite'],['trasporti','🚗','Trasporti e benzina'],['casa','🏠','Casa e bollette'],['altro','•','Altro']];
+const CATS=window.CATS_SPESE=SC.CATS;
 // 24c.20 (D-180): le scelte proprie ('sc:<id>') vengono da scelte.js; x = la voce, con la copia di nome e icona come riserva
 const catDi=(k,x)=>(window.Scelte&&Scelte.cat(k,x))||CATS.find(c=>c[0]===k)||CATS[CATS.length-1];
 window.catSpesa=catDi; // 24c.53: per il cestino (tasse.js)
@@ -36,29 +36,20 @@ let S={lav:null,sp:[],cat:'online'};let pick=false,modTurno=null; // stato delle
 window.spesePersonali=speseDel;
 // 24c.11 (D-152): mese in cui una voce conta nei soldi. "meseConto" (salvato dall'importazione della banca) vale solo se è il
 // mese della data o quello prima: un valore diverso (file su Drive rovinato) si ignora e conta la data, come prima.
-const RE_MESE=/^\d{4}-(0[1-9]|1[0-2])$/;
-const mesePrima=m=>{let y=+m.slice(0,4),n=+m.slice(5)-1;if(!n){n=12;y--;}return `${y}-${pad(n)}`;};
-window.meseContoDi=(data,mc)=>{const m=data.slice(0,7);return typeof mc==='string'&&RE_MESE.test(mc)&&mc===mesePrima(m)?mc:m;}; // anche mc === mese della data (24c.12): conta lì
+// 24c.11 (D-152) e 24c.12 (D-155): mese in cui una voce conta nei soldi, regole in spesecalc.js (46). La regola dello stipendio
+// si calcola ogni volta: niente si riscrive, né sul telefono né su Drive (D-117). Le spese scritte a mano non hanno "origine".
+const mesePrima=Comuni.mesePrima;
+window.meseContoDi=SC.meseContoDi;
 window.mesePrima=mesePrima;
-// 24c.12 (D-155): spese importate dalla banca prima della regola dello stipendio (origine "banca" e nessun "meseConto": 24c.10, e
-// 24c.11 senza spostamento). Se nello stesso mese c'è uno stipendio o una pensione segnati entrati con una data dopo la spesa,
-// la spesa conta nel mese prima (al massimo un mese, come D-152). Si calcola ogni volta: niente si riscrive, né sul telefono né
-// su Drive (D-117), quindi nessun conflitto con gli altri telefoni. Le spese scritte a mano non hanno "origine" e non si toccano.
-// Dalla 24c.12 l'importazione salva sempre "meseConto", quindi le voci nuove non passano da qui.
 let stipCache=null;
 let stipChiave=null;
-function stipendiEntrati(){const E=D().entrate||{},oggi=today();if(stipCache&&stipChiave&&stipChiave.E===E&&stipChiave.oggi===oggi)return stipCache;stipChiave={E,oggi};const out=[];
-  const lid=new Set((window.lavori?lavori():[]).map(l=>l.id));
-  for(const [k,e] of Object.entries(E)){if(!e||typeof e!=='object'||e.entrato!==true||typeof e.data!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.data)||e.data>oggi)continue;
-    const p=k.split('|');if(p[0]==='pen'||(p[0]==='lav'&&lid.has(p[1])))out.push(e.data);}
-  stipCache=out;return out;}
+function stipendiEntrati(){const E=D().entrate||{},oggi=today();if(stipCache&&stipChiave&&stipChiave.E===E&&stipChiave.oggi===oggi)return stipCache;stipChiave={E,oggi};
+  stipCache=SC.stipendiEntrati(E,oggi,(window.lavori?lavori():[]).map(l=>l.id));return stipCache;}
 // 24c.13 (nota della verifica della 24c.12): la lista si rifà dopo ogni modifica (changed) e quando i dati cambiano oggetto
 // (sincronizzazione, "Sostituisci tutto"): prima si svuotava con setTimeout(0) e un conto fatto nello stesso giro vedeva la lista vecchia
 {const _changed=changed;changed=function(){stipCache=null;return _changed.apply(this,arguments);};}
 window.svuotaStipendiEntrati=()=>{stipCache=null;}; // 24c.41: per il «prima → dopo» di «Elimina i dati di un mese» (conti senza changed)
-window.meseSpesa=s=>{if(s.origine==='banca'&&s.meseConto===undefined){const m=s.data.slice(0,7);
-    return stipendiEntrati().some(d=>d.slice(0,7)===m&&d>s.data)?mesePrima(m):m;}
-  return meseContoDi(s.data,s.meseConto);};
+window.meseSpesa=s=>SC.meseSpesa(s,s.origine==='banca'&&s.meseConto===undefined?stipendiEntrati():null);
 
 // ================= apertura della finestra =================
 const _openEv16=openEv;
@@ -200,7 +191,7 @@ function spmErrore(t){$('spmErr').textContent=t;$('spmErr').hidden=false;}
 function dopoSpesa(msg){chiudiSpesa();changed();render();if(!$('dayModal').hidden)apriGiorno(selDay);toast(msg);}
 function salvaSpesa(){if(!spEd)return;const s=SP()[spEd.id];if(!s)return chiudiSpesa();
   const data=$('spmData').value,imp=leggiNumero($('spmImp').value,true);
-  if(!dataSpesa(data))return spmErrore('Scrivi la data.');if(data>today())return spmErrore('La data non può essere nel futuro.');
+  if(!SC.dataSpesa(data))return spmErrore('Scrivi la data.');if(data>today())return spmErrore('La data non può essere nel futuro.');
   if(!(imp>0))return spmErrore('Scrivi l’importo.');
   // il mese in cui conta (D-152, importate dalla banca) resta solo se il giorno non cambia
   const nuova=conCopiaSp(Object.assign({},s,{data,cat:spEd.cat||'altro',importo:Math.round(imp*100)/100,nota:$('spmNota').value.trim().slice(0,60),updatedAt:Date.now()}),spEd.cat||'altro');

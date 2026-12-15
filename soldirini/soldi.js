@@ -4,11 +4,11 @@
 const num=v=>leggiNumero(v)??0; // 24c.6 (P2): importi scritti a mano all'italiana (numeri.js)
 const numP=v=>leggiNumeroPunto(v)??0; // 24c.6: campi type="number" (giorni, rate, mesi, percentuale): punto decimale, come prima
 const FX=()=>D().fissi||(D().fissi={});
-const fissi=()=>Object.values(FX()).filter(f=>!f.deleted).sort((a,b)=>(+a.giorno||0)-(+b.giorno||0)||a.nome.localeCompare(b.nome));
-const FCAT=[['netflix','🎬','Netflix'],['disney','✨','Disney+'],['mutuo','🏠','Mutuo'],['rata','💳','Rata'],['abbonamento','📱','Abbonamento'],['utenze','💡','Utenze'],['altro','•','Altro']];
+const SC=window.SoldiCalc; // 46 (F4): regole dei soldi in soldicalc.js, le stesse dell'app nativa
+const fissi=()=>SC.fissi(FX());
 // 24c.20 (D-180): Netflix e Disney+ non sono più tra le scelte pronte (le crea l'utente con «Altro»); restano in FCAT solo perché
 // le uscite già salvate con 'netflix'/'disney' si vedano ancora con il loro nome e la loro icona (D-117, niente riscritto).
-const FCAT_PRONTE=FCAT.filter(c=>!['netflix','disney','altro'].includes(c[0])),FCAT_ALTRO=FCAT[FCAT.length-1];
+const FCAT=SC.FCAT,FCAT_PRONTE=SC.FCAT_PRONTE,FCAT_ALTRO=SC.FCAT_ALTRO;
 window.FCAT_PRONTE=[...FCAT_PRONTE,FCAT_ALTRO]; // per il controllo dei nomi doppi in scelte.js
 // categoria di un'uscita: le scelte proprie ('sc:<id>') da scelte.js, con la copia salvata nella voce come riserva
 const fcat=(k,x)=>(window.Scelte&&Scelte.cat(k,x))||FCAT.find(c=>c[0]===k)||FCAT_ALTRO;
@@ -28,86 +28,35 @@ function toccaFisso(b,attr,m){const scmod=b.closest('[data-scmod]'),sctogli=b.cl
   if(sc){if(sc.importo&&!$(m.imp).value.trim())$(m.imp).value=(Math.round(+sc.importo*100)/100).toFixed(2).replace('.',',');if(sc.giorno&&!$(m.giorno).value.trim())$(m.giorno).value=sc.giorno;}
   m.ridisegna();
   if(k==='altro'&&window.Scelte)Scelte.apri('fissi',null,id=>{const c=document.createElement('button');c.dataset[attr]='sc:'+id;toccaFisso(c,attr,m);});}
-const addMese=(ym,n)=>{const d=new Date(+ym.slice(0,4),+ym.slice(5)-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
-// 24.1: "dal" e "al" arrivano anche da Drive: valgono solo se sono AAAA-MM validi (altrimenti come se mancassero)
-const ymOk=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v);
-// 24c.42 · D-188 n. 16 (domanda 42 A, R-D2 di 03): rate valide solo se intere da 1 a 600 (altrimenti come senza rate); con le rate e
-// senza un mese di inizio valido (file su Drive rovinato) l'uscita non conta in nessun mese e va in «Da controllare». Drive non cambia
-const rateOk=f=>{const n=+f.rate;return Number.isInteger(n)&&n>=1&&n<=600;};
-const senzaInizio=f=>rateOk(f)&&!ymOk(f.dal);
-const fineFisso=f=>ymOk(f.al)?f.al:(rateOk(f)&&ymOk(f.dal)?addMese(f.dal,+f.rate-1):'');
-const attivoNel=(f,ym)=>!senzaInizio(f)&&(!ymOk(f.dal)||ym>=f.dal)&&(!fineFisso(f)||ym<=fineFisso(f));
-const giornoNel=(f,ym)=>{const n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();return `${ym}-${pad(Math.min(n,Math.max(1,+f.giorno||1)))}`;};
-window.fissiDel=ym=>fissi().filter(f=>attivoNel(f,ym)).map(f=>({f,data:giornoNel(f,ym)}));
+const addMese=Comuni.addMese,ymOk=SC.ymOk,rateOk=SC.rateOk,senzaInizio=SC.senzaInizio,fineFisso=SC.fineFisso,attivoNel=SC.attivoNel,giornoNel=SC.giornoNel;
+window.fissiDel=ym=>SC.fissiDel(FX(),ym);
 
-// ---------- conti del mese: entrate − uscite ----------
+// ---------- conti del mese: entrate − uscite (regole in soldicalc.js) ----------
 // v24 (D-009, E-2): entrano solo le voci segnate "Entrato", nel mese della data di entrata (entrate.js).
 // v24 (D-066, E-11): le uscite fisse del mese contano tutte dal primo giorno del mese (fTot); fAdd resta solo per "addebitata".
 // D-067 (E-12): ogni mese è calcolato da solo, nessun saldo portato dai mesi prima.
-const fissiMese=ym=>{const F=fissiDel(ym);const t=today();return {F,fTot:r2(F.reduce((a,x)=>a+importoUscita(x.f.importo),0)),fAdd:r2(F.filter(x=>x.data<=t).reduce((a,x)=>a+importoUscita(x.f.importo),0))};};
-// 24c.14 (D-169): ogni "Metti da parte" conta come uscita e ogni "Prelevo dai risparmi" come entrata, nel mese della sua data.
-// 24c.58 (Ste, 10/12/2026): vale sempre, la casella in Risparmi non c'è più (impost().salvaToglie, se c'è nei dati, non si legge).
-// Movimenti con data non valida o importo non numero sono ignorati (dati da Drive). Tasse, CU e soglie non usano contiMese.
+// 24c.14 (D-169) e 24c.58: ogni "Metti da parte" conta come uscita e ogni "Prelevo dai risparmi" come entrata (impost().salvaToglie non si legge)
 const salvaToglie=()=>true;
-function risMese(ym){let messo=0,preso=0;if(!salvaToglie())return {messo,preso};
-  for(const [k,m] of Object.entries(D().risparmi||{})){if(!k.startsWith('mv:')||!m||typeof m!=='object'||m.deleted||typeof m.data!=='string'||!m.data.startsWith(ym+'-')||!(window.Entrate&&Entrate.dataValida(m.data)))continue;
-    const v=leggiNumero(m.importo);if(v==null||!isFinite(v)||!v)continue;if(v>0)messo+=v;else preso-=v;}
-  return {messo:r2(messo),preso:r2(preso)};}
-const mesiRisparmi=()=>salvaToglie()?Object.entries(D().risparmi||{}).filter(([k,m])=>k.startsWith('mv:')&&m&&!m.deleted&&typeof m.data==='string'&&window.Entrate&&Entrate.dataValida(m.data)&&leggiNumero(m.importo)).map(([,m])=>m.data.slice(0,7)):[];
-function contiMese(ym,IDX){
-  const I=(IDX||(window.Entrate?Entrate.indice():{}))[ym]||{lav:0,pen:0,prog:0}; // all'avvio entrate.js può non essere ancora caricato
-  const {fAdd,fTot}=fissiMese(ym);
-  const sp=r2((window.spesePersonali?spesePersonali(s=>meseSpesa(s)===ym):[]) // 24c.11 (D-152): mese in cui conta
-    .reduce((a,s)=>a+importoUscita(s.importo),0)); // 24c.42 (R-D4): importo rovinato = 0
-  const prog=r2(I.prog),lav={v:r2(I.lav),stima:false,ant:I.lavAnt||[],prima:I.lavPrima||[]}, /* 24c.61: stipendi entrati in anticipo (contano nel mese di paga) */pen={v:r2(I.pen),stima:false};
-  const ext=r2(I.ext||0); // 24c.13 (D-074): entrate extra del mese (extra.js); mai nei conti fiscali
-  const R=risMese(ym); // 24c.14 (D-169)
-  // 24c.43 (D-188 n. 14, SS-2/SS-3 di 04): spese giornaliere contate = il più alto tra stima e segnate, solo le segnate nel mese
-  // completo; senza stima = le segnate (stime.js). «Messi da parte» resta una riga a sé e non consuma la stima (SS-14)
-  const S=window.Stime?Stime.contiSpese(ym,sp):{spStima:0,spContate:sp,spDaStima:false,completo:''};
-  const entrate=r2(prog+lav.v+pen.v+ext+R.preso);const usciti=r2(fTot+S.spContate+R.messo);
-  return {prog,lav,pen,ext,fAdd,fTot,fArrivo:r2(fTot-fAdd),sp,spStima:S.spStima,spContate:S.spContate,spDaStima:S.spDaStima,completo:S.completo,risMesso:R.messo,risPreso:R.preso,ris:r2(R.messo-R.preso),entrate,usciti,rimanenti:r2(entrate-usciti)};
-}
+// dati per soldicalc.js: letti a ogni conto (le spese valide e il mese in cui contano da attivita.js, all'avvio forse non ancora caricato)
+const X=()=>({FX:FX(),R:D().risparmi||{},stime:{stimeSpese:D().stimeSpese||{},speseMesi:D().speseMesi||{},bancaPeriodi:D().bancaPeriodi||{}},
+  spese:window.spesePersonali?spesePersonali(()=>true):[],meseSpesa:s=>meseSpesa(s),oggi:today(),contiDa:impost().contiDa});
+const IDX0=()=>window.Entrate?Entrate.indice():{}; // all'avvio entrate.js può non essere ancora caricato
+const contiMese=(ym,IDX)=>SC.contiMese(X(),ym,IDX||IDX0());
 // 24c.66 · M4 (scelta di Ste dell'11/12/2026, «Riga a parte, non contano»): nella vista Anno i totali delle CU dell'anno in una riga
 // a parte. La CU ha solo i totali dell'anno: non entra nei soldi rimanenti, che contano i soldi mese per mese
 function cellaCU(anno,y,cella){if(!anno)return '';const L=Object.values(D().cu||{}).filter(c=>c&&!c.deleted&&String(c.anno)===String(y));if(!L.length)return '';
   const n=v=>v===''||v==null?0:(+v||0);const R=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p1)+n(c.p2):n(c.p4)),0)),T=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p21):n(c.p9)),0));
   return cella(L.length===1?'Dalla Certificazione Unica':`Dalle ${L.length} Certificazioni Uniche`,eur(R),'lungo',`Guadagnato nel ${y}, con ${eur(T)} di tasse trattenute. Non conta nei soldi rimanenti.`,'').h();}
-// vista Anno (E-13 a): anno in corso fino al mese in corso; anni passati tutti i 12 mesi; anni futuri nessun mese.
-// fResto = uscite fisse dei mesi dopo quello in corso (riga "ancora da addebitare entro dicembre"), non contate.
-function contiAnno(y){const T={prog:0,lav:0,pen:0,ext:0,risMesso:0,risPreso:0,ris:0,fAdd:0,fTot:0,sp:0,spContate:0,spDaStima:false,entrate:0,usciti:0,rimanenti:0,fResto:0,stima:false,penStima:false};
-  const ora=today().slice(0,7),oy=+ora.slice(0,4);const ult=+y<oy?12:+y===oy?+ora.slice(5):0;T.mesi=ult;const I=window.Entrate?Entrate.indice():{};
-  for(let m=1;m<=ult;m++){const c=contiMese(`${y}-${pad(m)}`,I);for(const k of ['prog','ext','risMesso','risPreso','ris','fAdd','fTot','sp','spContate','entrate','usciti','rimanenti'])T[k]+=c[k];T.lav+=c.lav.v;T.pen+=c.pen.v;
-    if(c.spDaStima)T.spDaStima=true;} // 24c.43 (SS-10): mese per mese con le spese contate
-  if(+y===oy)for(let m=ult+1;m<=12;m++)T.fResto+=fissiMese(`${y}-${pad(m)}`).fTot;
-  for(const k in T)if(typeof T[k]==='number')T[k]=r2(T[k]);return T;}
+// vista Anno (E-13 a); fResto = uscite fisse dei mesi dopo quello in corso (riga "ancora da addebitare entro dicembre"), non contate
+const contiAnno=y=>SC.contiAnno(X(),y,IDX0());
 window.contiMese=contiMese;window.contiAnno=contiAnno;window.salvaToglie=salvaToglie;
-// 24c.11 (D-151): soldi rimasti nei mesi prima, a catena. Primo mese con dati: il più vecchio tra spese (mese in cui contano),
-// entrate segnate e inizio delle uscite fisse. X = somma dei rimanenti (contiMese) di ogni mese da lì fino al mese prima di ym.
-const meseDopo=m=>{let y=+m.slice(0,4),n=+m.slice(5)+1;if(n>12){n=1;y++;}return `${y}-${pad(n)}`;};
-function primoMeseConDati(){let p=null;const min=m=>{if(ymOk(m)&&(!p||m<p))p=m;};
-  if(window.spesePersonali)for(const s of spesePersonali(()=>true))min(meseSpesa(s));
-  if(window.Entrate)for(const m of Object.keys(Entrate.indice()))min(m);
-  for(const f of fissi())min(f.dal);
-  for(const m of mesiRisparmi())min(m); // 24c.14 (D-169): con la scelta accesa anche i risparmi sono dati del mese
-  return p;}
-// 24c.12 (D-157): "Inizia i conti da" (impost().contiDa): la somma parte da quel mese (o dal primo mese con dati, se è dopo);
-// nel mese scelto e prima la sezione non c'è. I mesi prima restano nell'app.
-const contiDa=()=>{const v=impost().contiDa;return ymOk(v)?v:null;};
-function inizioConti(){const p=primoMeseConDati(),d=contiDa();return d&&(!p||d>p)?d:p;}
-// 24c.14 (P6 di 03): il giro parte al massimo 1.200 mesi prima del mese guardato e arriva sempre fino al mese prima.
-// Prima partiva dal primo mese con dati e si fermava dopo 1.200 mesi: con una data molto vecchia (es. "dal 1900-01")
-// sommava i mesi sbagliati. Nessuna soglia di data (la domanda 80 aspetta l'utente).
-const meseIndietro=(m,k)=>{const t=(+m.slice(0,4))*12+(+m.slice(5))-1-k;return `${Math.floor(t/12)}-${pad(t%12+1)}`;};
-const inizioGiro=ym=>{const p=inizioConti();if(!p||p>=ym)return null;const lim=meseIndietro(ym,1200);return p<lim?lim:p;};
-function rimastiPrima(ym){const p=inizioGiro(ym);if(!p)return null; // nessun mese prima da contare: la sezione non c'è
-  const I=window.Entrate?Entrate.indice():{};let x=0,m=p;
-  // 24c.43 (SS-12): ogni mese porta i suoi «Soldi rimanenti», con la stima se non è completo (decisione Q in stime.js)
-  while(m<ym){const c=contiMese(m,I);x+=window.Stime?Stime.perCatena(c):c.rimanenti;m=meseDopo(m);}
-  return r2(x);}
-// 24c.43 (SS-12, riga d'aiuto): mesi della catena contati con la stima
-function mesiConStima(ym){const p=inizioGiro(ym);if(!p||!window.Stime||!Stime.STIMA_IN_CATENA)return [];const I=window.Entrate?Entrate.indice():{},out=[];let m=p;
-  while(m<ym){if(contiMese(m,I).spDaStima)out.push(m);m=meseDopo(m);}return out;}
+// 24c.11 (D-151) e 24c.12 (D-157): soldi rimasti nei mesi prima, a catena, da «Inizia i conti da» o dal primo mese con dati
+const meseDopo=Comuni.meseDopo;
+const contiDa=()=>SC.contiDa({contiDa:impost().contiDa});
+const inizioConti=()=>SC.inizioConti(X(),IDX0());
+const inizioGiro=ym=>SC.inizioGiro(X(),ym,IDX0());
+const rimastiPrima=ym=>SC.rimastiPrima(X(),ym,IDX0());
+const mesiConStima=ym=>SC.mesiConStima(X(),ym,IDX0());
 // 24c.14: frase grigia della sezione, testi definitivi di 02 (tornata 51, righe 5-8)
 function fraseRimasti(ym){const S=inizioGiro(ym),E=mesePrima(ym),scelto=contiDa()&&contiDa()===inizioConti()&&S===inizioConti();
   const mn=m=>esc(monthName(m)),solo=esc(MESI[+ym.slice(5)-1]);
@@ -237,7 +186,7 @@ renderRiepilogo=function(){_renderRie18();
   const F=anno?[]:fissiDel(cur);
   if(!F.length&&!(anno&&fissi().length)){box.innerHTML='';return;}
   const t=today();
-  box.innerHTML=anno?`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse ${y}</h3>${Array.from({length:12},(_,i)=>{const ym=`${y}-${pad(i+1)}`;const v=fissiMese(ym).fTot;
+  box.innerHTML=anno?`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse ${y}</h3>${Array.from({length:12},(_,i)=>{const ym=`${y}-${pad(i+1)}`;const v=SC.fissiMese(D().fissi||{},ym,today()).fTot;
         return v?`<div class="kv"><span>${esc(monthName(ym))}${i+1>C.mesi?' <small class="muted">· non ancora contato</small>':''}</span><b>${eur(v)}</b></div>`:'';}).join('')}<div class="kv big"><span>${C.mesi===12?'Totale':C.mesi?'Totale fino a '+MESI[C.mesi-1]:'Totale'}</span><b>${eur(C.fTot)}</b></div></div>`
     :`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse</h3>${F.map(x=>{const c=fcat(x.f.cat,x.f);const ok=x.data<=t;return `<div class="kv"><span>${c[1]} ${esc(x.f.nome)} <small class="muted">· ${ok?'addebitata':'addebito'} il ${+x.data.slice(8)}</small></span>${importoUscita(x.f.importo)?`<b>${eur(importoUscita(x.f.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}</div>`;}).join('')}<div class="kv big"><span>Totale del mese</span><b>${eur(C.fTot)}</b></div></div>`;
   foldify(box,'fissi');
@@ -267,18 +216,16 @@ function salvaFisso(){const nome=$('fxNome').value.trim()||fcat(fx.cat)[2];const
 // Se l'addebito del mese di quel giorno cade entro quel giorno (29-31: giorno vero del mese, giornoNel), quel mese conta ancora (al = quel mese);
 // altrimenti al = mese prima. I mesi prima non cambiano. Fine prima dell'inizio: errore (usa Elimina). Non allunga mai una fine che c'è già (P-1).
 // Se toglie l'uscita da mesi già passati si può salvare, con l'avviso.
-const giornoOk=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,g]=v.split('-').map(Number);const x=new Date(y,m-1,g);return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===g;};
-function terminaCon(f,giorno){if(!giornoOk(giorno))return {err:'Scegli l’ultimo giorno.'};
-  const m=giorno.slice(0,7),add=giornoNel(f,m),entro=add<=giorno,al=entro?m:addMese(m,-1),fine=fineFisso(f),da=addMese(al,1);
-  if(ymOk(f.dal)&&al<f.dal)return {err:`È prima dell’inizio (${monthName(f.dal)}). Se l’avevi inserita per errore, usa Elimina.`};
-  if(fine&&al>=fine)return {err:`Finisce già a ${monthName(fine)}: “Termina” può solo anticipare la fine.`};
-  const ad=`L’addebito del ${+add.slice(8)} ${MESI[+m.slice(5)-1]}`;
+// regola in soldicalc.js (46); qui solo i testi di 02
+function terminaCon(f,giorno){const T=SC.terminaCon(f,giorno,today());
+  if(T.err==='giorno')return {err:'Scegli l’ultimo giorno.'};
+  if(T.err==='prima')return {err:`È prima dell’inizio (${monthName(T.dal)}). Se l’avevi inserita per errore, usa Elimina.`};
+  if(T.err==='fine')return {err:`Finisce già a ${monthName(T.fine)}: “Termina” può solo anticipare la fine.`};
+  const {al,m,add,entro,da}=T,ad=`L’addebito del ${+add.slice(8)} ${MESI[+m.slice(5)-1]}`;
   const frase=entro?`${ad} è entro questo giorno: conta ancora a ${esc(monthName(m))} e <b>non conta più da ${esc(monthName(da))}</b>.`
     :`${ad} è dopo questo giorno: <b>non conta più da ${esc(monthName(da))}</b>.`;
-  // mesi già passati (prima del mese in corso) che perdono l'uscita
-  const ult=addMese(today().slice(0,7),-1),fin=fine&&fine<ult?fine:ult;
-  const avviso=da<=fin?(da===fin?`⚠ Cambiano i soldi rimanenti di ${monthName(da)} (già passato). Se è giusto, termina pure.`
-    :`⚠ Cambiano i soldi rimanenti di ${monthName(da)} – ${monthName(fin)} (già passati). Se è giusto, termina pure.`):'';
+  const P=T.passati,avviso=P?(P[0]===P[1]?`⚠ Cambiano i soldi rimanenti di ${monthName(P[0])} (già passato). Se è giusto, termina pure.`
+    :`⚠ Cambiano i soldi rimanenti di ${monthName(P[0])} – ${monthName(P[1])} (già passati). Se è giusto, termina pure.`):'';
   return {al,frase,avviso};}
 function terminaControlla(){const f=FX()[fx&&fx.id];if(!f)return null;const T=terminaCon(f,$('tmData').value);
   if(T.err){$('tmMsg').textContent=T.err;$('tmMsg').className='sm err';}else{$('tmMsg').innerHTML=T.frase;$('tmMsg').className='sm';}
