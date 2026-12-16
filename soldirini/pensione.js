@@ -9,10 +9,12 @@ const P=window.PenCalc;const n=P.n;const z=v=>n(v)||0;
 const PEN=()=>D().pensione||(D().pensione={});
 const FON=()=>D().fondi||(D().fondi={});
 const CED=()=>D().cedolini||(D().cedolini={});
-const profilo=()=>{const p=PEN().profilo;return p&&!p.deleted&&n(p.lordoMese)>0?p:null;};
-const cedolini=()=>Object.values(CED()).filter(c=>c&&!c.deleted&&c.mese).sort((a,b)=>a.mese.localeCompare(b.mese));
-const cedDi=ym=>{const c=CED()[ym];return c&&!c.deleted?c:null;};
-const fondoDi=y=>{const f=FON()[y];return f&&!f.deleted?f:null;};
+const LC=window.LavoriCalc; // 47 (F5): le letture della pensione sono in lavoricalc.js (le stesse dell'app nativa)
+// leggere crea le raccolte come prima della 47 (PEN(), CED(), FON())
+const profilo=()=>{PEN();return LC.profilo(D());};
+const cedolini=()=>{CED();return LC.cedolini(D());};
+const cedDi=ym=>{CED();return LC.cedDi(D(),ym);};
+const fondoDi=y=>{FON();return LC.fondoDi(D(),y);};
 const Mc=m=>MESI[m-1][0].toUpperCase()+MESI[m-1].slice(1);
 const ymDi=(y,m)=>`${y}-${pad(m)}`;
 const mesePrima=ym=>{const d=new Date(+ym.slice(0,4),+ym.slice(5)-2,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
@@ -30,23 +32,14 @@ const avv=(k,y)=>`<p class="pnota">${esc(AVV[k](y))}</p>`;
 SUB.pen='rie';
 
 // ---------- mesi di pensione e importo del mese (per Riepilogo e Soldi rimanenti fino alla v24, D-040) ----------
-function mesiPensione(p,y){const per=P.periodo(p,y);if(!per.mesi)return [];const ora=today().slice(0,7);const ult=+y<+ora.slice(0,4)?12:+y===+ora.slice(0,4)?+ora.slice(5):0;
-  const out=[];for(let m=per.primoMese;m<=ult;m++)out.push(ymDi(y,m));return out;}
-function nelPeriodo(p,ym){const per=P.periodo(p,+ym.slice(0,4));return per.mesi>0&&+ym.slice(5)>=per.primoMese;}
+function mesiPensione(p,y){return LC.mesiPensione(p,y,today());}
+function nelPeriodo(p,ym){return LC.nelPeriodo(p,ym);}
 // netto del cedolino se c'è, altrimenti la stima (decisione 2 di 02, approvata il 16/11/2026)
-function pensioneMese(ym){const p=profilo();const c=cedDi(ym);
-  if(c&&n(c.netto)!=null)return {v:r2(z(c.netto)),stima:false,ced:c};
-  if(!p||!nelPeriodo(p,ym))return {v:0,stima:false};
-  const s=P.stimaMese(p,ym);return {v:s||0,stima:true};}
+function pensioneMese(ym){PEN();CED();return LC.pensioneMese(D(),ym);}
 window.pensioneMese=pensioneMese;
 // 24c.40 (R-730 di 04 §1.2): pensione dell'anno y per la stima del 730 (tasse.js). Con i cedolini di tutti i mesi dell'anno, la somma
 // della pensione lorda dei cedolini; altrimenti la stima di pencalc.js (12 mensilità + tredicesima, senza la quattordicesima esente)
-window.pensione730=y=>{y=+y;const p=profilo();if(!p)return null;const per=P.periodo(p,y);if(!per.mesi)return null;
-  const mesi=[];for(let m=per.primoMese;m<=12;m++)mesi.push(ymDi(y,m));const C=mesi.map(cedDi);
-  const R=C.every(c=>c&&n(c.pensioneLorda)!=null)?r2(C.reduce((a,c)=>a+z(c.pensioneLorda),0)):P.stimaAnno(p,y).pensione;
-  const dopo=P.periodo(p,y+1);
-  return {R,dal:`${y}-${pad(per.primoMese)}-01`,al:`${y}-12-31`,senzaDetrazione:p.detrazione==='lavoro'&&per.mesi<12,
-    luglio:dopo.mesi>0&&dopo.primoMese<=7,add:{reg:p.addReg,com:p.addCom}};};
+window.pensione730=y=>{if(profilo())CED();return LC.pensione730(D(),y);};
 
 // ================= pagina Pensione =================
 let penAnno=+today().slice(0,4),aperte=new Set(),tabPrima='';

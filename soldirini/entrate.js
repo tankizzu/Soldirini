@@ -22,43 +22,29 @@ const RE_YM=EC.RE_YM,dataValida=EC.dataValida;
 const leggi=r=>EC.leggi(r,today()),leggiPag=g=>EC.leggiPag(g,today());
 
 // ---------- le voci del mese (E-1) ----------
-const lavoroDi=id=>lavori().find(l=>l.id===id);
-function primoMeseLavoro(l){const c=[];if(l.dal&&RE_YM.test(String(l.dal).slice(0,7)))c.push(String(l.dal).slice(0,7));
-  for(const t of turniDi(l.id))if(t.data)c.push(t.data.slice(0,7));
-  for(const b of Object.values(D().buste||{}))if(b&&b.lid===l.id&&!b.deleted&&RE_YM.test(b.mese||''))c.push(b.mese);
-  return c.length?c.sort()[0]:null;}
+// 47 (F5): le voci e l'indice sono in lavoricalc.js (le stesse dell'app nativa); qui si passano i dati, la cache delle stime e i progetti
+const LC=window.LavoriCalc;
+const crea=()=>{EN();const P=window.Pensione;if(P&&P.profilo&&P.profilo())D().cedolini||(D().cedolini={});}; // leggere crea le raccolte come prima della 47
+const prDi=()=>Object.assign(window.ctxLavori(),{dovuti:dovuti(),coperto:k=>!!(window.Fatture&&Fatture.coperto(k)),meseIncasso,prog});
+const lavoroDi=id=>LC.lavoroDi(D(),id);
+const primoMeseLavoro=l=>{turniDi(l.id);return LC.primoMeseLavoro(D(),l);};
 const mesiDa=EC.mesiDa;
 // stipendio di un lavoro per il mese di competenza: importo proposto (E-3) e da dove viene
 // 24c.21 (D-187): la stima è quella di StipCalc.stimaStipendio (stimaLavoro in stipendio.js); la busta del mese vince sempre.
 // Fuori dal contratto (prima di «dal», dopo «al») nessuna stima (SP-K); nei mesi futuri la stima c'è anche senza turni (D-189).
-function propostaLav(l,ym){const {M,S,busta}=datiMeseLavoro(l,ym);return EC.propostaLav({M,S,busta,inContratto:()=>StipCalc.SP.inContratto(l,ym)});}
+function propostaLav(l,ym){return LC.propostaLav(window.ctxLavori(),l,ym);}
 // 24c.36: nel mese dopo «Al» la voce è il TFR di fine contratto (stima), non uno stipendio
-const titoloLav=(pr,ym)=>pr&&pr.st&&pr.st.tfrFine&&pr.fonte==='stima'?'TFR di fine contratto':`Stipendio di ${MESE(ym)}`;
-function propostaPen(ym){const x=pensioneMese(ym);if(!x||!(x.v>0))return null;return {imp:x.v,fonte:x.ced?'cedolino':'stima'};}
-function mesiPen(){const P=window.Pensione;const p=P&&P.profilo?P.profilo():null;const c=[];
-  if(p&&p.dal&&RE_YM.test(String(p.dal).slice(0,7)))c.push(String(p.dal).slice(0,7));
-  for(const k of Object.keys(D().cedolini||{}))if(RE_YM.test(k)&&D().cedolini[k]&&!D().cedolini[k].deleted)c.push(k);
-  return c.length?mesiDa(c.sort()[0],ymOra()):[];}
+const titoloLav=LC.titoloLav;
+function propostaPen(ym){pensioneMese(ym);return LC.propostaPen(D(),ym);}
+const mesiPen=()=>{crea();return LC.mesiPen(D(),today());};
 // 24c.46 (D-253, Ste 07/12/2026): ogni mese mostra lo stipendio che entra in quel mese. Di base arriva il mese dopo
 // (busta di novembre → soldi di dicembre); con «Lo stesso mese» nel lavoro, nello stesso mese. Il TFR di fine contratto ha già
 // il suo mese (quello dopo «Al») e non si sposta. Solo per mostrare: i conti contano sempre quando è segnato «Entrato».
 const {pagaDopo,meseLavoroIn,tfrVoce,mesePaga}=EC; // mesePaga: mese in cui si mostra la voce
 // tutte le voci fino al mese `fino` compreso
-function voci(fino){fino=fino||ymOra();const out=[];const E=EN();
-  for(const l of lavori()){for(const ym of mesiDa(primoMeseLavoro(l),fino)){const pr=propostaLav(l,ym);if(!pr)continue;const k=`lav|${l.id}|${ym}`;
-      out.push({key:k,tipo:'lav',ym,l,titolo:titoloLav(pr,ym),fonteNome:l.nome||'Lavoro',pr,ent:leggi(E[k])});}}
-  for(const ym of mesiPen()){if(ym>fino)continue;const pr=propostaPen(ym);if(!pr)continue;const k=`pen|${ym}`;
-    out.push({key:k,tipo:'pen',ym,titolo:`Pensione di ${MESE(ym)}`,fonteNome:'Pensione',pr,ent:leggi(E[k])});}
-  for(const d of dovuti()){if(d.ym>fino)continue;if(!d.pag&&window.Fatture&&Fatture.coperto(d.key))continue; /* v27 · P2a: compensi dentro una fattura da incassare: c'è la fattura in «Ancora da incassare» */const k='prog|'+d.key;
-    out.push({key:k,tipo:'prog',t:d.t,ym:d.ym,pid:d.pid,titolo:`${d.t==='r'?'Rimborsi':'Compensi'} di ${MESE(d.ym)}`,fonteNome:d.p.nome,pr:{imp:d.imp,fonte:'calcolo'},previsto:meseIncasso(d.pid,d.ym,d.t),ent:leggiPag(pagamenti()[d.key])});}
-  return out;}
+function voci(fino){crea();return LC.voci(prDi(),fino);}
 // una voce per chiave (anche di mesi futuri)
-function voce(key){const m=/^(lav)\|([^|]+)\|(\d{4}-\d{2})$/.exec(key)||/^(pen)\|(\d{4}-\d{2})$/.exec(key)||/^prog\|([^|]+)\|(\d{4}-\d{2})\|([or])$/.exec(key);if(!m)return null;
-  if(m[1]==='lav'){const l=lavoroDi(m[2]);if(!l)return null;const ym=m[3];const pr=propostaLav(l,ym)||{imp:null,fonte:null};
-    return {key,tipo:'lav',ym,l,titolo:titoloLav(pr,ym),fonteNome:l.nome||'Lavoro',pr,ent:leggi(EN()[key])};}
-  if(m[1]==='pen'){const ym=m[2];const pr=propostaPen(ym)||{imp:null,fonte:null};return {key,tipo:'pen',ym,titolo:`Pensione di ${MESE(ym)}`,fonteNome:'Pensione',pr,ent:leggi(EN()[key])};}
-  const pk=key.slice(5);const d=dovuti().find(x=>x.key===pk);const [pid,ym,t]=pk.split('|');const p=prog(pid);if(!p)return null;
-  return {key,tipo:'prog',t,ym,pid,titolo:`${t==='r'?'Rimborsi':'Compensi'} di ${MESE(ym)}`,fonteNome:p.nome,pr:{imp:d?d.imp:null,fonte:'calcolo'},previsto:meseIncasso(pid,ym,t),ent:leggiPag(pagamenti()[pk])};}
+function voce(key){if(/^(lav|pen)\|/.test(key))EN();if(/^pen\|/.test(key))pensioneMese(key.slice(4));return LC.voce(prDi(),key);}
 // 24c.45 (Ste, 07/12/2026): con la busta del mese che ha il netto conta la busta, sempre: anche se lo stipendio era già
 // segnato «Entrato» con la stima o con un'altra cifra (prima restava la cifra segnata e la busta dava solo un avviso, T-S7)
 const {dallaBusta,importoDi}=EC;
@@ -70,7 +56,7 @@ const {dallaBusta,importoDi}=EC;
 // della data (o meseConto della banca). Solo lavoro dipendente; i dati salvati non cambiano. La voce si calcola solo se serve.
 const meseConta=(k,e)=>{const m=/^lav\|([^|]+)\|(\d{4}-\d{2})$/.exec(k);return EC.meseConta(k,e,m?lavoroDi(m[1]):null,voce);};
 // leggere non crea raccolte in D(): la busta si guarda solo se c'è (v24c17:546)
-function indice(){const B=D().buste;return EC.indice({E:EN(),oggi:today(),lavoroDi,haBusta:(lid,ym)=>!!(B&&B[`${lid}|${ym}`]),propostaLav,propostaPen,voce,dovuti:dovuti()});}
+function indice(){EN();return LC.indice(prDi());}
 
 // ---------- finestra "È entrato / È entrata / Entrati" (E-3, E-4, E-5, D-052) ----------
 let aperta=null;

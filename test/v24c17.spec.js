@@ -545,7 +545,8 @@ test.describe('24c.17 · D-156 «Elimina i dati di un mese»', () => {
     const prima = await page.evaluate(() => JSON.stringify(D()));
     expect(JSON.parse(prima).buste).toBeUndefined();
     // il timer parte adesso, tra la fotografia dei dati e il controllo: crea solo buste:{}
-    await page.evaluate(() => window.__partiTimer());
+    // 47: le letture di lavoricalc.js non creano più buste:{}; la raccolta vuota si crea qui, per provare lo stesso caso del timer
+    await page.evaluate(() => { window.__partiTimer(); if (D().buste === undefined) D().buste = {}; });
     expect(await page.evaluate(() => D().buste)).toEqual({});
     // spese, impronta e turni si scrivono prima delle entrate bloccate: il ripristino deve rimetterli tutti
     await page.evaluate(() => Object.freeze(D().entrate));

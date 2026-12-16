@@ -7,17 +7,19 @@ const C=window.StipCalc;
 const LAV=()=>D().lavori||(D().lavori={});
 const TUR=()=>D().turni||(D().turni={});
 const BUS=()=>D().buste||(D().buste={});
-const lavori=()=>Object.values(LAV()).filter(l=>!l.deleted).sort((a,b)=>(a.ordine??0)-(b.ordine??0)||a.nome.localeCompare(b.nome));
+const LC=window.LavoriCalc; // 47 (F5): le letture di lavori, turni, buste e stime sono in lavoricalc.js (le stesse dell'app nativa)
+// leggere crea le raccolte come prima della 47 (LAV(), TUR(), BUS()): altre parti del sito scrivono subito dopo
+const lavori=()=>{LAV();return LC.lavori(D());};
 const lav=id=>LAV()[id];
 // 24c.23 (04 t70 §2.2): paga mensile del lavoro, per il controllo di P1 nella lettura della busta (mesi con il lordo basso)
 const opzLettura=lid=>{const l=lav(lid);const p=l&&l.paga&&l.paga.tipo==='mensile'?C.num(l.paga.importo):null;return p>0?{pagaMese:p}:{};};
 // 24c.6 (R-D9): un turno senza data valida (file su Drive rovinato) si salta in silenzio in calendario, ore, paga e saldi
-const turniDi=lid=>Object.values(TUR()).filter(t=>t&&t.lid===lid&&!t.deleted&&C.dataOk(t.data));
+const turniDi=lid=>{TUR();return LC.turniDi(D(),lid);};
 // 24c.42 · D-188 n. 16 (domanda 26 A, R-D5 e R-D10 di 03): una busta senza un mese AAAA-MM valido (file su Drive rovinato) non conta
 // da nessuna parte; resta visibile nell'archivio, nel gruppo «Da controllare», finché l'utente sceglie il mese e salva (R-D6)
-const meseBustaOk=b=>typeof b.mese==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(b.mese);
-const busteDi=lid=>{const o={};for(const [k,b] of Object.entries(BUS()))if(b&&typeof b==='object'&&b.lid===lid&&!b.deleted&&meseBustaOk(b))o[k]=b;return o;};
-const busteSenzaMese=lid=>Object.entries(BUS()).filter(([,b])=>b&&typeof b==='object'&&b.lid===lid&&!b.deleted&&!meseBustaOk(b));
+const meseBustaOk=LC.meseBustaOk;
+const busteDi=lid=>{BUS();return LC.busteDi(D(),lid);};
+const busteSenzaMese=lid=>{BUS();return LC.busteSenzaMese(D(),lid);};
 const nOre=h=>nf(h,h%1?2:0);
 const SETT=['','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 window.lavori=lavori;window.turniDi=turniDi;
@@ -587,64 +589,30 @@ const bn=v=>leggiNumero(v,true);
 // 24c.21 (D-187): stipendio previsto con le regole di 04 (StipCalc.stimaStipendio). Una sola strada per la pagina del lavoro,
 // «In arrivo», «È entrato» e i mesi futuri del Riepilogo. I conti si tengono per il giro in corso e si rifanno a ogni modifica.
 const spCache=new Map();let spChiave=null,spGiro=false;
-function stimaLav(l,ym){if(l&&l.daCU&&(l.paga||{}).importo==='')return null; // 24c.66 · M4: un lavoro aggiunto dalla CU, finché non ha la paga, non ha stime (la CU ha solo i totali dell'anno)
-  const k={D:D(),seq:DB.meta.seq,oggi:today()};
+function ctxLav(){const k={D:D(),seq:DB.meta.seq,oggi:today()};
   if(!spChiave||spChiave.D!==k.D||spChiave.seq!==k.seq||spChiave.oggi!==k.oggi){spCache.clear();spChiave=k;}
   if(!spGiro){spGiro=true;setTimeout(()=>{spCache.clear();spGiro=false;},0);}
-  const ck='st|'+l.id+'|'+ym;if(spCache.has(ck))return spCache.get(ck);
-  // 24c.35: lo Sportivo dilettante conta nel contatore unico con i progetti sportivi e gli altri lavori sportivi (tasse.js vociSport)
-  const sp=C.tipoRapportoDi(l)==='sport'?{sportAltri:y=>window.vociSport?vociSport(y,l.id):[],soglieSport:typeof soglia==='function'?{tasse:soglia('sport15'),contrib:soglia('sport5')}:null}:{};
-  const r25=ym.startsWith('2026')?{r2025:reddito2025()}:{}; // 24c.50 · A1: solo i mesi del 2026 lo chiedono (niente giri a vuoto)
-  let S=null;try{S=C.stimaStipendio(l,ym,Object.assign({turni:turniDi(l.id),buste:busteDi(l.id),oggi:today(),cache:spCache,entrate:D().entrate},sp,r25));}catch(e){S=null;}
-  spCache.set(ck,S);return S;}
-// 24c.50 · A1 (04 t99 R-A1-1): reddito di lavoro dipendente 2025 che l'app conosce: il punto 1 delle CU 2025 di lavoro dipendente, se ci
-// sono; altrimenti i lavori del 2025 come nel 730. null = non si sa (nessuna CU e nessun mese di lavoro nel 2025)
-function reddito2025(){const k='r2025';if(spCache.has(k))return spCache.get(k);spCache.set(k,null);let v=null;
-  const cu=Object.values(D().cu||{}).filter(c=>c&&!c.deleted&&String(c.anno)==='2025'&&c.tipo==='dipendente'&&!c.sport);
-  if(cu.length)v=C.r2(cu.reduce((a,c)=>a+(bn(c.p1)||0),0));
-  else{try{const L=window.redditiLavori730(2025).lavori;if(L.length)v=C.r2(L.reduce((a,x)=>a+x.R,0));}catch(e){}}
-  spCache.set(k,v);return v;}
+  return {d:k.D,oggi:k.oggi,cache:spCache,vociSport:(y,e)=>window.vociSport?vociSport(y,e):[],soglia:typeof soglia==='function'?soglia:undefined};}
+window.ctxLavori=ctxLav; // anche per entrate.js: le stesse stime e la stessa cache
+function stimaLav(l,ym){return LC.stimaLav(ctxLav(),l,ym)}
+function reddito2025(){return LC.reddito2025(ctxLav())}
 window.reddito2025=()=>reddito2025();
 {const _changed=changed;changed=function(){spCache.clear();return _changed.apply(this,arguments);};}
 // nei mesi passati e in quello di oggi, senza turni con la paga oraria o a giornata, nessuna stima (come prima): la media e il
 // contratto servono solo per i mesi che devono ancora venire (D-189)
-function stimaVisibile(l,ym){const S=stimaLav(l,ym);if(!S)return null;if(ym>today().slice(0,7))return S;
-  if((S.base==='media'||S.base==='contratto')&&(l.paga||{}).tipo!=='mensile')return null;return S;}
+function stimaVisibile(l,ym){return LC.stimaVisibile(ctxLav(),l,ym)}
 window.stimaLavoro=stimaVisibile;
 // 24c.35 (04 t81 §2.3): lordi dei lavori «Sportivo dilettante» dell'anno y, per il contatore unico dei compensi sportivi (tasse.js)
-window.lordiLavoriSport=(y,escludi)=>{const out=[];
-  for(const l of lavori()){if(l.id===escludi||C.tipoRapportoDi(l)!=='sport')continue;
-    try{for(const v of C.lordiSport(l,+y,{turni:turniDi(l.id),buste:busteDi(l.id),oggi:today()}))out.push({y:String(y),ord:v.ord,lordo:v.lordo});}catch(e){}}
-  return out;};
+window.lordiLavoriSport=(y,escludi)=>LC.lordiLavoriSport(ctxLav(),y,escludi);
 // 24c.40 (R-730 di 04 §1.2): redditi dei lavori dell'anno y per la stima del 730 (tasse.js). Per ogni mese: la busta caricata (lordo −
 // contributi) oppure la stima che si vede nella pagina del lavoro (imponibile del mese + mensilità). Niente TFR (tassazione separata,
 // P10). Gli Sportivi dilettanti restano fuori: contano come compensi sportivi (lordiLavoriSport). Nessun dato salvato.
-window.redditiLavori730=y=>{y=+y;const out=[];let luglio=false,ritSport=0;
-  for(const l of lavori()){const TR=C.tipoRapportoDi(l);
-    if(TR==='sport'){try{for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;const S=stimaVisibile(l,ym);if(S&&S.irpef>0)ritSport+=S.irpef;}}catch(e){}continue;}
-    try{if(TR!=='dom'&&C.SP.inContratto(l,`${y+1}-07`))luglio=true;
-      const B=busteDi(l.id);let R=0,mesi=0,aliq=null,b15=0;
-      // 24c.50 · B1 (04 t99 R-B1-1): una busta senza contributi scritti usa l'aliquota del tipo di rapporto (come la stima), non sempre il 9,19%
-      const aliqTipo=()=>aliq!=null?aliq:(aliq=C.aliqContributi(l,y,{turni:turniDi(l.id),buste:B,oggi:today()}));
-      const mese=(ym,con15)=>{const b=B[`${l.id}|${ym}`];const L=b?bn(b.lordo):null;
-        if(L>0){const c=bn(b.contribLav);mesi++;if(con15&&bn(b.sostPct)===15)b15+=C.SP.baseSost(b);return L-(c!=null&&c>=0?c:L*aliqTipo())-C.SP.baseSost(b);} // 24c.50: senza la base della sostitutiva
-        const S=stimaVisibile(l,ym);if(!S||!(S.imponibile>=0))return 0;mesi++;if(con15)b15+=S.b15||0;
-        return S.imponibile-(S.b15||0)+(S.mensilita||[]).reduce((a,x)=>a+(+x.imponibile||0),0);}; // 24c.50 · A1
-      // 24c.50 · A2 (D-260, 04 t99 R-A2-3): reddito dell'anno fiscale: dicembre pagato dopo il 12 gennaio conta nell'anno dopo
-      const E=D().entrate,dd=C.SP.dicDopo(l,y,E,today()),dp=C.SP.dicDopo(l,y-1,E,today());let dic=0;
-      for(let m=1;m<=12;m++){const ym=`${y}-${C.pad(m)}`;if(!C.SP.inContratto(l,ym))continue;
-        if(m===12&&dd.dopo){const n=mesi;dic=mese(ym,false);mesi=n;continue;}R+=mese(ym,true);}
-      if(dp.dopo&&C.SP.inContratto(l,`${y-1}-12`))R+=mese(`${y-1}-12`,false);
-      const dicSenza=C.SP.inContratto(l,`${y}-12`)&&dd.fonte==null; // T99-20: nessuna risposta e nessuna data
-      if(mesi&&R>0)out.push({id:l.id,tipo:TR,R:C.r2(R),dal:l.dal||null,al:l.al||null,nome:l.nome,cong:l.conguaglio==='si',b15:C.r2(b15),dicDopo:dd.dopo&&C.SP.inContratto(l,`${y}-12`),dic:C.r2(dic),dicSenza});}catch(e){}}
-  return {lavori:out,luglio,ritSport:C.r2(ritSport)};};
-function datiMese(l,ym){const M=C.calcolaMese(l,turniDi(l.id),ym);const B=busteDi(l.id);const b=B[`${l.id}|${ym}`];const S=stimaVisibile(l,ym);
-  return {M,S,netto:S?S.totale:null,busta:b,saldi:C.saldi(l,turniDi(l.id),B,ym)};}
+window.redditiLavori730=y=>LC.redditiLavori730(ctxLav(),y);
+function datiMese(l,ym){return LC.datiMese(ctxLav(),l,ym)}
 window.datiMeseLavoro=datiMese;
 // stipendio come lo contava la v23 (percentuale dell'ultima busta, oppure il lordo): serve solo alla domanda del primo avvio
 // della v24 (E-10), che segna i mesi passati «con lo stesso importo di prima». Non è la stima (D-187).
-window.stipendioV23=(l,ym)=>{const M=C.calcolaMese(l,turniDi(l.id),ym);const tr=C.trattenute(l,busteDi(l.id));
-  return M.lordo!=null&&tr?r2(M.lordo*(1-tr.p)):(M.lordo||0);};
+window.stipendioV23=(l,ym)=>LC.stipendioV23(ctxLav(),l,ym);
 // 24c.21 (D-187, testi di 02 tornate 63-64 §2): riga «Stipendio previsto» e frasi sotto, solo quando servono; con la busta del mese niente
 // 24c.34 (02 t77 §B.4): con «Solo la parte INPS» e malattia nel mese, quanto toglie la stima. Il mese a cavallo ha la sua riga
 // 24c.35 (02 t81 §0.5): con un settore diverso da «Generico» la riga dice anche la percentuale
@@ -803,10 +771,8 @@ function cardAnno(l,y){
     <div class="acts"><button class="btn ghost sm" data-bparch="${esc(l.id)}">Archivio buste</button>${btnRileggi(l)}</div></div>`;
 }
 // netto del mese di un lavoro: dalla busta se c'è, altrimenti la stima (netto, o lordo se manca il netto)
-function nettoMese(l,ym){const {M,S,netto,busta}=datiMese(l,ym);const bN=busta?bn(busta.netto):null;if(bN!=null)return S&&S.tfrFine?{v:r2(bN+S.totale),fonte:'stima'}:{v:bN,fonte:'busta'};if(netto!=null)return {v:netto,fonte:'stima'};if(M.lordo)return {v:M.lordo,fonte:'lordo'};return {v:0,fonte:null};}
-function totaleLavoro(periodo){const L=lavori();let v=0,stima=false;
-  for(const l of L){const mesi=periodo.length===4?Array.from({length:12},(_,i)=>`${periodo}-${pad(i+1)}`):[window.Entrate?Entrate.meseLavoroIn(l,periodo):periodo]; // 24c.46
-    for(const ym of mesi){const n=nettoMese(l,ym);v+=n.v;if(n.fonte&&n.fonte!=='busta')stima=true;}}return {v:r2(v),stima};}
+function nettoMese(l,ym){return LC.nettoMese(ctxLav(),l,ym)}
+function totaleLavoro(periodo){return LC.totaleLavoro(ctxLav(),periodo)}
 window.totaleLavoro=totaleLavoro;
 const _renderRie15=renderRiepilogo;
 renderRiepilogo=function(){_renderRie15();const L=lavori();let box=$('rieLav');
