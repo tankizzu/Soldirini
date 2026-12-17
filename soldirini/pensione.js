@@ -252,7 +252,7 @@ const valoriLetti=r=>{const o={};for(const k of CAMPI)o[k]=r[k]==null?'':String(
   o.daControllare=CAMPI.filter(k=>r[k]!=null);return o;};
 async function leggiCedolino(file){cd.file=file;$('cdStep1').hidden=true;$('cdProg').hidden=false;$('cdErr').hidden=true;
   const prog=(p,t)=>{$('cdBar').style.width=Math.round(p*100)+'%';if(t)$('cdFase').textContent=t;};
-  let r={crediti:[]};try{const pezzi=await Buste.testoBusta(file,prog);prog(.95,'Cerco le voci…');r=Buste.analizzaCedolino(pezzi);}
+  let r={crediti:[]};try{const pezzi=await Buste.testoBusta(file,prog,true);prog(.95,'Cerco le voci…');r=Buste.analizzaCedolino(pezzi);}
   catch(e){console.warn('Soldirini:',e);$('cdErr').textContent='Non sono riuscito a leggerlo: scrivi tu i valori, lo archivio lo stesso.';$('cdErr').hidden=false;}
   $('cdProg').hidden=true;$('cdStep2').hidden=false;if(r.mese)$('cdMese').value=r.mese;if(r.dataAccredito)$('cd-dataAccredito').value=r.dataAccredito;
   const v=valoriLetti(r);for(const k of CAMPI){$('cd-'+k).value=v[k];$('cd-'+k).classList.toggle('manca',v[k]===''&&['pensioneLorda','netto'].includes(k));}
@@ -284,7 +284,7 @@ async function togliCedolino(){const c=CED()[cd.key];if(!c)return;const r=await 
 let senzaMese=[];
 async function leggiMolti(files){$('cdStep1').hidden=true;$('cdStep2').hidden=true;$('cdProg').hidden=false;$('cdErr').hidden=true;$('cdRis').hidden=true;senzaMese=[];const righe=[];
   for(let i=0;i<files.length;i++){const f=files[i];const prog=(p,t)=>{$('cdBar').style.width=Math.round((i+p)/files.length*100)+'%';$('cdFase').textContent=`Cedolino ${i+1} di ${files.length} · ${t||''}`;};
-    let r=null,err=null;try{r=Buste.analizzaCedolino(await Buste.testoBusta(f,prog));}catch(e){err=errMsg(e,'file');}
+    let r=null,err=null;try{r=Buste.analizzaCedolino(await Buste.testoBusta(f,prog,true));}catch(e){err=errMsg(e,'file');}
     if(r&&r.mese){const vecchio=cedDi(r.mese);CED()[r.mese]=Object.assign({mese:r.mese},valoriLetti(r),{nomeFile:f.name,daCaricare:true,deleted:false,lettura:{auto:true},updatedAt:Date.now()});
       await soldiriniFile.fset('ced|'+r.mese,{nome:f.name,tipo:f.type||'application/pdf',blob:f});
       righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${esc(monthName(r.mese))}${r.netto!=null?' · netto '+eu(r.netto):''}${vecchio?' · sostituisce quello già presente':''}</small></span><small class="dc">da controllare</small></div>`);}

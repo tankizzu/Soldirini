@@ -11,8 +11,8 @@ const { disegnaCedolinoFinto, ATTESI_CEDOLINO } = require('./helpers/cedolino-fi
 
 // una riga: etichetta a sinistra (da x=60) e importo a destra (da x=1700); pendenza = tan dell'inclinazione della foto
 const riga = (lab, val, y, pend = 0, x0 = 60) => { const out = []; let x = x0;
-  for (const w of lab.split(' ')) { out.push({ t: w, x0: x, x1: x + w.length * 18, y0: y + x * pend, y1: y + 30 + x * pend }); x += w.length * 18 + 14; }
-  if (val) out.push({ t: val, x0: 1700, x1: 1850, y0: y + 1700 * pend, y1: y + 30 + 1700 * pend }); return out; };
+  for (const w of lab.split(' ')) { out.push({ t: w, x0: x, x1: x + w.length * 18, y0: y + x * pend, y1: y + 30 + x * pend, ocr: 1 }); /* 49.2: pezzi di una foto */ x += w.length * 18 + 14; }
+  if (val) out.push({ t: val, x0: 1700, x1: 1850, y0: y + 1700 * pend, y1: y + 30 + 1700 * pend, ocr: 1 }); return out; };
 const cedolino = ({ pend = 0, lorda = '1.480,32', etichette = {}, prima = '' } = {}) => {
   const E = Object.assign({ lorda: 'PENSIONE LORDA', irpef: 'TRATTENUTE IRPEF', reg: 'ADDIZIONALE REGIONALE', com: 'ADDIZIONALE COMUNALE', acc: 'ACCONTO ADDIZIONALE COMUNALE', netto: 'IMPORTO NETTO DEL PAGAMENTO' }, etichette);
   const p = prima ? prima + ' ' : '';
@@ -82,7 +82,7 @@ test.describe('49 · cedolino finto fotografato e letto con Tesseract (solo in l
     test.setTimeout(300000);
     const { ctx, page, errori } = await nuovoDispositivo(browser, { telefono: false }); await serviTesseract(ctx);
     for (const [nome, opz, tutte] of CASI) {
-      const r = await page.evaluate(async ([a, b, opz]) => { eval(a); eval(b); return Buste.analizzaCedolino(await Buste.testoBusta(fileDa(disegnaCedolinoFinto(opz), opz.foto ? 'c.jpg' : 'c.png'))); },
+      const r = await page.evaluate(async ([a, b, opz]) => { eval(a); eval(b); return Buste.analizzaCedolino(await Buste.testoBusta(fileDa(disegnaCedolinoFinto(opz), opz.foto ? 'c.jpg' : 'c.png'), null, true)); },
         [disegnaCedolinoFinto.toString(), fileDa.toString(), opz]);
       if (tutte) expect(r, nome).toEqual(expect.objectContaining(ATTESI_CEDOLINO));
       else for (const k of Object.keys(ATTESI_CEDOLINO)) if (r[k] != null) expect(r[k], `${nome} ${k}`).toBe(ATTESI_CEDOLINO[k]);

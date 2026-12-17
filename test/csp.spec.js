@@ -192,6 +192,6 @@ test('Tesseract sotto la CSP: lettura di un\'immagine inventata senza blocchi', 
   // sono passati davvero dai percorsi con la "v" corretti nella politica
   expect(richieste.some(u => u.startsWith('/npm/tesseract.js@v5.1.1/'))).toBe(true);
   expect(richieste.some(u => u.startsWith('/npm/tesseract.js-core@v5.1.1/'))).toBe(true);
-  // 49: buste e cedolini si leggono col modello italiano
-  expect(richieste.some(u => u.startsWith('/npm/@tesseract.js-data/ita@1.0.0/'))).toBe(true);
+  // 49.2: la busta paga si legge col modello inglese (come nella 48), il cedolino della pensione con quello italiano (v49-2-buste)
+  expect(richieste.some(u => u.startsWith('/npm/@tesseract.js-data/eng@1.0.0/'))).toBe(true);
 });

@@ -24,7 +24,9 @@
   // su righe diverse e la voce resta vuota. Cerco la pendenza (da -6° a +6°) che allinea meglio le parole in righe e
   // raddrizzo le posizioni. Con un PDF di testo, o una foto dritta, la pendenza migliore è 0 e non cambia niente.
   function raddrizza(pezzi){
-    if(pezzi.length<8)return pezzi;
+    // 49.2: solo per i pezzi letti da una foto o da una scansione (ocr). Un PDF con il testo è sempre dritto: qualche volta
+    // la ricerca della pendenza lo credeva storto e spostava gli importi sulla riga sbagliata.
+    if(pezzi.length<8||!pezzi.some(p=>p.ocr))return pezzi;
     const hs=pezzi.map(p=>p.y1-p.y0).sort((a,b)=>a-b),H=Math.max(1,hs[Math.floor(hs.length/2)]),B=H*0.5;
     const xc=pezzi.map(p=>(p.x0+p.x1)/2),yc=pezzi.map(p=>(p.y0+p.y1)/2);
     const punti=t=>{const a=new Map(),b=new Map();let s=0;for(let i=0;i<yc.length;i++){const y=yc[i]-xc[i]*t,k=Math.floor(y/B),k2=Math.floor(y/B+0.5);a.set(k,(a.get(k)||0)+1);b.set(k2,(b.get(k2)||0)+1);}
@@ -36,21 +38,23 @@
   }
 
   // v22: parti comuni alla busta paga e al cedolino della pensione (righe, etichette, valori)
-  function struttura(pezzi) {
+  // 49.1: le novità della 49 per le foto (raddrizza, virgola letta come punto) servono SOLO al cedolino della pensione.
+  // La busta paga legge come nella 48 (dopo la segnalazione di Ste del 17/12/2026: la busta vera non si leggeva più bene).
+  function struttura(pezzi, cedolino = false) {
     const N = s => String(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const numero = s => {
       let t = String(s).replace(/[€\s]/g, ''); const neg = /-$|^-/.test(t); t = t.replace(/^-|-$/g, '');
       if (!/^\d{1,3}([.,]\d{3})*([.,]\d{1,2})?$|^\d+([.,]\d+)?$/.test(t)) return null;
       // 49: nelle foto il lettore può leggere la virgola dei centesimi come punto ("1.234.56") o il contrario ("1,234,56"):
       // con due o più separatori e due cifre in fondo, l'ultimo separatore è quello dei centesimi (prima: 1,234 €).
-      if (/^\d{1,3}([.,]\d{3})+[.,]\d{2}$/.test(t) && /[.,].*[.,]/.test(t)) { const v = parseFloat(t.slice(0, -3).replace(/[.,]/g, '') + '.' + t.slice(-2)); return neg ? -v : v; }
+      if (cedolino && /^\d{1,3}([.,]\d{3})+[.,]\d{2}$/.test(t) && /[.,].*[.,]/.test(t)) { const v = parseFloat(t.slice(0, -3).replace(/[.,]/g, '') + '.' + t.slice(-2)); return neg ? -v : v; }
       if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
       else if (/\.\d{1,2}$/.test(t) && /,/.test(t)) t = t.replace(/,/g, '');
       else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
       else t = t.replace(',', '.');
       const v = parseFloat(t); return isNaN(v) ? null : (neg ? -v : v);
     };
-    const P = unisciNumeri(raddrizza(pezzi)).map(p => Object.assign({}, p, { u: N(p.t), yc: (p.y0 + p.y1) / 2, h: p.y1 - p.y0, v: numero(p.t) }));
+    const P = unisciNumeri(cedolino ? raddrizza(pezzi) : pezzi).map(p => Object.assign({}, p, { u: N(p.t), yc: (p.y0 + p.y1) / 2, h: p.y1 - p.y0, v: numero(p.t) }));
     const hs = P.map(p => p.h).sort((a, b) => a - b), H = hs[Math.floor(hs.length / 2)] || 10;
     // righe
     const righe = [];
@@ -343,7 +347,7 @@
   const ADD = 'ADD(?:IZIONALE|IZ\\.?|\\.? ?LE|\\.)?', REG = 'REG(?:IONALE|\\.? ?LE|\\.)?', COM = 'COM(?:UNALE|\\.? ?LE|\\.)?';
   const RE_ACC = new RegExp('^ACC(?:ONTO|\\.)? ' + ADD + '(?: IRPEF)? ' + COM + '(?:\\s|$)'), RE_COM = new RegExp('^' + ADD + '(?: IRPEF)? ' + COM + '(?:\\s|$)'), RE_REG = new RegExp('^' + ADD + '(?: IRPEF)? ' + REG + '(?:\\s|$)');
   function analizzaCedolino(pezzi) {
-    const { N, numero, righe } = struttura(pezzi);
+    const { N, numero, righe } = struttura(pezzi, true);
     // importo della riga: l'ultimo numero con due decimali (non l'anno citato nella descrizione)
     const importo = r => { const v = r.el.map(p => cifrePulite(p.t)).filter(t => /[.,]\d{2}-?$/.test(t)).map(numero).filter(x => x != null); return v.length ? Math.abs(v[v.length - 1]) : null; };
     const out = { pensioneLorda: null, lordoPagamento: null, irpef: null, addReg: null, addComSaldo: null, addComAcconto: null, conguagliDebito: null, altreTrattenute: null, netto: null, crediti: [] };

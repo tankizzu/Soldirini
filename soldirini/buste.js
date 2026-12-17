@@ -6,14 +6,14 @@
   const TESSERACT_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   // 49: lettore in italiano (prima 'eng': parole come ADDIZIONALE e QUATTORDICESIMA lette peggio). Stesso indirizzo di jsDelivr, pacchetto
   // del modello con la versione fissata (03, T-1: prima si prendeva l'ultima uscita).
-  const LINGUA='ita';
-  let lettore=null;
+  // 49.1: il modello italiano solo per il cedolino della pensione; la busta paga torna a 'eng' come nella 48 (segnalazione di Ste del 17/12).
+  const lettori={};
   const script=url=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${url}"]`)&&g.Tesseract)return ok();const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>ko(new Error('non riesco a scaricare il lettore di testo: controlla la connessione'));document.head.appendChild(s);});
-  async function preparaLettore(prog){
-    if(lettore)return lettore;prog&&prog(0.05,'Scarico il lettore di testo (solo la prima volta)…');
+  async function preparaLettore(prog,lingua){
+    if(lettori[lingua])return lettori[lingua];prog&&prog(0.05,'Scarico il lettore di testo (solo la prima volta)…');
     await script(TESSERACT_URL);
-    lettore=await g.Tesseract.createWorker(LINGUA,1,{langPath:`https://cdn.jsdelivr.net/npm/@tesseract.js-data/${LINGUA}@1.0.0/4.0.0_best_int`,logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)prog&&prog(0.05+0.2*m.progress);}});
-    return lettore;
+    lettori[lingua]=await g.Tesseract.createWorker(lingua,1,{langPath:`https://cdn.jsdelivr.net/npm/@tesseract.js-data/${lingua}@1.0.0/4.0.0_best_int`,logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)prog&&prog(0.05+0.2*m.progress);}});
+    return lettori[lingua];
   }
   const immagine=file=>new Promise((ok,ko)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i);};i.onerror=()=>ko(new Error('il file non sembra un’immagine'));i.src=u;});
   // v24.0.1: le righe e le colonne delle tabelle confondono Tesseract (numeri e etichette persi nelle caselle):
@@ -45,11 +45,12 @@
   }
   // ---------- 45: le regole (numeri, righe, voci della busta e del cedolino, suggerimenti) sono in bustecalc.js ----------
   const {analizzaBusta,analizzaCedolino,suggerisci,ALTRI_DATI}=g.BusteCalc;
-  async function testoBusta(file,prog){
+  // 49.1: cedolino=true (pensione.js) usa le novità della 49; la busta paga legge come nella 48.
+  async function testoBusta(file,prog,cedolino=false){
     const pezzi=[];
-    const ocr=async(tela,pag,foto)=>{const w=await preparaLettore(prog);prog&&prog(0.4,'Leggo il testo…');if(foto)schiarisci(tela);senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});
-      const {data}=await w.recognize(tela,{rotateAuto:true}); // 49: Tesseract raddrizza la foto se le righe pendono
-      (data.words||[]).forEach(p=>pezzi.push({t:p.text,x0:p.bbox.x0,y0:p.bbox.y0+pag*10000,x1:p.bbox.x1,y1:p.bbox.y1+pag*10000}));};
+    const ocr=async(tela,pag,foto)=>{const w=await preparaLettore(prog,cedolino?'ita':'eng');prog&&prog(0.4,'Leggo il testo…');if(foto&&cedolino)schiarisci(tela);senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});
+      const {data}=cedolino?await w.recognize(tela,{rotateAuto:true}):await w.recognize(tela); // 49: Tesseract raddrizza la foto del cedolino se le righe pendono
+      (data.words||[]).forEach(p=>pezzi.push({t:p.text,x0:p.bbox.x0,y0:p.bbox.y0+pag*10000,x1:p.bbox.x1,y1:p.bbox.y1+pag*10000,ocr:1})); /* 49.2: ocr = letto da Tesseract */};
     if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){
       prog&&prog(0.1,'Apro il PDF…');
       const lib=await pdfJs(),doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
