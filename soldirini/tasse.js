@@ -10,11 +10,15 @@ const dIt=s=>s?parseYmd(s).toLocaleDateString('it-IT'):'';
 SOGLIE_DEF=function(){return [
   {id:'sport15',nome:'Compensi sportivi · esenzione IRPEF',limite:15000,cat:'sportivo'},
   {id:'sport5',nome:'Compensi sportivi · contributi INPS',limite:5000,cat:'sportivo'},
-  {id:'occ5',nome:'Prestazioni occasionali · contributi INPS',limite:5000,cat:'occasionale'}];};
-function soglieMigr(){const I=impost();if(I.soglie.some(s=>s.id==='sport15'))return;const old=Object.fromEntries(I.soglie.map(s=>[s.id,s.limite]));
+  {id:'occ5',nome:'Prestazioni occasionali · franchigia contributiva INPS',limite:5000,cat:'occasionale'}];};
+function soglieMigr(){const I=impost();
+  // 52 (Ste, 17/12/2026): «franchigia contributiva», non «limite»: oltre i 5.000 € si può andare, servono i contributi
+  for(const s of I.soglie||[])if(s.id==='occ5'&&s.nome==='Prestazioni occasionali · contributi INPS')s.nome='Prestazioni occasionali · franchigia contributiva INPS';
+  if(I.soglie.some(s=>s.id==='sport15'))return;const old=Object.fromEntries(I.soglie.map(s=>[s.id,s.limite]));
   I.soglie=SOGLIE_DEF();if(old.sport)I.soglie[0].limite=old.sport;if(old.occ)I.soglie[2].limite=old.occ;}
 // 51 (Ste, 17/12/2026, 04): oltre i 15.000 € la ritenuta dei collaboratori sportivi va a scaglioni come lo stipendio
 const NOTA_SPORT15='Oltre 15.000 € la ritenuta può essere diversa. Se sei collaboratore sportivo (co.co.co.), sulla parte in più la società trattiene l’IRPEF a scaglioni con le detrazioni, come sullo stipendio. Qui Soldirini usa la percentuale del progetto: controlla la busta o chiedi al commercialista.';
+const NOME_OCC5_VECCHIO='Prestazioni occasionali · contributi INPS',nomeSoglia=s=>s.id==='occ5'&&s.nome===NOME_OCC5_VECCHIO?SOGLIE_DEF()[2].nome:s.nome; // 52
 const soglia=id=>impost().soglie.find(s=>s.id===id)?.limite??(id==='sport15'?15000:5000);
 
 // ---------- ritenuta dei compensi sportivi: solo oltre i 15.000 € dell'anno ----------
@@ -39,12 +43,61 @@ soglieHtml=function(y){
     // 51: la barra piena = entrati; la parte chiara = in arrivo nell'anno (non fa scattare l'avviso)
     const pa=s.limite&&s.arrivo?Math.min(100-Math.min(100,pc),s.arrivo/s.limite*100):0,tot=r2(s.usato+(s.arrivo||0));
     const dopo=s.arrivo>0?(tot>s.limite&&pc<100?` Con quelli in arrivo nel ${y} (${eur(s.arrivo)}) arriveresti a ${eur(tot)}: ${eur(r2(tot-s.limite))} oltre la soglia.`:` In arrivo nel ${y}: ${eur(s.arrivo)}.`):'';
-    return `<div class="soglia ${cls}"><div class="sh"><b>${esc(s.nome)}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter" role="img" aria-label="${s.arrivo>0?`${eur(s.usato)} entrati e ${eur(s.arrivo)} in arrivo su ${eur(s.limite)}`:`${eur(s.usato)} entrati su ${eur(s.limite)}`}"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i>${pa>0?`<i class="arr" style="width:${pa.toFixed(1)}%"></i>`:''}</div><small>${pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}${dopo}</small></div>`+(s.id==='sport15'&&tot>s.limite?`<div class="note" id="notaSport15">${NOTA_SPORT15}</div>`:'');}).join('');
+    return `<div class="soglia ${cls}"><div class="sh"><b>${esc(nomeSoglia(s))}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter" role="img" aria-label="${s.arrivo>0?`${eur(s.usato)} entrati e ${eur(s.arrivo)} in arrivo su ${eur(s.limite)}`:`${eur(s.usato)} entrati su ${eur(s.limite)}`}"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i>${pa>0?`<i class="arr" style="width:${pa.toFixed(1)}%"></i>`:''}</div><small>${pc>=100&&s.cat==='occasionale'&&(occAnno(y).superata||{}).data?'':pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}${dopo}</small></div>`+(s.id==='sport15'&&tot>s.limite?`<div class="note" id="notaSport15">${NOTA_SPORT15}</div>`:'')+(s.cat==='occasionale'?occHtml(y,s):'');}).join('');
   if(altri.length)h+=`<div class="note">${esc(altri.join(', '))}: tipo “Altro”, non conta nelle soglie. Se è una prestazione occasionale o un compenso sportivo, cambialo nel progetto.</div>`;
-  return h+'<p class="muted sm">Il tipo di compenso si sceglie in ogni progetto. Importi delle soglie modificabili in Progetti → Impostazioni: verificali con il commercialista.</p>';
+  return h+'<p class="muted sm">Il tipo di compenso si sceglie in ogni progetto. Gli importi si cambiano in «Cambia i limiti», qui sotto: verificali con il commercialista.</p>';
 };
 
+// ---------- 52 · prestazioni occasionali oltre i 5.000 € (07 O2, O4, O5, O8, O9; testi di 02, consegne/02-occasionali-oltre-5000.md) ----------
+const dataIt=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?`${s.slice(8)}/${s.slice(5,7)}/${s.slice(0,4)}`:'';
+const eurN=n=>eur(n).replace(/ €$/,'\u00a0€'); // 02 §4: «€» non va a capo da solo
+const OCC_TESTI={
+  a1t:m=>`Prestazioni occasionali: ti mancano ${eurN(m)} ai ${eurN(soglia('occ5'))}`,
+  a1:()=>`Oltre i ${eurN(soglia('occ5'))} dell’anno servono i contributi INPS sulla parte in più. Avvisa i committenti prima del prossimo pagamento: dovranno trattenerli e versarli.`,
+  a2t:()=>`Hai superato i ${eurN(soglia('occ5'))} di prestazioni occasionali`,
+  a2:()=>`Sulla parte oltre i ${eurN(soglia('occ5'))} servono i contributi INPS: 1/3 a tuo carico, 2/3 del committente. Due cose da fare: iscriviti alla Gestione Separata INPS (è gratis, online), e comunica a tutti i committenti che hai superato la soglia. In Tasse trovi la stima della tua quota; la ricevuta la toglie dal netto.`,
+  a3:scorso=>scorso?`L’anno scorso hai superato i ${eurN(soglia('occ5'))}: se pensi di superarli anche quest’anno, dillo al committente all’inizio.`:`Quest’anno hai già superato i ${eurN(soglia('occ5'))} (o pensi di superarli): dillo al committente all’inizio, così trattiene i contributi INPS sulla parte oltre la soglia.`,
+  o9:()=>[`È una soglia per i <b>contributi INPS</b>, non per le tasse: l’IRPEF la paghi dal primo euro (la ritenuta del 20%, quando c’è, è un anticipo).`,
+    `Non è un limite alla prestazione occasionale. Quello che conta è se il lavoro diventa <b>abituale</b>, non l’importo: in quel caso serve la Partita IVA. Se hai dubbi, chiedi al commercialista.`]};
+window.OCC_TESTI=OCC_TESTI;
+function occHtml(y,s){const M=occAnno(y);if(!(s.usato||s.arrivo))return '';const T=tasseImp(y),V=PC().occValori(y);let h='';
+  if(M.daCU)h+=`<div class="kv sub"><span class="muted">di cui dalle CU <span class="tag">da CU</span></span><b style="font-weight:500">${eurN(M.daCU)}</b></div>`;
+  if(M.superata&&M.superata.data)h+=`<p class="sm" style="color:var(--err);font-weight:650;margin:4px 0" id="occSuperata">Soglia superata il ${dataIt(M.superata.data)}: iscrizione alla Gestione Separata e comunicazione ai committenti.</p><details class="extra occx"><summary>Cosa fare</summary><p class="sm">${OCC_TESTI.a2()}</p></details>`;
+  // domanda dell'anno (O2, 04 Q2): solo un'altra previdenza o pensione che non è nell'app; lavori e pensione segnati li guarda Soldirini
+  const r=T.occAltra===true?'si':T.occAltra===false?'no':'';
+  h+=`<div id="occDomanda"><p class="sm" style="margin:10px 0 4px;font-weight:650">Hai una pensione o un’altra previdenza obbligatoria che non segni in Soldirini?</p>
+    <div class="spcats">${[['si','Sì'],['no','No']].map(([k,t])=>{const on=(r||'no')===k;return `<button type="button" class="chip ${on?'on':''}" data-occaltra="${k}" aria-pressed="${on}">${t}</button>`;}).join('')}</div>
+    <p class="muted sm" style="margin:4px 0">Sì: contributi al ${pctIt(V.aliqRidotta)}%, l’${pctIt(r2(V.aliqRidotta/3))}% a tuo carico. No: ${pctIt(V.aliq)}%, l’${pctIt(r2(V.aliq/3))}% a tuo carico. Conta solo oltre i ${eurN(M.soglia)}.</p>
+    <p class="muted sm" style="margin:0 0 4px" id="occPerche">I mesi con un lavoro dipendente o una pensione segnati in Soldirini contano già al 24%. Rispondi Sì solo se ne hai un’altra che qui non c’è.</p></div>`;
+  // riquadro «Contributi INPS» (O5): una cifra, la tua quota
+  if(M.oltre>0){const al=M.oltre?r2(M.tot/M.oltre*100):V.aliq;
+    h+=`<div class="occinps" id="occInps"><b class="sm">Contributi INPS ${y} · prestazioni occasionali</b><div class="kv big"><span><b>${eurN(M.tua)}</b> a tuo carico</span></div>
+      <div class="kv"><span>Parte oltre i ${eurN(M.soglia)}</span><b>${eurN(M.oltre)}</b></div>
+      <div class="kv"><span>Contributo totale (${pctIt(al)}%)</span><b>${eurN(M.tot)}</b></div>
+      <div class="kv"><span>La tua quota (1/3)<small class="muted" style="display:block;font-weight:400">la trattiene il committente dal tuo compenso</small></span><b>− ${eurN(M.tua)}</b></div>
+      <div class="kv"><span>Quota del committente (2/3)<small class="muted" style="display:block;font-weight:400">la paga lui, non è nei tuoi conti</small></span><b>${eurN(M.comm)}</b></div>
+      <p class="muted sm" style="margin:6px 0 0">Nella stima delle tasse la tua quota si toglie dal reddito.</p></div>`;}
+  h+=`<details class="extra occx"><summary>Cos’è questa soglia</summary>${OCC_TESTI.o9().map(t=>`<p class="sm">${t}</p>`).join('')}</details>`;
+  return h;}
+// O4 · avvisi A1 (80%) e A2 (soglia superata) in cima al Calendario, una volta per anno, con i compensi GIÀ entrati (cassa) e le CU;
+// chiusi con «Ho capito» in tasse[anno].occAvvisi = {a80, sopra}. Dopo la chiusura l'informazione resta nella soglia in Tasse
+function occAvvisiCal(){const box=$('occAvv');if(!box)return;const y=today().slice(0,4);let M;try{M=occAnno(y);}catch(e){box.hidden=true;return;}
+  const A=(tasseImp(y).occAvvisi)||{},T=M.soglia,u=r2(M.usato+M.daCU);let t='',x='',k='';
+  if(u>T&&!A.sopra){k='sopra';t=OCC_TESTI.a2t();x=OCC_TESTI.a2();}
+  else if(u>=T*0.8&&u<=T&&!A.a80){k='a80';t=OCC_TESTI.a1t(r2(T-u));x=OCC_TESTI.a1();}
+  box.hidden=!k;if(!k){box.innerHTML='';return;}
+  box.innerHTML=`<span class="sbt"><b><i class="occic" aria-hidden="true">⚠</i>${esc(t)}</b><span>${esc(x)}</span><span class="occacts"><button type="button" class="btn sm" data-occchiudi="${k}">Ho capito</button><a href="#" data-occcosa>Cosa fare ›</a></span></span>`;}
+window.occAvvisiCal=occAvvisiCal;
+document.addEventListener('click',e=>{const c=e.target.closest('[data-occchiudi]');if(c){const y=today().slice(0,4),I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);
+    T.occAvvisi=Object.assign({},T.occAvvisi||{},{[c.dataset.occchiudi]:true},c.dataset.occchiudi==='sopra'?{a80:true}:{});I.tasse[y]=T;I.updatedAt=Date.now();changed();occAvvisiCal();return;}
+  const v=e.target.closest('[data-occcosa]');if(v){e.preventDefault();if(typeof vaiA==='function')vaiA('tas');else{tab='tas';render();}
+    requestAnimationFrame(()=>{const el=$('occSuperata')||$('occDomanda');if(!el)return;for(let d=el.closest('details');d;d=d.parentElement&&d.parentElement.closest('details'))d.open=true;el.scrollIntoView({block:'center'});});}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-occaltra]');if(!b)return;const y=cur.slice(0,4),I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);
+  T.occAltra=b.dataset.occaltra==='si';I.tasse[y]=T;I.updatedAt=Date.now();changed();try{renderTasse();}catch(_){/* pagina non aperta */}toast(`Salvato per il ${y}.`);});
+
 // ---------- elenco dei pagamenti e delle attività dell'anno ----------
+// 52: contatore delle prestazioni occasionali dell'anno (progcalc.js occMap): quota INPS, soglia superata, CU
+function occAnno(y){return PC().occMap(ctxProg(),String(y));}window.occAnno=occAnno;
 function elencoPagamenti(y){pagamenti();return PC().elencoPagamenti(ctxProg(),y);} // 48: progcalc.js
 const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 51
 function attivitaAnno(y){
@@ -121,7 +174,7 @@ function stimaTasse(y){
   const t=new Date(),oggi=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
   const per=Object.values(A.per).map(t=>({cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport);
-  return Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15')}));
+  return Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15'),dedInps:occAnno(y).tua}));
 }
 
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
@@ -148,7 +201,7 @@ function raccolta730(y){
   const A=aggrega(y);const per=Object.entries(A.per).map(([pid,t])=>({pid,cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const CA=cuAut730(y).map(x=>Object.assign({},x,{nomi:x.pids.map(pid=>prog(pid).nome)}));
   const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
-  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730:voci730(y)});
+  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730:voci730(y),dedInps:occAnno(y).tua});
 }
 // 50 · voci del 730 dell'anno (spese sanitarie segnate + tasse[anno]): solo numeri e scelte (03 FA-1, SA-1)
 function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0});} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
@@ -168,6 +221,7 @@ function card730(y){
   let h=`<div class="card" data-fid="730" data-sum="${R>0?'da pagare '+eur(R):R<0?'rimborso '+eur(-R):'in pari'}"><h3>Dichiarazione dell’anno (stima)</h3>
     <p class="muted sm" style="margin-top:0">${D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le spese e i familiari che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
   h+=kv(`Redditi del ${y}`,eur(S.R));
+  if(S.oneri&&S.oneri.inps>0)h+=`<div class="kv"><span class="muted">meno la tua quota INPS delle prestazioni occasionali (rigo E21)</span><b style="font-weight:500">− ${eur(S.oneri.inps)}</b></div>`; // 52
   if(S.naspi)h+=`<div class="kv"><span class="muted">di cui NASpI (INPS)</span><b style="font-weight:500">${eur(S.naspi.R)}</b></div>`; // 50
   // 24c.66 · M4 (04 d): quali cifre vengono dalle CU
   if(D7.cu&&D7.cu.nomi.length)h+=`<p class="muted sm" id="cu730">${D7.cu.tutti?'Cifre prese dalle CU caricate.':`Cifre prese dalla CU per: ${D7.cu.nomi.map(esc).join(', ')}. Il resto è una stima dell’app.`}</p>`;
@@ -408,24 +462,25 @@ function renderTasse(){
   const S=stimaTasse(y);let h='';
   // 33 (restyling R2 §2.6, S8-S9 con i testi di 02): riquadro scuro con il risultato; la scheda di sempre diventa «Come è calcolato», chiusa
   const pct=S.saldo>0&&S.A.tot.netto?Math.round(S.saldo/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
-  h+=`<div class="tasBox" id="tasBox"><small class="tit">${S.saldo>0?'Da mettere da parte':S.saldo<0?'Probabile rimborso':'In pari'}</small><b>${eur(Math.abs(S.saldo))}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}</div>`;
+  h+=`<div class="tasBox" id="tasBox"><small class="tit">${S.saldo>0?'Da mettere da parte':S.saldo<0?'Probabile rimborso':'In pari'}</small><b>${eur(Math.abs(S.saldo))}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">In più, a parte, circa <b>${eur(S.ded)}</b> di contributi INPS: la tua quota sulle prestazioni occasionali oltre la franchigia di ${eur(soglia('occ5'))}.</small>`:''}</div>`; // 52 (Ste, 17/12/2026): la quota INPS come stima separata
   h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     ${S.saldo>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.saldo/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
     ${S.by.sportivo?`<div class="kv"><span>Compensi sportivi (esenti fino a ${eur(soglia('sport15'))})</span><b>${eur(S.by.sportivo)}</b></div>`:''}
     ${S.by.altro?`<div class="kv"><span>Altri compensi</span><b>${eur(S.by.altro)}</b></div>`:''}
     <div class="kv"><span>Reddito tassabile da Soldirini</span><b>${eur(S.imp)}</b></div>
+    ${S.ded>0?`<div class="kv"><span class="muted">Tua quota INPS delle prestazioni occasionali, tolta dal reddito</span><b style="font-weight:500">− ${eur(S.ded)}</b></div>`:''}
     ${S.detr?`<div class="kv"><span>IRPEF sul reddito</span><b>${eur(S.irpL)}</b></div><div class="kv"><span>Detrazione di base (senza lavoro né pensione)</span><b>− ${eur(S.detr)}</b></div>`:''}
     <div class="kv"><span>IRPEF in più stimata${S.daApp?' (sopra lavoro e pensione)':S.altri?' (sopra il lavoro dipendente)':''}</span><b>${eur(S.irp)}</b></div>
     <div class="kv"><span>Addizionali regionale e comunale (${nf(+String(S.T.add).replace(',','.'))}%)</span><b>${eur(S.add)}</b></div>
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile a credito'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
+    ${S.ded>0?`<div class="kv"><span>A parte: contributi INPS stimati, tua quota oltre la franchigia di ${eur(soglia('occ5'))}</span><b>${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}
     <div class="g2" style="margin-top:8px">${S.daApp?'':`<label>Lavoro o pensione che non segni in Soldirini, ${y} (€)<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>`}
       <label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div>
     <p class="muted sm">${S.daApp?'La stima usa i lavori e la pensione che hai segnato in Soldirini, gli stessi della dichiarazione qui sotto.':S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.'}</p>
-    ${S.by.occasionale>soglia('occ5')?`<div class="note">Hai superato ${eur(soglia('occ5'))} di prestazioni occasionali: sulla parte oltre scattano i contributi INPS (Gestione Separata), in parte a tuo carico. Non sono in questa stima.</div>`:''}
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
     ${window.Piva?Piva.rigaC75():''}
     <p class="muted sm">${S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
@@ -590,7 +645,22 @@ renderRiepilogo=function(){
   foldify($('rieAnno'),'riea');
 };
 const _openProj5=openProj;
-openProj=function(id){_openProj5(id);$('pjCat').value=catOf(pe.p);$('pjCatInfo').textContent=CAT_INFO[catOf(pe.p)];};
+openProj=function(id){_openProj5(id);$('pjCat').value=catOf(pe.p);$('pjCatInfo').textContent=CAT_INFO[catOf(pe.p)];if($('pjOccBox'))$('pjOccBox').innerHTML='';occA3Chiuso=false;occProgetto();};
+// 52 · nel foglio del progetto occasionale: bollo (O6) e committente privato (04 Q3); A3 per un progetto nuovo (O4, 02 §2)
+const swOcc=(id,t,sotto,on)=>`<label class="fasw pvswf" for="${id}"><span class="tx"><span>${t}</span><small>${sotto}</small></span><input type="checkbox" class="pvsw" role="switch" id="${id}"${on?' checked':''}></label>`;
+let occA3Chiuso=false;
+function occProgetto(){const box=$('pjOccBox'),a3=$('pjOccA3');if(!box||!pe)return;const occ=$('pjCat').value==='occasionale';
+  const bOn=$('pjOccBollo')?$('pjOccBollo').checked:pe.p.occBollo!=='mio',pOn=$('pjOccPriv')?$('pjOccPriv').checked:pe.p.occPrivato===true;
+  box.innerHTML=!occ?'':swOcc('pjOccBollo','Bollo da 2 € a carico del committente','Va sulle ricevute sopra 77,47 €. Se lo spegni, lo paghi tu e scende dal netto.',bOn)+
+    swOcc('pjOccPriv','Committente privato (non sostituto d’imposta)','Un privato non trattiene la ritenuta. Oltre i '+eur(soglia('occ5'))+', chiedi all’INPS o al commercialista chi versa i contributi.',pOn);
+  let a3on=false,a3scorso=false;if(occ&&pe.isNew&&!occA3Chiuso){const y=today().slice(0,4);try{const qui=!!occAnno(y).superata;a3scorso=!qui&&!!occAnno(+y-1).superata;a3on=qui||a3scorso;}catch(e){a3on=false;}}
+  if(a3){a3.hidden=!a3on;a3.innerHTML=a3on?`<span class="sbt"><span><i class="occic" aria-hidden="true">⚠</i>${esc(OCC_TESTI.a3(a3scorso))}</span><span class="occacts"><button type="button" class="btn sm" id="pjOccA3Ok">Ho capito</button></span></span>`:'';}}
+document.addEventListener('click',e=>{if(e.target.id==='pjOccA3Ok'){occA3Chiuso=true;$('pjOccA3').hidden=true;}});
+document.addEventListener('change',e=>{if(e.target.id==='pjOccPriv'&&e.target.checked&&$('pjO-ritenuta'))$('pjO-ritenuta').value=0;
+  if(e.target.id==='pjOccPriv'&&!e.target.checked&&$('pjO-ritenuta')&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;});
+const _readProj52=readProj;
+readProj=function(){const p=_readProj52();if(p.ore&&p.ore.categoria==='occasionale'&&$('pjOccBollo')){
+  if($('pjOccBollo').checked)delete p.occBollo;else p.occBollo='mio';if($('pjOccPriv').checked)p.occPrivato=true;else delete p.occPrivato;}return p;};
 const _renderProg5=renderProgetti;
 renderProgetti=function(){_renderProg5();renderCestino();renderSicurezza();$('oraProm').value=impost().oraPromemoria||'21:00';};
 
@@ -642,7 +712,7 @@ function bind5(){
   $('cu-p6').addEventListener('change',()=>{const y=+$('cuAnno').value;if(+$('cu-p6').value>=365&&y&&!$('cuDal').value&&!$('cuAl').value){$('cuDal').value=y+'-01-01';$('cuAl').value=y+'-12-31';}});$('cuAnno').onchange=()=>cuLavori($('cuLid').value);$('cuSave').onclick=saveCU;$('cuDel').onclick=delCU;$('cuClose').onclick=closeCU;
   $('cuModal').addEventListener('click',e=>{if(e.target.id==='cuModal')closeCU();});
   $('tasComm').addEventListener('click',e=>{if(e.target.id==='csvAnno'){const y=cur.slice(0,4);download(new TextEncoder().encode(csvAnno(y)),`Riepilogo ${y} per il commercialista.csv`,'text/csv');toast('File scaricato: si apre con Excel');}});
-  $('pjCat').onchange=()=>{$('pjCatInfo').textContent=CAT_INFO[$('pjCat').value];if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;};
+  $('pjCat').onchange=()=>{$('pjCatInfo').textContent=CAT_INFO[$('pjCat').value];if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;occProgetto();};
   $('cestBox').addEventListener('click',e=>{const b=e.target.closest('[data-rip]');if(b)ripristina(b.dataset.rip,b.dataset.k);});
   $('sicBox').addEventListener('click',e=>{if(e.target.id==='pinSet'||e.target.id==='pinCambia')impostaPin();if(e.target.id==='pinTogli')togliPin();});
   $('sicBox').addEventListener('change',e=>{if(e.target.id==='bioOn')attivaBio(e.target.checked);});

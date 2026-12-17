@@ -447,12 +447,21 @@
     // 49 (04, F1): una riga di conguaglio, 730, rimborso o anni precedenti non è l'IRPEF del mese. Le addizionali no: sul
     // cedolino sono sempre «a debito del pensionato anno <anno prima>» (rate dell'anno prima), quindi restano come sono.
     const ALTRO = /\b730\b|CONGUAGL|RIMBORS|ARRETRAT|PRECEDENT|DEBITO|CREDITO|RECUPER|\bANN[IO]\b/;
+    // 52.1 · forma INPS 2026 (00-formato-cedolino-pensione-inps-2026.md): «PENSIONE MENSILE LORDA», «IMPORTO RATA IN PAGAMENTO»,
+    // «IRPEF NETTA TREDICESIMA» (IRPEF della 13ª: si somma all'IRPEF del pagamento, non la sostituisce), «FONDO CREDITO» e
+    // «TRATTENUTA OBBLIGATORIA» (trattenute), righe «IRPEF LORDA = …» e «DETRAZIONE … = …» solo informative (saltate).
+    let irpef13 = 0, nettoTesta = null;
     for (const r of righe) {
       const v = importo(r); if (v == null) continue;
       const t = etichettaPulita(r.testo), mese = !ALTRO.test(t);
-      if (/^PENSIONE LORDA\b/.test(t)) primoV('pensioneLorda', v);
+      if (/ = /.test(t)) continue;
+      if (/^IMPORTO(?: [-+]?[\d.,]+)?(?: €)?$/.test(t)) { if (nettoTesta == null) nettoTesta = v; }
+      else if (/^(FONDO CREDITO|TRATTENUTA OBBLIGATORIA)\b/.test(t)) somma('altreTrattenute', v);
+      else if (/^IRPEF NETTA TREDICESIMA\b/.test(t)) irpef13 = Math.round((irpef13 + v) * 100) / 100;
+      else if (/^IMPONIBILE LORDO TREDICESIMA\b/.test(t)) out.crediti.push({ tipo: '13', descr: 'Tredicesima', importo: v });
+      else if (/^PENSIONE (MENSILE )?LORDA\b/.test(t)) primoV('pensioneLorda', v);
       else if (/^(IMPORTO LORDO( DEL PAGAMENTO)?|TOTALE LORDO|LORDO DEL PAGAMENTO)\b/.test(t)) primoV('lordoPagamento', v);
-      else if (/^(IMPORTO NETTO( DEL PAGAMENTO| DA PAGARE| A PAGARE)?|NETTO (A|DA) PAGARE|TOTALE NETTO|NETTO PAGATO)\b/.test(t)) primoV('netto', v);
+      else if (/^(IMPORTO NETTO( DEL PAGAMENTO| DA PAGARE| A PAGARE)?|NETTO (A|DA) PAGARE|TOTALE NETTO|NETTO PAGATO|IMPORTO RATA( IN PAGAMENTO)?)\b/.test(t)) primoV('netto', v);
       else if (RE_ACC.test(t)) somma('addComAcconto', v);
       else if (RE_COM.test(t)) somma('addComSaldo', v);
       else if (RE_REG.test(t)) somma('addReg', v);
@@ -465,10 +474,15 @@
       else if (/^CONGUAGLIO IRPEF A DEBITO\b|^IRPEF ANNI PRECEDENTI\b|\b730\b.*\bDEBITO\b/.test(t)) somma('conguagliDebito', v);
       else if (/^CONTRIBUTO ASSOCIATIVO\b|^CONTRIBUTO EX ONPI\b|^TRATTENUTA MENSILE RECUPERO\b|^CESSIONE\b|\bDEBITO ANNO\b/.test(t)) somma('altreTrattenute', v);
     }
+    if (irpef13) out.irpef = Math.round(((out.irpef || 0) + irpef13) * 100) / 100;
+    if (out.netto == null && nettoTesta != null) out.netto = nettoTesta; // «Importo 1.234,56 €» in testa = netto pagato
     const T = righe.map(r => N(r.el.map(p => p.t).join(' ')).split(' ').map(parolaPulita).join(' ')).join('\n');
     let mese = null;
-    const m1 = T.match(new RegExp('(?:RATA|MESE)\\s+(?:DI\\s+)?(' + MM.join('|') + ')\\s*(20\\d\\d)')) || T.match(new RegExp('(' + MM.join('|') + ')\\s*(20\\d\\d)'));
-    if (m1) mese = m1[2] + '-' + String(MM.indexOf(m1[1]) + 1).padStart(2, '0');
+    const m1 = T.match(new RegExp('(?:RATA|MESE)\\s+(?:DI\\s+)?(' + MM.join('|') + ')\\s*(20\\d\\d)'));
+    const m2 = !m1 && T.match(/\bRATA\s+(?:IN PAGAMENTO\s+)?(\d{1,2})\s*\/\s*(20\d\d)\b/); // 52.1 · «rata 12/2026»
+    const m3 = !m1 && !m2 && T.match(new RegExp('(' + MM.join('|') + ')\\s*(20\\d\\d)'));
+    if (m1 || m3) { const m = m1 || m3; mese = m[2] + '-' + String(MM.indexOf(m[1]) + 1).padStart(2, '0'); }
+    else if (m2 && +m2[1] >= 1 && +m2[1] <= 12) mese = m2[2] + '-' + String(+m2[1]).padStart(2, '0');
     let dataAccredito = null;
     const v1 = T.match(new RegExp('VALUTA\\s*(?:DEL\\s*|AL\\s*)?(\\d{1,2})\\s*[°ºO]?\\s*(' + MM.join('|') + ')\\s*(20\\d\\d)'));
     const v2 = T.match(/VALUTA\s*(?:DEL\s*|AL\s*)?(\d{1,2})[\/\-.](\d{1,2})[\/\-.](20\d\d)/);

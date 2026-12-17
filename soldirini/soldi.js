@@ -47,6 +47,10 @@ const contiMese=(ym,IDX)=>SC.contiMese(X(),ym,IDX||IDX0());
 function cellaCU(anno,y,cella){if(!anno)return '';const L=Object.values(D().cu||{}).filter(c=>c&&!c.deleted&&String(c.anno)===String(y));if(!L.length)return '';
   const n=v=>v===''||v==null?0:(+v||0);const R=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p1)+n(c.p2):n(c.p4)),0)),T=r2(L.reduce((a,c)=>a+(c.tipo==='dipendente'?n(c.p21):n(c.p9)),0));
   return cella(L.length===1?'Dalla Certificazione Unica':`Dalle ${L.length} Certificazioni Uniche`,eur(R),'lungo',`Guadagnato nel ${y}, con ${eur(T)} di tasse trattenute. Non conta nei soldi rimanenti.`,'').h();}
+// 52 (Ste, 17/12/2026): il netto non cambia; accanto, la stima della tua quota INPS sulle prestazioni occasionali oltre i 5.000 € dell'anno
+// (compensi entrati e previsti, ProgCalc.occMap): quanto costano i soldi oltre la soglia
+function cellaOcc(anno,y,cella){if(!anno||typeof occAnno!=='function')return '';let M;try{M=occAnno(y);}catch(e){return '';}if(!(M&&M.tua>0))return '';
+  return cella('Contributi INPS stimati sulle prestazioni occasionali',eur(M.tua),'lungo occsti',`La tua quota (1/3) sui ${eur(M.oltre)} oltre i ${eur(M.soglia)} del ${y}. La trattiene il committente: qui non è tolta. Dettagli in Tasse.`,'').h();}
 // vista Anno (E-13 a); fResto = uscite fisse dei mesi dopo quello in corso (riga "ancora da addebitare entro dicembre"), non contate
 const contiAnno=y=>SC.contiAnno(X(),y,IDX0());
 window.contiMese=contiMese;window.contiAnno=contiAnno;window.salvaToglie=salvaToglie;
@@ -163,7 +167,7 @@ renderRiepilogo=function(){_renderRie18();
   // la frase sta nel posto delle entrate, prima delle uscite (varianti V4 e V5 del disegno dell'utente)
   const det=nessuna+caselle.map((c,i)=>c.h(i===caselle.length-1&&caselle.length%2?'dispari':'')).join('')+
     (anno&&C.fResto?cella('Uscite fisse ancora da addebitare entro dicembre',eur(C.fResto),'lungo','Non contate nei soldi rimanenti: dicembre non è ancora iniziato.','dfx').h():'')+
-    cellaCU(anno,y,cella);
+    cellaCU(anno,y,cella)+cellaOcc(anno,y,cella);
   // D-092: anche nella vista Anno il titolo è "Soldi rimanenti"; sotto zero il segno è "−" (02)
   // 33 (revisione R2 di 02, punto 1): con «Sei sotto di» la cifra va senza il meno; il colore e il titolo dicono già che è sotto zero
   const imp=eur(Math.abs(C.rimanenti));

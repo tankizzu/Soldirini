@@ -86,7 +86,7 @@ test.describe('43 · file di calcolo puri', () => {
       CA: [{ pids: ['b'], R: 900, rit: 180, nomi: ['Corso Prova'] }], sportL: 2000, soglia: 15000, addMano: '2,5',
     });
     expect(X.dati.lavori.map(l => [l.id, l.nome, !!l.cu, l.cong ?? null])).toEqual([['l1', 'Ditta Esempio', true, null], ['l2', 'Bar Prova', true, true]]);
-    expect(X.dati.progetti).toEqual({ R: 3900, rit: 630 }); // 2000 + (14000 + 2000 − 15000) + CU 900; ritenute 400 + 180 + 50 (b coperto, d P.IVA)
+    expect(X.dati.progetti).toEqual({ R: 3900, rit: 630, ded: 0 }); // 52: ded = quota INPS delle occasionali (qui sotto i 5.000 €) · 2000 + (14000 + 2000 − 15000) + CU 900; ritenute 400 + 180 + 50 (b coperto, d P.IVA)
     expect([X.n, X.sportL, X.ritSport, X.dati.luglio, X.dati.add]).toEqual([3, 2000, 50, 'lavoro', { reg: '2,5', com: null, unica: true }]);
     expect(X.cu).toEqual({ nomi: ['Ditta Esempio', 'Bar Prova', 'Corso Prova'], tutti: false });
   });

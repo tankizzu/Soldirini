@@ -31,7 +31,8 @@
 
   // ---------- 730 con più redditi: i redditi dell'anno messi insieme (raccolta730 di tasse.js) ----------
   // x = {y, L (redditiLavori730), Pn (pensione730 o null), CD (cuDip730), extra (lavori con CU ma senza mesi: [{id,tipo,lv}]),
-  //      per ([{pid,cat,lordo,rit,nome}] dei progetti dell'anno), CA (cuAut730), sportL, soglia (sport15), addMano (campo «addizionale»)}
+  //      per ([{pid,cat,lordo,rit,nome}] dei progetti dell'anno), CA (cuAut730), sportL, soglia (sport15), addMano (campo «addizionale»),
+  //      dedInps (52: quota INPS delle occasionali a carico del prestatore)}
   function raccolta730(x) {
     let L = x.L; const Pn = x.Pn, CD = x.CD, cuNomi = [];
     L = Object.assign({}, L, { lavori: L.lavori.map(l => CD[l.id] ? Object.assign({}, l, { cu: CD[l.id], dicDopo: false, dicSenza: false }) : l) });
@@ -55,14 +56,16 @@
     const add = Pn && (String(Pn.add.reg ?? '').trim() || String(Pn.add.com ?? '').trim()) ? { reg: Pn.add.reg, com: Pn.add.com, unica: false } : { reg: x.addMano, com: null, unica: true };
     // 50 · voci del 730 scritte dall'utente (piano 01-sviluppo-piano-730-voci): x.v730 = per730(tasse[anno], spese sanitarie segnate)
     const V = x.v730 || null, naspi = V && V.naspi ? V.naspi : null;
-    const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
+    // 52 (04, rigo E21): quota INPS delle prestazioni occasionali a carico del prestatore (ProgCalc.occMap(...).tua), onere deducibile
+    const ded = r2(Math.min(prR, Math.max(0, +x.dedInps || 0)));
+    const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit, ded }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
       familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi };
     return { dati, n: n + (naspi ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
   // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
-  //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15)}
+  //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15), dedInps (52, senza X)}
   function stimaTasse(x) {
     const y = x.y, X = x.X; const by = { occasionale: 0, sportivo: 0, altro: 0 };
     for (const t of x.per) by[t.cat] = r2(by[t.cat] + t.lordo);
@@ -73,23 +76,25 @@
     const sportEcc = Math.max(0, by.sportivo - x.soglia);
     const imp = r2(by.occasionale + by.altro + sportEcc);
     const mesiRest = String(+x.oggi.slice(0, 4)) === String(y) ? 12 - (+x.oggi.slice(5, 7) - 1) : 12;
-    const addP = r2(imp * (+String(x.add).replace(',', '.') || 0) / 100), rit = r2(x.per.filter(t => t.cat !== 'piva').reduce((a, t) => a + (+t.rit || 0), 0) + (X ? X.ritSport : 0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2)
+    // 52 (E21): la quota INPS delle occasionali si toglie dal reddito per IRPEF e addizionali, non per la detrazione art. 13 c. 5 (E6)
+    const ded = r2(Math.min(imp, Math.max(0, X ? +X.dati.progetti.ded || 0 : +x.dedInps || 0)));
+    const addP = r2((imp - ded) * (+String(x.add).replace(',', '.') || 0) / 100), rit = r2(x.per.filter(t => t.cat !== 'piva').reduce((a, t) => a + (+t.rit || 0), 0) + (X ? X.ritSport : 0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2)
     // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
     // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
     const SC = g.StipCalc;
     if (X && (X.dati.lavori.length || X.dati.pensione) && SC && SC.stima730) {
       const netto = S => S.netta - S.cuneo.spetta - S.ti.spetta;
-      const senza = SC.stima730(Object.assign({}, X.dati, { progetti: { R: 0, rit: 0 } }));
+      const senza = SC.stima730(Object.assign({}, X.dati, { progetti: { R: 0, rit: 0, ded: 0 } }));
       const con = X.dati.progetti.R > 0 ? SC.stima730(X.dati) : senza;
       const irp = imp > 0 ? r2(netto(con) - netto(senza)) : 0, add = imp > 0 ? addP : 0;
-      return { by, altri: senza.R, daApp: true, daCU: false, sportEcc, imp, irpL: irp, detr: 0, irp, add, rit, saldo: r2(irp + add - rit), mesiRest };
+      return { by, altri: senza.R, daApp: true, daCU: false, sportEcc, imp, ded, irpL: irp, detr: 0, irp, add, rit, saldo: r2(irp + add - rit), mesiRest };
     }
     // 24c.42 · D-188 n. 15 (domanda 7 A): senza lavoro dipendente si toglie la detrazione di base dei redditi senza detrazione
     // di lavoro (art. 13 c. 5 TUIR, la stessa della stima del 730); con IRPEF netta zero niente addizionali (come la pensione, D-042)
-    const irpL = r2(irpef(altri + imp, y) - irpef(altri, y)); const detr = !altri && imp > 0 && SC && SC.detrOcc730 ? r2(Math.min(irpL, SC.detrOcc730(imp))) : 0;
+    const irpL = r2(irpef(altri + imp - ded, y) - irpef(altri, y)); const detr = !altri && imp > 0 && SC && SC.detrOcc730 ? r2(Math.min(irpL, SC.detrOcc730(imp))) : 0;
     const irp = r2(irpL - detr); const add = detr && !irp ? 0 : addP;
     const saldo = r2(irp + add - rit);
-    return { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, irpL, detr, irp, add, rit, saldo, mesiRest };
+    return { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, ded, irpL, detr, irp, add, rit, saldo, mesiRest };
   }
 
   // ---------- 50 · voci del 730 (spese sanitarie, familiari a carico, NASpI) salvate in impost().tasse[anno] ----------

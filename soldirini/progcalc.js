@@ -30,6 +30,8 @@
   const eventiDel = (x, fn, tutti) => (tutti ? eventiTutti(x) : eventi(x)).filter(fn).sort((a, b) => (a.data + (a.ora || '') + a.created).localeCompare(b.data + (b.ora || '') + b.created));
   const pagamenti = x => x.d.pagamenti || {};
   const catOf = p => p?.ore?.categoria || 'occasionale';
+  // 52 (04 Q3): committente privato, non sostituto d'imposta: niente ritenuta e nessuna quota INPS calcolata
+  const occPrivato = p => !!p && p.occPrivato === true && catOf(p) === 'occasionale';
 
   // ---------- ore e compensi (app.js) ----------
   // D-188 n. 13: una fascia che finisce prima di iniziare va oltre la mezzanotte (22:00-02:00 = 4 ore)
@@ -38,7 +40,7 @@
   const isFisso = e => e.fisso != null && e.fisso !== '';
   function soldiOreBase(x, e) {
     if (!e.ore) return { ore: 0, lordo: 0, rit: 0, netto: 0 };
-    const p = prog(x, e.pid); const tar = e.tariffa ?? p?.ore?.tariffa ?? 0, rp = e.rit ?? p?.ore?.ritenuta ?? 20;
+    const p = prog(x, e.pid); const tar = e.tariffa ?? p?.ore?.tariffa ?? 0, rp = occPrivato(p) ? 0 : e.rit ?? p?.ore?.ritenuta ?? 20;
     const ore = isFisso(e) ? 0 : oreOf(e);
     const lordo = isFisso(e) ? r2(e.fisso) : r2(ore * tar);
     const rit = r2(lordo * rp / 100);
@@ -132,7 +134,7 @@
     for (const e of eventi(x)) { const p = prog(x, e.pid); if (!p || p.deleted) continue; const ym = e.data.slice(0, 7); if (prefix && !ym.startsWith(prefix)) continue;
       if (e.rimborso || (e.spese || []).length) seen.add(`${e.pid}|${ym}|r`); if (e.ore) seen.add(`${e.pid}|${ym}|o`); }
     for (const k of seen) { const [pid, ym, t] = k.split('|'); const p = prog(x, pid);
-      const imp = t === 'r' ? docData(x, pid, ym).tot : contiAttivita(x, eventi(x).filter(e => e.pid === pid && e.ore && e.data.startsWith(ym))).netto;
+      let imp = t === 'r' ? docData(x, pid, ym).tot : contiAttivita(x, eventi(x).filter(e => e.pid === pid && e.ore && e.data.startsWith(ym))).netto;
       if (imp > 0) out.push({ key: k, pid, ym, t, p, imp, pag: pagOk(x, pagamenti(x)[k]) ? pagamenti(x)[k] : null }); }
     return out.sort((a, b) => a.ym.localeCompare(b.ym) || a.p.nome.localeCompare(b.p.nome));
   }
@@ -166,9 +168,11 @@
   // soglie = impost().soglie del sito ({id, nome, limite, cat})
   // 51 (scelta di Ste, 17/12/2026): usato = compensi lordi GIÀ entrati nell'anno; arrivo = quelli non ancora entrati che contano nell'anno
   function soglieAnno(x, y, soglie) { const u = {}, a = {};
-    for (const i of elencoPagamenti(x, y)) { if (i.tp !== 'o' || !i.lordo) continue; const c = catOf(i.p), o = i.data ? u : a; o[c] = r2((o[c] || 0) + i.lordo); }
-    return soglie.map(s => ({ ...s, usato: u[s.cat] || 0, arrivo: a[s.cat] || 0 })); }
-  function elencoPagamenti(x, y) {
+    for (const i of elencoPagamentiBase(x, y)) { if (i.tp !== 'o' || !i.lordo) continue; const c = catOf(i.p), o = i.data ? u : a; o[c] = r2((o[c] || 0) + i.lordo); }
+    // 52 (O8): i compensi delle CU occasionali di committenti non nell'app contano come già entrati
+    const cu = occMap(x, y).daCU; if (cu) u.occasionale = r2((u.occasionale || 0) + cu);
+    return soglie.map(s => ({ ...s, usato: u[s.cat] || 0, arrivo: a[s.cat] || 0, ...(s.cat === 'occasionale' && cu ? { daCU: cu } : {}) })); }
+  function elencoPagamentiBase(x, y) {
     const out = [];
     for (const ym of [...new Set(eventi(x).map(e => e.data.slice(0, 7)))].sort()) {
       for (const [pid, t] of Object.entries(riepilogo(x, ym).per)) { if (!t.n) continue;
@@ -177,11 +181,66 @@
           out.push({ pid, p: t.p, ym, tp, mi, mf, data: pagOk(x, p) ? p.data : null, prev: prevOk(x, p), ore: tp === 'o' ? t.ore : 0, lordo: tp === 'o' ? t.lordo : 0, rit: tp === 'o' ? t.rit : 0, netto: tp === 'o' ? t.netto : 0, rimb: tp === 'r' ? t.rimb : 0, km: tp === 'r' ? t.km : 0 }); } } }
     return out.sort((a, b) => (a.data || a.mi + '-99').localeCompare(b.data || b.mi + '-99') || a.p.nome.localeCompare(b.p.nome));
   }
+  // 52: i compensi occasionali hanno anche la quota INPS a carico del prestatore (inps) e il bollo se è suo (bollo).
+  // Ste (17/12/2026): il netto NON li toglie; la quota è una stima a parte (Tasse e Riepilogo). Solo la ricevuta li toglie
+  function elencoPagamenti(x, y) {
+    const M = occMap(x, y).voci;
+    return elencoPagamentiBase(x, y).map(i => { const q = i.tp === 'o' ? M[`${i.pid}|${i.ym}`] : null;
+      return q && (q.tua || q.bolloMio) ? { ...i, inps: q.tua, bollo: q.bolloMio } : i; });
+  }
+
+  // ---------- 52 · prestazioni occasionali oltre i 5.000 € (07 consegne/07-occasionali-oltre-5000.md O1-O3, O6, O8; 04 Q2, Q3, E21) ----------
+  // Un solo contatore per cassa: «prima» = compensi occasionali che contano nello stesso anno (meseFiscale, per le occasionali è la cassa),
+  // nell'ordine di elencoPagamenti (prima gli entrati per data, poi quelli in arrivo per mese), più all'inizio i compensi delle CU
+  // occasionali di committenti che non sono nell'app (causale M, nessun progetto). Sulla parte oltre la soglia: contributo Gestione
+  // Separata (33,72% o 24% con un'altra previdenza), 1/3 a carico del prestatore (tua) e 2/3 del committente (comm).
+  // Il bollo (2 € sopra 77,47 €) non conta né per la soglia né per la ritenuta; scende dal netto solo se è a carico del prestatore.
+  const OCC_DEF = { soglia: 5000, aliq: 33.72, aliqRidotta: 24, bollo: 2, bolloSopra: 77.47 };
+  const occValori = y => Object.assign({}, OCC_DEF, (g.PenCalc && g.PenCalc.valori ? g.PenCalc.valori(+y).occ : null) || {});
+  // 04 Q2: il 24% vale per il pagamento se in quel mese c'è un lavoro dipendente (non co.co.co. né sportivo) o una pensione segnati
+  // nell'app, oppure se per l'anno l'utente ha detto di avere un'altra previdenza che non segna (impost.tasse[anno].occAltra === true)
+  function occCoperto(x, ym) { // 04 F1: co.co.co., sport e stage (tirocinio, senza previdenza obbligatoria) non coprono
+    if (typeof x.occCoperto === 'function') return x.occCoperto(ym) || '';
+    const LC = g.LavoriCalc, SC = g.StipCalc; if (!LC || !SC) return '';
+    try { if (LC.lavori(x.d).some(l => !['cococo', 'sport', 'stag'].includes(SC.tipoRapportoDi(l)) && SC.SP.inContratto(l, ym))) return 'lavoro';
+      const p = LC.profilo(x.d); if (p && LC.nelPeriodo(p, ym)) return 'pensione'; } catch (e) { /* senza lavori o pensione leggibili: nessuna copertura */ }
+    return '';
+  }
+  const occAltra = (x, y) => ((x.d.impost || {}).tasse || {})[y]?.occAltra === true;
+  // O8: CU da lavoro autonomo occasionale (causale M) di committenti non nell'app: il compenso (punto 4) conta nella soglia dell'anno della CU
+  const cuNum = v => v === '' || v == null ? 0 : (+v || 0);
+  const occCU = (x, y) => Object.values(x.d.cu || {}).filter(c => c && !c.deleted && c.tipo === 'autonomo' && String(c.anno) === String(y)
+    && String(c.causale || '').trim().toUpperCase() === 'M' && !(Array.isArray(c.pids) ? c.pids : c.pid ? [c.pid] : []).some(id => prog(x, id) && !prog(x, id).deleted)
+    && cuNum(c.p4) > 0).map(c => ({ id: c.id, comm: c.comm || '', lordo: r2(cuNum(c.p4)) }));
+  function occMap(x, y) {
+    y = String(y); const k = 'occ|' + y; if (x.cache && x.cache.has(k)) return x.cache.get(k);
+    const V = occValori(y), T = +(x.soglia5 ?? V.soglia) || V.soglia, altra = occAltra(x, y), cu = occCU(x, y);
+    let cum = r2(cu.reduce((s, c) => s + c.lordo, 0));
+    const R = { y, soglia: T, aliq: V.aliq, aliqRidotta: V.aliqRidotta, altra, cu, daCU: cum, voci: {}, usato: 0, arrivo: 0, oltre: 0, tot: 0, tua: 0, comm: 0, a80: null, superata: null };
+    const segna = (dove, i) => { if (!R[dove]) R[dove] = i ? { data: i.data, mi: i.mi, pid: i.pid, ym: i.ym } : { data: null, mi: null, cu: true }; };
+    if (cum >= T * 0.8) segna('a80', null); if (cum > T) segna('superata', null);
+    for (const i of elencoPagamentiBase(x, y)) {
+      if (i.tp !== 'o' || !i.lordo || catOf(i.p) !== 'occasionale') continue;
+      const prima = cum, dopo = r2(prima + i.lordo); cum = dopo; if (i.data) R.usato = r2(R.usato + i.lordo); else R.arrivo = r2(R.arrivo + i.lordo);
+      const oltre = r2(Math.max(0, dopo - Math.max(T, prima))), priv = occPrivato(i.p);
+      const cop = altra ? 'altra' : occCoperto(x, i.mi), aliq = cop ? V.aliqRidotta : V.aliq;
+      const tot = priv ? 0 : r2(oltre * aliq / 100), tua = r2(tot / 3), comm = r2(tot - tua);
+      const bollo = i.lordo > V.bolloSopra ? V.bollo : 0, bolloMio = bollo && i.p.occBollo === 'mio' ? bollo : 0;
+      R.voci[`${i.pid}|${i.ym}`] = { pid: i.pid, ym: i.ym, mi: i.mi, data: i.data, lordo: i.lordo, prima, oltre, aliq, cop, priv, tot, tua, comm, bollo, bolloMio };
+      if (dopo >= T * 0.8) segna('a80', i); if (dopo > T) segna('superata', i);
+      if (!priv) { R.oltre = r2(R.oltre + oltre); R.tot = r2(R.tot + tot); R.tua = r2(R.tua + tua); R.comm = r2(R.comm + comm); }
+    }
+    R.cumulo = cum; if (x.cache) x.cache.set(k, R); return R;
+  }
+  // la voce di un compenso (progetto e mese del lavoro), nell'anno in cui si incassa; null se non è un compenso occasionale
+  function occPagamento(x, pid, ym) { const p = prog(x, pid); if (catOf(p) !== 'occasionale') return null;
+    const mf = meseFiscale(x, pid, ym, 'o'); return occMap(x, mf.slice(0, 4)).voci[`${pid}|${ym}`] || null; }
   // attività previste (programma) con la data già passata: da confermare
   const daConfermare = x => eventiDel(x, e => e.stato === 'previsto' && e.data <= x.oggi, true);
   const nomeMese = ym => { const [y, m] = ym.split('-').map(Number); return `${MESI[m - 1]} ${y}`; };
 
   g.ProgCalc = { progetti, prog, eventiTutti, eventi, eventiDel, catOf, oreFasce, oreOf, isFisso, soldiOreBase, soldiOre, sportProgetti, vociSport, sportMap,
-    contiAttivita, kmOf, motivo, etichetta, meseExtra, speseMese, docData, riepilogo, dovuti, meseIncasso, meseFiscale, aggrega, soglieAnno, elencoPagamenti,
+    occPrivato, occValori, occCoperto, occAltra, occCU, occMap, occPagamento,
+    contiAttivita, kmOf, motivo, etichetta, meseExtra, speseMese, docData, riepilogo, dovuti, meseIncasso, meseFiscale, aggrega, soglieAnno, elencoPagamenti, elencoPagamentiBase,
     daConfermare, pagOk, prevOk, dataOk, addMesi, nomeMese, TIPI };
 })(window);

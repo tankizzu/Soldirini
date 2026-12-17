@@ -106,7 +106,9 @@ test.describe('v26 · chi non accende la partita IVA', () => {
     await expect(page.locator('.pvc75')).toHaveCount(0);
     // firma dei numeri: uguale a quella della versione 25 (controprova fatta sul ramo consegna/v25, vedi report)
     const firma = await page.evaluate(() => { const S = stimaTasse('2026'); return [S.imp, S.irp, S.add, S.rit, S.saldo, aggrega('2026').tot.lordo]; });
-    expect(firma).toEqual([31000, 6998.2, 775, 200, 7573.2, 31000]); // stessi numeri dati dalla versione 25 (225c2ee) con gli stessi dati
+    // 52 (07 O7, 04 E21): 31.000 € di occasionali, oltre i 5.000 € la quota INPS a carico (26.000 × 33,72% / 3 = 2.922,40) si toglie
+    // dal reddito per IRPEF e addizionali. Prima (versione 25, 225c2ee, fino alla 51): [31000, 6998.2, 775, 200, 7573.2, 31000]
+    expect(firma).toEqual([31000, 6033.81, 701.94, 200, 6535.75, 31000]);
     await page.evaluate(() => { tab = 'rie'; render(); });
     await expect(page.locator('.subnav button[data-goto="tas"] .tx small')).toHaveText('Quanto mettere da parte, soglie, commercialista');
     await page.evaluate(() => { tab = 'pro'; render(); });

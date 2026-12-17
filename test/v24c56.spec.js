@@ -58,12 +58,14 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     expect(errori).toEqual([]);
   });
 
-  test('caso b (07): due lavori 2.400 €/mese uno dopo l’altro + occasionale 6.000 € → +1.294,08; il 730 +2.560,46 = 1.266,38 + 1.294,08', async ({ browser }) => {
+  test('caso b (07): due lavori 2.400 €/mese uno dopo l’altro + occasionale 6.000 € → +1.265,68 (52: quota INPS dedotta); il 730 +2.532,06 = 1.266,38 + 1.265,68', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await dati(page, { lavori: [['a', 2400, '2026-01-01', '2026-06-30'], ['b', 2400, '2026-07-01']], compenso: 6000 });
-    expect(await stima(page)).toEqual({ daApp: true, altri: 26153.28, irp: 2344.08, add: 150, rit: 1200, saldo: 1294.08, detr: 0 });
-    expect(await coerenza(page)).toEqual({ con: 2560.46, senza: 1266.38, saldo: 1294.08 });
-    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(1294.08)); // 33 (S8): il riquadro scuro in cima a Tasse // prima: «Probabile rimborso: 917,94 €»
+    // 52 (07 O7, 04 E21): oltre i 5.000 € la quota INPS a carico (1.000 × 24% / 3 = 80,00, c'è il lavoro dipendente) si toglie dal reddito
+    // prima: irp 2.344,08, add 150, saldo 1.294,08
+    expect(await stima(page)).toEqual({ daApp: true, altri: 26153.28, irp: 2317.68, add: 148, rit: 1200, saldo: 1265.68, detr: 0 });
+    expect(await coerenza(page)).toEqual({ con: 2532.06, senza: 1266.38, saldo: 1265.68 });
+    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(1265.68)); // 33 (S8): il riquadro scuro in cima a Tasse // prima: «Probabile rimborso: 917,94 €»
     expect(errori).toEqual([]);
   });
 

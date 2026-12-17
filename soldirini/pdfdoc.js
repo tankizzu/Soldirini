@@ -75,7 +75,7 @@ async function caricaPdf(nome,buf){
   try{
     const {pagine}=await pdfLeggi(b64);const testo=pagine.flatMap(P=>P.items.map(i=>i.s));
     const map=autoMappaPdf(pagine);const tt=/ricevuta[^\n]{0,60}/i.exec(testo.find(x=>/ricevuta/i.test(x))||'');
-    pe.p.docTpl={kind:'pdf',nome,file:b64,map,titolo:tt?cap(tt[0].toLowerCase().replace(/\s+/g,' ').trim()).slice(0,60):'Ricevuta',inpsPct:testo.some(x=>/11,68\s*%/.test(x))?11.68:0,updatedAt:Date.now()};
+    pe.p.docTpl={kind:'pdf',nome,file:b64,map,titolo:tt?cap(tt[0].toLowerCase().replace(/\s+/g,' ').trim()).slice(0,60):'Ricevuta',inpsPct:0,testo1168:testo.some(x=>/11,68\s*%/.test(x)),updatedAt:Date.now()};
     busy(false);await renderWordTpl();
     salvaDocTpl(map.length?`Ho riconosciuto ${map.length} dati da compilare nel PDF: controllali sull’anteprima.`:(testo.length?'PDF caricato: tocca sull’anteprima i punti dove scrivere i dati.':'PDF caricato, ma è una scansione senza testo: tocca sull’anteprima i punti dove scrivere i dati.'));
   }finally{busy(false);}
@@ -89,7 +89,7 @@ renderWordTpl=async function(){
   const box=$('pjWord');
   box.innerHTML=`<p class="sm"><b>${esc(T.nome)}</b> · PDF · ${T.map.length} dati collegati</p>
     <label>Nome del documento<input id="wTit" value="${esc(T.titolo||'Ricevuta')}"></label>
-    <label style="margin-top:6px">Ritenuta INPS a tuo carico % (solo oltre ${eur(soglia('occ5'))} l’anno di prestazioni occasionali)<input id="wInps" inputmode="decimal" value="${esc(T.inpsPct??0)}"></label>
+    <label style="margin-top:6px">Contributi INPS a tuo carico % (solo oltre ${eur(soglia('occ5'))} l’anno di prestazioni occasionali; lascia 0 e li calcola Soldirini)<input id="wInps" inputmode="decimal" value="${esc(T.inpsPct??0)}"></label>
     <div class="wmap">${T.map.map((m,i)=>`<div class="wm"><span><b>${esc(m.campo==='mesi_anno'?'Mesi e anno':CAMPI_W[m.campo]||m.campo)}</b><small>pagina ${m.pg+1}${m.da?` · al posto di “${esc(m.da)}”`:m.cover?' · copre il testo':' · scritto in quel punto'}</small></span><button type="button" class="x" data-wrm="${i}" aria-label="Togli">×</button></div>`).join('')||'<p class="muted sm">Nessun dato collegato.</p>'}</div>
     <p class="muted sm">Per aggiungere un dato: sceglilo qui sotto, poi <b>tocca sull’anteprima</b> la scritta da sostituire (oppure un punto vuoto, dove scriverlo).</p>
     <div class="row"><select id="wCampo" style="flex:1">${Object.entries(CAMPI_W).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>

@@ -96,3 +96,9 @@ setTimeout(()=>{if(!DB.meta.account)try{novita58();}catch(e){}},1000);
 bind();
 window.Risparmi={renderRisparmi,totale,obiettivi};
 })();
+// 52 (02 §6, R-b): chi ha già superato i 5.000 € di prestazioni occasionali nell'anno lo sa una volta sola. nov52=true nei dati vale come «già detto»
+function novita52(){const I=impost();if(I.nov52===true||typeof window.occAnno!=='function')return;if(!(occAnno(today().slice(0,4)).oltre>0))return;
+  I.nov52=true;I.updatedAt=Date.now();changed();render();
+  toast('Novità: prestazioni occasionali oltre i 5.000 €: Soldirini stima la tua quota di contributi INPS sulla parte in più e la toglie dal netto della ricevuta. Se li hai già superati nel '+today().slice(0,4)+', trovi la stima in Tasse.','',12000);} // 52.1: come ha scelto Ste il 17/12 (il netto dell'app resta intero)
+const _syncRs52=sync;sync=async function(){const r=await _syncRs52.apply(this,arguments);try{novita52();}catch(e){console.warn(e);}return r;};
+setTimeout(()=>{if(!DB.meta.account)try{novita52();}catch(e){}},1200);

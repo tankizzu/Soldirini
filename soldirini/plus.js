@@ -184,7 +184,7 @@ function soglieHtml(y){
   return `<div class="kv big" style="padding-top:0"><span>Compensi lordi ${y}</span><b>${eur(L)}</b></div><p class="muted sm" style="margin:2px 0 6px">Somma di tutti i progetti, contati nell’anno in cui vieni pagato. Sotto vedi quanto manca a ogni soglia.</p>`+
     soglieAnno(y).map(s=>{const pc=s.limite?s.usato/s.limite*100:0;const cls=pc>=100?'bad':pc>=80?'warn':'';
     return `<div class="soglia ${cls}"><div class="sh"><b>${esc(s.nome)}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i></div><small>${pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}</small></div>`;}).join('')+
-    '<p class="muted sm">Importi delle soglie modificabili in Progetti → Impostazioni: verificali con il tuo commercialista.</p>';
+    '<p class="muted sm">Gli importi si cambiano in Tasse, in «Cambia i limiti»: verificali con il tuo commercialista.</p>';
 }
 // ---------- sezioni riducibili ----------
 // v23 (D-010): aprendo l'app o una pagina le sezioni sono chiuse. Si ricorda solo cosa hai aperto
@@ -542,12 +542,12 @@ function renderFirma(){const f=D().profilo.firma;$('firmaPrev').innerHTML=f?`<im
 function applyTema(){const t=impost().tema,r=document.documentElement;
   if(t==='auto'&&SAMSUNG_INTERNET)r.dataset.theme='dark';else if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;}
 // 24c.49 (02 A7): le soglie di partenza (tasse.js) si mostrano con un'etichetta corta, su una riga; una soglia rinominata resta com'è
-const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · contributi INPS'};
-const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: contributi INPS'};
+const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · franchigia contributiva INPS'};
+const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: franchigia contributiva INPS'};
 function renderImpost(){
   const I=impost();$('tema').value=I.tema||'auto';$('promem').checked=!!I.promemoria;$('festeCal').checked=I.festeCal!==false; // 24c.8 (D-144): accesa di partenza
   $('contiDa').value=/^\d{4}-(0[1-9]|1[0-2])$/.test(I.contiDa||'')?I.contiDa:''; // 24c.12 (D-157)
-  $('soglieEd').innerHTML=I.soglie.map((s,i)=>`<label>${esc(SOGLIA_CORTA[s.id]&&s.nome===SOGLIA_NOME[s.id]?SOGLIA_CORTA[s.id]:s.nome)}<input inputmode="decimal" data-sg="${i}" value="${numAttr(s.limite)}"></label>`).join('');
+  $('soglieEd').innerHTML=I.soglie.map((s,i)=>`<label>${esc(SOGLIA_CORTA[s.id]&&(s.nome===SOGLIA_NOME[s.id]||s.nome==='Prestazioni occasionali · contributi INPS')?SOGLIA_CORTA[s.id]:s.nome)}<input inputmode="decimal" data-sg="${i}" value="${numAttr(s.limite)}"></label>`).join('');
 }
 
 // ---------- estensioni di render e progetti ----------

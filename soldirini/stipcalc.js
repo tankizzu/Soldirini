@@ -1010,6 +1010,9 @@
       return Object.assign({},l,{R:rs(+l.R||0),cu,Rt:cu?cu.R:rs(+l.R||0),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
     const pen=dati.pensione&&+dati.pensione.R>0?Object.assign({},dati.pensione,{R:rs(+dati.pensione.R),p:periodo(dati.pensione.dal,dati.pensione.al)}):null;
     const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
+    // 52 (04, rigo E21): la quota INPS a carico del prestatore delle prestazioni occasionali è un onere deducibile: si toglie dal reddito
+    // per l'IRPEF lorda e le addizionali; le detrazioni (anche art. 13 c. 5) restano sul reddito complessivo prima della deduzione (E6)
+    const ded=Math.min(pr.R,rs(Math.max(0,+(dati.progetti||{}).ded||0)));
     // 24c.50 · A3 (04 t99 R-A3-3): un lavoro finito prima di un altro con «conguaglio con la CU del vecchio» = Sì va nel conguaglio del
     // datore dopo (il primo che inizia dopo la fine): quel datore ha fatto le tasse sulla somma, con i giorni di tutti e due
     // 24c.66 · M4 (04 R-CU-3): con la CU del nuovo datore conta solo quella (comprende già il vecchio, che non si somma); con la sola CU
@@ -1041,7 +1044,7 @@
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
     let gPen=0;if(pen)for(let d=Math.max(0,pen.p[0]);d<=Math.min(ga-1,pen.p[1]);d++)if(!dLav.has(d))gPen++;
-    const lorda=rs(irpefGrezza(R,y));
+    const imponibile=rs(Math.max(0,R-ded)),lorda=rs(irpefGrezza(imponibile,y));
     const c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
     const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
@@ -1054,7 +1057,7 @@
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic));
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
-    const senzaAdd=rs(pr.R+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0));const A=dati.add||{};
+    const senzaAdd=rs(pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
     const regCalc=reg!=null?rs(senzaAdd*reg/100):0,comCalc=com!=null?rs(senzaAdd*com/100):0;
@@ -1066,7 +1069,7 @@
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,oneri:{inps:ded},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),

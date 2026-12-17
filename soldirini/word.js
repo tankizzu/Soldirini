@@ -7,7 +7,7 @@
 const WNS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const CAMPI_W={
   periodo:'Periodo (es. novembre e dicembre 2025)',mesi:'Mesi (es. Novembre e Dicembre)',anno:'Anno',
-  lordo:'Compenso lordo',ritenuta:"Ritenuta d'acconto",inps:'Ritenuta INPS',netto:'Netto a pagare',ore:'Ore totali',
+  lordo:'Compenso lordo',ritenuta:"Ritenuta d'acconto",inps:'Contributi INPS a tuo carico',bollo:'Bollo (2 €)',netto:'Netto a pagare',ore:'Ore totali',
   data_doc:'Data del documento',data_pag:'Data del pagamento',nome:'Nome e cognome',cf:'Codice fiscale',progetto:'Nome progetto'};
 const numIt=n=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
@@ -60,19 +60,34 @@ function valoriWord(pid,yms,dataDoc){
   const p=prog(pid);const T=p.docTpl||{};const pr=D().profilo;
   const ev=eventi().filter(e=>e.pid===pid&&e.ore&&yms.includes(e.data.slice(0,7)));
   let {ore,lordo,rit}=contiAttivita(ev);
-  // contributo INPS a carico (solo sulla parte oltre la soglia annua delle prestazioni occasionali)
-  let inps=0;const pct=+T.inpsPct||0;
-  if(pct&&catOf(p)==='occasionale'){
-    const anno=[...yms].sort()[0].slice(0,4);const soglia5=soglia('occ5');
-    const prima=r2(eventi().filter(e=>e.ore&&catOf(prog(e.pid))==='occasionale'&&e.data.startsWith(anno)&&e.data.slice(0,7)<[...yms].sort()[0]).reduce((a,e)=>a+soldiOre(e).lordo,0));
-    const ecc=Math.max(0,prima+lordo-Math.max(soglia5,prima));inps=r2(ecc*pct/100);
+  // 52 (07 O1-O3, O6): contributi INPS a tuo carico dal contatore per cassa delle prestazioni occasionali (progcalc.js occPagamento),
+  // solo sulla parte oltre la soglia dell'anno; la % scritta a mano nel modello vince. Bollo 2 € sopra 77,47 €: scende dal netto se è tuo
+  let inps=0,oltre=0,pctCalc=0,bollo=0,bolloMio=0,priv=false;const pct=+T.inpsPct||0;
+  if(catOf(p)==='occasionale'){const X=ctxProg();
+    const Q=yms.map(ym=>PC().occPagamento(X,pid,ym)).filter(Boolean);priv=PC().occPrivato(p);
+    oltre=r2(Q.reduce((a,q)=>a+q.oltre,0));const calc=r2(Q.reduce((a,q)=>a+q.tua,0));
+    const al=[...new Set(Q.filter(q=>q.oltre).map(q=>q.aliq))];
+    const V=PC().occValori([...yms].sort()[0].slice(0,4));
+    pctCalc=al.length===1?r2(al[0]/3):oltre&&calc?r2(calc/oltre*100):r2((Q.some(q=>q.cop)?V.aliqRidotta:V.aliq)/3);
+    inps=priv?0:pct?r2(oltre*pct/100):calc;
+    bollo=lordo>V.bolloSopra?V.bollo:0;bolloMio=bollo&&p.occBollo==='mio'?bollo:0;
   }
+  const netto=r2(lordo-rit-inps-bolloMio);
   const pag=yms.map(ym=>pagamenti()[`${pid}|${ym}|o`]).filter(pagOk).map(g=>g.data).sort().pop();
   const per=periodoTesto(yms);
-  return {...per,ore:nf(ore),lordo:numIt(lordo),ritenuta:numIt(rit),inps:numIt(inps),netto:numIt(r2(lordo-rit-inps)),
+  return {...per,ore:nf(ore),lordo:numIt(lordo),ritenuta:numIt(rit),inps:numIt(inps),bollo:numIt(bollo),netto:numIt(netto),
     data_doc:dIt(dataDoc||today()),data_pag:pag?dIt(pag):'',nome:[pr.nome,pr.cognome].filter(Boolean).join(' '),cf:pr.cf||'',progetto:p.nome,
-    _n:{lordo,rit,inps,netto:r2(lordo-rit-inps),ore,att:ev.length}};
+    _n:{lordo,rit,inps,bollo,bolloMio,netto,ore,att:ev.length,oltre,pctCalc,pctMano:pct,priv,m1168:pct===11.68||T.testo1168===true,occ:catOf(p)==='occasionale'}};
 }
+// 52 (02 §3): righe INPS e bollo e avvisi nel riepilogo della ricevuta
+const pctIt=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:2});
+function righeOccWord(n){if(!n.occ)return '';let h='';
+  if(n.inps)h+=`<div class="kv"><span>Contributi INPS a tuo carico<small class="muted" style="display:block;font-weight:400">su ${eur(n.oltre)} oltre i ${eur(soglia('occ5'))} · ${n.pctMano?`${pctIt(n.pctMano)}% (calcolata: ${pctIt(n.pctCalc)}%)`:`${pctIt(n.pctCalc)}%`}</small></span><b style="white-space:nowrap">− ${eur(n.inps)}</b></div>`;
+  if(n.bolloMio)h+=`<div class="kv"><span>Bollo</span><b style="white-space:nowrap">− ${eur(n.bolloMio)}</b></div>`;
+  if(n.priv&&n.oltre)h+=`<p class="note neutra">Oltre i ${eur(soglia('occ5'))}, chiedi all’INPS o al commercialista chi versa i contributi.</p>`;
+  if(n.m1168)h+=`<p class="note">Nel modello c’è 11,68%: è l’aliquota dei collaboratori (co.co.co.), non delle prestazioni occasionali. Per te Soldirini calcola l’${pctIt(n.pctCalc)}%. Controlla il modello.</p>`;
+  else if(n.pctMano&&n.oltre&&Math.abs(n.pctMano-n.pctCalc)>0.005)h+=`<p class="note">La % del modello è diversa da quella calcolata da Soldirini: controlla.</p>`;
+  return h;}
 async function docxCompila(pid,yms,dataDoc){
   const p=prog(pid);const T=p.docTpl;const {zip,doc}=await docxApri(T.file);const par=docxParagrafi(doc);const v=valoriWord(pid,yms,dataDoc);
   const mancano=[];
@@ -94,7 +109,7 @@ async function renderWordTpl(){
   const usati=new Set(T.map.map(m=>m.p));
   box.innerHTML=`<p class="sm"><b>${esc(T.nome)}</b> · ${T.map.length} testi collegati</p>
     <label>Nome del documento<input id="wTit" value="${esc(T.titolo||'Ricevuta')}"></label>
-    <label style="margin-top:6px">Ritenuta INPS a tuo carico % (solo oltre ${eur(soglia('occ5'))} l’anno di prestazioni occasionali)<input id="wInps" inputmode="decimal" value="${esc(T.inpsPct??0)}"></label>
+    <label style="margin-top:6px">Contributi INPS a tuo carico % (solo oltre ${eur(soglia('occ5'))} l’anno di prestazioni occasionali; lascia 0 e li calcola Soldirini)<input id="wInps" inputmode="decimal" value="${esc(T.inpsPct??0)}"></label>
     <div class="wmap">${T.map.map((m,i)=>`<div class="wm"><span><b>${esc(CAMPI_W[m.campo]||m.campo)}</b><small>al posto di “${esc(m.da)}”</small></span><button type="button" class="x" data-wrm="${i}" aria-label="Togli">×</button></div>`).join('')||'<p class="muted sm">Nessun testo collegato.</p>'}</div>
     <p class="muted sm">Per collegare un altro dato: <b>seleziona nel documento</b> il testo da sostituire (es. l’importo), scegli il dato e tocca “Collega”.</p>
     <div class="row"><select id="wCampo" style="flex:1">${Object.entries(CAMPI_W).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button type="button" class="btn sm" id="wAdd">Collega</button></div>
@@ -129,7 +144,7 @@ function cardWord(p){
     <p class="muted sm" style="margin-top:0">Scegli uno o più mesi da mettere nello stesso documento.</p>
     <div class="row wmesi">${mesi.map(m=>`<button type="button" class="pchip sm ${S.includes(m)?'on':''}" data-wmese="${esc(p.id)}|${m}">${cap(MESI[+m.slice(5)-1].slice(0,3))} ${m.slice(2,4)}</button>`).join('')||'<span class="muted sm">Nessun mese con ore segnate.</span>'}</div>
     ${v?`<div class="kv"><span>Periodo</span><b>${esc(v.periodo)}</b></div><div class="kv"><span>Attività · ore</span><b>${v._n.att} · ${v.ore}</b></div>
-    <div class="kv"><span>Competenze (lordo)</span><b>${eur(v._n.lordo)}</b></div><div class="kv"><span>Ritenuta d'acconto</span><b>− ${eur(v._n.rit)}</b></div>${v._n.inps?`<div class="kv"><span>Ritenuta INPS</span><b>− ${eur(v._n.inps)}</b></div>`:''}
+    <div class="kv"><span>Competenze (lordo)</span><b>${eur(v._n.lordo)}</b></div><div class="kv"><span>Ritenuta d'acconto</span><b>− ${eur(v._n.rit)}</b></div>${righeOccWord(v._n)}
     <div class="kv big"><span>Netto a pagare</span><b>${eur(v._n.netto)}</b></div>
     <label style="margin-top:8px">Data del documento<input type="date" data-wdata="${esc(p.id)}" value="${today()}"></label>
     <div class="acts"><button class="btn" data-wdoc="${esc(p.id)}">Scarica Word</button><button class="btn ghost" data-winv="${esc(p.id)}">Manda la ricevuta</button>${DB.meta.account?`<button class="btn ghost sm" data-wdrive="${esc(p.id)}">Salva su Drive (+ PDF)</button>`:''}${fileLink(D().files[`doc|${p.id}|${S.sort().join(',')}`],'docx','Word su Drive')}${fileLink(D().files[`doc|${p.id}|${S.sort().join(',')}`],'pdf','PDF su Drive')}</div>`:''}
@@ -184,7 +199,7 @@ async function caricaWord(nome,buf){
   if(!/\.docx$/i.test(nome))nome=nome.replace(/\.[a-z0-9]{1,5}$/i,'')+'.docx';
   const b64=bufToB64(buf);const par=await docxLeggi(b64);const map=autoMappa(par);
   const tt=/ricevuta[^\n]{0,60}/i.exec(par.find(x=>/ricevuta/i.test(x))||'');
-  pe.p.docTpl={nome,file:b64,map,titolo:tt?cap(tt[0].toLowerCase().replace(/\s+/g,' ').trim()).slice(0,60):'Ricevuta',inpsPct:par.some(x=>/11,68\s*%/.test(x))?11.68:0,updatedAt:Date.now()};
+  pe.p.docTpl={nome,file:b64,map,titolo:tt?cap(tt[0].toLowerCase().replace(/\s+/g,' ').trim()).slice(0,60):'Ricevuta',inpsPct:0,testo1168:par.some(x=>/11,68\s*%/.test(x)),updatedAt:Date.now()};
   await renderWordTpl();salvaDocTpl(map.length?`Ho riconosciuto ${map.length} dati da compilare: controllali.`:'Documento caricato: ora seleziona i testi da sostituire.');
 }
 async function caricaExcel(nome,buf){

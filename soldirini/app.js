@@ -95,11 +95,15 @@ function nuovoProgetto(o={}){
 // ---------------- calcoli ----------------
 // 48 (F6): i conti dei progetti stanno in progcalc.js (ProgCalc, puro); qui restano i richiami con i dati dell'app.
 // ctxProg: il contatore dei compensi sportivi vale finché non cambiano i dati (stessa chiave di prima in tasse.js).
-const PC=()=>window.ProgCalc;const PCC={k:'',m:null};
-const chiaveSport=()=>DB.meta.seq+'|'+Object.keys(D().eventi).length+'|'+soglia('sport15');
-const cacheSport={has(){const k=chiaveSport();if(PCC.k!==k){PCC.k=k;PCC.m=null;}return PCC.m!==null;},get(){return PCC.m;},set(_,m){PCC.k=chiaveSport();PCC.m=m;}};
+// 52: la stessa cache tiene anche il contatore delle prestazioni occasionali (chiave 'occ|AAAA'); la chiave cambia con i dati, le soglie e il giorno
+const PC=()=>window.ProgCalc;const PCC={k:'',m:new Map()};
+// soglia() è in plus.js: al primo disegno può non esserci ancora (archivio.js SCRIPT), allora valgono i limiti di partenza
+const sogliaO=(k,v)=>typeof soglia==='function'?soglia(k):v;
+const chiaveSport=()=>DB.meta.seq+'|'+Object.keys(D().eventi).length+'|'+sogliaO('sport15',15000)+'|'+sogliaO('occ5',5000)+'|'+today();
+const cacheProg=()=>{const k=chiaveSport();if(PCC.k!==k){PCC.k=k;PCC.m=new Map();}return PCC.m;};
+const cacheSport={has:k=>cacheProg().has(k),get:k=>cacheProg().get(k),set:(k,m)=>cacheProg().set(k,m)};
 // soglia (tasse.js) si legge solo quando serve, come prima
-function ctxProg(){return {d:D(),oggi:today(),get soglia15(){return soglia('sport15');},cache:cacheSport,
+function ctxProg(){return {d:D(),oggi:today(),get soglia15(){return soglia('sport15');},get soglia5(){return sogliaO('occ5',5000);},cache:cacheSport,
   lavoriSport:(y,esc)=>typeof window.lordiLavoriSport==='function'?window.lordiLavoriSport(y,esc):[]};}
 const oreFasce=f=>PC().oreFasce(f);
 const oreOf=e=>PC().oreOf(e);
@@ -733,7 +737,7 @@ function fillEv(e){
   $('evKm').value=e.km??'';
   $('evOrig').textContent=p.rimborso.origine?`Andata e ritorno da ${p.rimborso.origine}`:'Km andata e ritorno';
   $('evOre').checked=!!e.ore;$('evOreBox').hidden=!e.ore;
-  $('evFisso').checked=isFisso(e);$('evFasceBox').hidden=isFisso(e);$('evFissoBox').hidden=!isFisso(e);
+  $('evFisso').checked=isFisso(e);$('evFasceBox').hidden=isFisso(e);$('evFissoBox').hidden=!isFisso(e);$('evTar').closest('label').hidden=isFisso(e); /* 52 (report di prova): con il compenso fisso «€ all'ora» non serve */
   $('evFissoV').value=isFisso(e)?e.fisso:'';
   $('evPreset').innerHTML=p.ore.fasce.map(f=>{const on=(e.fasce||[]).some(x=>x.da===f.da&&x.a===f.a);return `<button type="button" class="pchip ${on?'on':''}" data-fa="${esc(f.id)}"><i></i>${esc(f.nome)} ${f.da}–${f.a}</button>`;}).join('');
   renderFasce();

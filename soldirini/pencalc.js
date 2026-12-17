@@ -29,7 +29,10 @@ const ANNI={
     aliqApprendista:5.84,
     quoteDomestico:{f1:9.61,f2:11.70,q:[0.43,0.48,0.59],oltre24:0.31},
     aliqCococo:35.03/3,aliqCococoRidotta:24/3,
-    sport:{tasse:15000,contrib:5000,aliq:(25*0.5+2.03)/3,aliqRidotta:24*0.5/3,rit:20}
+    sport:{tasse:15000,contrib:5000,aliq:(25*0.5+2.03)/3,aliqRidotta:24*0.5/3,rit:20},
+    // 52 · prestazioni occasionali oltre i 5.000 € (art. 44 c. 2 DL 269/2003; circ. INPS 8/2026, 07 O2): Gestione Separata 33,72%
+    // (24% con un'altra previdenza o la pensione), 1/3 a carico del prestatore. Bollo 2 € sulle ricevute sopra 77,47 € (DPR 642/1972)
+    occ:{soglia:5000,aliq:33.72,aliqRidotta:24,bollo:2,bolloSopra:77.47}
   }
 };
 // 2025: oltre al limite del fondo (T-F4) si conoscono solo gli scaglioni IRPEF già usati da Tasse; il resto è preso dal 2026
