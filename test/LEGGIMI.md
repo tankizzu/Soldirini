@@ -36,10 +36,10 @@ La prova di compatibilità della pensione (`pensione-app.spec.js`) usa anche la 
 
 Il confronto dei documenti (`csp.spec.js`) usa la 23b pubblicata (commit `091612a`), presa dal repository git come la v21 (in alternativa `SOLDIRINI_23B=/percorso/della/cartella/soldirini`).
 
-**Tesseract (lettura delle foto) sotto la CSP.** La prova usa i veri file di Tesseract 5.1.1, serviti agli stessi indirizzi di jsDelivr. Per non appesantire il repository non sono inclusi: senza di loro la prova viene saltata. Per scaricarli (circa 25 MB, cartella ignorata da git):
+**Tesseract (lettura delle foto) sotto la CSP.** La prova usa i veri file di Tesseract 5.1.1, serviti agli stessi indirizzi di jsDelivr. Per non appesantire il repository non sono inclusi: senza di loro la prova viene saltata. Per scaricarli (circa 27 MB; dalla 49 serve anche il modello italiano di buste e cedolini; cartella ignorata da git):
 ```
 mkdir -p test/.tesseract && cd test/.tesseract
-for p in tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng@1.0.0; do npm pack $p; done
+for p in tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/ita@1.0.0; do npm pack $p; done
 for f in *.tgz; do mkdir -p "${f%.tgz}" && tar xzf "$f" -C "${f%.tgz}"; done
 ```
 La lettura delle foto dei turni con foto vere resta da provare a mano.

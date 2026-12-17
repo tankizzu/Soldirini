@@ -50,7 +50,7 @@ async function leggi(file,stato={}){let img=null,A=null,B=null,T=null;
     try{await caricaScript(TESSERACT_URL);}catch(e){const er=new Error('rete');er.rete=true;throw er;}
     if(stato.annullata)return null;
     img=await immagine(file);T=tela(img);img.src='';img=null;A=letturaA(T);B=letturaB(T);T=null;
-    lettore=await g.Tesseract.createWorker('eng',1);if(stato.annullata)return null;
+    lettore=await g.Tesseract.createWorker('eng',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'});if(stato.annullata)return null;
     await lettore.setParameters({tessedit_pageseg_mode:'6'});
     const tA=(await lettore.recognize(A)).data.text;if(stato.annullata)return null;
     const tB=(await lettore.recognize(B)).data.text;if(stato.annullata)return null;

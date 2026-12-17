@@ -20,19 +20,37 @@
   }
   /** Testo della busta con le posizioni: [{t,x0,y0,x1,y1}] (y dall'alto, +10000 per ogni pagina). */
 
+  // 49: foto storta. Le righe si formano per altezza: con 1-2 gradi l'etichetta (a sinistra) e l'importo (a destra) finiscono
+  // su righe diverse e la voce resta vuota. Cerco la pendenza (da -6° a +6°) che allinea meglio le parole in righe e
+  // raddrizzo le posizioni. Con un PDF di testo, o una foto dritta, la pendenza migliore è 0 e non cambia niente.
+  function raddrizza(pezzi){
+    if(pezzi.length<8)return pezzi;
+    const hs=pezzi.map(p=>p.y1-p.y0).sort((a,b)=>a-b),H=Math.max(1,hs[Math.floor(hs.length/2)]),B=H*0.5;
+    const xc=pezzi.map(p=>(p.x0+p.x1)/2),yc=pezzi.map(p=>(p.y0+p.y1)/2);
+    const punti=t=>{const a=new Map(),b=new Map();let s=0;for(let i=0;i<yc.length;i++){const y=yc[i]-xc[i]*t,k=Math.floor(y/B),k2=Math.floor(y/B+0.5);a.set(k,(a.get(k)||0)+1);b.set(k2,(b.get(k2)||0)+1);}
+      a.forEach(n=>s+=n*n);b.forEach(n=>s+=n*n);return s;};
+    const zero=punti(0);let best=0,bp=zero;
+    for(let g=-60;g<=60;g++){if(!g)continue;const t=Math.tan(g/10*Math.PI/180),v=punti(t);if(v>bp){bp=v;best=t;}}
+    if(!best||bp<zero*1.15)return pezzi; // nessun miglioramento netto: lascio com'è
+    return pezzi.map((p,i)=>{const d=xc[i]*best;return Object.assign({},p,{y0:p.y0-d,y1:p.y1-d});});
+  }
+
   // v22: parti comuni alla busta paga e al cedolino della pensione (righe, etichette, valori)
   function struttura(pezzi) {
     const N = s => String(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const numero = s => {
       let t = String(s).replace(/[€\s]/g, ''); const neg = /-$|^-/.test(t); t = t.replace(/^-|-$/g, '');
       if (!/^\d{1,3}([.,]\d{3})*([.,]\d{1,2})?$|^\d+([.,]\d+)?$/.test(t)) return null;
+      // 49: nelle foto il lettore può leggere la virgola dei centesimi come punto ("1.234.56") o il contrario ("1,234,56"):
+      // con due o più separatori e due cifre in fondo, l'ultimo separatore è quello dei centesimi (prima: 1,234 €).
+      if (/^\d{1,3}([.,]\d{3})+[.,]\d{2}$/.test(t) && /[.,].*[.,]/.test(t)) { const v = parseFloat(t.slice(0, -3).replace(/[.,]/g, '') + '.' + t.slice(-2)); return neg ? -v : v; }
       if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
       else if (/\.\d{1,2}$/.test(t) && /,/.test(t)) t = t.replace(/,/g, '');
       else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
       else t = t.replace(',', '.');
       const v = parseFloat(t); return isNaN(v) ? null : (neg ? -v : v);
     };
-    const P = unisciNumeri(pezzi).map(p => Object.assign({}, p, { u: N(p.t), yc: (p.y0 + p.y1) / 2, h: p.y1 - p.y0, v: numero(p.t) }));
+    const P = unisciNumeri(raddrizza(pezzi)).map(p => Object.assign({}, p, { u: N(p.t), yc: (p.y0 + p.y1) / 2, h: p.y1 - p.y0, v: numero(p.t) }));
     const hs = P.map(p => p.h).sort((a, b) => a - b), H = hs[Math.floor(hs.length / 2)] || 10;
     // righe
     const righe = [];
@@ -304,22 +322,46 @@
   // Etichette dalle guide INPS alla lettura del cedolino (report 04 · Fisco, 15/11/2026); alcune non sono verificate su
   // cedolini veri: ogni valore letto va controllato dall'utente. Si restituiscono SOLO numeri: nessun testo del PDF
   // (contiene codice fiscale, indirizzo e conto di accredito) e nessuna descrizione delle "altre trattenute" (D-039).
+  // 49: le foto. Il lettore sbaglia lettere simili (0/O, 1/I, 5/S, 8/B), la riga può cominciare con un codice o un segno,
+  // le parole lunghe perdono o cambiano una lettera e il cedolino può scrivere le voci abbreviate (ADD.LE REG.LE).
+  // Pulisco l'etichetta prima di confrontarla; gli importi restano solo quelli con i centesimi.
+  const PAROLE = ['PENSIONE','IMPORTO','PAGAMENTO','ADDIZIONALE','REGIONALE','COMUNALE','ACCONTO','TRATTENUTE','TRATTENUTA','RITENUTE','RITENUTA',
+    'QUATTORDICESIMA','TREDICESIMA','MENSILITA','CONGUAGLIO','ARRETRATI','AGGIUNTIVO','PRECEDENTI','CONTRIBUTO','ASSOCIATIVO','RECUPERO','CESSIONE',
+    'CREDITO','DEBITO','MENSILE','TOTALE','GENNAIO','FEBBRAIO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE','VALUTA'];
+  const distanza = (a, b, max) => { if (Math.abs(a.length - b.length) > max) return max + 1; let r = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const q = [i]; let m = i; for (let j = 1; j <= b.length; j++) { q[j] = Math.min(r[j] + 1, q[j - 1] + 1, r[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); m = Math.min(m, q[j]); } if (m > max) return max + 1; r = q; } return r[b.length]; };
+  const parolaPulita = w => {
+    if (!/[A-Z]/.test(w) || /^[\d.,€\-]+$/.test(w)) return w;
+    if ((w.match(/[A-Z]/g) || []).length >= 2) w = w.replace(/0/g, 'O').replace(/[1|]/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B');
+    if (w.length >= 6 && /^[A-Z]+$/.test(w) && !PAROLE.includes(w)) { const max = w.length >= 10 ? 2 : 1; const k = PAROLE.find(p => distanza(w, p, max) <= max); if (k) return k; }
+    return w;
+  };
+  const etichettaPulita = t => t.split(' ').map(parolaPulita).join(' ').replace(/^[^A-Z]+/, '');
+  // importo letto dalla foto con una lettera al posto di una cifra ("1.2O4,56", "S12,30")
+  const cifrePulite = t => { const c = String(t).replace(/[€\s]/g, ''); if ((c.match(/\d/g) || []).length < 2 || !/^[\dOoIl|S.,\-]+$/.test(c)) return c;
+    return c.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5'); };
+  const ADD = 'ADD(?:IZIONALE|IZ\\.?|\\.? ?LE|\\.)?', REG = 'REG(?:IONALE|\\.? ?LE|\\.)?', COM = 'COM(?:UNALE|\\.? ?LE|\\.)?';
+  const RE_ACC = new RegExp('^ACC(?:ONTO|\\.)? ' + ADD + '(?: IRPEF)? ' + COM + '(?:\\s|$)'), RE_COM = new RegExp('^' + ADD + '(?: IRPEF)? ' + COM + '(?:\\s|$)'), RE_REG = new RegExp('^' + ADD + '(?: IRPEF)? ' + REG + '(?:\\s|$)');
   function analizzaCedolino(pezzi) {
     const { N, numero, righe } = struttura(pezzi);
     // importo della riga: l'ultimo numero con due decimali (non l'anno citato nella descrizione)
-    const importo = r => { const v = r.el.filter(p => p.v != null && /[.,]\d{2}-?$/.test(p.t.replace(/[€\s]/g, ''))); return v.length ? Math.abs(v[v.length - 1].v) : null; };
+    const importo = r => { const v = r.el.map(p => cifrePulite(p.t)).filter(t => /[.,]\d{2}-?$/.test(t)).map(numero).filter(x => x != null); return v.length ? Math.abs(v[v.length - 1]) : null; };
     const out = { pensioneLorda: null, lordoPagamento: null, irpef: null, addReg: null, addComSaldo: null, addComAcconto: null, conguagliDebito: null, altreTrattenute: null, netto: null, crediti: [] };
     const somma = (k, v) => { out[k] = Math.round(((out[k] || 0) + v) * 100) / 100; };
     const primoV = (k, v) => { if (out[k] == null) out[k] = v; };
+    // 49 (04, F1): una riga di conguaglio, 730, rimborso o anni precedenti non è l'IRPEF del mese. Le addizionali no: sul
+    // cedolino sono sempre «a debito del pensionato anno <anno prima>» (rate dell'anno prima), quindi restano come sono.
+    const ALTRO = /\b730\b|CONGUAGL|RIMBORS|ARRETRAT|PRECEDENT|DEBITO|CREDITO|RECUPER|\bANN[IO]\b/;
     for (const r of righe) {
-      const t = r.testo, v = importo(r); if (v == null) continue;
+      const v = importo(r); if (v == null) continue;
+      const t = etichettaPulita(r.testo), mese = !ALTRO.test(t);
       if (/^PENSIONE LORDA\b/.test(t)) primoV('pensioneLorda', v);
-      else if (/^IMPORTO LORDO( DEL PAGAMENTO)?\b/.test(t)) primoV('lordoPagamento', v);
-      else if (/^IMPORTO NETTO( DEL PAGAMENTO)?\b/.test(t)) primoV('netto', v);
-      else if (/^ACCONTO ADDIZIONALE( IRPEF)? COMUNALE\b/.test(t)) somma('addComAcconto', v);
-      else if (/^ADDIZIONALE( IRPEF)? COMUNALE\b/.test(t)) somma('addComSaldo', v);
-      else if (/^ADDIZIONALE( IRPEF)? REGIONALE\b/.test(t)) somma('addReg', v);
-      else if (/^(TRATTENUTE IRPEF|IRPEF NETTA)\b/.test(t)) primoV('irpef', v);
+      else if (/^(IMPORTO LORDO( DEL PAGAMENTO)?|TOTALE LORDO|LORDO DEL PAGAMENTO)\b/.test(t)) primoV('lordoPagamento', v);
+      else if (/^(IMPORTO NETTO( DEL PAGAMENTO| DA PAGARE| A PAGARE)?|NETTO (A|DA) PAGARE|TOTALE NETTO|NETTO PAGATO)\b/.test(t)) primoV('netto', v);
+      else if (RE_ACC.test(t)) somma('addComAcconto', v);
+      else if (RE_COM.test(t)) somma('addComSaldo', v);
+      else if (RE_REG.test(t)) somma('addReg', v);
+      else if (mese && /^((TRATTENUTE|TRATTENUTA|RITENUTE|RITENUTA) )?IRPEF( NETTA| MENSILE)?\b/.test(t)) primoV('irpef', v);
       else if (/QUATTORDICESIMA/.test(t)) out.crediti.push({ tipo: '14', descr: 'Quattordicesima', importo: v });
       else if (/IMPORTO AGGIUNTIVO/.test(t)) out.crediti.push({ tipo: 'aggiuntivo', descr: 'Importo aggiuntivo', importo: v });
       else if (/^TREDICESIMA\b|\b13\W? ?MENSILITA\b/.test(t)) out.crediti.push({ tipo: '13', descr: 'Tredicesima', importo: v });
@@ -328,7 +370,7 @@
       else if (/^CONGUAGLIO IRPEF A DEBITO\b|^IRPEF ANNI PRECEDENTI\b|\b730\b.*\bDEBITO\b/.test(t)) somma('conguagliDebito', v);
       else if (/^CONTRIBUTO ASSOCIATIVO\b|^CONTRIBUTO EX ONPI\b|^TRATTENUTA MENSILE RECUPERO\b|^CESSIONE\b|\bDEBITO ANNO\b/.test(t)) somma('altreTrattenute', v);
     }
-    const T = N(righe.map(r => r.el.map(p => p.t).join(' ')).join('\n'));
+    const T = righe.map(r => N(r.el.map(p => p.t).join(' ')).split(' ').map(parolaPulita).join(' ')).join('\n');
     let mese = null;
     const m1 = T.match(new RegExp('(?:RATA|MESE)\\s+(?:DI\\s+)?(' + MM.join('|') + ')\\s*(20\\d\\d)')) || T.match(new RegExp('(' + MM.join('|') + ')\\s*(20\\d\\d)'));
     if (m1) mese = m1[2] + '-' + String(MM.indexOf(m1[1]) + 1).padStart(2, '0');

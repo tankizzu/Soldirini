@@ -4,12 +4,15 @@
 // poi ricerca delle voci principali (lordo, trattenute, netto, ferie, ROL, ex festività).
 (function(g){
   const TESSERACT_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  // 49: lettore in italiano (prima 'eng': parole come ADDIZIONALE e QUATTORDICESIMA lette peggio). Stesso indirizzo di jsDelivr, pacchetto
+  // del modello con la versione fissata (03, T-1: prima si prendeva l'ultima uscita).
+  const LINGUA='ita';
   let lettore=null;
   const script=url=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${url}"]`)&&g.Tesseract)return ok();const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>ko(new Error('non riesco a scaricare il lettore di testo: controlla la connessione'));document.head.appendChild(s);});
   async function preparaLettore(prog){
     if(lettore)return lettore;prog&&prog(0.05,'Scarico il lettore di testo (solo la prima volta)…');
     await script(TESSERACT_URL);
-    lettore=await g.Tesseract.createWorker('eng',1,{logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)prog&&prog(0.05+0.2*m.progress);}});
+    lettore=await g.Tesseract.createWorker(LINGUA,1,{langPath:`https://cdn.jsdelivr.net/npm/@tesseract.js-data/${LINGUA}@1.0.0/4.0.0_best_int`,logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)prog&&prog(0.05+0.2*m.progress);}});
     return lettore;
   }
   const immagine=file=>new Promise((ok,ko)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i);};i.onerror=()=>ko(new Error('il file non sembra un’immagine'));i.src=u;});
@@ -27,11 +30,25 @@
       for(let j=0;j<via.length;j++)if(via[j]){const i=j*4;d[i]=d[i+1]=d[i+2]=255;}
       cx.putImageData(im,0,0);}catch(e){/* se non si può leggere la tela, si va avanti senza */}
   }
+  // 49: ombre e luce non uniforme delle foto. Ogni punto si divide per la luce media della sua zona (sfondo): la carta
+  // torna bianca anche in ombra e il testo resta scuro, con i bordi morbidi (niente bianco e nero secco, che sulle foto
+  // sfocate mangia le cifre sottili).
+  function schiarisci(tela){
+    try{const W=tela.width,H=tela.height,cx=tela.getContext('2d'),im=cx.getImageData(0,0,W,H),d=im.data,n=W*H;
+      const gr=new Float32Array(n);for(let i=0,j=0;j<n;i+=4,j++)gr[j]=d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114;
+      const I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let r=0;for(let x=0;x<W;x++){r+=gr[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+r;}}
+      const R=Math.max(8,Math.round(Math.max(W,H)/24));
+      for(let y=0;y<H;y++){const a=Math.max(0,y-R),b=Math.min(H,y+R+1);for(let x=0;x<W;x++){const l=Math.max(0,x-R),r=Math.min(W,x+R+1);
+        const m=(I[b*(W+1)+r]-I[a*(W+1)+r]-I[b*(W+1)+l]+I[a*(W+1)+l])/((b-a)*(r-l));
+        const v=Math.max(0,Math.min(255,Math.round(gr[y*W+x]/Math.max(1,m)*255*1.02))),k=(y*W+x)*4;d[k]=d[k+1]=d[k+2]=v;}}
+      cx.putImageData(im,0,0);}catch(e){/* se non si può leggere la tela, si va avanti senza */}
+  }
   // ---------- 45: le regole (numeri, righe, voci della busta e del cedolino, suggerimenti) sono in bustecalc.js ----------
   const {analizzaBusta,analizzaCedolino,suggerisci,ALTRI_DATI}=g.BusteCalc;
   async function testoBusta(file,prog){
     const pezzi=[];
-    const ocr=async(tela,pag)=>{const w=await preparaLettore(prog);prog&&prog(0.4,'Leggo il testo…');senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});const {data}=await w.recognize(tela);
+    const ocr=async(tela,pag,foto)=>{const w=await preparaLettore(prog);prog&&prog(0.4,'Leggo il testo…');if(foto)schiarisci(tela);senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});
+      const {data}=await w.recognize(tela,{rotateAuto:true}); // 49: Tesseract raddrizza la foto se le righe pendono
       (data.words||[]).forEach(p=>pezzi.push({t:p.text,x0:p.bbox.x0,y0:p.bbox.y0+pag*10000,x1:p.bbox.x1,y1:p.bbox.y1+pag*10000}));};
     if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){
       prog&&prog(0.1,'Apro il PDF…');
@@ -50,7 +67,7 @@
       prog&&prog(0.2,'Leggo la foto…');
       const img=await immagine(file),s=Math.min(3,Math.max(1,2400/img.naturalWidth));
       const c=document.createElement('canvas');c.width=img.naturalWidth*s;c.height=img.naturalHeight*s;
-      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);await ocr(c,0);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);await ocr(c,0,true);
     }
     return pezzi;
   }

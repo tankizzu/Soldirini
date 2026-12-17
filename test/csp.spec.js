@@ -164,7 +164,7 @@ test('senza rete: l\'app si apre dalla copia sul telefono e la politica resta at
 const TESS = path.join(__dirname, '.tesseract');
 const pacchetto = n => path.join(TESS, n, 'package');
 test('Tesseract sotto la CSP: lettura di un\'immagine inventata senza blocchi', async ({ browser }) => {
-  const manca = ['tesseract.js-5.1.1', 'tesseract.js-core-5.1.1', 'tesseract.js-data-eng-1.0.0'].filter(n => !fs.existsSync(pacchetto(n)));
+  const manca = ['tesseract.js-5.1.1', 'tesseract.js-core-5.1.1', 'tesseract.js-data-eng-1.0.0', 'tesseract.js-data-ita-1.0.0'].filter(n => !fs.existsSync(pacchetto(n)));
   test.skip(manca.length > 0, 'pacchetti di Tesseract non scaricati (vedi test/LEGGIMI.md): ' + manca.join(', '));
   test.setTimeout(180000);
   const { ctx, page } = await nuovoDispositivo(browser);
@@ -172,7 +172,7 @@ test('Tesseract sotto la CSP: lettura di un\'immagine inventata senza blocchi', 
   const TIPI = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.gz': 'application/gzip' };
   await ctx.route('https://cdn.jsdelivr.net/npm/**', r => {
     const u = new URL(r.request().url()).pathname; richieste.push(u);
-    const mappa = [[/^\/npm\/tesseract\.js@v?5\.1\.1\//, 'tesseract.js-5.1.1'], [/^\/npm\/tesseract\.js-core@v5\.1\.1\//, 'tesseract.js-core-5.1.1'], [/^\/npm\/@tesseract\.js-data\/eng\//, 'tesseract.js-data-eng-1.0.0']];
+    const mappa = [[/^\/npm\/tesseract\.js@v?5\.1\.1\//, 'tesseract.js-5.1.1'], [/^\/npm\/tesseract\.js-core@v5\.1\.1\//, 'tesseract.js-core-5.1.1'], [/^\/npm\/@tesseract\.js-data\/eng(@1\.0\.0)?\//, 'tesseract.js-data-eng-1.0.0'], [/^\/npm\/@tesseract\.js-data\/ita(@1\.0\.0)?\//, 'tesseract.js-data-ita-1.0.0']];
     const m = mappa.find(([re]) => re.test(u));
     const f = m && path.join(pacchetto(m[1]), u.replace(m[0], ''));
     if (!f || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'non trovato' });
@@ -192,5 +192,6 @@ test('Tesseract sotto la CSP: lettura di un\'immagine inventata senza blocchi', 
   // sono passati davvero dai percorsi con la "v" corretti nella politica
   expect(richieste.some(u => u.startsWith('/npm/tesseract.js@v5.1.1/'))).toBe(true);
   expect(richieste.some(u => u.startsWith('/npm/tesseract.js-core@v5.1.1/'))).toBe(true);
-  expect(richieste.some(u => u.startsWith('/npm/@tesseract.js-data/eng/'))).toBe(true);
+  // 49: buste e cedolini si leggono col modello italiano
+  expect(richieste.some(u => u.startsWith('/npm/@tesseract.js-data/ita@1.0.0/'))).toBe(true);
 });

@@ -105,14 +105,14 @@ test.describe('24.0.1 · buste con tabelle', () => {
   const TESS = path.join(__dirname, '.tesseract');
   const pacchetto = n => path.join(TESS, n, 'package');
   test('immagine finta con tabella: Tesseract legge netto, totali e contributi', async ({ browser }) => {
-    const manca = ['tesseract.js-5.1.1', 'tesseract.js-core-5.1.1', 'tesseract.js-data-eng-1.0.0'].filter(n => !fs.existsSync(pacchetto(n)));
+    const manca = ['tesseract.js-5.1.1', 'tesseract.js-core-5.1.1', 'tesseract.js-data-eng-1.0.0', 'tesseract.js-data-ita-1.0.0'].filter(n => !fs.existsSync(pacchetto(n)));
     test.skip(manca.length > 0, 'pacchetti di Tesseract non scaricati (vedi test/LEGGIMI.md): ' + manca.join(', '));
     test.setTimeout(240000);
     const { ctx, page } = await nuovoDispositivo(browser, { telefono: false });
     const TIPI = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.gz': 'application/gzip' };
     await ctx.route('https://cdn.jsdelivr.net/npm/**', r => {
       const u = new URL(r.request().url()).pathname;
-      const mappa = [[/^\/npm\/tesseract\.js@v?5\.1\.1\//, 'tesseract.js-5.1.1'], [/^\/npm\/tesseract\.js-core@v5\.1\.1\//, 'tesseract.js-core-5.1.1'], [/^\/npm\/@tesseract\.js-data\/eng\//, 'tesseract.js-data-eng-1.0.0']];
+      const mappa = [[/^\/npm\/tesseract\.js@v?5\.1\.1\//, 'tesseract.js-5.1.1'], [/^\/npm\/tesseract\.js-core@v5\.1\.1\//, 'tesseract.js-core-5.1.1'], [/^\/npm\/@tesseract\.js-data\/eng(@1\.0\.0)?\//, 'tesseract.js-data-eng-1.0.0'], [/^\/npm\/@tesseract\.js-data\/ita(@1\.0\.0)?\//, 'tesseract.js-data-ita-1.0.0']];
       const m = mappa.find(([re]) => re.test(u)); const f = m && path.join(pacchetto(m[1]), u.replace(m[0], ''));
       if (!f || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'non trovato' });
       r.fulfill({ status: 200, contentType: TIPI[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });

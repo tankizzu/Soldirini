@@ -10,7 +10,7 @@ function progresso(p,testo){$('ftBar').style.width=Math.round(p*100)+'%';if(test
 function caricaScript(url){return new Promise((ok,ko)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>ko(new Error('non riesco a scaricare il lettore di testo: controlla la connessione'));document.head.appendChild(s);});}
 async function preparaLettore(){
   if(lettore)return lettore;progresso(0.03,'Scarico il lettore di testo (solo la prima volta)…');await caricaScript(TESSERACT_URL);
-  lettore=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)progresso(0.03+0.17*m.progress);}});return lettore;
+  lettore=await Tesseract.createWorker('eng',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)progresso(0.03+0.17*m.progress);}});return lettore;
 }
 function immagineDaFile(file){return new Promise((ok,ko)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);ok(img);};img.onerror=()=>ko(new Error('il file non sembra un’immagine'));img.src=url;});}
 

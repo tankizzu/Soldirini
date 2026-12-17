@@ -144,7 +144,8 @@ test.describe('24.2 · busta finta letta da immagine (Tesseract, solo in locale)
       else { // mai un valore sbagliato, tranne il caso noto qui sotto
         // 24b.1 (D-095): nella foto al 56% sfocata Tesseract legge i contributi con la prima cifra persa; il controllo
         // "contributi molto più piccoli del 9% circa" li lascia vuoti (prima: il ✗ della 24.2b). Nessun caso noto: mai valori sbagliati.
-        if (opz.scala === 0.56) expect([r.contribLav, r.dubbi], nome).toEqual([null, ['contribLav']]);
+        // 49: col lettore italiano e la foto schiarita i contributi si leggono giusti anche qui (prima: vuoti, con il dubbio).
+        if (opz.scala === 0.56) expect([r.contribLav, r.dubbi], nome).toEqual([ATTESI.contribLav, []]);
         for (const k of Object.keys(ATTESI)) if (r[k] != null) expect(r[k], `${nome} ${k}`).toBe(ATTESI[k]);
         expect(r.netto, nome).toBe(ATTESI.netto); }
     }
