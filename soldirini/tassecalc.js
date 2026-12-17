@@ -53,7 +53,11 @@
     const n = L.lavori.length + (Pn ? 1 : 0) + (prR > 0 ? 1 : 0);
     const cuTutti = cuNomi.length > 0 && L.lavori.every(l => l.cu) && !Pn && !(prSenza > 0);
     const add = Pn && (String(Pn.add.reg ?? '').trim() || String(Pn.add.com ?? '').trim()) ? { reg: Pn.add.reg, com: Pn.add.com, unica: false } : { reg: x.addMano, com: null, unica: true };
-    return { dati: { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null }, n, sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
+    // 50 · voci del 730 scritte dall'utente (piano 01-sviluppo-piano-730-voci): x.v730 = per730(tasse[anno], spese sanitarie segnate)
+    const V = x.v730 || null, naspi = V && V.naspi ? V.naspi : null;
+    const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
+      familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi };
+    return { dati, n: n + (naspi ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
@@ -88,5 +92,31 @@
     return { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, irpL, detr, irp, add, rit, saldo, mesiRest };
   }
 
-  g.TasseCalc = { SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
+  // ---------- 50 · voci del 730 (spese sanitarie, familiari a carico, NASpI) salvate in impost().tasse[anno] ----------
+  // T = tasse[anno] ({sanMano, familiari, famBusta, naspi}); segnate = SpeseCalc.sanitarieAnno(...). Solo numeri e scelte, mai nomi (03 FA-1).
+  const numV = v => { if (v == null || String(v).trim() === '') return null; const n = typeof v === 'number' ? v : itNumParse(v); return n != null && isFinite(n) && n >= 0 && n <= 1e7 ? r2(n) : null; };
+  const RE_DATA = /^\d{4}-\d{2}-\d{2}$/, RE_YM = /^\d{4}-(0[1-9]|1[0-2])$/;
+  function famPulito(f) {
+    if (!f || typeof f !== 'object' || !['coniuge', 'figlio', 'genitore'].includes(f.tipo)) return null;
+    const mesi = Math.max(1, Math.min(12, Math.round(+f.mesi || 12)));
+    const o = { id: String(f.id || ''), tipo: f.tipo, mesi };
+    if (f.tipo === 'figlio') { o.nato = RE_YM.test(String(f.nato || '')) ? f.nato : ''; o.quota = f.quota === 50 ? 50 : 100; o.disabile = f.disabile === true; }
+    return o;
+  }
+  function per730(T, segnate) {
+    T = T || {}; const sanMano = numV(T.sanMano) || 0, seg = segnate || { n: 0, tot: 0 };
+    const familiari = (Array.isArray(T.familiari) ? T.familiari : []).map(famPulito).filter(Boolean);
+    const N = T.naspi && typeof T.naspi === 'object' && T.naspi.on !== false ? T.naspi : null, R = N ? numV(N.R) : null;
+    const naspi = N && R > 0 ? { dal: RE_DATA.test(N.dal || '') ? N.dal : null, al: RE_DATA.test(N.al || '') ? N.al : null, R, irpef: numV(N.irpef), cuneo: numV(N.cuneo), detr: N.detr === true, rinuncia: N.rinuncia === true } : null;
+    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi };
+  }
+  // c'è qualcosa che solo il 730 fa valere? (la scheda compare anche con un reddito solo, piano §«Quando compare»)
+  // S = stima730; spese sanitarie oltre la franchigia, familiari non già in busta, NASpI insieme a un altro reddito
+  function daFarValere730(S, V) {
+    if (!S || !V) return false;
+    if (S.sanitarie && S.sanitarie.detr > 0) return true;
+    if (S.familiari && S.familiari.tot > 0 && !S.familiari.busta) return true;
+    return !!(V.naspi && S.separati >= 2);
+  }
+  g.TasseCalc = { per730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

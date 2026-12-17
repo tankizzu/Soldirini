@@ -60,6 +60,17 @@ function indice(){EN();return LC.indice(prDi());}
 
 // ---------- finestra "È entrato / È entrata / Entrati" (E-3, E-4, E-5, D-052) ----------
 let aperta=null;
+// 51 (02): per i progetti non ancora entrati: «Sono entrati» (data) o «Non ancora arrivati» (mese previsto, fra questo e i 3 dopo)
+let stato='si',prevM='';
+const mesiPrevisti=()=>{const o=today().slice(0,7);return [0,1,2,3].map(n=>{const [a,b]=o.split('-').map(Number),d=new Date(a,b-1+n,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;});};
+// 51 · N1 (04, scelta di Ste del 17/12/2026): mese previsto scelto e ormai passato → «sono arrivati?»
+const prevPassata=v=>!v||v.tipo!=='prog'||v.ent?'':prevPassataDi(v.key.slice(5));
+function mostraStato(){const v=aperta;if(!v)return;const P=parole(v),no=stato==='no',pv=v.tipo==='prog'&&!v.ent;
+  $('enStato').hidden=!pv;{const pp=prevPassata(v);$('enPrevPass').hidden=!pp;if(pp)$('enPrevPass').textContent=`Erano previsti per ${monthName(pp)}: sono arrivati? Se sì, scrivi quando. Se no, scegli un altro mese.`;}$('enStato').querySelectorAll('[data-enst]').forEach(b=>{const on=b.dataset.enst===stato;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  $('enDataL').hidden=no;$('enPrevSport').hidden=!(v.tipo==='prog'&&v.t==='o'&&PC().catOf(prog(v.pid))==='sportivo');$('enDataMsg').hidden=no;$('enPrevBox').hidden=!no;
+  $('enImpL').firstChild.textContent=no?'Quanto arriverà':P.q;$('enImpNota').textContent=no?'Calcolato da Soldirini: lo correggi quando sono entrati.':notaImporto(v);$('enImp').readOnly=no||(v.tipo==='lav'&&dallaBusta(v.pr));
+  if(no)$('enPrevMesi').innerHTML=mesiPrevisti().map(m=>`<button type="button" class="chip ${m===prevM?'on':''}" data-enmese="${m}" aria-pressed="${m===prevM}">${monthName(m).replace(/^./,c=>c.toUpperCase())}</button>`).join('');
+  controlla();}
 const parole=v=>v.tipo==='pen'?{q:'Quanto è entrata',w:'Quando è entrata',si:'Entrata',no:'Non entrata',del:'della pensione'}
   :v.tipo==='prog'?{q:'Quanto è entrato',w:'Quando sono entrati',si:'Entrati',no:'Non entrati',del:v.t==='r'?'dei rimborsi':'dei compensi'}
   :{q:'Quanto è entrato',w:'Quando è entrato',si:'Entrato',no:'Non entrato',del:'dello stipendio'};
@@ -78,9 +89,11 @@ function apri(key){const v=voce(key);if(!v){toast('Questa voce non c’è più.'
   $('enImpNota').textContent=notaImporto(v);
   $('enData').value=v.ent?v.ent.data:today();$('enData').max=today();
   $('enNo').hidden=!v.ent;$('enNo').textContent=P.no;
-  controlla();$('enModal').hidden=false;document.body.classList.add('noscroll');setTimeout(()=>($('enImp').readOnly?$('enData'):$('enImp')).focus(),50);}
+  // 51: per i progetti non ancora entrati si può scegliere il mese in cui arriveranno (principio di cassa)
+  {const g=v.tipo==='prog'&&!v.ent?pagamenti()[v.key.slice(5)]:null;prevM=g&&PC().prevOk(ctxProg(),g)&&g.prevista>=today().slice(0,7)?g.prevista:'';stato=prevM?'no':'si';}
+  mostraStato();$('enModal').hidden=false;document.body.classList.add('noscroll');setTimeout(()=>($('enImp').readOnly?$('enData'):$('enImp')).focus(),50);}
 function chiudi(){$('enModal').hidden=true;aperta=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
-function controlla(){const v=aperta;if(!v)return false;const P=parole(v);const d=$('enData').value;const imp=num($('enImp').value);
+function controlla(){const v=aperta;if(!v)return false;if(stato==='no'){$('enSave').disabled=false;$('enImpAvv').textContent='';return true;}const P=parole(v);const d=$('enData').value;const imp=num($('enImp').value);
   const md=$('enDataMsg');md.className='sm';md.textContent='';$('enData').classList.remove('bad');let ok=true;
   if(!dataValida(d)){md.className='sm err';md.textContent='Scrivi la data.';ok=false;}
   else if(d>today()){md.className='sm err';md.textContent='La data non può essere nel futuro: i soldi devono essere già arrivati.';$('enData').classList.add('bad');ok=false;}
@@ -91,7 +104,7 @@ function controlla(){const v=aperta;if(!v)return false;const P=parole(v);const d
   if(v.ent&&v.ent.importo!=null&&v.pr.fonte==='cedolino'&&v.pr.imp!=null&&Math.abs(v.pr.imp-v.ent.importo)>=0.005)
     w.textContent=`⚠ ${v.pr.fonte==='busta'?'La busta':'Il cedolino'} dice ${eur(v.pr.imp)}. Conta quello che hai scritto: correggilo se serve.`;
   $('enSave').disabled=!ok;return ok;}
-function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').value;const imp=r2(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:num($('enImp').value));const now=Date.now();
+function salva(){const v=aperta;if(!v||!controlla())return;if(stato==='no')return salvaPrevista();const d=$('enData').value;const imp=r2(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:num($('enImp').value));const now=Date.now();
   // 24c.11 (D-152): se la data non cambia resta il mese in cui conta deciso dall'importazione della banca
   const vec=v.tipo==='prog'?pagamenti()[v.key.slice(5)]:EN()[v.key];const mc=vec&&vec.data===d&&meseContoDi(d,vec.meseConto)!==d.slice(0,7)?{meseConto:vec.meseConto}:{};
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:true,data:d,importo:imp,...mc,updatedAt:now}; // T-P6: l'importo si salva sempre
@@ -102,6 +115,12 @@ function salva(){const v=aperta;if(!v||!controlla())return;const d=$('enData').v
   if(!b||matchMedia('(prefers-reduced-motion: reduce)').matches){fine();return;}
   b.classList.add('fatto');b.textContent='✓ '+(v.tipo==='pen'?'Entrata':v.tipo==='prog'?'Entrati':'Entrato');
   setTimeout(fine,320*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t'))||0.7));}
+// 51: «Non ancora arrivati»: salva il mese previsto (o nessuno: conta il mese del progetto); i soldi restano «non entrati»
+function salvaPrevista(){const v=aperta;if(!v||v.tipo!=='prog')return;const m=prevM,k=v.key.slice(5),now=Date.now(),g=pagamenti()[k];
+  if(m&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||m<today().slice(0,7)))return;
+  const prima=g&&PC().prevOk(ctxProg(),g);const o={pagato:false,data:'',updatedAt:now};if(m)o.prevista=m;pagamenti()[k]=o;chiudi();changed();render();
+  const [,pid,ym,t]=v.key.split('|'),fy=PC().meseFiscale(ctxProg(),pid,ym,t).slice(0,4);
+  toast(m?`Previsti per ${monthName(m)}: contano nel ${fy}.`:prima?'Tolto il mese previsto.':'Segnati come non ancora arrivati.');}
 function nonEntrato(){const v=aperta;if(!v)return;const now=Date.now();
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:false,data:'',updatedAt:now};
   else EN()[v.key]={entrato:false,data:'',updatedAt:now}; // segnata, non cancellata: vince anche sugli altri telefoni
@@ -123,11 +142,12 @@ function provenienza(v){const f=v.pr.fonte;const i=v.pr.imp!=null?eur(v.pr.imp):
 // pulsanti alti 44 px con un'etichetta che dice quale voce si segna (con più righe tutti i pulsanti dicevano solo "Entrati")
 function rigaInArrivo(v,ora,rie){const vecchia=mesiTra(v.ym,ora)>2,f=v.pr.fonte;
     const da=v.tipo==='pen'?(f==='cedolino'?'dal cedolino':f==='stima'?'stima':''):[esc(v.fonteNome),f==='stima'?'stima':''].filter(Boolean).join(' · ');
-    const det=[da,v.pr.imp==null?'importo da scrivere':'',v.tipo==='prog'&&v.previsto?'previsti a '+esc(MESE(v.previsto)):''].filter(Boolean).join(' · ');
+    const pp=prevPassata(v),det=[da,v.pr.imp==null?'importo da scrivere':'',v.tipo==='prog'&&v.previsto&&!pp?'previsti a '+esc(MESE(v.previsto)):''].filter(Boolean).join(' · ');
+    const avv=pp?`<small class="w">⚠ Previsti per ${esc(monthName(pp))}: sono arrivati?</small>`:vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':'';
     const tit=esc(v.titolo),lab=v.tipo==='prog'?`Segna come entrati i ${tit.charAt(0).toLowerCase()+tit.slice(1)}, ${esc(v.fonteNome)}`:v.tipo==='pen'?`${tit}: è entrata`:`${tit}, ${esc(v.fonteNome)}: è entrato`;
     // 33 (restyling R2 §2.3 punto 3, S3): nel Riepilogo una riga sola con titolo, «importo · stima» sotto e il pulsante a destra
-    if(rie)return `<div class="ir${vecchia?' old':''}"><span class="tx"><b>${tit}</b><small>${[v.pr.imp!=null?`<span class="imp">${eur(v.pr.imp)}</span>`:'',det].filter(Boolean).join(' · ')}</small>${vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':''}</span><button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;
-    return `<div class="ir${vecchia?' old':''}"><span class="tx"><b>${tit}</b>${det?`<small>${det}</small>`:''}${vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':''}</span>${v.pr.imp!=null?`<b class="imp">${eur(v.pr.imp)}</b>`:''}<button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;}
+    if(rie)return `<div class="ir${vecchia||pp?' old':''}"><span class="tx"><b>${tit}</b><small>${[v.pr.imp!=null?`<span class="imp">${eur(v.pr.imp)}</span>`:'',det].filter(Boolean).join(' · ')}</small>${avv}</span><button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;
+    return `<div class="ir${vecchia||pp?' old':''}"><span class="tx"><b>${tit}</b>${det?`<small>${det}</small>`:''}${avv}</span>${v.pr.imp!=null?`<b class="imp">${eur(v.pr.imp)}</b>`:''}<button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;}
 // 24c.49 · S1 (02, D-257): con più di 2 voci vecchie (più di 2 mesi) una riga sola le raccoglie, con [Controlla]; le voci si aprono sotto.
 // La riga aperta resta aperta dopo «È entrato» (raccAperte), finché le voci vecchie sono più di 2
 const raccAperte=new Set();
@@ -184,7 +204,8 @@ function valoreV23(v){if(v.tipo==='lav'){const pr=v.pr;if(pr.st&&pr.st.tfrFine)r
 
 // ---------- collegamenti ----------
 document.addEventListener('click',e=>{const b=e.target.closest('[data-en]');if(b){e.preventDefault();e.stopPropagation();apri(b.getAttribute('data-en'));}},true);
-$('enClose').onclick=chiudi;$('enAnn').onclick=chiudi;$('enSave').onclick=salva;$('enNo').onclick=nonEntrato;
+$('enClose').onclick=chiudi;$('enAnn').onclick=chiudi;$('enSave').onclick=salva;$('enNo').onclick=nonEntrato;$('enStato').onclick=e=>{const b=e.target.closest('[data-enst]');if(!b)return;stato=b.dataset.enst;mostraStato();};
+$('enPrevMesi').onclick=e=>{const b=e.target.closest('[data-enmese]');if(!b)return;prevM=prevM===b.dataset.enmese?'':b.dataset.enmese;mostraStato();};
 $('enImp').addEventListener('input',controlla);$('enData').addEventListener('input',controlla);$('enData').addEventListener('change',controlla);
 $('enModal').addEventListener('click',e=>{if(e.target===$('enModal'))chiudi();});
 // i progetti usano la stessa finestra (prima: chiediPagamento in plus.js)

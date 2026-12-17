@@ -19,7 +19,7 @@ const pezzi = righe => righe.flatMap(([testo, importo], i) => { const y = 40 + i
 test.describe('45 · buste e copia in file puri', () => {
   test('B0 bustecalc.js e copiacalc.js si caricano da soli e non usano pagina, lettori, cifratura, rete, memoria o orologio', () => {
     const w = carica('pencalc.js', 'bustecalc.js', 'copiacalc.js');
-    expect(Object.keys(w.BusteCalc).sort()).toEqual(['ALTRI_DATI', 'analizzaBusta', 'analizzaCedolino', 'numIt', 'numeriIn', 'struttura', 'suggerisci', 'unisciNumeri']);
+    expect(Object.keys(w.BusteCalc).sort()).toEqual(['ALTRI_DATI', 'analizzaBusta', 'analizzaCedolino', 'formaBusta', 'formaParola', 'numIt', 'numeriIn', 'struttura', 'suggerisci', 'unisciNumeri']); // 51: forma della busta per l'assistenza
     expect(typeof w.CopiaCalc.pulisci).toBe('function');
     for (const f of ['bustecalc.js', 'copiacalc.js']) for (const v of VIETATI) expect(senzaCommenti(f), `${f}: ${v}`).not.toMatch(v);
   });

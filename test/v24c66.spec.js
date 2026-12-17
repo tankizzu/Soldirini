@@ -74,6 +74,16 @@ test.describe('24c.66 · CU nel 730', () => {
     expect(errori).toEqual([]);
   });
 
+  test('B2 (04, ok di Ste 17/12): sotto la CU l’elenco dei pagamenti segue i progetti collegati (pids), anche più di uno', async ({ browser }) => {
+    const { page, errori } = await nuovoDispositivo(browser, { telefono: false, ora: '2026-12-11T08:00:00+01:00' });
+    const elenco = async o => { await base(page, o); await page.evaluate(() => { cur = '2026-12'; vaiA('tas'); document.querySelectorAll('#tasList details').forEach(d => d.open = true); });
+      return page.locator('#tasList .cuitem details.extra summary').allTextContents(); };
+    expect(await elenco({ progetti: [['Corsi', 2000], ['Scuola Arte', 500]], cuAut: [{ id: 'a1', pids: ['Corsi'], comm: 'Corsi', p4: 2200, p7: 0, p8: 2200, p9: 440 }] })).toEqual(['Pagamenti 2026 di Corsi (1)']);
+    expect(await elenco({ progetti: [['Corsi', 2000], ['Scuola Arte', 500]], cuAut: [{ id: 'a6', pids: ['Corsi', 'Scuola Arte'], comm: 'Insieme', p4: 2500, p8: 2500, p9: 500 }] })).toEqual(['Pagamenti 2026 dei progetti collegati (2)']);
+    await expect(page.locator('#tasList .cuitem details.extra .due')).toHaveCount(2);
+    expect(errori).toEqual([]);
+  });
+
   test('modulo: lavoro proposto, lavoro e progetto aggiunti dalla CU, una CU per lavoro', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { telefono: false, ora: '2026-12-11T08:00:00+01:00' });
     await base(page, {});

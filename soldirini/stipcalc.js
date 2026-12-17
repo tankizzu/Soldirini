@@ -966,10 +966,31 @@
   function detrOcc730(R){if(R<=5500)return 1265;if(R<=28000)return rs(500+765*tronca4((28000-R)/22500));if(R<=50000)return rs(500*tronca4((50000-R)/22000));return 0;}
   // regole del 730 per tipo di rapporto: c1 = detrazione art. 13 c. 1, ult = ulteriore (L. 207/2024 c. 6), cuneo = somma (c. 4),
   // ti = trattamento integrativo. Il lavoro domestico ha tutto nel 730 (la famiglia non dà niente in busta; cuneo dei domestici ⚠ di 04, P7)
-  const REG730={dip:{ult:1,cuneo:1,ti:1},appr:{ult:1,cuneo:1,ti:1},dom:{ult:1,cuneo:1,ti:1},cococo:{ult:0,cuneo:0,ti:1},stag:{ult:0,cuneo:0,ti:1}}; // 24c.50 · M1: integrativo anche allo stagista
+  const REG730={naspi:{ult:1,cuneo:1,ti:1},dip:{ult:1,cuneo:1,ti:1},appr:{ult:1,cuneo:1,ti:1},dom:{ult:1,cuneo:1,ti:1},cococo:{ult:0,cuneo:0,ti:1},stag:{ult:0,cuneo:0,ti:1}}; // 24c.50 · M1: integrativo anche allo stagista
   // acconto dell'anno dopo (R-730 §1.7): fino a 51,65 € niente; fino a 257,52 € una rata a novembre; oltre, 40% con il saldo e 60% a novembre
   function acconto730(base){base=rs(base);if(base>257.52){const primo=rs(base*0.4);return {base,primo,secondo:rs(base-primo)};}
     if(base>51.65)return {base,primo:0,secondo:base};return null;}
+  // ===== 50 · familiari a carico e spese sanitarie nel 730 (piano report/01-sviluppo-piano-730-voci-2026-12-17.md; risposte di 07 e 04
+  // del 17/12 in consegne/07-risposte-piano-730-voci e 04-risposte-piano-730-voci). Numeri dell'art. 12 TUIR dopo la L. 207/2024. =====
+  // fam = [{tipo:'coniuge'|'figlio'|'genitore', nato:'AAAA-MM' (figli), mesi:1-12, quota:50|100, disabile:bool}]; R = reddito complessivo
+  function mesiFiglio730(f,y){const m=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(f.nato||''));const mesi=Math.max(0,Math.min(12,Math.round(+f.mesi||0)));
+    if(!m)return 0;const b=+m[1],mb=+m[2];
+    // dal mese dei 21 anni fino al mese PRIMA dei 30 (04 D7, risposta AdE 243/2025); i figli con disabilità anche dopo i 30, mai prima dei 21 (04 F1, art. 12 c. 1 lett. c)
+    const da=y===b+21?mb:y>b+21?1:13,a=f.disabile?12:y===b+30?mb-1:y<b+30?12:0;return Math.min(mesi,Math.max(0,a-da+1));}
+  function coniuge730(R){if(R<=15000)return 800-110*tronca4(R/15000);if(R<=40000){const piu=R>35200?0:R>35100?10:R>35000?20:R>34700?30:R>29200?20:R>29000?10:0;return 690+piu;}
+    if(R<=80000)return 690*tronca4((80000-R)/40000);return 0;}
+  function familiari730(fam,R,y){const L=Array.isArray(fam)?fam.filter(f=>f&&['coniuge','figlio','genitore'].includes(f.tipo)):[];y=+y;R=Math.max(0,+R||0);
+    const figli=L.filter(f=>f.tipo==='figlio'&&mesiFiglio730(f,y)>0);
+    const S=95000+15000*Math.max(0,figli.length-1); // 04 D4: contano solo i figli che danno la detrazione (21-29 anni e disabili)
+    const righe=L.map(f=>{const mesi=f.tipo==='figlio'?mesiFiglio730(f,y):Math.max(0,Math.min(12,Math.round(+f.mesi||0)));let d=0;
+      if(f.tipo==='coniuge')d=coniuge730(R)*mesi/12;
+      else if(f.tipo==='figlio')d=(R<S?950*tronca4((S-R)/S):0)*(f.quota===50?0.5:1)*mesi/12;
+      else d=(R<80000?750*tronca4((80000-R)/80000):0)*mesi/12;
+      return {tipo:f.tipo,mesi,detr:rs(Math.max(0,d))};});
+    return {tot:rs(righe.reduce((a,r)=>a+r.detr,0)),righe,n:righe.filter(r=>r.mesi>0).length};}
+  // spese sanitarie: 19% della parte oltre 129,11 € (art. 15 c. 1 lett. c); sopra 15.493,71 € si può dividere in 4 anni (solo un avviso)
+  const FRANCHIGIA_SAN=129.11,RATE_SAN=15493.71;
+  function sanitarie730(base){base=rs(Math.max(0,+base||0));return {base,detr:rs(Math.max(0,base-FRANCHIGIA_SAN)*0.19),rate:base>RATE_SAN};}
   const SOGLIA730=12; // istruzioni 730/2026 p. 8: fino a 12 € per ogni imposta non si paga e non si rimborsa
   function stima730(dati){
     const y=+dati.y,ga=giorniAnno(y),i0=msG(`${y}-01-01`);
@@ -978,7 +999,14 @@
     const unione=L=>{const s=new Set();for(const [a,b] of L)for(let d=Math.max(0,a);d<=Math.min(ga-1,b);d++)s.add(d);return s;};
     // 24c.66 · M4 (04 R-CU-1): l.cu = {R,irpef,cuneo,ti} della CU collegata al lavoro: le quattro voci di quel datore vengono tutte dalla CU
     const cuOk=c=>c&&+c.R>0?{R:rs(+c.R),irpef:rs(Math.max(0,+c.irpef||0)),cuneo:rs(Math.max(0,+c.cuneo||0)),ti:rs(Math.max(0,+c.ti||0))}:null;
-    const lav=(dati.lavori||[]).filter(l=>l&&REG730[l.tipo]&&(+l.R>0||cuOk(l.cu))).map(l=>{const p=periodo(l.dal,l.al),cu=l.tipo==='dom'?null:cuOk(l.cu);
+    // 50 · NASpI (07 D1, 04 D1): reddito di lavoro dipendente pagato dall'INPS, con i suoi giorni. dati.naspi = {dal, al, R, irpef, cuneo, detr}
+    const NA=dati.naspi&&+dati.naspi.R>0?dati.naspi:null;
+    const numOk=v=>v!=null&&v!==''&&isFinite(+v)&&+v>=0?rs(+v):null;
+    const lavori=(dati.lavori||[]).concat(NA?[{tipo:'naspi',R:+NA.R,dal:NA.dal,al:NA.al,naspi:{irpef:numOk(NA.irpef),cuneo:numOk(NA.cuneo),detr:NA.detr===true,rinuncia:NA.rinuncia===true}}]:[]);
+    const FAM=dati.familiari&&Array.isArray(dati.familiari.lista)?dati.familiari.lista:[];
+    const famBusta=FAM.length>0&&dati.familiari&&(dati.familiari.busta==='si'||dati.familiari.busta==='nonso'); // «non lo so» vale come sì (02)
+    const famDi=(Rx,g)=>famBusta?rs(familiari730(FAM,Rx,y).tot*g/ga):0; // quello che il datore (o l'INPS) dà da solo sul suo reddito
+    const lav=lavori.filter(l=>l&&REG730[l.tipo]&&(+l.R>0||cuOk(l.cu))).map(l=>{const p=periodo(l.dal,l.al),cu=l.tipo==='dom'?null:cuOk(l.cu);
       return Object.assign({},l,{R:rs(+l.R||0),cu,Rt:cu?cu.R:rs(+l.R||0),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
     const pen=dati.pensione&&+dati.pensione.R>0?Object.assign({},dati.pensione,{R:rs(+dati.pensione.R),p:periodo(dati.pensione.dal,dati.pensione.al)}):null;
     const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
@@ -986,7 +1014,7 @@
     // datore dopo (il primo che inizia dopo la fine): quel datore ha fatto le tasse sulla somma, con i giorni di tutti e due
     // 24c.66 · M4 (04 R-CU-3): con la CU del nuovo datore conta solo quella (comprende già il vecchio, che non si somma); con la sola CU
     // del vecchio la CU non si usa e i due lavori restano stimati
-    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,b15:Math.max(0,+l.b15||0),unito:false,cu:l.cu}));
+    const gr=lav.map(l=>({tipo:l.tipo,R:l.R,g:l.g,b15:Math.max(0,+l.b15||0),unito:false,cu:l.cu,naspi:l.naspi||null}));
     for(const i of lav.map((l,i)=>i).sort((a,b)=>lav[a].p[0]-lav[b].p[0])){if(!lav[i].cong)continue;let j=-1;
       lav.forEach((l,k)=>{if(k!==i&&l.p[0]>lav[i].p[1]&&(j<0||l.p[0]<lav[j].p[0]))j=k;});
       if(j>=0){gr[j].R=rs(gr[j].R+gr[i].R);gr[j].g+=gr[i].g;gr[j].b15=rs(gr[j].b15+gr[i].b15);gr[i].unito=true;
@@ -995,9 +1023,16 @@
     const buste=gr.filter(l=>!l.unito).map(l=>{const r=REG730[l.tipo];
       if(l.tipo==='dom')return {tipo:l.tipo,R:l.R,g:l.g,irpef:0,cuneo:0,ti:0};
       if(l.cu)return {tipo:l.tipo,R:l.cu.R,g:l.g,irpef:l.cu.irpef,cuneo:l.cu.cuneo,ti:l.cu.ti,cu:true};
-      const lorda=irpefGrezza(l.R,y);const detr=(detrArt13(l.R)+(r.ult?ulteriore(l.R):0))*l.g/ga;
-      return {tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,0,l.b15?irpefGrezza(l.R+l.b15,y):null):0};});
-    let penB=null;if(pen){const g=Math.max(0,pen.p[1]-pen.p[0]+1);penB={R:pen.R,g,irpef:rs(Math.max(0,irpefGrezza(pen.R,y)-(pen.senzaDetrazione?0:detrPens730(pen.R,g,y))))};}
+      const lorda=irpefGrezza(l.R,y);
+      // 50 · NASpI: il taglio del cuneo l'INPS lo dà da solo, salvo rinuncia (07 e 04 P1, messaggio INPS 3649/2026)
+      const cuNaspi=l.naspi?(l.naspi.cuneo!=null?l.naspi.cuneo:l.naspi.rinuncia||y<2026?0:rs(l.R*cuneoPerc(l.R,l.R*ga/l.g))):0; // d'ufficio dal 2026
+      // senza detrazioni chieste all'INPS: trattenuta piena, niente detrazioni né integrativo (07 D1)
+      if(l.naspi&&!l.naspi.detr){const irpef=l.naspi.irpef!=null?l.naspi.irpef:rs(lorda);return {tipo:l.tipo,R:l.R,g:l.g,irpef,cuneo:cuNaspi,ti:0};}
+      const fb=famDi(l.R,l.g),detr=(detrArt13(l.R)+(r.ult?ulteriore(l.R):0))*l.g/ga+fb;
+      const stima={tipo:l.tipo,R:l.R,g:l.g,irpef:rs(Math.max(0,lorda-detr)),cuneo:r.cuneo?rs(l.R*cuneoPerc(l.R,l.R*ga/l.g)):0,ti:r.ti?tiGiusto(l.R,l.g,ga,lorda,fb,l.b15?irpefGrezza(l.R+l.b15,y):null):0};
+      if(l.naspi){if(l.naspi.irpef!=null)stima.irpef=l.naspi.irpef;stima.cuneo=cuNaspi;} // scritte dalla CU dell'INPS, o la rinuncia
+      return stima;});
+    let penB=null;if(pen){const g=Math.max(0,pen.p[1]-pen.p[0]+1);penB={R:pen.R,g,irpef:rs(Math.max(0,irpefGrezza(pen.R,y)-(pen.senzaDetrazione?0:detrPens730(pen.R,g,y)+famDi(pen.R,g))))};}
     // 24c.50 · A1 (04 t99 R-A1-7): le somme al 15% restano fuori dal reddito fino a 1.500 € in tutto l'anno; la parte oltre torna a IRPEF
     const tot15=rs(gr.reduce((a,l)=>a+l.b15,0)),oltre15=rs(Math.max(0,tot15-TETTO15)),in15=rs(tot15-oltre15);
     // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
@@ -1009,10 +1044,12 @@
     const lorda=rs(irpefGrezza(R,y));
     const c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
     const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
-    const netta=rs(Math.max(0,lorda-c1-c3-ult-c5));
+    // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
+    const fam=familiari730(FAM,R,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
+    const netta=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-san.detr));
     const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.Rt,0));
     const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
-    const ti=gTi?tiGiusto(R,gTi,ga,lorda,0,in15?irpefGrezza(R+in15,y):null):0;
+    const ti=gTi?tiGiusto(R,gTi,ga,lorda,fam.tot,in15?irpefGrezza(R+in15,y):null):0; // 50: i familiari contano, le spese sanitarie no (D2)
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic));
@@ -1029,7 +1066,7 @@
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,lorda,detrazioni:{c1,c3,ult,c5},giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
@@ -1038,5 +1075,5 @@
   const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,aliqContributi};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,familiari730,mesiFiglio730,sanitarie730,aliqContributi};
 })(typeof window!=='undefined'?window:globalThis);

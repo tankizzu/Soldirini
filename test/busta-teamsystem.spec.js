@@ -49,7 +49,10 @@ test.describe('24.2 · busta TeamSystem (pezzi inventati)', () => {
     const { page } = await nuovoDispositivo(browser, { telefono: false });
     expect((await leggi(page, busta({ mese: 'numero' }))).mese).toBe('2026-10');
     expect((await leggi(page, busta({ mese: 'nessuno' }))).mese).toBeNull(); // nella v24: "2025-05" (o "2028-08") da una data
-    expect((await leggi(page, busta({ mese: 'periodo' }))).mese).toBeNull(); // "PERIODO DAL 01/10/2026": è una data con il giorno
+    // 51 (07 §2.1): "PERIODO DAL 01/10/2026 AL 31/10/2026" va dal primo all'ultimo giorno dello stesso mese: è il mese della busta
+    expect((await leggi(page, busta({ mese: 'periodo' }))).mese).toBe('2026-10');
+    // un periodo che non è un mese intero resta una data con il giorno
+    expect((await leggi(page, [...busta({ mese: 'nessuno' }), ...riga(140, [['PERIODO DAL 01/10/2026 AL 15/10/2026', 40]])])).mese).toBeNull();
     // due nomi di mese diversi e nessuna etichetta: non si sceglie a caso
     expect((await leggi(page, [...riga(40, [['CEDOLINO OTTOBRE 2026', 40]]), ...riga(80, [['CONGUAGLIO SETTEMBRE 2026', 40]])])).mese).toBeNull();
     // le buste di prima (nome del mese da qualche parte, una volta sola) si leggono come prima
@@ -78,15 +81,18 @@ test.describe('24.2 · busta TeamSystem (pezzi inventati)', () => {
     const r = await leggi(page, busta({ rol: '2650' }));
     expect([r.rol, r.ferie, r.exfest]).toEqual([null, 70.4, 10]);
   });
-  test('24.2b: colonna RESIDUO non trovata: con 3 o più numeri il campo resta vuoto; con 1 o 2 numeri vale la regola di prima', async ({ browser }) => {
+  test('24.2b: colonna RESIDUO non trovata: con 3 o più numeri vale solo se i conti tornano (51), se no vuoto; con 1 o 2 numeri vale la regola di prima', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { telefono: false });
     // tabella inventata senza intestazione leggibile (le colonne MATURATO / GODUTO / RESIDUO / PROIEZIONE non ci sono)
     const r = await leggi(page, [
-      ...riga(680, [['FERIE h', 40], dx('18,00', 370), dx('92,40', 520), dx('40,00', 660), dx('70,40', 810), dx('110,00', 980)]), // 5 numeri: vuoto
+      ...riga(680, [['FERIE h', 40], dx('18,00', 370), dx('92,40', 520), dx('40,00', 660), dx('70,40', 810), dx('110,00', 980)]), // 51: 18 + 92,40 − 40 = 70,40
       ...riga(748, [['R.O.L.', 40], dx('26,50', 370)]),                                                                             // 1 numero: quello
       ...riga(782, [['EX FEST. h', 40], dx('4,00', 370), dx('10,00', 520)]),                                                        // 2 numeri vicini: l'ultimo del gruppo
     ]);
-    expect([r.ferie, r.rol, r.exfest]).toEqual([null, 26.5, 10]);
+    // 51 (07 §2.7): senza intestazione il residuo si trova con i conti (anno prima + maturato − goduto); se non tornano resta vuoto
+    expect([r.ferie, r.rol, r.exfest]).toEqual([70.4, 26.5, 10]);
+    // numeri che non tornano: vuoto
+    expect((await leggi(page, riga(680, [['FERIE h', 40], dx('18,00', 370), dx('92,40', 520), dx('41,00', 660), dx('70,40', 810), dx('110,00', 980)]))).ferie).toBeNull();
     // con l'intestazione leggibile la colonna RESIDUO vale come prima (anche con 5 numeri)
     expect((await leggi(page, busta())).ferie).toBe(70.4);
   });
@@ -144,8 +150,8 @@ test.describe('24.2 · busta finta letta da immagine (Tesseract, solo in locale)
       else { // mai un valore sbagliato, tranne il caso noto qui sotto
         // 24b.1 (D-095): nella foto al 56% sfocata Tesseract legge i contributi con la prima cifra persa; il controllo
         // "contributi molto più piccoli del 9% circa" li lascia vuoti (prima: il ✗ della 24.2b). Nessun caso noto: mai valori sbagliati.
-        // 49.2: la busta paga legge di nuovo come nella 48 (lettore inglese, foto non schiarita): qui i contributi restano vuoti, con il dubbio.
-        if (opz.scala === 0.56) expect([r.contribLav, r.dubbi], nome).toEqual([null, ['contribLav']]);
+        // 51: con la foto schiarita e raddrizzata qui i contributi restano vuoti (prima: vuoti, con il dubbio). Mai un valore sbagliato.
+        if (opz.scala === 0.56) expect(r.contribLav, nome).toBeNull();
         for (const k of Object.keys(ATTESI)) if (r[k] != null) expect(r[k], `${nome} ${k}`).toBe(ATTESI[k]);
         expect(r.netto, nome).toBe(ATTESI.netto); }
     }

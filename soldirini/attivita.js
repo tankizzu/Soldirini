@@ -27,12 +27,18 @@ function toccaSpesa(b,attr,m){const scmod=b.closest('[data-scmod]'),sctogli=b.cl
   m.ridisegna();
   if(k==='altro'&&window.Scelte)Scelte.apri('spese',null,id=>{const c=document.createElement('button');c.dataset[attr]='sc:'+id;toccaSpesa(c,attr,m);});}
 // copia di nome e icona nella voce salvata (si toglie se la categoria non è più una scelta propria)
+// 50 · spunta «Da detrarre nel 730» (bozza 02 §1, condizioni 03 SA-1/SA-2): si accende da sola SOLO quando l'utente tocca Salute
+// in quel foglio; categoria ricordata, banca o copia: resta spenta. È un dato sulla salute: mai nei registri o nei messaggi (SA-6)
+const SAN_RIGA=(id,on)=>`<label class="sansw" for="${id}"><span class="tx">Da detrarre nel 730<small>Farmaci, visite, analisi, occhiali… Pagati con carta, bancomat o bonifico (i farmaci anche in contanti).</small></span><input type="checkbox" class="pvsw" role="switch" id="${id}"${on?' checked':''}></label>`;
+const P730=x=>x&&x.san===true?' <span class="p730">730</span>':'';
+// SA-4 (03): la prima spunta, una volta sola, consiglia la password per le copie
+function primaSpuntaSan(){const I=impost();if(I.avvisoSan||DB.meta?.copia?.password===true)return;I.avvisoSan=true;I.updatedAt=Date.now();setTimeout(()=>toast('Le spese sanitarie sono dati delicati: Soldirini ti consiglia una password per le copie.'),900);}
 const conCopiaSp=(o,cat)=>{const c=window.Scelte?Scelte.copia(cat):{};if(c.catNome)Object.assign(o,c);else{delete o.catNome;delete o.catIco;}return o;};
 const num=v=>leggiNumero(v)??0; // 24c.6 (P2): importi scritti a mano all'italiana (numeri.js)
 const numP=v=>leggiNumeroPunto(v)??0; // 24c.6: campi type="number" (giorni, rate, mesi, percentuale): punto decimale, come prima
 // v23 (D-010): le sezioni non ricordano più se erano aperte; tolgo le vecchie memorie dal telefono
 try{localStorage.removeItem('soldirini-sez');localStorage.removeItem('soldirini-foldpro');}catch(e){}
-let S={lav:null,sp:[],cat:'online'};let pick=false,modTurno=null; // stato delle sezioni mentre la finestra è aperta
+let S={lav:null,sp:[],cat:'online',san:false};let pick=false,modTurno=null; // stato delle sezioni mentre la finestra è aperta
 window.spesePersonali=speseDel;
 // 24c.11 (D-152): mese in cui una voce conta nei soldi. "meseConto" (salvato dall'importazione della banca) vale solo se è il
 // mese della data o quello prima: un valore diverso (file su Drive rovinato) si ignora e conta la data, come prima.
@@ -56,7 +62,7 @@ const _openEv16=openEv;
 openEv=function(dates,e,tieni){
   // 24c.20 (D-180): una scelta propria tolta nel frattempo non resta selezionata
   const catOk=k=>!!k&&(!k.startsWith('sc:')||!!(window.Scelte&&Scelte.elenco('spese').some(c=>'sc:'+c.id===k)));
-  if(!tieni){S={lav:null,sp:[],cat:catOk(S.cat)?S.cat:'online'};pick=false;modTurno=null;delete $('evTurniBox').dataset.toccato;}
+  if(!tieni){S={lav:null,sp:[],cat:catOk(S.cat)?S.cat:'online',san:false};pick=false;modTurno=null;delete $('evTurniBox').dataset.toccato;}
   if(!progetti().length&&!e){
     if(typeof chiudiSheets==='function')chiudiSheets();
     md={dates,id:null,ev:null,pid:null,noProj:true,e:{}};
@@ -127,7 +133,7 @@ function vociGia(d){
   // spese giornaliere (anche quelle importate dalla banca)
   for(const x of speseDel(s=>s.data===d)){const c=catDi(x.cat,x),nome=x.nota||c[2];
     const ko=!importoUscita(x.importo); // 24c.42 · D-188 n. 16 (R-D4): importo rovinato → conta 0 con «⚠ Controlla l'importo»
-    out.push({k:'sp',em:'🛒',t1:esc(nome),t2:`${ko?'<span class="am warn">⚠ Controlla l’importo</span>':`<span class="am">−${eur(importoUscita(x.importo))}</span>`}${x.nota?' · '+esc(c[2]):''}`,att:`data-giasp="${esc(x.id)}"`,
+    out.push({k:'sp',em:'🛒',t1:esc(nome)+P730(x),t2:`${ko?'<span class="am warn">⚠ Controlla l’importo</span>':`<span class="am">−${eur(importoUscita(x.importo))}</span>`}${x.nota?' · '+esc(c[2]):''}`,att:`data-giasp="${esc(x.id)}"`,
       lab:ko?`Modifica la spesa ${nome}: controlla l’importo`:`Modifica la spesa ${nome} di ${eur(importoUscita(x.importo))}`});}
   return out;
 }
@@ -183,7 +189,7 @@ async function giaClick(e){
 // ================= 24c.15 (D-171): modifica di una spesa giornaliera (prima si poteva solo eliminare dal giorno aperto) =================
 let spEd=null; // {id, cat}
 function apriSpesa(id){const s=SP()[id];if(!s||s.deleted)return;spEd={id,cat:s.cat};
-  $('spmData').value=s.data;$('spmData').max=today();$('spmImp').value=String(num(s.importo)).replace('.',',');$('spmNota').value=s.nota||'';
+  $('spmData').value=s.data;$('spmData').max=today();$('spmImp').value=String(num(s.importo)).replace('.',',');$('spmNota').value=s.nota||'';$('spmSan').checked=s.san===true;
   $('spmErr').hidden=true;spmChips();$('spModal').hidden=false;$('spModal').querySelector('.sheet').scrollTop=0;document.body.classList.add('noscroll');}
 function chiudiSpesa(){$('spModal').hidden=true;spEd=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
 function spmChips(){$('spmCats').innerHTML=chipsSpese(spEd.cat,'spmc');}
@@ -195,6 +201,7 @@ function salvaSpesa(){if(!spEd)return;const s=SP()[spEd.id];if(!s)return chiudiS
   if(!(imp>0))return spmErrore('Scrivi l’importo.');
   // il mese in cui conta (D-152, importate dalla banca) resta solo se il giorno non cambia
   const nuova=conCopiaSp(Object.assign({},s,{data,cat:spEd.cat||'altro',importo:Math.round(imp*100)/100,nota:$('spmNota').value.trim().slice(0,60),updatedAt:Date.now()}),spEd.cat||'altro');
+  if($('spmSan').checked){if(nuova.san!==true)primaSpuntaSan();nuova.san=true;}else delete nuova.san; // 50 (SA-5: tolta, non resta niente)
   if(data!==s.data)delete nuova.meseConto;
   SP()[spEd.id]=nuova;dopoSpesa('✓ Spesa salvata.');}
 // stessa conferma e stesso segno dell'eliminazione dal giorno aperto
@@ -233,14 +240,17 @@ function letturaLav(){const st=S.lav;if(!st)return;document.querySelectorAll('#e
 function renderSp(){
   const tot=S.sp.reduce((a,x)=>a+x.importo,0);
   $('evSpP').innerHTML=(window.Scontrino?Scontrino.bottone():'')+`<p class="muted sm" style="margin-top:0">Le tue spese personali (non rimborsate): servono per vedere quanto spendi e quanto risparmi.</p>`+
-    S.sp.map((x,i)=>{const c=catDi(x.cat,x);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span><b>${eur(x.importo)}</b><button type="button" class="x" data-sprm="${i}" aria-label="Togli">×</button></div>`;}).join('')+
+    S.sp.map((x,i)=>{const c=catDi(x.cat,x);return `<div class="sprow"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}${P730(x)}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}</span><b>${eur(x.importo)}</b><button type="button" class="x" data-sprm="${i}" aria-label="Togli">×</button></div>`;}).join('')+
     `<label class="spimp34" for="spPImp">Quanto hai speso</label><div class="speur34"><input id="spPImp" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-describedby="spPErr"><span aria-hidden="true">€</span></div><p class="sm err" id="spPErr" role="alert" hidden></p>
     <p class="sptit34" id="spPCatsT">Che spesa è?</p><div class="spcats" id="spPCats" role="group" aria-labelledby="spPCatsT">${chipsSpese(S.cat,'spc')}</div>
+    ${SAN_RIGA('spPSan',S.san)}
     <label>Nota<input id="spPNota" placeholder="es. regalo, pranzo"></label>
     <div class="acts"><button type="button" class="btn ghost sm" id="spPAdd">+ Aggiungi spesa</button>${tot?`<span class="muted sm" style="align-self:center">Totale ${eur(tot)}</span>`:''}</div>
     <div class="acts"><button type="button" class="btn ghost sm" data-bcimp>🏦 Importa movimenti della banca</button></div><p class="sm bcerr" role="alert" hidden></p>`; // 24c.10 (D-147): banca.js
 }
-function aggiungiSp(){const v=num($('spPImp').value);if(!(v>0))return false;const cat=S.cat||'altro';S.sp.push(conCopiaSp({cat,importo:Math.round(v*100)/100,nota:$('spPNota').value.trim()},cat));renderSp();aggiornaSum();return true;}
+function aggiungiSp(){const v=num($('spPImp').value);if(!(v>0))return false;const cat=S.cat||'altro';const san=!!($('spPSan')&&$('spPSan').checked);
+  const o=conCopiaSp({cat,importo:Math.round(v*100)/100,nota:$('spPNota').value.trim()},cat);if(san){o.san=true;primaSpuntaSan();}
+  S.sp.push(o);S.san=false;renderSp();aggiornaSum();return true;} // 50: la spesa dopo riparte con la spunta spenta (categoria ricordata, 03)
 
 function aggiornaSum(){
   const st=S.lav;const l=st&&lav0(st.lid);const t=l&&st.tipo?C.tipoDi(l,st.tipo):null;
@@ -339,7 +349,7 @@ apriGiorno=function(d){_apriGiorno16(d);renderSpeseGiorno(d);};
 function renderSpeseGiorno(d){
   let box=$('daySpese');if(!box){box=document.createElement('div');box.id='daySpese';$('dayBox').appendChild(box);}
   const L=speseDel(s=>s.data===d);const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);
-  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><button type="button" class="spapri" data-spapri="${esc(s.id)}" aria-label="Modifica la spesa ${esc(c[2])}"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<span class="chev" aria-hidden="true">›</span></button><button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
+  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><button type="button" class="spapri" data-spapri="${esc(s.id)}" aria-label="Modifica la spesa ${esc(c[2])}"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}${P730(s)}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<span class="chev" aria-hidden="true">›</span></button><button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
   // 24c.52 · punto 4: con delle spese nel giorno non si scrive più «Nessuna attività.» (le attività dei progetti restano sopra)
   const na=$('dayList')&&$('dayList').querySelector(':scope>p.muted');if(na)na.hidden=!!L.length;
   if(tot){const ds=$('daySum');if(ds&&!ds.querySelector('[data-sptot]'))ds.insertAdjacentHTML('beforeend',`<span data-sptot><b>${eur(r2(tot))}</b> spesi</span>`);}
@@ -356,7 +366,7 @@ renderRiepilogo=function(){_renderRie16();$('rieSpese').innerHTML='';
   if(!L.length&&!S)return;
   const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);const per={},voce={};for(const s of L){per[s.cat]=(per[s.cat]||0)+importoUscita(s.importo);voce[s.cat]=voce[s.cat]||s;}
   // 24c.52 · punto 4: nella vista Mese ogni categoria si apre e mostra le sue spese; toccandone una si modifica (come dal giorno)
-  const una=x=>{const c=catDi(x.cat,x),dd=parseYmd(x.data);return `<button type="button" class="spapri" data-spapri="${esc(x.id)}" aria-label="Modifica la spesa del ${dd.getDate()} ${esc(MESI[dd.getMonth()])}"><span class="muted sm">${dd.getDate()}/${dd.getMonth()+1}</span><span class="tx"><b>${esc(x.nota||c[2])}</b></span><b>${eur(importoUscita(x.importo))}</b><span class="chev" aria-hidden="true">›</span></button>`;};
+  const una=x=>{const c=catDi(x.cat,x),dd=parseYmd(x.data);return `<button type="button" class="spapri" data-spapri="${esc(x.id)}" aria-label="Modifica la spesa del ${dd.getDate()} ${esc(MESI[dd.getMonth()])}"><span class="muted sm">${dd.getDate()}/${dd.getMonth()+1}</span><span class="tx"><b>${esc(x.nota||c[2])}${P730(x)}</b></span><b>${eur(importoUscita(x.importo))}</b><span class="chev" aria-hidden="true">›</span></button>`;};
   const righe=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const c=catDi(k,voce[k]);const kv=`<span>${c[1]} ${esc(c[2])}</span><b>${eur(r2(v))}</b>`;
     return anno?`<div class="kv">${kv}</div>`:`<details class="spcat"><summary class="kv">${kv}</summary><div class="spcatL">${L.filter(x=>x.cat===k).map(una).join('')}</div></details>`;}).join('');
   // vista Anno (SS-10): mese per mese le spese contate (con la stima dove conta), il totale è la loro somma
@@ -401,7 +411,10 @@ function bind16(){
   $('evLav').addEventListener('change',e=>{if(e.target.id==='evLavSel'){S.lav={lid:e.target.value,tipo:undefined,da:'',a:'',pausa:'',ore:'',nota:''};renderLav();aggiornaSum();}});
   $('evLav').addEventListener('input',e=>{if(e.target.dataset.lk)S.lav[e.target.dataset.lk]=e.target.value.trim();});
   $('evLav').addEventListener('change',e=>{const k=e.target.dataset.lk;if((k==='dal'||k==='al')&&S.lav)erroriLav(Stip15.periodoChiuso(S.lav.dal||md.dates[0],S.lav.al||md.dates[0]));});
-  $('evSpP').addEventListener('click',e=>{const c=e.target.closest('#spPCats [data-spc],#spPCats [data-scmod],#spPCats [data-sctogli]');if(c){toccaSpesa(c,'spc',{set:k=>{S.cat=k;},imp:'spPImp',ridisegna:()=>{if($('spPCats'))$('spPCats').innerHTML=chipsSpese(S.cat,'spc');}});return;}
+  $('evSpP').addEventListener('change',e=>{if(e.target.id==='spPSan')S.san=e.target.checked;});
+  $('evSpP').addEventListener('click',e=>{const c=e.target.closest('#spPCats [data-spc],#spPCats [data-scmod],#spPCats [data-sctogli]');if(c){if(c.dataset.spc==='salute'){S.san=true;if($('spPSan'))$('spPSan').checked=true;} // 50: Salute toccata dall'utente
+      else if(c.dataset.spc&&S.cat==='salute'){S.san=false;if($('spPSan'))$('spPSan').checked=false;} // da Salute a un'altra categoria: si spegne
+      toccaSpesa(c,'spc',{set:k=>{S.cat=k;},imp:'spPImp',ridisegna:()=>{if($('spPCats'))$('spPCats').innerHTML=chipsSpese(S.cat,'spc');}});return;}
     const r=e.target.closest('[data-sprm]');if(r){S.sp.splice(+r.dataset.sprm,1);renderSp();aggiornaSum();return;}
     if(e.target.id==='spPAdd'&&!aggiungiSp())toast('Scrivi l’importo.','err');});
   $('evSpP').addEventListener('input',e=>{if(e.target.id==='spPImp'&&$('spPErr'))$('spPErr').hidden=true;});
@@ -425,7 +438,7 @@ function bind16(){
   $('evRipDur').onchange=mostraDurata;
   // 24c.15 (D-171)
   $('evGia').addEventListener('click',giaClick);
-  $('spmCats').addEventListener('click',e=>{const c=e.target.closest('[data-spmc],[data-scmod],[data-sctogli]');if(c&&spEd)toccaSpesa(c,'spmc',{set:k=>{if(spEd)spEd.cat=k;},imp:'spmImp',ridisegna:()=>{if(spEd)spmChips();}});});
+  $('spmCats').addEventListener('click',e=>{const c=e.target.closest('[data-spmc],[data-scmod],[data-sctogli]');if(c&&spEd&&c.dataset.spmc==='salute')$('spmSan').checked=true;else if(c&&spEd&&c.dataset.spmc&&spEd.cat==='salute')$('spmSan').checked=false;if(c&&spEd)toccaSpesa(c,'spmc',{set:k=>{if(spEd)spEd.cat=k;},imp:'spmImp',ridisegna:()=>{if(spEd)spmChips();}});});
   $('spmClose').onclick=chiudiSpesa;$('spmAnnulla').onclick=chiudiSpesa;$('spmOk').onclick=salvaSpesa;$('spmDel').onclick=eliminaSpesa;
   $('spModal').addEventListener('click',e=>{if(e.target.id==='spModal')chiudiSpesa();});
   // 24c.52 · punto 4: una spesa si apre col tocco, dal giorno e dalla pagina Spese

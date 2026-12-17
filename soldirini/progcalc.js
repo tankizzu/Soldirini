@@ -18,6 +18,8 @@
   const dataOk = d => { if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; const [y, m, gg] = d.split('-').map(Number); const x = new Date(y, m - 1, gg); return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === gg; };
   // 24c.7 (D-142, R-D3): un pagamento con la data dopo oggi vale «non ancora entrato» fino a quel giorno
   const pagOk = (x, p) => !!p && typeof p === 'object' && p.pagato === true && dataOk(p.data) && p.data <= x.oggi;
+  // 51 (Ste, 17/12/2026): per un pagamento non ancora entrato si può scegliere il mese in cui arriverà (principio di cassa)
+  const prevOk = (x, p) => !!p && typeof p === 'object' && !pagOk(x, p) && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(p.prevista || ''));
   const min = t => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t || '').trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 
   // ---------- dati (app.js) ----------
@@ -47,7 +49,7 @@
   // nello stesso mese prima i lavori (ord 'AAAA-MM0…'), poi i progetti (ord 'AAAA-MM1…', per data)
   function sportProgetti(x) {
     const L = []; for (const e of eventi(x)) { if (!e.ore) continue; const p = prog(x, e.pid); if (!p || catOf(p) !== 'sportivo') continue; const s = soldiOreBase(x, e);
-      const mi = meseIncasso(x, e.pid, e.data.slice(0, 7), 'o'); L.push({ id: e.id, y: mi.slice(0, 4), ord: mi + '1' + e.data + (e.created || 0), lordo: s.lordo, pct: s.rp }); }
+      const mi = meseFiscale(x, e.pid, e.data.slice(0, 7), 'o'); L.push({ id: e.id, y: mi.slice(0, 4), ord: mi + '1' + e.data + (e.created || 0), lordo: s.lordo, pct: s.rp }); }
     return L;
   }
   const lavoriSport = (x, y, escludi) => typeof x.lavoriSport === 'function' ? x.lavoriSport(y, escludi) : [];
@@ -135,7 +137,16 @@
     return out.sort((a, b) => a.ym.localeCompare(b.ym) || a.p.nome.localeCompare(b.p.nome));
   }
   // mese in cui arrivano i soldi: la data segnata come pagata, altrimenti quella prevista dal progetto
-  function meseIncasso(x, pid, ym, t) { const p = pagamenti(x)[`${pid}|${ym}|${t}`]; if (pagOk(x, p)) return p.data.slice(0, 7); return addMesi(ym, +(prog(x, pid)?.pagamento?.ritardo || 0)); }
+  function meseIncasso(x, pid, ym, t) { const p = pagamenti(x)[`${pid}|${ym}|${t}`]; if (pagOk(x, p)) return p.data.slice(0, 7); if (prevOk(x, p)) return p.prevista; return addMesi(ym, +(prog(x, pid)?.pagamento?.ritardo || 0)); }
+
+  // 51 (scelta di Ste del 17/12/2026, pareri di 07 e 04): i compensi dei progetti SPORTIVI sono di solito una co.co.co. sportiva,
+  // reddito assimilato (art. 50 c. 1 lett. c-bis TUIR): vale la regola del 12 gennaio (art. 51 c. 1, richiamato dall'art. 52).
+  // Pagati entro il 12 gennaio, contano nell'anno del lavoro. Con la data vera vince il giorno; senza (mese previsto o del
+  // progetto) un gennaio conta nell'anno prima, la scelta prudente come per lo stipendio (A2, D-260). Occasionali e «altro»: cassa pura.
+  // È il mese per tasse, 730, CU e soglie; meseIncasso resta il mese in cui arrivano i soldi (In arrivo, Entrate).
+  function meseFiscale(x, pid, ym, t) { const mi = meseIncasso(x, pid, ym, t); if (t !== 'o' || mi.slice(5) !== '01' || ym.slice(0, 4) >= mi.slice(0, 4)) return mi;
+    if (catOf(prog(x, pid)) !== 'sportivo') return mi; const p = pagamenti(x)[`${pid}|${ym}|${t}`];
+    if (pagOk(x, p) && p.data.slice(8, 10) > '12') return mi; return `${+mi.slice(0, 4) - 1}-12`; }
 
   // ---------- anno (plus.js aggrega, tasse.js soglie ed elenco dei pagamenti) ----------
   function aggrega(x, y) {
@@ -145,7 +156,7 @@
     for (const ym of new Set(eventi(x).map(e => e.data.slice(0, 7)))) {
       for (const [pid, t] of Object.entries(riepilogo(x, ym).per)) { if (!per[pid] || !t.n) continue;
         const O = ['ore', 'lordo', 'rit', 'netto'], R = ['km', 'rimb']; let c = false;
-        if (t.lordo) { const m = meseIncasso(x, pid, ym, 'o'); if (m.startsWith(y)) { add(per[pid], t, O); add(tot, t, O); add(mesi[+m.slice(5) - 1], t, O); c = true; } }
+        if (t.lordo) { const m = meseFiscale(x, pid, ym, 'o'); if (m.startsWith(y)) { add(per[pid], t, O); add(tot, t, O); add(mesi[+m.slice(5) - 1], t, O); c = true; } }
         if (t.rimb) { const m = meseIncasso(x, pid, ym, 'r'); if (m.startsWith(y)) { add(per[pid], t, R); add(tot, t, R); add(mesi[+m.slice(5) - 1], t, R); c = true; } }
         if (!t.lordo && !t.rimb && ym.startsWith(y)) c = true;
         if (c) { per[pid].n += t.n; tot.n += t.n; } } }
@@ -153,15 +164,17 @@
     return { per, tot, mesi };
   }
   // soglie = impost().soglie del sito ({id, nome, limite, cat})
-  function soglieAnno(x, y, soglie) { const A = aggrega(x, y); const lordo = {}; for (const t of Object.values(A.per)) { const c = catOf(t.p); lordo[c] = r2((lordo[c] || 0) + t.lordo); }
-    return soglie.map(s => ({ ...s, usato: lordo[s.cat] || 0 })); }
+  // 51 (scelta di Ste, 17/12/2026): usato = compensi lordi GIÀ entrati nell'anno; arrivo = quelli non ancora entrati che contano nell'anno
+  function soglieAnno(x, y, soglie) { const u = {}, a = {};
+    for (const i of elencoPagamenti(x, y)) { if (i.tp !== 'o' || !i.lordo) continue; const c = catOf(i.p), o = i.data ? u : a; o[c] = r2((o[c] || 0) + i.lordo); }
+    return soglie.map(s => ({ ...s, usato: u[s.cat] || 0, arrivo: a[s.cat] || 0 })); }
   function elencoPagamenti(x, y) {
     const out = [];
     for (const ym of [...new Set(eventi(x).map(e => e.data.slice(0, 7)))].sort()) {
       for (const [pid, t] of Object.entries(riepilogo(x, ym).per)) { if (!t.n) continue;
-        for (const [tp, val] of [['o', t.lordo], ['r', t.rimb]]) { if (!val) continue; const mi = meseIncasso(x, pid, ym, tp); if (!mi.startsWith(y)) continue;
+        for (const [tp, val] of [['o', t.lordo], ['r', t.rimb]]) { if (!val) continue; const mi = meseIncasso(x, pid, ym, tp), mf = meseFiscale(x, pid, ym, tp); if (!mf.startsWith(y)) continue;
           const p = pagamenti(x)[`${pid}|${ym}|${tp}`];
-          out.push({ pid, p: t.p, ym, tp, mi, data: pagOk(x, p) ? p.data : null, ore: tp === 'o' ? t.ore : 0, lordo: tp === 'o' ? t.lordo : 0, rit: tp === 'o' ? t.rit : 0, netto: tp === 'o' ? t.netto : 0, rimb: tp === 'r' ? t.rimb : 0, km: tp === 'r' ? t.km : 0 }); } } }
+          out.push({ pid, p: t.p, ym, tp, mi, mf, data: pagOk(x, p) ? p.data : null, prev: prevOk(x, p), ore: tp === 'o' ? t.ore : 0, lordo: tp === 'o' ? t.lordo : 0, rit: tp === 'o' ? t.rit : 0, netto: tp === 'o' ? t.netto : 0, rimb: tp === 'r' ? t.rimb : 0, km: tp === 'r' ? t.km : 0 }); } } }
     return out.sort((a, b) => (a.data || a.mi + '-99').localeCompare(b.data || b.mi + '-99') || a.p.nome.localeCompare(b.p.nome));
   }
   // attività previste (programma) con la data già passata: da confermare
@@ -169,6 +182,6 @@
   const nomeMese = ym => { const [y, m] = ym.split('-').map(Number); return `${MESI[m - 1]} ${y}`; };
 
   g.ProgCalc = { progetti, prog, eventiTutti, eventi, eventiDel, catOf, oreFasce, oreOf, isFisso, soldiOreBase, soldiOre, sportProgetti, vociSport, sportMap,
-    contiAttivita, kmOf, motivo, etichetta, meseExtra, speseMese, docData, riepilogo, dovuti, meseIncasso, aggrega, soglieAnno, elencoPagamenti,
-    daConfermare, pagOk, dataOk, addMesi, nomeMese, TIPI };
+    contiAttivita, kmOf, motivo, etichetta, meseExtra, speseMese, docData, riepilogo, dovuti, meseIncasso, meseFiscale, aggrega, soglieAnno, elencoPagamenti,
+    daConfermare, pagOk, prevOk, dataOk, addMesi, nomeMese, TIPI };
 })(window);

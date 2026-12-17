@@ -75,7 +75,7 @@ test.describe('48 · conti dei progetti in un file puro', () => {
   });
 
   test('U1 su 200 gruppi di dati inventati dà gli stessi risultati delle righe della 47', () => {
-    const R = seme(20261216); let confronti = 0, conSoldi = 0, sport = 0;
+    const R = seme(20261216); let confronti = 0, conSoldi = 0, sport = 0, saltati12 = 0;
     for (let n = 0; n < 200; n++) {
       const x = dati(R); const { V, P, px } = mondi(x); const d = x.d;
       const ev = Object.values(d.eventi).filter(e => !e.deleted);
@@ -96,17 +96,22 @@ test.describe('48 · conti dei progetti in un file puro', () => {
       }
       for (const pr of [...yms, '2025', '2026']) expect(j(P.riepilogo(px, pr)), `${n} riepilogo ${pr}`).toEqual(j(V.riepilogo(pr)));
       for (const pr of [undefined, '2025', '2026', '2026-03']) expect(j(P.dovuti(px, pr)), `${n} dovuti ${pr}`).toEqual(j(V.dovuti(pr)));
+      // 51 (regola del 12 gennaio dei progetti sportivi): dove l'anno fiscale è diverso dal mese d'incasso i conti cambiano apposta
+      // (lo prova v51-cassa); qui si confrontano gli altri gruppi
+      const regola12 = Object.values(d.eventi).some(e => e.ore && !e.deleted && P.meseFiscale(px, e.pid, e.data.slice(0, 7), 'o') !== P.meseIncasso(px, e.pid, e.data.slice(0, 7), 'o'));
+      if (regola12) { saltati12++; continue; }
       for (const y of ['2025', '2026', '2027']) {
         expect(j(P.aggrega(px, y)), `${n} aggrega ${y}`).toEqual(j(V.aggrega(y)));
-        expect(j(P.soglieAnno(px, y, SOGLIE))).toEqual(j(V.soglieAnno(y)));
-        expect(j(P.elencoPagamenti(px, y)), `${n} elenco ${y}`).toEqual(j(V.elencoPagamenti(y)));
+        // 51 (principio di cassa): usato = solo entrati, arrivo a parte; insieme danno il vecchio «usato»
+        expect(j(P.soglieAnno(px, y, SOGLIE).map(({ arrivo, ...s }) => ({ ...s, usato: r2(s.usato + arrivo) })))).toEqual(j(V.soglieAnno(y)));
+        expect(j(P.elencoPagamenti(px, y).map(({ prev, mf, ...i }) => i)), `${n} elenco ${y}`).toEqual(j(V.elencoPagamenti(y))); // 51: «prev» è nuovo
         for (const esc of [null, 'L1']) expect(j(P.vociSport(px, y, esc))).toEqual(j(V.vociSport(y, esc)));
         confronti += 5;
       }
       expect(j(P.daConfermare(px))).toEqual(j(V.daConfermare()));
       confronti += 10;
     }
-    expect(confronti).toBeGreaterThan(5000); expect(conSoldi).toBeGreaterThan(1000); expect(sport).toBeGreaterThan(200); // dati che fanno davvero lavorare le regole
+    expect(saltati12).toBeLessThan(100); expect(confronti).toBeGreaterThan(5000); expect(conSoldi).toBeGreaterThan(1000); expect(sport).toBeGreaterThan(200); // dati che fanno davvero lavorare le regole
   });
 
   test('U2 leggere non crea raccolte nei dati', () => {

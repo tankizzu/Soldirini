@@ -44,11 +44,13 @@
       cx.putImageData(im,0,0);}catch(e){/* se non si può leggere la tela, si va avanti senza */}
   }
   // ---------- 45: le regole (numeri, righe, voci della busta e del cedolino, suggerimenti) sono in bustecalc.js ----------
-  const {analizzaBusta,analizzaCedolino,suggerisci,ALTRI_DATI}=g.BusteCalc;
-  // 49.1: cedolino=true (pensione.js) usa le novità della 49; la busta paga legge come nella 48.
+  const {analizzaBusta,analizzaCedolino,suggerisci,ALTRI_DATI,formaBusta}=g.BusteCalc;
+  // 49.1: cedolino=true (pensione.js) usa il modello italiano e il raddrizzamento di Tesseract; la busta paga resta col modello inglese.
+  // 51 (busta ancora letta male da foto, Ste 17/12/2026): anche la foto della busta si schiarisce (ombre e luce non uniforme). Con
+  // buste finte fotografate (storte, in ombra, sfocate) le voci giuste passano dal 35% all'89% (prova v51-foto-busta).
   async function testoBusta(file,prog,cedolino=false){
     const pezzi=[];
-    const ocr=async(tela,pag,foto)=>{const w=await preparaLettore(prog,cedolino?'ita':'eng');prog&&prog(0.4,'Leggo il testo…');if(foto&&cedolino)schiarisci(tela);senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});
+    const ocr=async(tela,pag,foto)=>{const w=await preparaLettore(prog,cedolino?'ita':'eng');prog&&prog(0.4,'Leggo il testo…');if(foto)schiarisci(tela);senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});
       const {data}=cedolino?await w.recognize(tela,{rotateAuto:true}):await w.recognize(tela); // 49: Tesseract raddrizza la foto del cedolino se le righe pendono
       (data.words||[]).forEach(p=>pezzi.push({t:p.text,x0:p.bbox.x0,y0:p.bbox.y0+pag*10000,x1:p.bbox.x1,y1:p.bbox.y1+pag*10000,ocr:1})); /* 49.2: ocr = letto da Tesseract */};
     if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){
@@ -88,5 +90,5 @@
     pezzi.map(p=>Object.assign({yc:(p.y0+p.y1)/2},p)).sort((a,b)=>a.yc-b.yc).forEach(p=>{const r=righe.find(r=>Math.abs(r.yc-p.yc)<H*0.55);if(r)r.el.push(p);else righe.push({yc:p.yc,el:[p]});});
     return righe.map(r=>r.el.sort((a,b)=>a.x0-b.x0).map(p=>p.t).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean);
   }
-  g.Buste={testoBusta,analizzaBusta,senzaLinee,analizzaCedolino,testoDocumento,suggerisci,ALTRI_DATI};
+  g.Buste={testoBusta,analizzaBusta,senzaLinee,analizzaCedolino,testoDocumento,suggerisci,ALTRI_DATI,formaBusta};
 })(typeof window!=='undefined'?window:globalThis);

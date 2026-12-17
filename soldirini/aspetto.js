@@ -69,6 +69,8 @@ function tasse(){
       b.querySelector(':scope > b').insertAdjacentHTML('afterend','<small class="senza">Senza la Partita IVA, che ha il suo conto qui sotto.</small>');}}
   // «Soglie dell'anno» sale prima delle Certificazioni Uniche (nessun ascoltatore di #tasComm la riguarda)
   // «Nessuna» CU in grigio (02, punto 15 della prova generale)
+  // 50 (02): il rimborso del 730 in verde, senza segno
+  const r7=L.querySelector('details[data-fold="tas:730"] summary .sum');if(r7)r7.classList.toggle('ok',/^rimborso/.test(r7.textContent.trim()));
   const cs=L.querySelector('details[data-fold="tas:cu"] summary .sum');if(cs)cs.classList.toggle('nessuna',cs.textContent.trim()==='Nessuna');
   const sg=C&&C.querySelector('details[data-fold="tasc:Soglie dell’anno"]');
   if(sg){L.querySelectorAll('details[data-fold="tasc:Soglie dell’anno"]').forEach(x=>x.remove());const cu=L.querySelector('details[data-fold="tas:cu"]');if(cu)cu.before(sg);else L.append(sg);

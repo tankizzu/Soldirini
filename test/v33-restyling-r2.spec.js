@@ -138,7 +138,7 @@ test.describe('33 · Tasse (§2.6)', () => {
     expect(await tb.locator('> b').evaluate(e => getComputedStyle(e).fontSize)).toBe('40px');
     await expect(tb.locator('small.det')).toHaveText(/^Cioè circa il \d+% di ogni compenso netto$/);
     const righe = await page.locator('#v-tas details.fold > summary .st').evaluateAll(L => L.map(e => e.textContent.trim()));
-    expect(righe.filter(t => !/Partita IVA/.test(t))).toEqual(['Come è calcolato', 'Dichiarazione dell’anno (stima)', 'Soglie dell’anno', 'Certificazioni Uniche', 'Per il commercialista']);
+    expect(righe.filter(t => !/Partita IVA/.test(t))).toEqual(['Come è calcolato', 'Dichiarazione dell’anno (stima)', 'Per il 730 · 2026', 'Soglie dell’anno', 'Certificazioni Uniche', 'Per il commercialista']); // 50: «Per il 730» sotto la dichiarazione (02 §2)
     const come = page.locator('#tasList details[data-fold="tas:stima"]'); expect(await come.evaluate(e => e.open)).toBe(false);
     await come.locator('summary').click(); await expect(come.locator('#tasAdd')).toBeVisible(); await expect(come.locator('.kv.big span')).toHaveText('Probabile da pagare');
     // ridisegno (render): un riquadro solo, le soglie restano al loro posto
@@ -194,7 +194,9 @@ test.describe('33 · Tasse (§2.6)', () => {
     await expect(page.locator('#tasBox small.det')).toHaveCount(0);
     await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: 0 }); render(); });
     await expect(page.locator('#tasBox small.tit')).toHaveText('In pari');
-    await page.evaluate(() => { const I = impost(); I.soglie = I.soglie.map(s => Object.assign({}, s, { limite: 10 })); render(); });
+    await page.evaluate(() => { const I = impost(); I.soglie = I.soglie.map(s => Object.assign({}, s, { limite: 10 }));
+      for (const i of elencoPagamenti(String(new Date().getFullYear()))) if (!i.data) pagamenti()[i.pid + '|' + i.ym + '|' + i.tp] = { pagato: true, data: new Date().toISOString().slice(0, 10), updatedAt: Date.now() }; // 51: le soglie contano solo gli entrati
+      changed(); render(); });
     const s = page.locator('details[data-fold="tasc:Soglie dell’anno"] summary .sum');
     await expect(s).toHaveText('1 superata'); expect(await s.evaluate(e => getComputedStyle(e).color)).toBe(await page.evaluate(() => { const x = document.createElement('i'); x.style.color = 'var(--warn)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; }));
     expect(errori).toEqual([]);

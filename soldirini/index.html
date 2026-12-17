@@ -84,6 +84,9 @@
 .pvsc{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .pvsc .tx{flex:1;display:flex;flex-direction:column;min-width:0}.pvsc small{color:var(--mut);font-size:13px}.pvsc small.warn{color:var(--warn);font-weight:650}
 .pvswl{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--mut);font-size:13px;flex:none}
+[data-fold="tas:per730"]>summary h3{white-space:nowrap}.sansw{display:flex!important;flex-direction:row!important;text-align:left!important;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:6px 0;margin-top:6px;cursor:pointer;font-weight:650}.sansw .tx{display:flex;flex-direction:column;min-width:0;flex:1}.sansw .pvsw{width:46px!important;flex:none}.sansw small{color:var(--mut);font-size:12.5px;font-weight:400;margin-top:2px} /* 50 */
+.stepper{display:flex;align-items:center;gap:14px}.stepper b{min-width:28px;text-align:center;font-size:18px}.rigabtn{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:10px}hr.sottile{border:0;border-top:1px solid var(--line);margin:14px 0 6px}.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--pri);text-decoration:underline;cursor:pointer}
+.p730{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:11px;font-weight:700;color:var(--mut);vertical-align:1px;line-height:16px}
 .pvsw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;flex:none;transition:background-color .15s}
 .pvsw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform calc(150ms*var(--t,1)) ease}
 .pvsw:checked{background:var(--ok)}.pvsw:checked::after{transform:translateX(18px)}.pvsw:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
@@ -254,8 +257,10 @@ ul.tight{margin:6px 0;padding-left:18px}
 .filebtn{cursor:pointer;flex-direction:row;width:auto}
 .btn.paid{background:color-mix(in srgb,var(--ok) 14%,var(--card));color:var(--ok);border:1.5px solid color-mix(in srgb,var(--ok) 40%,transparent)}
 .soglia{padding:8px 0}.soglia .sh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px}.soglia .sh span{font-variant-numeric:tabular-nums;color:var(--mut)}
-.meter{height:10px;border-radius:99px;background:color-mix(in srgb,var(--mut) 18%,transparent);overflow:hidden;margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
-.soglia.warn .meter i{background:#d49a12}.soglia.bad .meter i{background:var(--err)}.soglia small{color:var(--mut)}.soglia.bad small{color:var(--err);font-weight:650}
+.meter{display:flex;height:10px;border-radius:99px;background:color-mix(in srgb,var(--mut) 18%,transparent);overflow:hidden;margin:6px 0 4px}.meter i{display:block;height:100%;background:var(--ok);border-radius:99px}
+/* 51: la parte in arrivo, chiara e a righe, subito dopo quella entrata */
+.meter i.arr{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ok) 40%,transparent) 0 4px,color-mix(in srgb,var(--ok) 20%,transparent) 4px 8px);border-radius:0 99px 99px 0}.soglia.warn .meter i.arr,.soglia.bad .meter i.arr{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--mut) 40%,transparent) 0 4px,color-mix(in srgb,var(--mut) 20%,transparent) 4px 8px)}
+.soglia.warn .meter i{background:#d49a12}.soglia.warn.prev{color:inherit}.soglia.prev .sh b,.soglia.prev small{color:var(--warn)}.soglia.bad .meter i{background:var(--err)}.soglia small{color:var(--mut)}.soglia.bad small{color:var(--err);font-weight:650}
 .chart svg{width:100%;height:auto;display:block}.chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{fill:var(--mut);font-size:11px}
 .chart .bn{fill:var(--pri)}.chart .br{fill:var(--gold)}
 .chart .lg{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-bottom:6px}.chart .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -978,7 +983,7 @@ body.nascondi :is(#rieQuad b,#rieTot .rim .barra,#tasBox b){filter:blur(7px);use
 #rieIn .irpiu i{font-style:normal;color:var(--mut);font-size:20px;transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
 #rieIn .irpiu[aria-expanded="true"] i{transform:rotate(90deg)}
 #rieIn .irpiu:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
-#v-tas summary .sum.nessuna{color:var(--mut);font-weight:600}
+#v-tas summary .sum.nessuna{color:var(--mut);font-weight:600}#v-tas summary .sum.ok{color:var(--ok)}
 #tasBox small.senza{display:block;margin-top:6px;font-size:14px;color:rgba(255,255,255,.8)}
 /* M3 · «È entrato»: il pulsante diventa verde con la ✓ e un piccolo rimbalzo (320 ms × --t), poi la cifra conta (M2) */
 @keyframes r2rimb{0%{transform:scale(.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
@@ -1073,6 +1078,9 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .ce{display:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+/* 50 (02 §4): le pastiglie del 730 come le categorie, la scelta piena */
+:is([data-fold="tas:per730"],#per730,#famBody,#enModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
+:is([data-fold="tas:per730"],#per730,#famBody,#enModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
 /* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
 details.cambia34{margin-top:6px}
@@ -1761,15 +1769,26 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="muted sm" id="enSub" style="margin-top:0"></p>
   <label id="enImpL">Quanto è entrato<input id="enImp" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
   <p class="muted sm" id="enImpNota" style="margin:4px 0 0"></p><p class="sm warn" id="enImpAvv" style="margin:4px 0 0"></p>
+  <!-- 51 (Ste, 17/12/2026; 02): compensi o rimborsi di un progetto non ancora arrivati: una scelta sola in cima, poi il mese in cui arriveranno -->
+  <p class="sm" id="enPrevPass" style="margin:0 0 8px;color:var(--warn);font-weight:650" role="status" hidden></p><div class="spcats" id="enStato" role="group" aria-label="Sono entrati?" hidden><button type="button" class="chip" data-enst="si">Sono entrati</button><button type="button" class="chip" data-enst="no">Non ancora arrivati</button></div>
   <label id="enDataL">Quando è entrato<input id="enData" type="date"></label><p class="sm" id="enDataMsg" style="margin:4px 0 0" aria-live="polite"></p>
+  <div id="enPrevBox" hidden><p class="sm" style="margin:10px 0 4px;font-weight:650">In che mese arriveranno?</p><div class="spcats" id="enPrevMesi" role="group" aria-label="In che mese arriveranno?"></div><p class="muted sm" style="margin:4px 0 0">Contano nelle tasse e nelle soglie dell’anno in cui arrivano.</p><p class="muted sm" id="enPrevSport" style="margin:4px 0 0" hidden>Compensi sportivi: se arrivano entro il 12 gennaio contano nell’anno prima.</p></div>
   <div class="foot"><button class="btn ghost danger" id="enNo" hidden>Non entrato</button><button class="btn ghost" id="enAnn">Annulla</button><button class="btn" id="enSave">Salva</button></div></div></div>
 <!-- 24c.13 (D-165, D-074): scegli cos'è un'entrata da confermare / modifica un'entrata extra (extra.js) -->
 <!-- 24c.15 (D-171): modifica di una spesa giornaliera, da "Già segnato in questo giorno"; attivita.js -->
+<!-- 50 · familiare a carico (bozza 02 §2.2; 03 FA-1/FA-2: niente nome né codice fiscale) -->
+<div class="modal" id="famModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="famTit">
+  <div class="sheethead"><h2 id="famTit">Familiare a carico</h2><button class="x" id="famClose" aria-label="Chiudi">×</button></div>
+  <p class="muted sm" style="margin-top:0">Soldirini non chiede nome né codice fiscale.</p>
+  <div id="famBody"></div><p class="sm err" id="famErr" role="alert" hidden></p>
+  <div class="foot"><button type="button" class="btn danger" id="famDel" hidden>Togli</button><button type="button" class="btn" id="famSave">Salva</button></div>
+</div></div>
 <div class="modal" id="spModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spmTit">
   <div class="sheethead"><h2 id="spmTit">Spesa giornaliera</h2><button class="x" id="spmClose" aria-label="Chiudi">×</button></div>
   <div class="spcats" id="spmCats"></div>
   <div class="g2"><label>Giorno<input id="spmData" type="date"></label><label>Importo €<input id="spmImp" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
     <label class="s2">Nota<input id="spmNota" maxlength="60" placeholder="es. regalo, pranzo" autocomplete="off"></label></div>
+  <label class="sansw" for="spmSan"><span class="tx">Da detrarre nel 730<small>Farmaci, visite, analisi, occhiali… Pagati con carta, bancomat o bonifico (i farmaci anche in contanti).</small></span><input type="checkbox" class="pvsw" role="switch" id="spmSan"></label>
   <p class="sm err" id="spmErr" role="alert" hidden></p>
   <div class="foot"><button type="button" class="btn danger" id="spmDel">Elimina</button><button type="button" class="btn ghost" id="spmAnnulla">Annulla</button><button type="button" class="btn" id="spmOk">Salva</button></div>
 </div></div>

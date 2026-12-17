@@ -13,6 +13,8 @@ SOGLIE_DEF=function(){return [
   {id:'occ5',nome:'Prestazioni occasionali · contributi INPS',limite:5000,cat:'occasionale'}];};
 function soglieMigr(){const I=impost();if(I.soglie.some(s=>s.id==='sport15'))return;const old=Object.fromEntries(I.soglie.map(s=>[s.id,s.limite]));
   I.soglie=SOGLIE_DEF();if(old.sport)I.soglie[0].limite=old.sport;if(old.occ)I.soglie[2].limite=old.occ;}
+// 51 (Ste, 17/12/2026, 04): oltre i 15.000 € la ritenuta dei collaboratori sportivi va a scaglioni come lo stipendio
+const NOTA_SPORT15='Oltre 15.000 € la ritenuta può essere diversa. Se sei collaboratore sportivo (co.co.co.), sulla parte in più la società trattiene l’IRPEF a scaglioni con le detrazioni, come sullo stipendio. Qui Soldirini usa la percentuale del progetto: controlla la busta o chiedi al commercialista.';
 const soglia=id=>impost().soglie.find(s=>s.id===id)?.limite??(id==='sport15'?15000:5000);
 
 // ---------- ritenuta dei compensi sportivi: solo oltre i 15.000 € dell'anno ----------
@@ -26,18 +28,25 @@ soglieAnno=function(y){return PC().soglieAnno(ctxProg(),y,impost().soglie);};
 soglieHtml=function(y){
   const A=aggrega(y);const lordo={};for(const t of Object.values(A.per)){if(!t.lordo)continue;const c=catOf(t.p);lordo[c]=r2((lordo[c]||0)+t.lordo);}
   const altri=Object.values(A.per).filter(t=>t.lordo&&catOf(t.p)==='altro').map(t=>t.p.nome);
-  let h=`<div class="kv big" style="padding-top:0"><span>Compensi lordi ${y}</span><b>${eur(A.tot.lordo)}</b></div>
+  const conArr=soglieAnno(y).some(s=>s.arrivo>0); // 51 (04): il totale comprende quelli in arrivo
+  let h=`<div class="kv big" style="padding-top:0"><span>${conArr?`Compensi lordi del ${y} (con quelli in arrivo)`:`Compensi lordi ${y}`}</span><b style="white-space:nowrap">${eur(A.tot.lordo)}</b></div>
     <p class="muted sm" style="margin:2px 0 6px">Prima della ritenuta, <b>rimborsi spese esclusi</b> (${eur(A.tot.rimb)} a parte). Contati nell’anno in cui vieni pagato.</p>`+
+    // 51 (Ste, 17/12/2026): le soglie contano i soldi già entrati; quelli in arrivo nell'anno a parte
+    (()=>{const T=PC().elencoPagamenti(ctxProg(),y).filter(i=>i.tp==='o'&&i.lordo),en=r2(T.filter(i=>i.data).reduce((a,i)=>a+i.lordo,0)),ar=r2(T.filter(i=>!i.data).reduce((a,i)=>a+i.lordo,0));
+      return ar>0?`<div class="kv"><span>Già entrati</span><b>${eur(en)}</b></div><div class="kv"><span class="muted">In arrivo nel ${y}</span><b style="font-weight:500">${eur(ar)}</b></div>`:'';})()+
     Object.entries(lordo).map(([c,v])=>`<div class="kv"><span>${CAT_NOMI[c]}</span><b>${eur(v)}</b></div>`).join('');
-  h+=soglieAnno(y).filter(s=>lordo[s.cat]!==undefined||s.cat==='occasionale').map(s=>{const pc=s.limite?s.usato/s.limite*100:0;const cls=pc>=100?'bad':pc>=80?'warn':'';
-    return `<div class="soglia ${cls}"><div class="sh"><b>${esc(s.nome)}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i></div><small>${pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}</small></div>`;}).join('');
+  h+=soglieAnno(y).filter(s=>lordo[s.cat]!==undefined||s.cat==='occasionale').map(s=>{const pc=s.limite?s.usato/s.limite*100:0;const tot0=r2(s.usato+(s.arrivo||0)),cls=pc>=100?'bad':s.limite&&tot0>s.limite?'warn prev':pc>=80?'warn':''; // 51 (02): oltre solo con quelli in arrivo = avviso arancione
+    // 51: la barra piena = entrati; la parte chiara = in arrivo nell'anno (non fa scattare l'avviso)
+    const pa=s.limite&&s.arrivo?Math.min(100-Math.min(100,pc),s.arrivo/s.limite*100):0,tot=r2(s.usato+(s.arrivo||0));
+    const dopo=s.arrivo>0?(tot>s.limite&&pc<100?` Con quelli in arrivo nel ${y} (${eur(s.arrivo)}) arriveresti a ${eur(tot)}: ${eur(r2(tot-s.limite))} oltre la soglia.`:` In arrivo nel ${y}: ${eur(s.arrivo)}.`):'';
+    return `<div class="soglia ${cls}"><div class="sh"><b>${esc(s.nome)}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter" role="img" aria-label="${s.arrivo>0?`${eur(s.usato)} entrati e ${eur(s.arrivo)} in arrivo su ${eur(s.limite)}`:`${eur(s.usato)} entrati su ${eur(s.limite)}`}"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i>${pa>0?`<i class="arr" style="width:${pa.toFixed(1)}%"></i>`:''}</div><small>${pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}${dopo}</small></div>`+(s.id==='sport15'&&tot>s.limite?`<div class="note" id="notaSport15">${NOTA_SPORT15}</div>`:'');}).join('');
   if(altri.length)h+=`<div class="note">${esc(altri.join(', '))}: tipo “Altro”, non conta nelle soglie. Se è una prestazione occasionale o un compenso sportivo, cambialo nel progetto.</div>`;
   return h+'<p class="muted sm">Il tipo di compenso si sceglie in ogni progetto. Importi delle soglie modificabili in Progetti → Impostazioni: verificali con il commercialista.</p>';
 };
 
 // ---------- elenco dei pagamenti e delle attività dell'anno ----------
 function elencoPagamenti(y){pagamenti();return PC().elencoPagamenti(ctxProg(),y);} // 48: progcalc.js
-const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}`;
+const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 51
 function attivitaAnno(y){
   const ok=new Set(elencoPagamenti(y).map(i=>`${i.pid}|${i.ym}|${i.tp}`));
   return eventiDel(e=>ok.has(`${e.pid}|${e.data.slice(0,7)}|o`)||ok.has(`${e.pid}|${e.data.slice(0,7)}|r`)).map(e=>{
@@ -68,9 +77,10 @@ function pagineReport(y){
   sezione('1 · Per committente',[{t:'Committente',w:148},{t:'Tipo',w:130},{t:'Ore',w:46,al:'right'},{t:'Lordo',w:78,al:'right'},{t:'Ritenuta',w:74,al:'right'},{t:'Netto',w:78,al:'right'},{t:'Rimborsi spese',w:80,al:'right'},{t:'Incassato',w:80,al:'right'}],
     ps.map(t=>[esc(t.p.nome),t.p.ore.attivo?CAT_NOMI[catOf(t.p)]+(t.p.ore.attivo&&catOf(t.p)!=='sportivo'?` ${nf(t.p.ore.ritenuta)}%`:''):'Solo rimborsi',t.ore?nf(t.ore):'',eur(t.lordo),eur(t.rit),eur(t.netto),eur(t.rimb),eur(r2(t.netto+t.rimb))]),
     ['Totale','',nf(A.tot.ore),eur(A.tot.lordo),eur(A.tot.rit),eur(A.tot.netto),eur(A.tot.rimb),eur(r2(A.tot.netto+A.tot.rimb))]);
-  const sg=soglieAnno(y).filter(s=>s.usato||s.cat==='occasionale');
-  sezione('2 · Soglie',[{t:'Soglia',w:360},{t:'Compensi lordi',w:120,al:'right'},{t:'Limite',w:110,al:'right'},{t:'Stato',w:124}],
-    sg.map(s=>[esc(s.nome),eur(s.usato),eur(s.limite),s.usato>s.limite?'<b style="color:var(--err)">superata</b>':`mancano ${eur(s.limite-s.usato)}`]));
+  // 51 (04): nel PDF la cifra principale sono i soldi già entrati; quelli in arrivo (stima) e il totale previsto a parte
+  const sg=soglieAnno(y).filter(s=>s.usato||s.arrivo||s.cat==='occasionale');
+  sezione('2 · Soglie',[{t:'Soglia',w:250},{t:'Già entrati',w:96,al:'right'},{t:`In arrivo nel ${y} (stima)`,w:96,al:'right'},{t:'Totale previsto',w:96,al:'right'},{t:'Limite',w:86,al:'right'},{t:'Stato',w:90}],
+    sg.map(s=>{const t=r2(s.usato+(s.arrivo||0));return [esc(s.nome),eur(s.usato),s.arrivo?eur(s.arrivo):'',eur(t),eur(s.limite),s.usato>s.limite?'<b style="color:var(--err)">superata</b>':t>s.limite?'oltre, con quelli in arrivo':`mancano ${eur(s.limite-s.usato)}`];}));
   sezione(`3 · Elenco pagamenti ${y}`,[{t:'Pagato il',w:96},{t:'Committente',w:134},{t:'Mese lavorato',w:84},{t:'Voce',w:94},{t:'Lordo',w:76,al:'right'},{t:'Ritenuta',w:70,al:'right'},{t:'Netto',w:78,al:'right'},{t:'Rimborso',w:82,al:'right'}],
     items.map(i=>[quandoPag(i),esc(i.p.nome),MESI[+i.ym.slice(5)-1].slice(0,3)+' '+i.ym.slice(0,4),i.tp==='o'?'Compensi':'Rimborso spese',i.lordo?eur(i.lordo):'',i.rit?eur(i.rit):'',i.netto?eur(i.netto):'',i.rimb?eur(i.rimb):'']),
     ['Totale','','','',eur(A.tot.lordo),eur(A.tot.rit),eur(A.tot.netto),eur(A.tot.rimb)],'“previsto”: pagamento non ancora segnato, contato nel mese in cui di solito arriva.');
@@ -106,6 +116,8 @@ const cuList=y=>Object.values(D().cu||{}).filter(c=>!c.deleted&&(!y||String(c.an
 function stimaTasse(y){
   const A=aggrega(y);const T=tasseImp(y);
   let X=null;try{X=raccolta730(y);}catch(e){X=null;}
+  // 50: «Quanto mettere da parte» resta sui redditi dell'app: spese sanitarie, familiari e NASpI sono solo nella stima del 730
+  if(X)X=Object.assign({},X,{dati:Object.assign({},X.dati,{familiari:null,sanitarie:null,naspi:null})});
   const t=new Date(),oggi=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
   const per=Object.values(A.per).map(t=>({cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport);
@@ -136,27 +148,43 @@ function raccolta730(y){
   const A=aggrega(y);const per=Object.entries(A.per).map(([pid,t])=>({pid,cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const CA=cuAut730(y).map(x=>Object.assign({},x,{nomi:x.pids.map(pid=>prog(pid).nome)}));
   const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
-  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,soglia:soglia('sport15'),addMano:tasseImp(y).add});
+  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730:voci730(y)});
 }
+// 50 · voci del 730 dell'anno (spese sanitarie segnate + tasse[anno]): solo numeri e scelte (03 FA-1, SA-1)
+function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0});} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
+const SC_SP=()=>window.SpeseCalc;
+// 02 §3: senza niente da mostrare la riga resta, con «Nessuna», e apre «Per il 730»
+const card730Vuota=y=>`<div class="card" data-fid="730vuota" data-sum="Nessuna"><h3>Dichiarazione dell’anno (stima)</h3><p class="muted sm" style="margin-top:0">Con un reddito solo il datore di lavoro o l’INPS fanno già il conto giusto. Il 730 serve se hai spese sanitarie, familiari a carico o altri redditi.</p><button type="button" class="btn ghost sm" data-apri730>Aggiungi spese sanitarie, familiari o NASpI ›</button></div>`;
 function card730(y){
-  const D7=dati730(y);if(!D7)return '';let S;try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
-  if(S.separati<2&&!D7.solo)return ''; // 24c.50 · A3: con il conguaglio fatto dal nuovo datore resta un reddito solo (A3-2)
+  let D7,S;try{D7=dati730(y);}catch(e){return '';}
+  // 50: con un reddito solo la scheda compare se c'è qualcosa che solo il 730 fa valere (spese sanitarie, familiari non in busta, NASpI)
+  if(!D7){let X;try{X=raccolta730(y);S=StipCalc.stima730(X.dati);}catch(e){return card730Vuota(y);}
+    if(!TC.daFarValere730(S,voci730(y)))return card730Vuota(y);D7={dati:X.dati,solo:true,cu:X.cu,uno:true};}
+  else{try{S=StipCalc.stima730(D7.dati);}catch(e){return '';}
+    if(S.separati<2&&!D7.solo&&!TC.daFarValere730(S,voci730(y)))return card730Vuota(y);} // 24c.50 · A3: con il conguaglio fatto dal nuovo datore resta un reddito solo (A3-2)
   const y1=+y+1,R=S.risultato,diffTi=r2(S.ti.ricevuto-S.ti.spetta),diffCu=r2(S.cuneo.ricevuto-S.cuneo.spetta);
   const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
   const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
-  let h=`<div class="card" data-fid="730" data-sum="${R>0?'+'+eur(R):R<0?'−'+eur(-R):eur(0)}"><h3>Dichiarazione dell’anno (stima)</h3>
-    <p class="muted sm" style="margin-top:0">${D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
+  let h=`<div class="card" data-fid="730" data-sum="${R>0?'da pagare '+eur(R):R<0?'rimborso '+eur(-R):'in pari'}"><h3>Dichiarazione dell’anno (stima)</h3>
+    <p class="muted sm" style="margin-top:0">${D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le spese e i familiari che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
   h+=kv(`Redditi del ${y}`,eur(S.R));
+  if(S.naspi)h+=`<div class="kv"><span class="muted">di cui NASpI (INPS)</span><b style="font-weight:500">${eur(S.naspi.R)}</b></div>`; // 50
   // 24c.66 · M4 (04 d): quali cifre vengono dalle CU
   if(D7.cu&&D7.cu.nomi.length)h+=`<p class="muted sm" id="cu730">${D7.cu.tutti?'Cifre prese dalle CU caricate.':`Cifre prese dalla CU per: ${D7.cu.nomi.map(esc).join(', ')}. Il resto è una stima dell’app.`}</p>`;
   // 24c.50 · A2 (02 T99-21, T99-20): busta di dicembre che passa all'anno dopo; domanda di dicembre senza risposta
   {const Lv=D7.dati.lavori||[];if(Lv.some(l=>l.dicDopo))h+=`<p class="muted sm">Reddito del ${y} contato per le tasse: ${eur(S.R)}. La busta di dicembre, pagata nel ${y1}, conta nel ${y1}.</p>`;
    else if(Lv.some(l=>l.dicSenza)&&window.T99_20)h+=`<p class="muted sm">${window.T99_20}</p>`;}
+  // 50 (02 §3): righe dei familiari e delle spese sanitarie, con la riga piccola sotto
+  const kv2=(a,sotto,b)=>`<div class="kv"><span>${a}<small class="muted" style="display:block;font-weight:400">${sotto}</small></span><b>${b}</b></div>`;
+  if(S.familiari.tot>0){const n=S.familiari.n;h+=kv2('Familiari a carico',`${n===1?'1 familiare':n+' familiari'}${(D7.dati.familiari&&D7.dati.familiari.lista||[]).length>n?' su '+D7.dati.familiari.lista.length:''}${D7.dati.familiari&&D7.dati.familiari.busta?` · già in busta: ${D7.dati.familiari.busta==='no'?'no':D7.dati.familiari.busta==='si'?'sì':'non lo so'}`:''}`,`− ${eur(S.familiari.tot)}`);}
+  if(S.sanitarie.detr>0)h+=kv2('Spese sanitarie (19%)',`su ${eur(S.sanitarie.base)}`,`− ${eur(S.sanitarie.detr)}`);
   h+=kv('IRPEF sulla somma',eur(S.netta));
   if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`);
   if(S.ritProgetti)h+=kv('Ritenute già trattenute',`− ${eur(S.ritProgetti)}`);
   if(diffTi)h+=kv(diffTi>0?'Trattamento integrativo da restituire':'Trattamento integrativo in più',diffTi>0?`+ ${eur(diffTi)}`:`− ${eur(-diffTi)}`);
-  if(diffCu)h+=kv(diffCu>0?'Taglio del cuneo da restituire':'Taglio del cuneo in più',diffCu>0?`+ ${eur(diffCu)}`:`− ${eur(-diffCu)}`);
+  // 50 · N1 di 04: sopra i 20.000 € il cuneo si restituisce ma al suo posto c'è l'ulteriore detrazione (già dentro «IRPEF sulla somma»)
+  if(diffCu>0&&S.detrazioni.ult>0)h+=kv2('Taglio del cuneo da restituire',`al suo posto hai l’ulteriore detrazione di ${eur(S.detrazioni.ult)}, già tolta sopra`,`+ ${eur(diffCu)}`);
+  else if(diffCu)h+=kv(diffCu>0?'Taglio del cuneo da restituire':'Taglio del cuneo in più',diffCu>0?`+ ${eur(diffCu)}`:`− ${eur(-diffCu)}`);
   const conAdd=S.senzaAdd>0;
   if(conAdd&&S.aliquote){if(D7.dati.add.unica)h+=kv('Addizionali sui redditi senza addizionali in busta',`+ ${eur(S.calcolato.reg)}`);
     else{if(S.calcolato.reg)h+=kv('Addizionale regionale',`+ ${eur(S.calcolato.reg)}`);if(S.calcolato.com)h+=kv('Addizionale comunale',`+ ${eur(S.calcolato.com)}`);}
@@ -180,9 +208,77 @@ function card730(y){
   if(ri>10.33||S.restituisce||R<0)h+=`<p class="muted sm">È una stima: per presentarla puoi usare il 730 precompilato o chiedere al CAF o al commercialista.</p>`;
   if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
   h+=window.Piva?Piva.rigaC75():''; // v26 (domanda 40, c. 75)
-  h+=`<p class="muted sm">È una stima con le regole generali: non comprende familiari a carico, spese da detrarre e altri redditi. Il risultato vero è quello del 730.</p></div>`;
+  h+=`<p class="muted sm"><button type="button" class="linkbtn" data-apri730>Aggiungi spese sanitarie, familiari o NASpI ›</button></p>`;
+  h+=`<p class="muted sm">È una stima con le regole generali: non comprende altre spese da detrarre (mutuo, scuola…) e altri redditi. Il risultato vero è quello del 730.</p></div>`;
   return h;
 }
+// ---------- 50 · «Per il 730 · anno» (bozza 02 §2): spese sanitarie, familiari a carico, NASpI. Solo numeri e scelte (03) ----------
+const FAM_NOMI={coniuge:'Coniuge',figlio:'Figlio o figlia',genitore:'Genitore che vive con te'};
+function etichetteFam(L){let f=0,g=0;const nf=L.filter(x=>x.tipo==='figlio').length,ng=L.filter(x=>x.tipo==='genitore').length; // 03 FA-2: «Figlio 1», «Figlio 2»
+  return L.map(x=>x.tipo==='figlio'?(nf>1?`Figlio ${++f}`:FAM_NOMI.figlio):x.tipo==='genitore'?(ng>1?`Genitore ${++g}`:FAM_NOMI.genitore):FAM_NOMI.coniuge);}
+function rigaFam(x,et){const p=[et];if(x.tipo==='figlio'&&x.nato)p.push(`nato ${x.nato.slice(5)}/${x.nato.slice(0,4)}`);p.push(x.mesi===1?'1 mese':`${x.mesi} mesi`);if(x.tipo==='figlio'&&x.quota===50)p.push('50%');return p.join(' · ');}
+// 50 (02 §2): un figlio che nell'anno non dà detrazione lo dice sotto la sua riga
+function famNonConta(x,y){if(x.tipo!=='figlio'||!window.StipCalc||StipCalc.mesiFiglio730(x,+y)>0)return '';
+  const b=+String(x.nato||'').slice(0,4);const perche=!b?'':+y<b+21?'ha meno di 21 anni':+y>=b+30?'ha 30 anni o più':'';
+  return perche?`Nel ${y} non dà detrazione: ${perche}.`:`Nel ${y} non dà detrazione.`;}
+function cardPer730(y){
+  if(!window.StipCalc)return ''; // il primo disegno arriva prima di stipcalc.js
+  const V=voci730(y),T=tasseImp(y),N=T.naspi&&typeof T.naspi==='object'?T.naspi:null,nOn=!!(N&&N.on);
+  const san=StipCalc.sanitarie730(V.sanTot),L=V.familiari,et=etichetteFam(L);
+  const sum=[V.sanTot>0?eur(V.sanTot):'',L.length?`${L.length} fam.`:'',nOn?'NASpI':''].filter(Boolean).join(' · ')||'Nessuna'; // corto: il titolo non deve andare a capo
+  let X=null;try{X=raccolta730(y);}catch(e){}
+  const inBusta=!!(X&&(X.dati.pensione||X.dati.lavori.some(l=>l.tipo!=='dom')));
+  const pill=(attr,val,on,txt)=>`<button type="button" class="chip ${on?'on':''}" ${attr}="${val}" aria-pressed="${on}">${txt}</button>`;
+  let h=`<div class="card" data-fid="per730" data-sum="${esc(sum)}" id="per730"><h3>Per il 730 · ${y}</h3>`;
+  // spese sanitarie
+  h+=`<h4>Spese sanitarie</h4>
+    <button type="button" class="kv rigabtn" data-san730 aria-expanded="false"><span>Segnate in Soldirini · ${V.sanN===1?'1 spesa':V.sanN+' spese'}</span><b>${eur(V.sanSegnate)} ›</b></button><div id="san730Lista" hidden></div>
+    <label>Altre spese sanitarie del ${y} non segnate (€)<input inputmode="decimal" id="tasSanMano" value="${esc(T.sanMano??'')}" placeholder="0,00"></label>
+    <p class="muted sm" style="margin-top:2px">Per chi non segna ogni scontrino: scrivi il totale, per esempio dalla precompilata. Non contare le spese rimborsate da un’assicurazione o da un fondo sanitario.</p>
+    <div class="kv"><span>Detrazione 19%<small class="muted" style="display:block;font-weight:400">su ${eur(san.base)} · franchigia 129,11 €</small></span><b style="white-space:nowrap">${eur(san.detr)}</b></div>
+    ${san.rate?'<p class="warn sm">Sopra 15.493,71 € la detrazione si divide in 4 anni: chiedi al commercialista.</p>':''}
+    <p class="muted sm">Conta solo con il pagamento tracciabile (carta, bancomat, bonifico), tranne farmaci, dispositivi medici e strutture pubbliche o convenzionate. Tieni scontrini e fatture.</p>`;
+  // familiari
+  h+=`<hr class="sottile"><h4>Familiari a carico</h4>`;
+  if(!L.length)h+=`<p class="muted sm">Coniuge, figli o genitori che vivono con te, con un reddito basso: danno una detrazione.</p>`;
+  h+=L.map((x,i)=>{const nc=famNonConta(x,y);return `<button type="button" class="kv rigabtn" data-fam="${esc(x.id)}"><span>${esc(rigaFam(x,et[i]))}${nc?`<small class="muted" style="display:block;font-weight:400">${nc}</small>`:''}</span><b>›</b></button>`;}).join('');
+  h+=`<div class="acts"><button type="button" class="btn ghost sm" data-famnuovo>+ Aggiungi un familiare</button></div>`;
+  if(L.length&&inBusta){h+=`<p class="sm" style="margin:10px 0 4px;font-weight:650">Il datore di lavoro o l’INPS ti dà già le detrazioni per questi familiari?</p><div class="spcats">${[['si','Sì'],['no','No'],['nonso','Non lo so']].map(([k,t])=>pill('data-fambusta',k,V.famBusta===k,t)).join('')}</div>`;
+    if(V.famBusta==='nonso')h+=`<p class="muted sm">Lo trovi nella busta paga: «detrazioni familiari a carico».</p>`;}
+  // NASpI
+  h+=`<hr class="sottile"><h4>NASpI</h4>
+    <label class="sansw" for="tasNaspi"><span class="tx">Ho preso la NASpI (o un’altra indennità di disoccupazione) nel ${y}</span><input type="checkbox" class="pvsw" role="switch" id="tasNaspi"${nOn?' checked':''}></label>`;
+  if(nOn)h+=`<div class="g2"><label>Dal<input type="date" id="naDal" data-na="dal" value="${esc(N.dal||'')}" min="${y}-01-01" max="${y}-12-31"></label><label>Al<input type="date" id="naAl" data-na="al" value="${esc(N.al||'')}" min="${y}-01-01" max="${y}-12-31"></label></div>
+    <label>Importo lordo dell’anno (€)<input inputmode="decimal" data-na="R" value="${esc(N.R??'')}" placeholder="0,00"></label><p class="muted sm" style="margin-top:2px">È nella CU che ti manda l’INPS, punto 1.</p>
+    <label>IRPEF trattenuta dall’INPS (€, facoltativo)<input inputmode="decimal" data-na="irpef" value="${esc(N.irpef??'')}" placeholder="0,00"></label><p class="muted sm" style="margin-top:2px">Se la lasci vuota, Soldirini la stima.</p>
+    <p class="sm" style="margin:10px 0 4px;font-weight:650">Hai chiesto all’INPS le detrazioni?</p><div class="spcats">${pill('data-nadetr','si',N.detr===true,'Sì')}${pill('data-nadetr','no',N.detr===false,'No')}</div>
+    <label class="sansw" for="naRin"><span class="tx">Ho chiesto all’INPS di non darmi il taglio del cuneo<small>Se non te lo ricordi, lasciala spenta.</small></span><input type="checkbox" class="pvsw" role="switch" id="naRin"${N.rinuncia?' checked':''}></label>`;
+  return h+`</div>`;
+}
+function salva730(fn){const y=cur.slice(0,4),I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);fn(T);I.tasse[y]=T;I.updatedAt=Date.now();changed();renderTasse();}
+// foglio «Familiare a carico» (02 §2.2): niente nome né codice fiscale
+let famEd=null;
+function apriFam(id){const y=cur.slice(0,4),L=Array.isArray(tasseImp(y).familiari)?tasseImp(y).familiari:[];const x=id?L.find(f=>f.id===id):null;
+  famEd=x?Object.assign({},x,{redditoOk:true}):{id:'',tipo:'',mesi:12,quota:50,nato:'',disabile:false,redditoOk:null};famDisegna();$('famDel').hidden=!x;$('famModal').hidden=false;document.body.classList.add('noscroll');}
+function chiudiFam(){$('famModal').hidden=true;famEd=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
+function famDisegna(){const e=famEd,y=cur.slice(0,4),pill=(a,v,on,t)=>`<button type="button" class="chip ${on?'on':''}" data-${a}="${v}" aria-pressed="${on}">${t}</button>`;
+  let h=`<p class="sm" style="margin:0 0 4px;font-weight:650">Chi è</p><div class="spcats">${Object.entries(FAM_NOMI).map(([k,t])=>pill('famtipo',k,e.tipo===k,t)).join('')}</div>`;
+  if(e.tipo){h+=`<p class="sm" style="margin:12px 0 4px;font-weight:650">Il suo reddito nel ${y} è sotto 2.840,51 € (4.000 € se ha fino a 24 anni)?</p><div class="spcats">${pill('famred','si',e.redditoOk===true,'Sì')}${pill('famred','no',e.redditoOk===false,'No')}</div>`;
+    if(e.redditoOk===false)h+=`<p class="muted sm">Allora non è a carico per le tasse: non serve aggiungerlo.</p>`;
+    if(e.redditoOk===true){
+      if(e.tipo==='figlio')h+=`<label>Mese e anno di nascita<input type="month" id="famNato" value="${esc(e.nato||'')}" max="${y}-12"></label>`;
+      h+=`<p class="sm" style="margin:12px 0 4px;font-weight:650">Mesi a carico nel ${y}</p><div class="stepper"><button type="button" class="btn ghost sm" data-fammesi="-1" aria-label="Un mese in meno">−</button><b id="famMesi" aria-live="polite">${e.mesi}</b><button type="button" class="btn ghost sm" data-fammesi="1" aria-label="Un mese in più">+</button></div>`;
+      if(e.tipo==='figlio')h+=`<p class="sm" style="margin:12px 0 4px;font-weight:650">Detrazione divisa</p><div class="spcats">${pill('famquota','100',e.quota===100,'Tutta a me (100%)')}${pill('famquota','50',e.quota!==100,'Metà (50%)')}</div><p class="muted sm">Di solito i genitori la dividono a metà.</p>
+        <label class="sansw" for="famDis"><span class="tx">Ha una disabilità riconosciuta</span><input type="checkbox" class="pvsw" role="switch" id="famDis"${e.disabile?' checked':''}></label>`;}}
+  $('famBody').innerHTML=h;$('famSave').disabled=!(e.tipo&&e.redditoOk===true);$('famErr').hidden=true;}
+function salvaFam(){const e=famEd;if(!e||!e.tipo||e.redditoOk!==true)return;
+  if(e.tipo==='figlio'){e.nato=$('famNato')?$('famNato').value:'';e.disabile=!!($('famDis')&&$('famDis').checked);
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.nato)){$('famErr').textContent='Scegli il mese e l’anno di nascita.';$('famErr').hidden=false;return;}}
+  const o=TC.famPulito(Object.assign({},e,{id:e.id||uid(),quota:e.tipo==='figlio'?e.quota:100}));
+  salva730(T=>{const L=(Array.isArray(T.familiari)?T.familiari:[]).filter(f=>f.id!==o.id);const i=(T.familiari||[]).findIndex(f=>f.id===o.id);if(i>=0)L.splice(i,0,o);else L.push(o);T.familiari=L;});
+  chiudiFam();toast('✓ Familiare salvato.');}
+async function togliFam(){const e=famEd;if(!e||!e.id)return;if(!await conferma('Togliere questo familiare?','Togli','danger'))return;
+  salva730(T=>{T.familiari=(T.familiari||[]).filter(f=>f.id!==e.id);});chiudiFam();toast('Familiare tolto.');}
 window.dati730=dati730;
 
 // ---------- Certificazioni Uniche ----------
@@ -300,8 +396,9 @@ function confrontoCU(c){
     r('Ritenute d’acconto (punto 9)',t.rit,c.p9);
   const bad=[['p4',t.lordo],['p9',t.rit]].some(([k,v])=>c[k]!==''&&!ok(v,c[k]))&&!note4;
   h+=bad?`<div class="note">I numeri non tornano. Controlla l’elenco qui sotto: forse un mese è stato pagato in un altro anno (cambia la data in “Entrati”), manca un’attività o la percentuale è diversa.</div>`:'';
-  const L=elencoPagamenti(String(c.anno)).filter(i=>i.pid===c.pid);
-  h+=`<details class="extra"><summary>Pagamenti ${c.anno} di ${esc(t.p.nome)} (${L.length})</summary>${L.map(i=>`<div class="due" style="--c:${colOk(t.p.colore)}"><span class="bar"></span><span class="tx"><b>${i.tp==='o'?'Compensi':'Rimborso'} ${esc(monthName(i.ym))}</b><small>${quandoPag(i)}</small></span><b class="amt">${eur(i.tp==='o'?i.lordo:i.rimb)}</b><button class="btn ghost sm" data-unpag="${esc(i.pid+"|"+i.ym+"|"+i.tp)}">Data</button></div>`).join('')}</details>`;
+  // B2 (04, ok di Ste 17/12): dalla 24c.66 la CU salva pids, non pid: l'elenco segue tutti i progetti collegati
+  const ids=new Set(cuPids(c)),L=elencoPagamenti(String(c.anno)).filter(i=>ids.has(i.pid));
+  h+=`<details class="extra"><summary>Pagamenti ${c.anno} ${ids.size>1?'dei progetti collegati':'di '+esc(t.p.nome)} (${L.length})</summary>${L.map(i=>`<div class="due" style="--c:${colOk((prog(i.pid)||t.p).colore)}"><span class="bar"></span><span class="tx"><b>${i.tp==='o'?'Compensi':'Rimborso'} ${esc(monthName(i.ym))}</b><small>${quandoPag(i)}</small></span><b class="amt">${eur(i.tp==='o'?i.lordo:i.rimb)}</b><button class="btn ghost sm" data-unpag="${esc(i.pid+"|"+i.ym+"|"+i.tp)}">Data</button></div>`).join('')}</details>`;
   return h;
 }
 
@@ -334,6 +431,7 @@ function renderTasse(){
     <p class="muted sm">${S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
+  h+=cardPer730(y); // 50: sempre, subito dopo la dichiarazione (02 §2)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
   const esiti=aut.map(c=>{const t=perCU(c);return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
   h+=`<div class="card" data-fid="cu" data-sum="${cus.length?`${cus.length} CU${aut.length?` · ${esiti.filter(Boolean).length}/${aut.length} ok`:''}`:'Nessuna'}"><h3>Certificazioni Uniche</h3>
@@ -501,6 +599,33 @@ function bind5(){
   $('tPrev').onclick=()=>shift(-12);$('tNext').onclick=()=>shift(12);
   $('tasList').addEventListener('change',e=>{if(!['tasAltri','tasAdd'].includes(e.target.id))return;const y=cur.slice(0,4);const I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);
     if(e.target.id==='tasAltri')T.altri=e.target.value;if(e.target.id==='tasAdd')T.add=e.target.value;I.tasse[y]=T;I.updatedAt=Date.now();changed();renderTasse();});
+  // 50 · «Per il 730»
+  $('tasList').addEventListener('change',async e=>{const t=e.target;
+    if(t.id==='tasSanMano')salva730(T=>{T.sanMano=t.value.trim();});
+    else if(t.dataset.na){const k=t.dataset.na;salva730(T=>{T.naspi=Object.assign({on:true},T.naspi||{},{[k]:t.value.trim()});});}
+    else if(t.id==='naRin')salva730(T=>{T.naspi=Object.assign({on:true},T.naspi||{});if(t.checked)T.naspi.rinuncia=true;else delete T.naspi.rinuncia;}); // 04 e 07, P1
+    else if(t.id==='tasNaspi'){if(t.checked)salva730(T=>{T.naspi=Object.assign({},T.naspi||{},{on:true});});
+      else{const N=tasseImp(cur.slice(0,4)).naspi||{};const scritti=['dal','al','R','irpef'].some(k=>String(N[k]??'').trim());
+        if(scritti&&!await conferma(`Togliere la NASpI del ${cur.slice(0,4)}?`,'Togli','danger')){t.checked=true;return;}
+        salva730(T=>{delete T.naspi;});}}});
+  const apri730=()=>{const d=document.querySelector('#tasList details[data-fold="tas:per730"]');if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'});}};
+  $('tasList').addEventListener('click',e=>{
+    if(e.target.closest('[data-apri730]')){e.preventDefault();apri730();return;}
+    const sb=e.target.closest('[data-san730]');if(sb){const box=$('san730Lista'),y=cur.slice(0,4);const L=Object.values(D().spesePers||{}).filter(s=>s&&!s.deleted&&s.san===true&&String(s.data||'').slice(0,4)===y).sort((a,b)=>a.data.localeCompare(b.data));
+      box.innerHTML=L.length?L.map(s=>`<div class="kv sub"><span>${s.data.slice(8)}/${s.data.slice(5,7)} · ${esc(s.nota||'Spesa')}</span><b>${eur(+s.importo||0)}</b></div>`).join(''):'<p class="muted sm">Nessuna spesa segnata «Da detrarre nel 730» nel '+y+'. La spunta è nel foglio della spesa.</p>';
+      box.hidden=!box.hidden;sb.setAttribute('aria-expanded',String(!box.hidden));return;}
+    const fb=e.target.closest('[data-fambusta]');if(fb){salva730(T=>{T.famBusta=fb.dataset.fambusta;});return;}
+    const nd=e.target.closest('[data-nadetr]');if(nd){salva730(T=>{T.naspi=Object.assign({on:true},T.naspi||{},{detr:nd.dataset.nadetr==='si'});});return;}
+    const fa=e.target.closest('[data-fam]');if(fa){apriFam(fa.dataset.fam);return;}
+    if(e.target.closest('[data-famnuovo]'))apriFam(null);
+  });
+  $('famBody').addEventListener('click',e=>{if(!famEd)return;const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.famtipo){famEd.tipo=b.dataset.famtipo;famDisegna();}
+    else if(b.dataset.famred){famEd.redditoOk=b.dataset.famred==='si';famDisegna();}
+    else if(b.dataset.fammesi){famEd.mesi=Math.max(1,Math.min(12,famEd.mesi+ +b.dataset.fammesi));$('famMesi').textContent=famEd.mesi;}
+    else if(b.dataset.famquota){famEd.nato=$('famNato')?$('famNato').value:famEd.nato;famEd.disabile=!!($('famDis')&&$('famDis').checked);famEd.quota=+b.dataset.famquota;famDisegna();}});
+  $('famSave').onclick=salvaFam;$('famDel').onclick=togliFam;$('famClose').onclick=chiudiFam;
+  $('famModal').addEventListener('click',e=>{if(e.target.id==='famModal')chiudiFam();});
   $('tasList').addEventListener('click',async e=>{
     if(e.target.id==='cuMan')openCU(null);
     const ed=e.target.closest('[data-cuedit]');if(ed)openCU(D().cu[ed.dataset.cuedit]);

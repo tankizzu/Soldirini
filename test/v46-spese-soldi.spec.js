@@ -53,7 +53,7 @@ test.describe('46 · spese e soldi in file puri', () => {
     expect(S.meseSpesa({ data: '2026-11-05' }, st)).toBe('2026-11'); // scritta a mano: mai spostata
     expect(S.meseSpesa({ data: '2026-11-05', origine: 'banca', meseConto: '2026-10' }, [])).toBe('2026-10');
     expect(S.meseSpesa({ data: '2026-11-05', origine: 'banca', meseConto: '2026-08' }, st)).toBe('2026-11');
-    expect(S.CATS.map(c => c[0])).toEqual(['online', 'negozio', 'spesa', 'bar', 'amici', 'trasporti', 'casa', 'altro']);
+    expect(S.CATS.map(c => c[0])).toEqual(['online', 'negozio', 'spesa', 'bar', 'amici', 'trasporti', 'casa', 'salute', 'altro']); // 50: Salute
   });
 
   test('S2 spesa veloce (L3-L5) e doppioni', () => {

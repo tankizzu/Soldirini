@@ -173,6 +173,8 @@ const giorniDa=ym=>Math.max(0,Math.round((new Date()-new Date(+ym.slice(0,4),+ym
 
 // ---------- soglie ----------
 const addMesi=(ym,n)=>{const [a,b]=ym.split('-').map(Number);const d=new Date(a,b-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
+// 51 · N1 (04, ok di Ste 17/12/2026): mese previsto scelto e ormai passato (anche entrate.js)
+function prevPassataDi(k){const g=pagamenti()[k];return g&&PC().prevOk(ctxProg(),g)&&g.prevista<today().slice(0,7)?g.prevista:'';}
 // mese in cui arrivano i soldi: la data segnata come pagata, altrimenti quella prevista dal progetto
 function meseIncasso(pid,ym,t){pagamenti();return PC().meseIncasso(ctxProg(),pid,ym,t);}
 function aggrega(y){pagamenti();return PC().aggrega(ctxProg(),y);}
@@ -242,7 +244,7 @@ renderRiepilogo=function(){
   $('rieCards').innerHTML=h;
   const nonPag=dv.filter(d=>!d.pag);
   // 24b.1 (D-098): "Da incassare" va nella pagina "Ancora da incassare" (rieInc); in rieAnno resta solo ciò che è dell'anno
-  let inc=`<div class="card sec2" data-sum="${eur(daInc)}"><h3>Da incassare</h3>${faInc}${nonPag.length?nonPag.map(d=>`<div class="due" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso spese':'compensi'}</b><small>${esc(monthName(d.ym))} · ${giorniDa(d.ym)?`da ${giorniDa(d.ym)} giorni`:'mese in corso'}</small></span><b class="amt ${giorniDa(d.ym)>45?'late':''}">${eur(d.imp)}</b><button class="btn ghost sm" data-pag="${esc(d.key)}">Pagato</button></div>`).join(''):faInc?'':'<p class="muted">Tutto incassato. 🎉</p>'}
+  let inc=`<div class="card sec2" data-sum="${eur(daInc)}"><h3>Da incassare</h3>${faInc}${nonPag.length?nonPag.map(d=>`<div class="due" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso spese':'compensi'}</b><small>${esc(monthName(d.ym))} · ${giorniDa(d.ym)?`da ${giorniDa(d.ym)} giorni`:'mese in corso'}${(pp=>pp?` · <span style="color:var(--warn);font-weight:650">⚠ Previsti per ${esc(monthName(pp))}: sono arrivati?</span>`:'')(prevPassataDi(d.key))}</small></span><b class="amt ${giorniDa(d.ym)>45?'late':''}">${eur(d.imp)}</b><button class="btn ghost sm" data-pag="${esc(d.key)}">Pagato</button></div>`).join(''):faInc?'':'<p class="muted">Tutto incassato. 🎉</p>'}
     ${dv.some(d=>d.pag)?`<details class="extra"><summary>Già pagati (${dv.filter(d=>d.pag).length})</summary>${dv.filter(d=>d.pag).reverse().map(d=>`<div class="due paid" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso':'compensi'}</b><small>${esc(monthName(d.ym))} · pagato il ${parseYmd(d.pag.data||today()).toLocaleDateString('it-IT')}</small></span><b class="amt">${eur(d.imp)}</b><button class="btn ghost sm" data-unpag="${esc(d.key)}">Modifica</button></div>`).join('')}</details>`:''}</div>`;
   let extra='';
   if(rieMode==='anno'){

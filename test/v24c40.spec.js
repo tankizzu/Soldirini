@@ -33,7 +33,8 @@ test.describe('24c.40 · quando compare la stima (R-730 §1.1, D-117)', () => {
       await dati(page, caso);
       await expect(page.locator('#tasList details').first()).toBeVisible();
       await expect(card(page)).toHaveCount(0); expect(await page.evaluate(() => dati730('2026'))).toBe(null);
-      await expect(page.locator('#tasList')).not.toContainText('Dichiarazione dell’anno'); // 24c.50 · M4: la frase delle addizionali nomina il 730
+      // 50 (02 §3): con un reddito solo la riga resta, con «Nessuna» e il pulsante che apre «Per il 730»
+      await expect(page.locator('#tasList details[data-fold="tas:730vuota"] summary')).toContainText('Dichiarazione dell’anno (stima)Nessuna');
     }
     expect(errori).toEqual([]);
   });
@@ -42,13 +43,14 @@ test.describe('24c.40 · quando compare la stima (R-730 §1.1, D-117)', () => {
     await dati(page, { lavori: [['a', {}], ['b', { paga: { tipo: 'mensile', importo: '900', divisore: 168 } }]] });
     const r = await conti(page); expect(r.risultato).toBeGreaterThan(0); expect(r.restituisce).toBe(true); expect(r.acconto.primo).toBeGreaterThan(0);
     const c = await apri(page);
-    await expect(c.locator('summary')).toContainText('Dichiarazione dell’anno (stima)'); await expect(c.locator('summary .sum')).toHaveText('+' + eurIt(r.risultato));
+    await expect(c.locator('summary')).toContainText('Dichiarazione dell’anno (stima)'); await expect(c.locator('summary .sum')).toHaveText('da pagare ' + eurIt(r.risultato));
     await expect(c).toContainText('Nel 2026 hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.');
     await expect(c.locator('.kv', { hasText: 'Redditi del 2026' })).toContainText(eurIt(r.R));
     await expect(c.locator('.kv', { hasText: 'IRPEF sulla somma' })).toContainText(eurIt(r.netta));
     await expect(c.locator('.kv', { hasText: 'IRPEF già trattenuta' })).toContainText('− ' + eurIt(r.irpefTratt));
     await expect(c.locator('.kv', { hasText: 'Trattamento integrativo da restituire' })).toContainText('+ ' + eurIt(r.ti.ricevuto));
     await expect(c.locator('.kv', { hasText: 'Taglio del cuneo da restituire' })).toBeVisible();
+    expect(r.detrazioni.ult).toBeGreaterThan(0); await expect(c.locator('.kv', { hasText: 'Taglio del cuneo da restituire' })).toContainText(`al suo posto hai l’ulteriore detrazione di ${eurIt(r.detrazioni.ult)}, già tolta sopra`); // 50 · N1 di 04
     await expect(c.locator('.kv.big')).toContainText('Da pagare col 730 (stima)'); await expect(c.locator('.kv.big')).toContainText(eurIt(r.risultato));
     await expect(c.locator('.kv', { hasText: 'Acconto per il 2027 (stima)' })).toContainText(`${eurIt(r.acconto.primo)} con il saldo e ${eurIt(r.acconto.secondo)} a novembre`);
     await expect(c).toContainText('Si paga in busta, in genere da luglio 2027.');
@@ -129,10 +131,10 @@ test.describe('24c.40 · cosa non cambia (decisione I, D-117, P10)', () => {
 test.describe('24c.40 · versione e informativa', () => {
   test('versione 24c.40; l’informativa non cambia (nessun dato nuovo: la stima si calcola e non si salva)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('49.2');
-    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-49.2';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('51');
+    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-51';");
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('(versione 40)'); // v27: informativa con le fatture; v26: partita IVA expect(t).not.toContain('730');
+    expect(t).toContain('(versione 50)'); // v27: informativa con le fatture; v26: partita IVA expect(t).not.toContain('730');
     expect(errori).toEqual([]);
   });
 });

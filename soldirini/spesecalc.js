@@ -9,7 +9,7 @@
   const RE_MESE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
   // ---------- categorie pronte (attivita.js): chiave, icona, nome. «Altro» sempre ultima ----------
-  const CATS = [['online', '📦', 'Online'], ['negozio', '🛍️', 'Negozio'], ['spesa', '🛒', 'Supermercato'], ['bar', '☕', 'Bar e ristoranti'], ['amici', '🍻', 'Amici e uscite'], ['trasporti', '🚗', 'Trasporti e benzina'], ['casa', '🏠', 'Casa e bollette'], ['altro', '•', 'Altro']];
+  const CATS = [['online', '📦', 'Online'], ['negozio', '🛍️', 'Negozio'], ['spesa', '🛒', 'Supermercato'], ['bar', '☕', 'Bar e ristoranti'], ['amici', '🍻', 'Amici e uscite'], ['trasporti', '🚗', 'Trasporti e benzina'], ['casa', '🏠', 'Casa e bollette'], ['salute', '💊', 'Salute'], ['altro', '•', 'Altro']]; // 50: Salute (piano 730, bozza 02)
 
   // ---------- spese valide (speseDel di attivita.js) ----------
   // SP = D().spesePers; fn = filtro. Solo voci vere, non cancellate, con la data AAAA-MM-GG; in ordine di data e di creazione
@@ -81,5 +81,11 @@
     return S.length > 1 && Math.round(S.reduce((a, s) => a + U(s.importo), 0) * 100) === c ? { somma: S.length } : null;
   }
 
-  g.SpeseCalc = { CATS, RE_MESE, dataSpesa, speseDel, meseContoDi, stipendiEntrati, meseSpesa, TETTO, MAXN, valida, importo, dove, data, daTesto, prepara, chiave, doppione };
+  // ---------- 50 · spese sanitarie da detrarre nel 730: solo la spunta «san» messa dall'utente (03 SA-1, SA-2) ----------
+  // SP = D().spesePers; y = anno. Conta la data della spesa (anno solare, come il 730), non il mese in cui conta nel resoconto
+  function sanitarieAnno(SP, y) {
+    const L = speseDel(SP, s => s.san === true && s.data.slice(0, 4) === String(y));
+    return { n: L.length, tot: Math.round(L.reduce((a, s) => a + (+s.importo > 0 ? +s.importo : 0), 0) * 100) / 100 };
+  }
+  g.SpeseCalc = { CATS, sanitarieAnno, RE_MESE, dataSpesa, speseDel, meseContoDi, stipendiEntrati, meseSpesa, TETTO, MAXN, valida, importo, dove, data, daTesto, prepara, chiave, doppione };
 })(typeof window !== 'undefined' ? window : globalThis);

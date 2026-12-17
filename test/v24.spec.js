@@ -545,7 +545,7 @@ test.describe('v24 · confronti con la 24csp pubblicata', () => {
   test('T-X1 Tasse 2026, soglie e Certificazioni: stessi importi; T-X2 spese giornaliere e uscite fisse dei mesi passati uguali', async ({ browser }) => {
     const prima = sitoDaCommit(BASE_24CSP, 'SOLDIRINI_24CSP');
     test.skip(!prima.sito, prima.motivo);
-    const leggi = page => page.evaluate(() => { const A = aggrega('2026'); return { tot: A.tot, mesi: A.mesi.map(m => [m.netto, m.rimb, m.lordo, m.rit]), soglie: soglieAnno('2026').map(s => s.usato),
+    const leggi = page => page.evaluate(() => { const A = aggrega('2026'); return { tot: A.tot, mesi: A.mesi.map(m => [m.netto, m.rimb, m.lordo, m.rit]), soglie: soglieAnno('2026').map(s => s.usato + (s.arrivo || 0)), // 51: entrati + in arrivo = il vecchio «usato»
       ott: [contiMese('2026-10').sp, contiMese('2026-10').fTot], nov: [contiMese('2026-11').sp, contiMese('2026-11').fTot, contiMese('2026-11').fAdd] }; });
     const a = await leggi(await apri(browser, prima.sito)), b = await leggi(await apri(browser, SITO));
     expect(b.tot).toEqual(a.tot); expect(b.mesi).toEqual(a.mesi); expect(b.soglie).toEqual(a.soglie);

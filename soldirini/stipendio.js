@@ -852,12 +852,12 @@ function apriBusta(lid,mese,esistente,chiave){
   for(const k of NUM_B){const v=$('bp-'+k).value;if(v!==''&&capisciNumero(v,true).stato!=='ok'){bp.ambigui[k]=v;$('bp-'+k).value='';}}
   bp.nonLetti=Array.isArray(b?.nonLetti)?b.nonLetti.filter(k=>ALT_K.includes(k)):[];bp.m14=!!b?.m14;bp.tfrFine=!!b?.tfrFine;altriBusta(b||{});
   $('bpPenNota').hidden=!(esistente&&PEN_B.every(k=>(b?.[k]??'')===''));penBusta();numeriBusta();
-  $('bpNote').textContent=esistente?'':'';apri('bpModal');
+  $('bpNote').textContent=esistente?'':'';formaPz=null;formaR=null;apri('bpModal');
 }
 async function leggiBusta(file){
   bp.file=file;$('bpStep1').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;
   const prog=(p,t)=>{$('bpBar').style.width=Math.round(p*100)+'%';if(t)$('bpFase').textContent=t;};
-  let r={};try{const pezzi=await Buste.testoBusta(file,prog);prog(.95,'Cerco le voci…');r=Buste.analizzaBusta(pezzi,opzLettura(bp.lid));}
+  let r={};formaPz=null;try{const pezzi=await Buste.testoBusta(file,prog);formaPz=pezzi;prog(.95,'Cerco le voci…');r=Buste.analizzaBusta(pezzi,opzLettura(bp.lid));}
   catch(e){console.warn('Soldirini:',e);$('bpErr').textContent='Non sono riuscito a leggerla: scrivi tu i valori, la archivio lo stesso.';$('bpErr').hidden=false;}
   $('bpProg').hidden=true;$('bpStep2').hidden=false;
   // 24.2 (D-081): mese non sicuro → campo vuoto con il bordo rosso (meglio vuoto che sbagliato); si salva solo dopo averlo scelto
@@ -871,8 +871,20 @@ async function leggiBusta(file){
   // 24c.22 (D-196): altri dati letti; TFR del mese = differenza con la busta del mese prima dello stesso lavoro (scelta di 01)
   bp.nonLetti=(r.nonLetti||[]).filter(k=>ALT_K.includes(k));bp.m14=!!r.m14;bp.tfrFine=!!r.tfrFine;const ra=Object.assign({},r,{tfrMese:tfrLetto(r)});altriBusta(ra);
   bp.letti=letteVoci(r);
-  $('bpNote').innerHTML=`<b>${bp.letti.ok.length?'Busta letta':'Non ho trovato le voci'}</b><br>${bp.letti.html}<br>${bp.letti.manca.length?'Quelle mancanti (bordo rosso) scrivile tu o lasciale vuote.':'Controlla e salva.'}`;
+  $('bpNote').innerHTML=`<b>${bp.letti.ok.length?'Busta letta':'Non ho trovato le voci'}</b><br>${bp.letti.html}<br>${bp.letti.manca.length?'Quelle mancanti (bordo rosso) scrivile tu o lasciale vuote.':'Controlla e salva.'}`+
+    (formaPz&&formaPz.length?'<br><button type="button" class="btn ghost sm" id="bpForma" style="margin-top:6px">La lettura non va? Copia la busta senza i tuoi dati</button>':'');
+  formaR={trovate:VOCI_B.filter(([k])=>r[k]!=null).map(([,n])=>n),mancano:VOCI_B.filter(([k])=>r[k]==null).map(([,n])=>n),tipo:/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)?'PDF':'foto'};
+  const fb=$('bpForma');if(fb)fb.onclick=copiaForma;
 }
+// 51 · «Copia la forma della busta» per l'assistenza (03, F-1…F-8): testo letto senza dati (cifre = 9, parole fuori elenco = Xxx).
+// Solo in memoria finché la finestra è aperta: mai salvato, mai nei registri; si copia solo con il tocco su «Copia la forma».
+let formaPz=null,formaR=null;
+async function copiaForma(){if(!formaPz)return;
+  const testo=Buste.formaBusta(formaPz,Object.assign({versione:typeof APP_VERSIONE!=='undefined'?APP_VERSIONE:''},formaR||{}));
+  const r=await ask(`<b>La busta senza i tuoi dati, per l’assistenza</b><br><span class="sm">Controlla prima di copiare: non devono comparire nomi, indirizzi, codici o importi veri. Le cifre sono tutte 9, ma si vede ancora se un importo è di centinaia o di migliaia di euro.</span><pre id="formaTesto" style="max-height:45vh;overflow:auto;font-size:11px;line-height:1.35;white-space:pre;background:var(--bg);padding:8px;border-radius:8px;margin:8px 0 0;text-align:left">${esc(testo)}</pre>`,
+    [{t:'Chiudi',v:'no',cls:'ghost'},{t:'Copia la forma',v:'si'}],true);
+  if(r!=='si')return;
+  try{await navigator.clipboard.writeText(testo);toast('Forma copiata: incollala nel messaggio per l’assistenza.');}catch(e){toast('Non riesco a copiare: riapri e seleziona il testo a mano.','err');}}
 async function salvaBusta(){
   const mese=$('bpMese').value;if(!/^\d{4}-\d{2}$/.test(mese)){toast('Indica il mese della busta.','err');return;}
   // 24c.6 (P2): si salvano solo numeri capiti, nel formato di sempre (punto per i decimali, niente punti delle migliaia)
