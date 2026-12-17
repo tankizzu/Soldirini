@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='52.1';
+const APP_VERSIONE='53';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -31,7 +31,7 @@ const TESTA={dsp:['💸',(m,a,y,f)=>a?`Spese ${y}${fino(f)}`:`Spese di ${m}`], /
   drim:['🧾',(m,a,y,f)=>a?`Rimborsi spese ${y}${fino(f)}`:`Rimborsi spese di ${m}`],drit:['📄',(m,a,y,f)=>a?`Ritenuta d’acconto ${y}${fino(f)}`:`Ritenuta d’acconto di ${m}`],
   dinc:['⏳',(m,a)=>a?'Ancora da incassare (tutto l’anno)':'Ancora da incassare'],
   // arrivando dalla casella "Incassato dai progetti" (vista Anno) la testata mostra quella casella, con 💶 (02, tornata 24 §1-2)
-  inc:['💶',(m,a,y,f)=>`Incassato dai progetti nel ${y}${fino(f)}`]};
+  inc:['💶',(m,a,y,f)=>`Compensi dei progetti nel ${y}${fino(f)}`]};
 // documenti dei progetti (prima in Documenti): rimborsi in "Rimborsi spese", ore, ritenuta e documento della società in "Ritenuta d'acconto".
 // È lo stesso #docList (con i suoi pulsanti), spostato nella pagina aperta; le schede dell'altra pagina restano nascoste.
 const docDi=c=>{const t=(c.querySelector('summary .st,h3')?.textContent||'');return /· rimborso spese$|· modello personalizzato$/.test(t.trim())?'drim':/· ore e ritenuta$|tutti i progetti$/.test(t.trim())||/^doc:word-/.test(c.dataset.fold||'')||c.dataset.fid?.startsWith('word-')?'drit':'';};

@@ -66,12 +66,12 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     await expect(rim).not.toHaveAttribute('open', ''); // 24b.2 (D-099 punto 4): tutte le sezioni chiuse all'apertura
     // Ritenuta d'acconto: ore e ritenuta del progetto e il prospetto di tutti i progetti (prima in Documenti); niente rimborsi
     p = await vai('Ritenuta d’acconto', 'drit');
-    expect(await p.locator('#docList > details:visible summary .st').allTextContents()).toEqual(['Squadra · ore e ritenuta', 'Ritenuta d\'acconto · tutti i progetti']);
+    expect(await p.locator('#docList > details:visible summary .st').allTextContents()).toEqual(['Squadra · ore e ritenuta', 'Squadra · Ricevuta', 'Ritenuta d\'acconto · tutti i progetti']);
     await expect(p.locator('#docList [data-pdfp]')).toHaveCount(1); await expect(p.locator('#docList [data-pdfore]')).toHaveCount(1);
     // "Per il commercialista" è ora in Tasse
     await vaiRie(page, '2026-10'); await page.evaluate(() => vaiA('tas')); await expect(page.locator('#tasComm')).toContainText('Per il commercialista');
     // Ancora da incassare: l'elenco "Da incassare" con il pulsante per segnare il pagamento
-    // 24c.58 (Ste): la casella non è più nel riquadro; la pagina resta (Entrate extra, Entrate da confermare, Incassato dai progetti)
+    // 24c.58 (Ste): la casella non è più nel riquadro; la pagina resta (Entrate extra, Entrate da confermare, Compensi dei progetti)
     await expect(cella(page, 'Ancora da incassare')).toHaveCount(0);
     await page.evaluate(() => vaiA('dinc')); p = page.locator('#v-dinc'); await expect(p).toBeVisible();
     await expect(p.locator('#rieInc')).toContainText('Da incassare');
@@ -96,10 +96,10 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('vista Anno: "Incassato dai progetti" apre "Mese per mese" in Ancora da incassare; Ritenuta mostra un mese per riga', async ({ browser }) => {
+  test('vista Anno: "Compensi dei progetti" apre "Mese per mese" in Ancora da incassare; Ritenuta mostra un mese per riga', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(DATI); await vaiRie(page, '2026-11', 'anno');
-    await cella(page, 'Incassato dai progetti').click();
+    await cella(page, 'Compensi dei progetti').click();
     let p = page.locator('#v-dinc');
     await expect(p).toBeVisible(); await expect(p.locator('.pgper')).toHaveText('2026');
     await expect(p.locator('#rieAnno details[open] summary .st')).toContainText('Mese per mese');

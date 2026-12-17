@@ -153,7 +153,7 @@ renderRiepilogo=function(){_renderRie18();
       lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):'','pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
-    anno&&r2(tot.netto+tot.rimb)?cella('Incassato dai progetti',eur(r2(tot.netto+tot.rimb)),'','','dinc'):null, // 02 (Decisione 3): "Mese per mese (incassi)"
+    anno&&r2(tot.netto+tot.rimb)?cella('Compensi dei progetti',eur(r2(tot.netto+tot.rimb)),'','entrati e previsti','dinc'):null, /* 53 (prova di Ste): prima «Incassato dai progetti», ma comprende anche i previsti */ // 02 (Decisione 3): "Mese per mese (incassi)"
     // 24c.13 (D-074): entrate extra del periodo
     C.ext?cella('Entrate extra',eur(C.ext),'','','dinc'):null,
     // 24c.58 (Ste, 10/12/2026): «Ancora da incassare» non c'è più nel riquadro (la pagina resta). Restano le entrate della lista
@@ -308,7 +308,7 @@ function bind18(){
   for(const el of [document.querySelector('#v-rie .monthbar'),$('rieTot')])swipe(el,()=>$('rNext').click(),()=>$('rPrev').click());
   document.querySelectorAll('.pagrie').forEach(p=>{const vai=c=>()=>{const per=p.querySelector('.per');if(per&&!per.hidden&&per.offsetParent)per.querySelector(c)?.click();};if(p.querySelector('.per'))swipe(p.querySelector('.per'),vai('.pgNext'),vai('.pgPrev'));});
   // 33 (R2): i quadrati stanno sotto il riquadro, fuori da #rieTot: l'ascolto è su tutto il Riepilogo; niente più apri/chiudi
-  $('v-rie').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Incassato dai progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;}}); // 24b.1 (D-098)
+  $('v-rie').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Compensi dei progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;}}); // 24b.1 (D-098)
   // D-127: tornando al Riepilogo da un'altra scheda (Calendario, Impostazioni) il riquadro è di nuovo aperto; dalle sue pagine resta com'era.
   // In cattura, così vale la scheda di prima: app.js cambia `tab` nel suo ascolto.
   document.querySelector('.tabs')?.addEventListener('click',e=>{if(e.target.closest('button[data-tab="rie"]')&&tab!=='rie'&&SUB[tab]!=='rie')heroAperto=true;},true);

@@ -97,6 +97,7 @@
       <label>Codice ATECO (facoltativo)<input id="pvAteco" autocomplete="off" maxlength="12" value="${esc(c.ateco || '')}" aria-describedby="pvAtecoNota"></label>
       <p class="sm muted" id="pvAtecoNota">Il coefficiente si sceglie ancora dal vecchio codice ATECO 2007: se non sei sicuro, chiedi al commercialista.</p>
       <fieldset class="pvfs"><legend>Imposta sostitutiva</legend><div class="pvpills">${pill('pvAliq', 5, c.aliq, '5% · primi 5 anni')}${pill('pvAliq', 15, c.aliq, '15%')}</div><div id="pvF5">${frase5(c)}</div></fieldset></section>`;
+    h += rigaProgetti(); // 53 (prova di Ste): il collegamento progetto → partita IVA si vede e si fa da qui
     // contributi
     h += `<section class="pvsch" aria-labelledby="pvT2"><h4 id="pvT2">Contributi</h4>
       <fieldset class="pvfs" aria-describedby="pvPrevErr"><legend>A chi paghi i contributi?</legend><div class="pvlista">
@@ -249,6 +250,13 @@
     if (altri.length) await scegliProgetti(altri);
     render();
   }
+  // 53: «Progetti della partita IVA: N» con i nomi e [Collega progetti] (la stessa finestra di quando si accende)
+  function rigaProgetti() {
+    const L = progetti().filter(p => catOf(p) === 'piva'), altri = progetti().filter(p => catOf(p) !== 'piva');
+    return `<div class="pvpjrow" id="pvProgetti"><p class="sm" style="margin:0"><b>Progetti della partita IVA: ${L.length}</b>${L.length ? ` · ${L.map(p => esc(p.nome)).join(', ')}` : ''}</p>
+      <p class="sm muted" style="margin:2px 0 0">${L.length ? 'I loro compensi contano nella stima del forfettario.' : 'Nessun progetto collegato: i loro compensi contano nell’IRPEF, non nel forfettario.'}</p>
+      ${altri.length ? `<div class="acts"><button type="button" class="btn ghost sm" id="pvCollega">Collega progetti</button></div>` : ''}</div>`;
+  }
   function spegni() { const c = conf(); c.attiva = false; salvaVoce('conf', c); F = null; toast('Partita IVA spenta: i dati restano, li ritrovi se la riaccendi.'); disegna(); render(); }
   // finestra «Quali progetti sono della partita IVA?» (02 §1.2): nessuna casella già scelta
   async function scegliProgetti(L) {
@@ -382,6 +390,7 @@
     box.addEventListener('click', e => {
       const id = e.target.closest('button')?.id;
       if (id === 'pvAccendi') accendi(); else if (id === 'pvSalva') salva(); else if (id === 'pvSpegni') spegni();
+      else if (id === 'pvCollega') scegliProgetti(progetti().filter(p => catOf(p) !== 'piva')).then(() => { const r = $('pvProgetti'); if (r) r.outerHTML = rigaProgetti(); render(); });
       else if (id === 'pvApriPin') { const s = $('sicBox'); if (s) { s.scrollIntoView({ block: 'center' }); (s.querySelector('#pinSet') || s.querySelector('button'))?.focus(); } }
       else if (id === 'pvTuoiDati') { const d = $('accDati'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); $('pf-cognome')?.focus(); } }
     });

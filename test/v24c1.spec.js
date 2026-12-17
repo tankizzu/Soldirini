@@ -247,9 +247,9 @@ test.describe('24c.1 · ordine delle caselle del riquadro', () => {
     expect(await nomi()).toEqual(['Lavoro dipendente', 'Pensione', 'Spese']); // 24c.14 (D-168): una sola casella "Spese"; 24c.58 senza «Ancora da incassare»
     const larg = () => page.evaluate(() => [...document.querySelectorAll('#heroDet > *')].map(e => Math.round(e.getBoundingClientRect().width)));
     let w = await larg(); expect(w.slice(0, 2).every(x => x === w[0])).toBe(true); // 3 caselle: la prima riga da due, l'ultima sola a tutta larghezza
-    // vista Anno: "Incassato dai progetti" tra le entrate; la riga di dicembre resta in fondo
+    // vista Anno: "Compensi dei progetti" tra le entrate; la riga di dicembre resta in fondo
     await vai(page, 'rie', '2026-11'); await page.evaluate(() => { rieMode = 'anno'; render(); }); await apri(page);
-    const anno = await nomi(); expect(anno.indexOf('Spese')).toBeGreaterThan(anno.indexOf('Incassato dai progetti')); expect(anno).not.toContain('Ancora da incassare');
+    const anno = await nomi(); expect(anno.indexOf('Spese')).toBeGreaterThan(anno.indexOf('Compensi dei progetti')); expect(anno).not.toContain('Ancora da incassare');
     expect(anno.slice(-2)).toEqual(['Spese', 'Uscite fisse ancora da addebitare entro dicembre']);
     // senza entrate (V4): la frase al posto delle entrate, prima delle uscite
     await page.evaluate(() => { D().lavori = {}; D().pensione = {}; D().progetti = {}; D().eventi = {}; changed(); });

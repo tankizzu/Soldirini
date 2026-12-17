@@ -69,6 +69,7 @@
 /* v26 · P1 Partita IVA (02 t91): stessi componenti di sempre (.paopt del primo avvio, .kv, .note, .stima); niente colori nuovi */
 #pivaBox .pvsch{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
 #pivaBox .pvsch h4{margin:0 0 2px;font-size:16px}
+#pivaBox .pvpjrow{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin:0 0 12px}#pivaBox .pvpjrow .acts{margin:8px 0 0}
 #pivaBox .pvfs{border:0;padding:0;margin:6px 0 0;min-width:0}#pivaBox .pvfs legend{font-weight:650;padding:0;margin-bottom:6px}
 #pivaBox .pvlista{display:flex;flex-direction:column;gap:8px}
 .pvopt{align-items:center}.pvopt>span{flex:1}.pvopt b{font-size:15px}.pvopt .pvpc{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;flex:none}
@@ -306,6 +307,8 @@ details.fold>summary:focus-visible{outline:2px solid var(--pri);outline-offset:-
 .card,details.fold,.calwrap>*,.two>*{min-width:0}
 main{overflow-x:clip}
 @media(max-width:520px){.chart .ax{font-size:19px}.tab{font-size:12.5px}.tab th,.tab td{padding:7px 6px}}
+/* 53 (prova di Ste): su telefono la tabella mese per mese non si taglia: lordo e ritenuta restano nel mese */
+.wmesi .pchip.on,.wmesi .pchip.on:not([style]){background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}.mpmnota{display:none}@media(max-width:520px){table.mpm th:nth-child(2),table.mpm td:nth-child(2),table.mpm th:nth-child(3),table.mpm td:nth-child(3),table.mpm th:nth-child(4),table.mpm td:nth-child(4){display:none}.mpmnota{display:block}}
 nav.tabs button{padding:9px 4px}
 @media(max-width:420px){nav.tabs{gap:0;padding:6px 4px}nav.tabs button{font-size:13.5px;padding:9px 2px}}
 .hero.small{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:2px 0 10px}.hero.small div:first-child b{font-size:20px}
@@ -656,6 +659,7 @@ nav.tabs button.on{color:color-mix(in srgb,var(--sez) var(--tabmix),var(--ink))}
 .ir .tx,.enst .tx{flex:1;display:flex;flex-direction:column;font-size:14px;min-width:0}.ir .tx small,.enst .tx small{color:var(--mut)}.ir small.w{color:var(--warn);font-weight:700}
 .enst{display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;margin-top:6px;border-top:1px dashed var(--line);background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:inherit;text-align:left;min-height:44px}
 button.enst{cursor:pointer}.enst b{white-space:nowrap}.enst.ok .tx{color:var(--ok)}
+.enavv{margin:-2px 0 8px 14px;padding:8px 10px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--card));border-radius:0 8px 8px 0}.enavv p{margin:0 0 6px;color:var(--ink)}.enavv .acts{margin:0;flex-wrap:wrap}
 #enData.bad{border-color:var(--err)}.sm.err{color:var(--err);font-weight:650}
 /* 24c.20 (D-180): finestra delle scelte proprie; icone come i cerchi del §16 (scelto = pieno e continuo, non scelto = vuoto e tratteggiato) */
 #scModal{z-index:65}.sclbl{font-weight:650;font-size:14px;margin:12px 0 6px}
@@ -678,6 +682,8 @@ nav.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:30;display:grid
 nav.tabs button{flex-direction:column;gap:2px;min-height:52px;padding:5px 2px 4px;font-size:12px;line-height:1.15;border-radius:12px}
 nav.tabs button svg{width:22px;height:22px;flex:none}
 main{padding-bottom:calc(var(--barh) + 28px + env(safe-area-inset-bottom))}
+/* 53 (prova di Ste): un campo o un avviso portato in vista (focus, scrollIntoView) si ferma sopra la barra, non sotto */
+html{scroll-padding-bottom:calc(var(--barh) + 20px + env(safe-area-inset-bottom))}body.kbd{scroll-padding-bottom:20px}
 body[data-tab="cal"] main{padding-bottom:calc(var(--barh) + 12px + env(safe-area-inset-bottom))}
 .fab{bottom:calc(var(--barh) + 12px + env(safe-area-inset-bottom))}
 .multibar{bottom:calc(var(--barh) + 12px + env(safe-area-inset-bottom))}

@@ -63,6 +63,8 @@
     return { dati, n: n + (naspi ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
+  // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, NASpI)?
+  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || d.naspi);
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
   // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
   //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15), dedInps (52, senza X)}
@@ -82,19 +84,37 @@
     // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
     // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
     const SC = g.StipCalc;
+    // 53 · saldo unico (P2, 04 consegne/04-risposta-saldo-unico-53.md): «Da mettere da parte» = risultato della stima del 730, con
+    // familiari, spese sanitarie e NASpI scritti. Le righe di prima restano (A); poi «conguaglio di lavoro e pensione» (B0 − A) e
+    // «voci del 730» (B − B0, l'effetto vero: R1). Le addizionali sono quelle del 730 (R3). Il 730 si usa anche senza lavoro né
+    // pensione quando ci sono voci del 730 (R2), ma non con un reddito scritto a mano o da CU che il 730 dell'app non conosce.
+    const voci = X && X.dati ? TC_voci(X.dati) : false;
+    const unico = (A, base) => {
+      if (!X || !SC || !SC.stima730 || !(X.dati.lavori.length || X.dati.pensione || voci)) return Object.assign(base, { saldo: A, saldoApp: A, conguaglio: 0, voci730: 0, unico: false, accontoLuglio: 0, accontoNovembre: 0 });
+      // il risultato prima della regola dei 12 € per imposta (la scheda del 730 la spiega): niente righe di pochi euro che si annullano
+      const crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com);
+      const R0 = SC.stima730(Object.assign({}, X.dati, { familiari: null, sanitarie: null, naspi: null })), R = voci ? SC.stima730(X.dati) : R0, B0 = crudo(R0), B = crudo(R);
+      // 53 (04, ok di Ste 17/12): quando la base IRPEF lo richiede si pagano anche gli acconti IRPEF dell'anno dopo (40% a luglio e 60% a novembre,
+      // o tutto a novembre sotto 257,52 €): riga a parte, non sommata al saldo
+      const acc = R.acconto || null; /* 04: l'acconto dipende dalla base IRPEF, non dal saldo: c'è anche quando il saldo è a credito */
+      return Object.assign(base, { saldo: B, saldoApp: A, conguaglio: r2(B0 - A), voci730: r2(B - B0), unico: true,
+        accontoLuglio: acc ? acc.primo : 0, accontoNovembre: acc ? acc.secondo : 0 });
+    };
     if (X && (X.dati.lavori.length || X.dati.pensione) && SC && SC.stima730) {
       const netto = S => S.netta - S.cuneo.spetta - S.ti.spetta;
-      const senza = SC.stima730(Object.assign({}, X.dati, { progetti: { R: 0, rit: 0, ded: 0 } }));
-      const con = X.dati.progetti.R > 0 ? SC.stima730(X.dati) : senza;
+      const XA = Object.assign({}, X.dati, { familiari: null, sanitarie: null, naspi: null }); // il conto di prima (A) resta senza le voci del 730
+      const senza = SC.stima730(Object.assign({}, XA, { progetti: { R: 0, rit: 0, ded: 0 } }));
+      const con = X.dati.progetti.R > 0 ? SC.stima730(XA) : senza;
       const irp = imp > 0 ? r2(netto(con) - netto(senza)) : 0, add = imp > 0 ? addP : 0;
-      return { by, altri: senza.R, daApp: true, daCU: false, sportEcc, imp, ded, irpL: irp, detr: 0, irp, add, rit, saldo: r2(irp + add - rit), mesiRest };
+      return unico(r2(irp + add - rit), { by, altri: senza.R, daApp: true, daCU: false, sportEcc, imp, ded, irpL: irp, detr: 0, irp, add, rit, mesiRest });
     }
     // 24c.42 · D-188 n. 15 (domanda 7 A): senza lavoro dipendente si toglie la detrazione di base dei redditi senza detrazione
     // di lavoro (art. 13 c. 5 TUIR, la stessa della stima del 730); con IRPEF netta zero niente addizionali (come la pensione, D-042)
     const irpL = r2(irpef(altri + imp - ded, y) - irpef(altri, y)); const detr = !altri && imp > 0 && SC && SC.detrOcc730 ? r2(Math.min(irpL, SC.detrOcc730(imp))) : 0;
     const irp = r2(irpL - detr); const add = detr && !irp ? 0 : addP;
-    const saldo = r2(irp + add - rit);
-    return { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, ded, irpL, detr, irp, add, rit, saldo, mesiRest };
+    const base = { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, ded, irpL, detr, irp, add, rit, mesiRest };
+    if (altri > 0) return Object.assign(base, { saldo: r2(irp + add - rit), saldoApp: r2(irp + add - rit), conguaglio: 0, voci730: 0, unico: false, accontoLuglio: 0, accontoNovembre: 0 });
+    return unico(r2(irp + add - rit), base);
   }
 
   // ---------- 50 · voci del 730 (spese sanitarie, familiari a carico, NASpI) salvate in impost().tasse[anno] ----------

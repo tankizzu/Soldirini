@@ -239,9 +239,12 @@ test.describe('33 · prove del §7', () => {
     // M3: dal Riepilogo, «È entrato» sullo stipendio di novembre
     await page.evaluate(() => vaiA('rie')); await segui();
     const bt = page.locator('#rieIn .ir').filter({ hasText: 'Stipendio di novembre' }).locator('button');
-    await bt.click(); await page.locator('#enImp').fill('1500'); await page.locator('#enSave').click();
-    await expect(bt).toHaveClass(/fatto/); await expect(bt).toHaveText('✓ Entrato');
-    expect(await bt.evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration])).toEqual(['r2rimb', '0.224s']); // 320 ms × --t (0,7)
+    await bt.click(); await page.locator('#enImp').fill('1500');
+    // 53 (00): su una macchina lenta il rimbalzo finisce (e la riga sparisce) prima di poterlo leggere: lo si registra quando parte
+    await page.evaluate(() => { window._rimb = null; document.addEventListener('animationstart', e => { if (e.animationName === 'r2rimb' && !window._rimb) { const t = e.target;
+      window._rimb = [t.classList.contains('fatto'), t.textContent.trim(), e.animationName, getComputedStyle(t).animationDuration]; } }, true); });
+    await page.locator('#enSave').click();
+    await expect.poll(() => page.evaluate(() => window._rimb), { timeout: 10000 }).toEqual([true, '✓ Entrato', 'r2rimb', '0.224s']); // 320 ms × --t (0,7)
     await expect(page.locator('#rieIn .ir').filter({ hasText: 'Stipendio di novembre' })).toHaveCount(0);
     await expect(page.locator('#rieTot .rim .tit')).toHaveText('Ti restano'); await expect(page.locator('#rieTot .rim > b')).toHaveText('1.020,00 €');
     // la cifra passa per valori intermedi e finisce sul valore giusto (il primo disegno ha già la cifra finale, poi il conteggio riparte)

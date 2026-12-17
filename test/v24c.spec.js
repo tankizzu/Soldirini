@@ -516,7 +516,7 @@ test.describe('v24c · testi di 02 (tornata 24) e copie fatte alla chiusura (V10
 });
 
 test.describe('v24c · testate della vista Anno (02, tornata 24 §1)', () => {
-  test('"…, fino a {mese}" per tutte le pagine dell\'anno in corso; da "Incassato dai progetti" la testata è 💶 con quell\'importo', async ({ browser }) => {
+  test('"…, fino a {mese}" per tutte le pagine dell\'anno in corso; da "Compensi dei progetti" la testata è 💶 con quell\'importo', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await pronto(page); await DATI(page);
     await page.evaluate(() => { D().pagamenti = { 'p1|2026-10|o': { pagato: true, data: '2026-10-20', importo: 50, updatedAt: 1 } }; D().fissi = { f1: { id: 'f1', nome: 'Affitto', cat: 'altro', importo: '400', giorno: '1', dal: '2026-01', al: '', rate: '', updatedAt: 1 } }; changed(); });
     const testa = async t => { await page.evaluate(t => { cur = '2026-11'; rieMode = 'anno'; tab = 'rie'; render(); vaiA(t); }, t); return page.locator(`#v-${t} .testa small`).textContent(); };
@@ -527,13 +527,13 @@ test.describe('v24c · testate della vista Anno (02, tornata 24 §1)', () => {
     expect(await testa('dinc')).toBe('Ancora da incassare (tutto l’anno)');
     await page.evaluate(() => { cur = '2025-11'; rieMode = 'anno'; tab = 'rie'; render(); vaiA('drim'); });
     await expect(page.locator('#v-drim .testa small')).toHaveText('Rimborsi spese 2025');
-    // dalla casella "Incassato dai progetti"
+    // dalla casella "Compensi dei progetti"
     await page.evaluate(() => { cur = '2026-11'; rieMode = 'anno'; tab = 'rie'; render(); });
     if (await page.locator('#heroDet').isHidden()) await page.locator('#rieTot .rim').click();
-    const cella = page.locator('#heroDet > button.hcel').filter({ hasText: 'Incassato dai progetti' });
+    const cella = page.locator('#heroDet > button.hcel').filter({ hasText: 'Compensi dei progetti' });
     const importo = (await cella.locator('b').textContent()).trim();
     await cella.click();
-    await expect(page.locator('#v-dinc .testa small')).toHaveText('Incassato dai progetti nel 2026, fino a novembre');
+    await expect(page.locator('#v-dinc .testa small')).toHaveText('Compensi dei progetti nel 2026, fino a novembre');
     await expect(page.locator('#v-dinc .testa .ic')).toHaveText('💶');
     await expect(page.locator('#v-dinc .testa b')).toHaveText(importo);
     // tornando al Riepilogo e riaprendo la pagina dalla sua casella, la testata torna "Ancora da incassare"

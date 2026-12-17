@@ -181,3 +181,60 @@ function bind14(){
   $('pjWord').addEventListener('click',tocchiPdf);
 }
 bind14();
+
+// ---------- 53 (prova di Ste): ricevuta delle prestazioni occasionali senza modello ----------
+// Un progetto occasionale con le ore e senza un modello Word o PDF ha la sua scheda in Documenti con la ricevuta di Soldirini:
+// stessi conti della ricevuta col modello (valoriWord: ritenuta, quota INPS oltre la franchigia, bollo), PDF semplice da firmare.
+const ricStd=p=>p&&!p.deleted&&p.ore?.attivo&&!p.docTpl?.file&&catOf(p)==='occasionale';
+const _renderDoc53=renderDoc;
+renderDoc=function(){
+  _renderDoc53();const L=progetti().filter(ricStd);if(!L.length)return;const box=$('docList');
+  for(const p of L){const dopo=[...box.children].filter(c=>c.dataset.fold&&c.dataset.fold.includes(p.nome)).pop();
+    const h=_cardWord14(Object.assign({},p,{docTpl:{titolo:'Ricevuta'}})).replace(/ · Ricevuta \(Word\)<\/h3>/,' · Ricevuta</h3>').replace('>Scarica Word<','>Scarica la ricevuta (PDF)<')
+      .replace(/<button class="btn ghost sm" data-wdrive="[^"]*">[^<]*<\/button>/,'').replace(/<a [^>]*>(Word|PDF) su Drive ↗<\/a>/g,'')
+      .replace('<p class="muted sm" style="margin-top:0">Scegli uno o più mesi da mettere nello stesso documento.</p>','<p class="muted sm" style="margin-top:0">La ricevuta di Soldirini, pronta da firmare. Se il committente ti ha dato un suo modello, caricalo nel progetto. Scegli uno o più mesi da mettere nella stessa ricevuta.</p>');
+    if(dopo)dopo.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('afterbegin',h);}
+  foldify(box,'doc');
+};
+function pdfRicevutaStd(pid,yms,dataDoc){
+  const p=prog(pid),v=valoriWord(pid,yms,dataDoc),n=v._n,pr=D().profilo||{};
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+  pdf.setProperties({title:'Ricevuta '+v.periodo,creator:'',producer:''});
+  let y=22;const X=20,W=170,riga=(t,o={})=>{pdf.setFont('helvetica',o.b?'bold':'normal');pdf.setFontSize(o.s||11);const L=pdf.splitTextToSize(t,W);pdf.text(L,X,y);y+=L.length*(o.s||11)*0.42+(o.dopo??2);};
+  const imp=(t,val,o={})=>{pdf.setFont('helvetica',o.b?'bold':'normal');pdf.setFontSize(o.s||11);pdf.text(t,X,y);pdf.text(val,X+W,y,{align:'right'});y+=7;};
+  riga('RICEVUTA PER PRESTAZIONE DI LAVORO AUTONOMO OCCASIONALE',{b:1,s:13,dopo:6});
+  // 07 (revisione 53): luogo, indirizzo del prestatore e dati del committente quando ci sono (al sostituto servono per CU e F24)
+  const as=p.rimborso?.assoc||{},ind=[pr.via,pr.residenza].filter(Boolean).join(', '),comm=[as.via,as.citta].filter(Boolean).join(', ');
+  riga(pr.residenza?`Luogo e data: ${pr.residenza}, ${v.data_doc}`:`Data: ${v.data_doc}`);
+  riga(`Prestatore: ${v.nome||'________________________'}${pr.cf?` · codice fiscale ${pr.cf}`:''}${ind?` · ${ind}`:''}`);
+  riga(`Committente: ${as.nome||p.nome}${comm?` · ${comm}`:''}${as.cf?` · codice fiscale ${as.cf}`:''}`,{dopo:4});
+  riga(`Per l’attività svolta nel periodo: ${v.periodo} (${n.att===1?'1 attività':n.att+' attività'}${n.ore?`, ${v.ore} ore`:''}).`,{dopo:6});
+  pdf.setDrawColor(150);pdf.line(X,y-4,X+W,y-4);
+  imp('Compenso lordo',eur(n.lordo));
+  const rp=+String(p.ore?.ritenuta??'').replace(',','.'); /* 07: la % vera del progetto */
+  if(n.rit)imp(rp>0?`Ritenuta d’acconto (${pctIt(rp)}%)`:'Ritenuta d’acconto','- '+eur(n.rit));
+  if(n.inps)imp(`Contributi INPS a carico del prestatore (${pctIt(n.pctMano||n.pctCalc)}% su ${eur(n.oltre)})`,'- '+eur(n.inps));
+  /* 07: il bollo del prestatore non scende dal netto della ricevuta (lo paga lui con la sua marca); scende solo nei conti di Soldirini */
+  pdf.line(X,y-4,X+W,y-4);imp('Netto a pagare',eur(r2(n.lordo-n.rit-n.inps)),{b:1,s:12});y+=4;
+  const note=['Il prestatore dichiara di aver svolto l’attività in modo occasionale, in piena autonomia e senza vincolo di subordinazione (art. 2222 del Codice civile).'];
+  note.push('Operazione esclusa dal campo di applicazione dell’IVA ai sensi dell’art. 5 del DPR 633/1972 (attività non abituale).');
+  if(n.rit)note.push(`Ritenuta d’acconto${rp>0?` del ${pctIt(rp)}%`:''} (art. 25 del DPR 600/1973), da versare a cura del committente.`);
+  else if(n.priv)note.push('Committente privato, non sostituto d’imposta: nessuna ritenuta d’acconto.');
+  if(n.oltre&&!n.priv)note.push(`Compensi dell’anno oltre la franchigia di ${eur(soglia('occ5'))}: contributi alla Gestione Separata INPS, 1/3 a carico del prestatore e 2/3 del committente.`); /* 07: la nota per il committente privato resta solo nell'app */
+  if(n.bollo)note.push(`Imposta di bollo di ${eur(n.bollo)} sull’originale (importo oltre 77,47 €), a carico ${n.bolloMio?'del prestatore':'del committente'}.`);
+  for(const t of note)riga(t,{s:9.5,dopo:3});
+  y+=14;riga('Firma del prestatore',{s:10,dopo:12});pdf.line(X,y,X+80,y);
+  pdf.setFontSize(8);pdf.setTextColor(120);pdf.text('Ricevuta creata con Soldirini: controlla i dati prima di consegnarla.',X,285);
+  const s=[...yms].sort();
+  return {bytes:new Uint8Array(pdf.output('arraybuffer')),nome:`Ricevuta ${p.nome} ${s.length>1?`${s[0].slice(5)}-${s[s.length-1].slice(5)}`:s[0].slice(5)}-${s[s.length-1].slice(0,4)}.pdf`,v};
+}
+const _azioneWord53=azioneWord;
+azioneWord=async function(pid,tipo){
+  const p=prog(pid);if(!ricStd(p))return _azioneWord53(pid,tipo);
+  const S=[...(wSel[pid]||[])];if(!S.length){toast('Scegli almeno un mese.','err');return;}
+  const data=document.querySelector(`[data-wdata="${CSS.escape(pid)}"]`)?.value||today();
+  try{const f=pdfRicevutaStd(pid,S,data);logStorico('Documento',`Ricevuta ${p.nome} · ${f.v.periodo}`);persist();
+    if(tipo==='scarica'){download(f.bytes,f.nome,'application/pdf');toast('Ricevuta scaricata: firmala e consegnala.');}
+    else if(tipo==='invia')await inviaPdf({bytes:f.bytes,name:f.nome},p,`Ricevuta ${f.v.periodo} – ${f.v.nome}`,`Buongiorno,\nin allegato la ricevuta per ${f.v.periodo}: netto ${eur(f.v._n.netto)}.\n\nGrazie,\n${f.v.nome}`);
+  }catch(e){toast(errMsg(e),'err');}
+};

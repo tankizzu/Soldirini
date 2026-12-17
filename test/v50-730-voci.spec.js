@@ -88,7 +88,8 @@ test.describe('50 · pagina Tasse', () => {
     await expect(page.locator('#tasList details[data-fold="tas:per730"]')).toHaveAttribute('open', '');
     await expect(page.locator('#tasList details[data-fold="tas:per730"] summary')).toContainText('Per il 730 · 2026');
   });
-  test('spese sanitarie scritte a mano: la dichiarazione compare con la riga e il rimborso; «Quanto mettere da parte» non cambia', async ({ browser }) => {
+  // 53 · saldo unico (P2, 04): ora «Da mettere da parte» comprende le spese scritte, con la riga delle voci del 730 (prima non cambiava)
+  test('spese sanitarie scritte a mano: la dichiarazione compare con la riga e il rimborso; «Da mettere da parte» dà lo stesso rimborso', async ({ browser }) => {
     const { page } = await telefono(browser); await unLavoro(page);
     const st = () => page.evaluate(() => { const x = Object.assign({}, stimaTasse('2026')); delete x.T; return JSON.stringify(x); }); // T = le impostazioni scritte
     const prima = await st();
@@ -97,7 +98,13 @@ test.describe('50 · pagina Tasse', () => {
     const c = await apri(page, '730');
     await expect(c).toContainText('Spese sanitarie (19%)su 1.000,00 €− 165,47 €');
     await expect(c).toContainText('Aggiungi spese sanitarie, familiari o NASpI ›');
-    expect(await st()).toBe(prima);
+    const dopo = JSON.parse(await st()), p0 = JSON.parse(prima);
+    expect([p0.saldo, dopo.saldo, dopo.saldoApp, dopo.conguaglio, dopo.voci730]).toEqual([0, -165.47, 0, 0, -165.47]);
+    for (const k of ['imp', 'irp', 'add', 'rit', 'altri']) expect(dopo[k], k).toBe(p0[k]); // le righe di prima non cambiano
+    await expect(page.locator('#tasBox small.tit')).toHaveText('Probabile rimborso'); await expect(page.locator('#tasBox > b')).toHaveText('165,47 €');
+    const st2 = await apri(page, 'stima');
+    await expect(st2.locator('#tasVoci')).toContainText('Voci del 730familiari, spese sanitarie, NASpI'); await expect(st2.locator('#tasVoci b')).toHaveText('− 165,47 €');
+    await expect(st2).toContainText('È il risultato della dichiarazione qui sotto, con le voci che hai scritto.');
     await expect(page.locator('#tasList details[data-fold="tas:per730"] summary .sum')).toHaveText('1.000,00 €');
   });
   test('sopra 15.493,71 € l’avviso delle 4 rate', async ({ browser }) => {
@@ -210,5 +217,5 @@ test('50 · informativa versione 50 con la frase di 03; Primo.PRIVACY 50', async
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
   expect(t).toContain('<i>Aggiornata il 17 dicembre 2026 (versione 50)</i>');
   expect(t).toContain('Se segni una spesa come <b>sanitaria</b> o aggiungi <b>familiari a carico</b>, questi dati restano dove stanno gli altri: sul telefono, o nel tuo Drive se lo scegli. Non vanno nel calendario né nei file per il commercialista. Dei familiari Soldirini non chiede nome né codice fiscale.');
-  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['50', '52.1']);
+  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['50', '53']);
 });

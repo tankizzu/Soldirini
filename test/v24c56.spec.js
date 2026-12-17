@@ -63,9 +63,14 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     await dati(page, { lavori: [['a', 2400, '2026-01-01', '2026-06-30'], ['b', 2400, '2026-07-01']], compenso: 6000 });
     // 52 (07 O7, 04 E21): oltre i 5.000 € la quota INPS a carico (1.000 × 24% / 3 = 80,00, c'è il lavoro dipendente) si toglie dal reddito
     // prima: irp 2.344,08, add 150, saldo 1.294,08
-    expect(await stima(page)).toEqual({ daApp: true, altri: 26153.28, irp: 2317.68, add: 148, rit: 1200, saldo: 1265.68, detr: 0 });
-    expect(await coerenza(page)).toEqual({ con: 2532.06, senza: 1266.38, saldo: 1265.68 });
-    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(1265.68)); // 33 (S8): il riquadro scuro in cima a Tasse // prima: «Probabile rimborso: 917,94 €»
+    // 53 · saldo unico: «Da mettere da parte» = il 730 (2.532,06), con la riga del conguaglio dei due lavori (1.266,38); prima 1.265,68
+    expect(await stima(page)).toEqual({ daApp: true, altri: 26153.28, irp: 2317.68, add: 148, rit: 1200, saldo: 2532.06, detr: 0 });
+    expect(await page.evaluate(() => { const S = stimaTasse('2026'); return [S.saldoApp, S.conguaglio, S.voci730]; })).toEqual([1265.68, 1266.38, 0]);
+    expect(await coerenza(page)).toEqual({ con: 2532.06, senza: 1266.38, saldo: 2532.06 });
+    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(2532.06)); // 33 (S8): il riquadro scuro in cima a Tasse // prima: «Probabile rimborso: 917,94 €»
+    await riquadro(page).locator('summary').click();
+    await expect(page.locator('#tasCong')).toContainText('Conguaglio stimato di lavoro e pensione'); await expect(page.locator('#tasCong b')).toHaveText('+ ' + eurIt(1266.38));
+    await expect(riquadro(page).locator('.kv.big b')).toHaveText(eurIt(2532.06));
     expect(errori).toEqual([]);
   });
 

@@ -89,7 +89,7 @@ function nuovoProgetto(o={}){
   return Object.assign({id:uid(),nome:'',colore:COLORI.find(c=>!used.has(c))||COLORI[n%COLORI.length],ordine:n,cartella:null,parent:null,
     rimborso:{attivo:true,origine:'',tariffa:'',tariffaData:'',occasione:'',mansione:'',squadra:'',assoc:{riga1:'Spett.le',nome:'',nomeBig:'',via:'',citta:'',cf:''},luoghi:[],logo:null},
     ore:{attivo:false,tariffa:'',ritenuta:20,fasce:[]},
-    def:{tipo:'allenamento'},updatedAt:Date.now()},o);
+    def:{tipo:'lavoro'},updatedAt:Date.now()},o); /* 53 (prova di Ste): «Lavoro» di base; «Allenamento» solo per i compensi sportivi (tasse.js pjCat) */
 }
 
 // ---------------- calcoli ----------------

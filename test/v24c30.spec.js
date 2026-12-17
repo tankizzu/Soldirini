@@ -61,7 +61,7 @@ test.describe('24c.30 · programma settimanale', () => {
     expect(per).toHaveLength(1); expect(per[0]).toMatchObject({ dal: '2026-09-07', al: '2027-06-30' });
     for (const e of gen) {
       const w = (new Date(e.data + 'T12:00').getDay() + 6) % 7, [l, nome, km, da, a] = ATTESO[w];
-      expect(e.stato).toBeUndefined(); expect(e).toMatchObject({ serie: per[0].id, luogoId: l, luogo: nome, km, rimborso: true, ore: true, tipo: 'allenamento' });
+      expect(e.stato).toBeUndefined(); expect(e).toMatchObject({ serie: per[0].id, luogoId: l, luogo: nome, km, rimborso: true, ore: true, tipo: 'lavoro' }); /* 53: «Lavoro» di base per un progetto occasionale */
       expect(e.fasce).toEqual([{ da, a }]); expect(e.updatedAt).toBe(e.progTs);
     }
     // P3: il 9/9 solo l'attività scritta a mano

@@ -103,6 +103,9 @@ function controlla(){const v=aperta;if(!v)return false;if(stato==='no'){$('enSav
   const w=$('enImpAvv');w.textContent='';
   if(v.ent&&v.ent.importo!=null&&v.pr.fonte==='cedolino'&&v.pr.imp!=null&&Math.abs(v.pr.imp-v.ent.importo)>=0.005)
     w.textContent=`⚠ ${v.pr.fonte==='busta'?'La busta':'Il cedolino'} dice ${eur(v.pr.imp)}. Conta quello che hai scritto: correggilo se serve.`;
+  // 53: anche per i compensi dei progetti, quando il compenso è cambiato dopo «Entrati»
+  else if(v.ent&&v.tipo==='prog'&&v.ent.importo!=null&&v.pr.imp>0&&Math.abs(v.pr.imp-v.ent.importo)>=0.005)
+    w.textContent=`⚠ Ora il compenso netto è ${eur(v.pr.imp)}. Conta quello che hai scritto: correggilo se serve.`;
   $('enSave').disabled=!ok;return ok;}
 function salva(){const v=aperta;if(!v||!controlla())return;if(stato==='no')return salvaPrevista();const d=$('enData').value;const imp=r2(v.tipo==='lav'&&dallaBusta(v.pr)?v.pr.imp:num($('enImp').value));const now=Date.now();
   // 24c.11 (D-152): se la data non cambia resta il mese in cui conta deciso dall'importazione della banca

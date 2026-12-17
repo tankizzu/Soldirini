@@ -169,8 +169,7 @@ const cuList=y=>Object.values(D().cu||{}).filter(c=>!c.deleted&&(!y||String(c.an
 function stimaTasse(y){
   const A=aggrega(y);const T=tasseImp(y);
   let X=null;try{X=raccolta730(y);}catch(e){X=null;}
-  // 50: «Quanto mettere da parte» resta sui redditi dell'app: spese sanitarie, familiari e NASpI sono solo nella stima del 730
-  if(X)X=Object.assign({},X,{dati:Object.assign({},X.dati,{familiari:null,sanitarie:null,naspi:null})});
+  // 53 · saldo unico (P2): familiari, spese sanitarie e NASpI scritti per il 730 entrano anche in «Da mettere da parte» (prima, dalla 50, no)
   const t=new Date(),oggi=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
   const per=Object.values(A.per).map(t=>({cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport);
@@ -462,7 +461,7 @@ function renderTasse(){
   const S=stimaTasse(y);let h='';
   // 33 (restyling R2 §2.6, S8-S9 con i testi di 02): riquadro scuro con il risultato; la scheda di sempre diventa «Come è calcolato», chiusa
   const pct=S.saldo>0&&S.A.tot.netto?Math.round(S.saldo/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
-  h+=`<div class="tasBox" id="tasBox"><small class="tit">${S.saldo>0?'Da mettere da parte':S.saldo<0?'Probabile rimborso':'In pari'}</small><b>${eur(Math.abs(S.saldo))}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">In più, a parte, circa <b>${eur(S.ded)}</b> di contributi INPS: la tua quota sulle prestazioni occasionali oltre la franchigia di ${eur(soglia('occ5'))}.</small>`:''}</div>`; // 52 (Ste, 17/12/2026): la quota INPS come stima separata
+  h+=`<div class="tasBox" id="tasBox"><small class="tit">${S.saldo>0?'Da mettere da parte':S.saldo<0?'Probabile rimborso':'In pari'}</small><b>${eur(Math.abs(S.saldo))}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${S.accontoNovembre>0?`<small class="det" id="tasAcc">In più, l’acconto per il ${+y+1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">In più, a parte, circa <b>${eur(S.ded)}</b> di contributi INPS: la tua quota sulle prestazioni occasionali oltre la franchigia di ${eur(soglia('occ5'))}.</small>`:''}</div>`; // 52 (Ste, 17/12/2026): la quota INPS come stima separata
   h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     ${S.saldo>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.saldo/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
@@ -475,15 +474,18 @@ function renderTasse(){
     <div class="kv"><span>Addizionali regionale e comunale (${nf(+String(S.T.add).replace(',','.'))}%)</span><b>${eur(S.add)}</b></div>
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
-    <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile a credito'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
-    ${S.ded>0?`<div class="kv"><span>A parte: contributi INPS stimati, tua quota oltre la franchigia di ${eur(soglia('occ5'))}</span><b>${eur(S.ded)}</b></div>`:''}
+    ${S.conguaglio?`<div class="kv" id="tasCong"><span>Conguaglio stimato di lavoro e pensione<small class="muted" style="display:block;font-weight:400">come nella dichiarazione qui sotto</small></span><b>${S.conguaglio>0?'+ ':'− '}${eur(Math.abs(S.conguaglio))}</b></div>`:''}
+    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese sanitarie, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
+    <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile rimborso'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
+    ${S.ded>0?`<div class="kv"><span>A parte: contributi INPS stimati, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}
     <div class="g2" style="margin-top:8px">${S.daApp?'':`<label>Lavoro o pensione che non segni in Soldirini, ${y} (€)<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>`}
       <label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div>
     <p class="muted sm">${S.daApp?'La stima usa i lavori e la pensione che hai segnato in Soldirini, gli stessi della dichiarazione qui sotto.':S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.'}</p>
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
     ${window.Piva?Piva.rigaC75():''}
-    <p class="muted sm">${S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
+    <p class="muted sm">${S.unico&&(S.voci730||S.conguaglio||!S.daApp)?'È il risultato della dichiarazione qui sotto, con le voci che hai scritto. Cambia con le spese che segnerai più avanti. Verifica con il commercialista.'
+      :S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
   h+=cardPer730(y); // 50: sempre, subito dopo la dichiarazione (02 §2)
@@ -712,7 +714,9 @@ function bind5(){
   $('cu-p6').addEventListener('change',()=>{const y=+$('cuAnno').value;if(+$('cu-p6').value>=365&&y&&!$('cuDal').value&&!$('cuAl').value){$('cuDal').value=y+'-01-01';$('cuAl').value=y+'-12-31';}});$('cuAnno').onchange=()=>cuLavori($('cuLid').value);$('cuSave').onclick=saveCU;$('cuDel').onclick=delCU;$('cuClose').onclick=closeCU;
   $('cuModal').addEventListener('click',e=>{if(e.target.id==='cuModal')closeCU();});
   $('tasComm').addEventListener('click',e=>{if(e.target.id==='csvAnno'){const y=cur.slice(0,4);download(new TextEncoder().encode(csvAnno(y)),`Riepilogo ${y} per il commercialista.csv`,'text/csv');toast('File scaricato: si apre con Excel');}});
-  $('pjCat').onchange=()=>{$('pjCatInfo').textContent=CAT_INFO[$('pjCat').value];if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;occProgetto();};
+  $('pjCat').onchange=()=>{$('pjCatInfo').textContent=CAT_INFO[$('pjCat').value];
+    // 53: in un progetto nuovo il tipo di attività segue la categoria (sportivo = Allenamento, gli altri = Lavoro) finché l'utente non lo cambia
+    if(pe&&pe.isNew&&$('pjTipo')&&['allenamento','lavoro'].includes($('pjTipo').value))$('pjTipo').value=$('pjCat').value==='sportivo'?'allenamento':'lavoro';if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;occProgetto();};
   $('cestBox').addEventListener('click',e=>{const b=e.target.closest('[data-rip]');if(b)ripristina(b.dataset.rip,b.dataset.k);});
   $('sicBox').addEventListener('click',e=>{if(e.target.id==='pinSet'||e.target.id==='pinCambia')impostaPin();if(e.target.id==='pinTogli')togliPin();});
   $('sicBox').addEventListener('change',e=>{if(e.target.id==='bioOn')attivaBio(e.target.checked);});

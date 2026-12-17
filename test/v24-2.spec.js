@@ -66,14 +66,14 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('vista Anno (D-092): "Soldi rimanenti" con "somma dei mesi da gennaio a novembre"; aperto "Incassato dai progetti" dopo Pensione e la riga di dicembre con la nota', async ({ browser }) => {
+  test('vista Anno (D-092): "Soldi rimanenti" con "somma dei mesi da gennaio a novembre"; aperto "Compensi dei progetti" dopo Pensione e la riga di dicembre con la nota', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(DATI); await vaiRie(page, '2026-11', 'anno');
     const rim = page.locator('#rieTot .hero .rim');
     await expect(rim.locator('.tit')).toHaveText('Ti restano'); // 33 (S2): «Ti restano»
     await expect(rim.locator('.dm')).toHaveText('somma dei mesi da gennaio a novembre');
     await expect(page.locator('#heroDet')).toBeVisible(); // 33: sempre visibile, anche nella vista Anno
-    expect(await caselle(page)).toEqual(['Lavoro dipendente', 'Incassato dai progetti', 'Ritenuta d’acconto', 'Spese', 'Uscite fisse ancora da addebitare entro dicembre']); // 24b.2 (D-101): niente rimborsi nell'anno
+    expect(await caselle(page)).toEqual(['Lavoro dipendente', 'Compensi dei progetti', 'Ritenuta d’acconto', 'Spese', 'Uscite fisse ancora da addebitare entro dicembre']); // 24b.2 (D-101): niente rimborsi nell'anno
     await expect(page.locator('#heroDet > .lungo small.nota')).toHaveText('Non contate nei soldi rimanenti: dicembre non è ancora iniziato.');
     await expect(page.locator('#heroDet > .lungo b')).toHaveText('570,00 €');
     expect(errori).toEqual([]);

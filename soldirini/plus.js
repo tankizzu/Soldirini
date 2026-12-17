@@ -239,13 +239,13 @@ renderRiepilogo=function(){
     ${t.km||t.rimb||p.rimborso.attivo?`<div class="kv"><span>Rimborsi spese</span><b>${nf(t.km,1)} km · ${eur(t.rimb)}</b></div>`:''}
     ${t.lordo||p.ore.attivo?`<div class="kv"><span>Ore</span><b>${nf(t.ore)}</b></div><div class="kv"><span>Lordo</span><b>${eur(t.lordo)}</b></div><div class="kv"><span>Ritenuta</span><b>− ${eur(t.rit)}</b></div><div class="kv"><span>Netto</span><b>${eur(t.netto)}</b></div>`:''}
     <div class="kv big"><span>Totale</span><b>${eur(r2(t.netto+t.rimb))}</b></div></div>`;
-  $('rieTot').innerHTML=(rieMode==='anno'?`<p class="muted sm annonote">Ogni lavoro conta nell’anno in cui ti pagano: con la data segnata in “Entrati”, altrimenti con quella prevista nel progetto (“Di solito mi pagano…”). Così dicembre ${+y-1} pagato a gennaio entra nel ${y}.</p>`:'')+`<div class="hero"><div><small>${rieMode==='mese'?'Lavorato nel mese':'Incassato nel '+y}</small><b>${eur(r2(tot.netto+tot.rimb))}</b></div><div><small>Ancora da incassare</small><b>${eur(daInc)}</b></div><div><small>Ritenuta d'acconto</small><b>${eur(tot.rit)}</b></div><div><small>Rimborsi spese</small><b>${eur(tot.rimb)}</b></div></div>`;
+  $('rieTot').innerHTML=(rieMode==='anno'?`<p class="muted sm annonote">Ogni lavoro conta nell’anno in cui ti pagano: con la data segnata in “Entrati”, altrimenti con quella prevista nel progetto (“Di solito mi pagano…”). Così dicembre ${+y-1} pagato a gennaio entra nel ${y}.<br><b>Entrati</b>: soldi già arrivati, con la data segnata. <b>Previsti</b>: non ancora arrivati, contati nel mese in cui li aspetti. <b>Compensi dei progetti</b>: entrati e previsti dell’anno, insieme.</p>`:'')+`<div class="hero"><div><small>${rieMode==='mese'?'Lavorato nel mese':'Compensi del '+y+' (entrati e previsti)'}</small><b>${eur(r2(tot.netto+tot.rimb))}</b></div><div><small>Ancora da incassare</small><b>${eur(daInc)}</b></div><div><small>Ritenuta d'acconto</small><b>${eur(tot.rit)}</b></div><div><small>Rimborsi spese</small><b>${eur(tot.rimb)}</b></div></div>`;
   let h=Object.values(per).filter(t=>t.n).map(t=>card(t,t.p)).join('')||'<p class="muted">Nessuna attività in questo periodo.</p>';
   $('rieCards').innerHTML=h;
   const nonPag=dv.filter(d=>!d.pag);
   // 24b.1 (D-098): "Da incassare" va nella pagina "Ancora da incassare" (rieInc); in rieAnno resta solo ciò che è dell'anno
   let inc=`<div class="card sec2" data-sum="${eur(daInc)}"><h3>Da incassare</h3>${faInc}${nonPag.length?nonPag.map(d=>`<div class="due" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso spese':'compensi'}</b><small>${esc(monthName(d.ym))} · ${giorniDa(d.ym)?`da ${giorniDa(d.ym)} giorni`:'mese in corso'}${(pp=>pp?` · <span style="color:var(--warn);font-weight:650">⚠ Previsti per ${esc(monthName(pp))}: sono arrivati?</span>`:'')(prevPassataDi(d.key))}</small></span><b class="amt ${giorniDa(d.ym)>45?'late':''}">${eur(d.imp)}</b><button class="btn ghost sm" data-pag="${esc(d.key)}">Pagato</button></div>`).join(''):faInc?'':'<p class="muted">Tutto incassato. 🎉</p>'}
-    ${dv.some(d=>d.pag)?`<details class="extra"><summary>Già pagati (${dv.filter(d=>d.pag).length})</summary>${dv.filter(d=>d.pag).reverse().map(d=>`<div class="due paid" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso':'compensi'}</b><small>${esc(monthName(d.ym))} · pagato il ${parseYmd(d.pag.data||today()).toLocaleDateString('it-IT')}</small></span><b class="amt">${eur(d.imp)}</b><button class="btn ghost sm" data-unpag="${esc(d.key)}">Modifica</button></div>`).join('')}</details>`:''}</div>`;
+    ${dv.some(d=>d.pag)?`<details class="extra"${dv.some(d=>d.pag&&entratoDiverso(d.key,d.imp))?' open':''}><summary>Già pagati (${dv.filter(d=>d.pag).length})</summary>${dv.filter(d=>d.pag).reverse().map(d=>{const x=entratoDiverso(d.key,d.imp);return `<div class="due paid" style="--c:${colOk(d.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(d.p.nome)} · ${d.t==='r'?'rimborso':'compensi'}</b><small>${esc(monthName(d.ym))} · pagato il ${parseYmd(d.pag.data||today()).toLocaleDateString('it-IT')}</small></span><b class="amt">${eur(x?x.entrati:d.imp)}</b><button class="btn ghost sm" data-unpag="${esc(d.key)}">Modifica</button></div>${x?avvisoEntrato(d.key,x):''}`;}).join('')}</details>`:''}</div>`;
   let extra='';
   if(rieMode==='anno'){
     let rows='';const T={rimb:0,lordo:0,rit:0,netto:0};
@@ -253,7 +253,7 @@ renderRiepilogo=function(){
       rows+=`<tr data-ym="${ym}" class="trvai" tabindex="0" aria-label="${MESI[m-1]}: apri il mese"><td>${MESI[m-1]}</td><td>${eur(r.rimb)}</td><td>${eur(r.lordo)}</td><td>${eur(r.rit)}</td><td>${eur(r.netto)}</td><td><b>${eur(r2(r.netto+r.rimb))}</b></td></tr>`;}
     // 24b.1 (D-098, 02 §3): grafico e mese per mese vanno in "Ancora da incassare" (vista Anno); soglie e commercialista in Tasse (commHtml)
     extra=graficoAnno(y,A.mesi)+
-      (rows?`<div class="card" data-sum="${eur(r2(T.netto+T.rimb))}"><h3>Mese per mese (incassi)</h3><div class="tw"><table class="tab"><thead><tr><th>Mese</th><th>Rimborsi</th><th>Lordo</th><th>Ritenuta</th><th>Netto</th><th>Totale</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totale</td><td>${eur(T.rimb)}</td><td>${eur(T.lordo)}</td><td>${eur(T.rit)}</td><td>${eur(T.netto)}</td><td>${eur(r2(T.netto+T.rimb))}</td></tr></tfoot></table></div></div>`:'');
+      (rows?`<div class="card" data-sum="${eur(r2(T.netto+T.rimb))}"><h3>Mese per mese (incassi)</h3><div class="tw"><table class="tab mpm"><thead><tr><th>Mese</th><th>Rimborsi</th><th>Lordo</th><th>Ritenuta</th><th>Netto</th><th>Totale</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Totale</td><td>${eur(T.rimb)}</td><td>${eur(T.lordo)}</td><td>${eur(T.rit)}</td><td>${eur(T.netto)}</td><td>${eur(r2(T.netto+T.rimb))}</td></tr></tfoot></table></div><p class="muted sm mpmnota">Rimborsi, lordo e ritenuta di ogni mese: tocca il mese.</p></div>`:'');
   }
   // 02 (tornata 23 §2): nella vista Mese, sotto "Da incassare", il totale di ogni progetto (era la riga "Totale" delle schede dei progetti)
   if(rieMode!=='anno'){const L=Object.values(per).filter(t=>t.n);const somma=r2(L.reduce((a,t)=>a+t.netto+t.rimb,0));
@@ -503,6 +503,14 @@ renderDoc=function(){
   $('docList').innerHTML=h;
   foldify($('docList'),'doc');
 };
+// 53 (prova di Ste): «Entrati» salvati con una cifra e poi il compenso cambiato. Non cambia da solo (può essere la cifra arrivata
+// davvero: oltre i 5.000 € il committente trattiene la quota INPS): avviso con [Aggiorna] e [Va bene così] (che ricorda la cifra vista)
+function entratoDiverso(key,imp){const g=pagamenti()[key];if(!pagOk(g)||g.importo==null||!(imp>0))return null;const e=r2(+g.importo),n=r2(imp);
+  return Math.abs(e-n)>=0.005&&g.visto!==n?{entrati:e,ora:n}:null;}
+const avvisoEntrato=(key,x)=>`<div class="enavv" data-enavv="${esc(key)}"><p class="sm">⚠ Hai segnato ${eur(x.entrati)} come entrati, ma ora il compenso netto è ${eur(x.ora)}.</p><div class="acts"><button type="button" class="btn sm" data-enagg="${esc(key)}">Aggiorna a ${eur(x.ora)}</button><button type="button" class="btn ghost sm" data-enok="${esc(key)}">Va bene così</button></div></div>`;
+function entratoScelta(key,aggiorna){const g=pagamenti()[key];if(!g)return;const d=dovuti().find(x=>x.key===key);if(!d)return;
+  pagamenti()[key]=Object.assign({},g,aggiorna?{importo:r2(d.imp)}:{visto:r2(d.imp)},{updatedAt:Date.now()});changed();render();toast(aggiorna?`Entrati aggiornati: ${eur(d.imp)}.`:'Resta la cifra che hai segnato.');}
+window.entratoDiverso=entratoDiverso;
 function payBtn(key,imp){if(!(imp>0))return '';const pg=pagamenti()[key];return pagOk(pg)?`<button class="btn paid sm" data-unpag="${esc(key)}" title="Tocca per cambiare la data">✓ Entrati il ${parseYmd(pg.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</button>`:`<button class="btn ghost sm" data-pag="${esc(key)}">Segna entrati</button>`;}
 function annoTariffa(r){if(r.tariffaAnno)return r.tariffaAnno;const m=/(\d{2,4})\s*$/.exec(r.tariffaData||'');if(m){const y=+m[1];return y<100?2000+y:y;}return nowY();}
 function acaBanner(p){if(!p.rimborso.attivo)return '';const a=annoTariffa(p.rimborso);if(a>=nowY())return '';
@@ -613,7 +621,9 @@ function bindPlus(){
     if(g('data-invo'))pdfOreProj(cur,g('data-invo'),true);
     if(g('data-xcust'))xlsxCustom(g('data-xcust'),cur.slice(0,4));
     if(g('data-pag'))chiediPagamento(g('data-pag'));
-    if(g('data-unpag'))chiediPagamento(g('data-unpag'));};
+    if(g('data-unpag'))chiediPagamento(g('data-unpag'));
+    if(g('data-enagg'))entratoScelta(g('data-enagg'),true);
+    if(g('data-enok'))entratoScelta(g('data-enok'),false);};
   $('docList').addEventListener('click',docClick);
   // 24c.62 (M8, 02): pulsanti delle pagine vuote. Spese: oggi se è il mese mostrato, altrimenti il primo giorno del mese
   $('docList').addEventListener('click',e=>{if(e.target.closest('[data-docnewproj]'))openProj();});

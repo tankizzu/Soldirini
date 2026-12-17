@@ -1060,7 +1060,8 @@
     const senzaAdd=rs(pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
-    const regCalc=reg!=null?rs(senzaAdd*reg/100):0,comCalc=com!=null?rs(senzaAdd*com/100):0;
+    const dovuta=netta>0; /* 53 (04 F1): art. 50 c. 3 D.Lgs. 446/1997 e art. 1 c. 4 D.Lgs. 360/1998, senza IRPEF netta niente addizionali */
+    const regCalc=reg!=null&&dovuta?rs(senzaAdd*reg/100):0,comCalc=com!=null&&dovuta?rs(senzaAdd*com/100):0;
     const soglia=v=>Math.abs(v)<=SOGLIA730?0:v;
     const voci={irpef:soglia(irpefCalc),reg:soglia(regCalc),com:soglia(comCalc)};
     const risultato=rs(voci.irpef+voci.reg+voci.com);

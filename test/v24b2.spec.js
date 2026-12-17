@@ -48,7 +48,7 @@ test.describe('24b.2 · riquadro (D-101)', () => {
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
     // vista Anno: stessa regola sull'anno
     await vai(page, 'rie', '2026-11', 'anno');
-    expect(await caselle(page)).toEqual(['Pensione', 'Incassato dai progetti', 'Ritenuta d’acconto']); // 24c.1 (4b); 24c.58 senza «Ancora da incassare»
+    expect(await caselle(page)).toEqual(['Pensione', 'Compensi dei progetti', 'Ritenuta d’acconto']); // 24c.1 (4b); 24c.58 senza «Ancora da incassare»
     expect(await page.evaluate(() => JSON.stringify([contiMese('2026-10'), contiAnno('2026')]))).toBe(conti);
     expect(errori).toEqual([]);
   });

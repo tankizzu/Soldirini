@@ -111,3 +111,11 @@ test.describe('24c.40 · altri controlli', () => {
     expect(S({ lavori: [{ tipo: 'dip', R: 1000, dal: '2026-12-31', al: '2026-01-01' }] }).R).toBe(0);
   });
 });
+
+// 53 (04 F1, consegne/04-revisione-sito-53.md): senza IRPEF netta niente addizionali (art. 50 c. 3 D.Lgs. 446/1997, art. 1 c. 4 D.Lgs. 360/1998)
+test('53 · addizionali solo con IRPEF netta: 5.000 € di occasionali → 0; 6.000 € → 103,80 €', () => {
+  const a = S({ progetti: { R: 5000, rit: 1000 }, add: { reg: 1.73 } });
+  expect([a.lorda, a.netta, a.calcolato.reg, a.risultato]).toEqual([1150, 0, 0, -1000]);
+  const b = S({ progetti: { R: 6000, rit: 1200 }, add: { reg: 1.73 } });
+  expect([b.netta, b.calcolato.reg, b.risultato]).toEqual([132.06, 103.8, -964.14]);
+});
