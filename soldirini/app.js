@@ -93,52 +93,26 @@ function nuovoProgetto(o={}){
 }
 
 // ---------------- calcoli ----------------
-// D-188 n. 13: una fascia che finisce prima di iniziare va oltre la mezzanotte (22:00-02:00 = 4 ore)
-const oreFasce=f=>r2((f||[]).reduce((s,x)=>{const a=min(x.da),b=min(x.a);return s+(a!=null&&b!=null&&b!==a?((b-a+1440)%1440)/60:0);},0));
-const oreOf=e=>e.oreMan!=null&&e.oreMan!==''?+e.oreMan:oreFasce(e.fasce);
-const isFisso=e=>e.fisso!=null&&e.fisso!=='';
-function soldiOre(e){
-  if(!e.ore)return {ore:0,lordo:0,rit:0,netto:0};
-  const p=prog(e.pid);const tar=e.tariffa??p?.ore?.tariffa??0, rp=e.rit??p?.ore?.ritenuta??20;
-  const ore=isFisso(e)?0:oreOf(e);
-  const lordo=isFisso(e)?r2(e.fisso):r2(ore*tar);
-  const rit=r2(lordo*rp/100);
-  return {ore,lordo,rit,netto:r2(lordo-rit),tar,rp};
-}
-// D-188 n. 13 (R-ARR): la ritenuta si calcola sul totale della ricevuta (stesso progetto, mese e percentuale), non attività per attività.
-// Compensi sportivi (pct): la ritenuta resta quella della soglia, attività per attività.
-function contiAttivita(evs){
-  const t={ore:0,lordo:0,rit:0,netto:0},g={};let ritS=0;
-  for(const e of evs||[]){if(!e||!e.ore)continue;const s=soldiOre(e);t.ore+=s.ore;t.lordo+=s.lordo;
-    if('pct' in s)ritS+=s.rit;else{const k=`${e.pid}|${String(e.data).slice(0,7)}|${s.rp}`;const x=g[k]||(g[k]={lordo:0,rp:+s.rp||0});x.lordo+=s.lordo;}}
-  t.rit=ritS;for(const x of Object.values(g))t.rit+=r2(r2(x.lordo)*x.rp/100);
-  t.ore=r2(t.ore);t.lordo=r2(t.lordo);t.rit=r2(t.rit);t.netto=r2(t.lordo-t.rit);return t;
-}
-const kmOf=e=>e.rimborso?(+e.km||0):0;
-function motivo(e){
-  const p=prog(e.pid);const sq=e.squadra||p?.rimborso.squadra||'';
-  if(e.tipo==='allenamento')return `Allenamento${sq?' '+sq:''}`;
-  if(e.tipo==='partita')return `Partita${sq?' '+sq:''}${e.titolo?' vs '+e.titolo:''}`;
-  if(e.tipo==='amichevole')return e.titolo?`Amichevole con ${e.titolo}`:`Amichevole${sq?' '+sq:''}`;
-  return e.titolo||TIPI[e.tipo]||'';
-}
-const etichetta=e=>e.tipo==='allenamento'?motivo(e):(e.titolo?`${TIPI[e.tipo]}: ${e.titolo}`:TIPI[e.tipo]);
+// 48 (F6): i conti dei progetti stanno in progcalc.js (ProgCalc, puro); qui restano i richiami con i dati dell'app.
+// ctxProg: il contatore dei compensi sportivi vale finché non cambiano i dati (stessa chiave di prima in tasse.js).
+const PC=()=>window.ProgCalc;const PCC={k:'',m:null};
+const chiaveSport=()=>DB.meta.seq+'|'+Object.keys(D().eventi).length+'|'+soglia('sport15');
+const cacheSport={has(){const k=chiaveSport();if(PCC.k!==k){PCC.k=k;PCC.m=null;}return PCC.m!==null;},get(){return PCC.m;},set(_,m){PCC.k=chiaveSport();PCC.m=m;}};
+// soglia (tasse.js) si legge solo quando serve, come prima
+function ctxProg(){return {d:D(),oggi:today(),get soglia15(){return soglia('sport15');},cache:cacheSport,
+  lavoriSport:(y,esc)=>typeof window.lordiLavoriSport==='function'?window.lordiLavoriSport(y,esc):[]};}
+const oreFasce=f=>PC().oreFasce(f);
+const oreOf=e=>PC().oreOf(e);
+const isFisso=e=>PC().isFisso(e);
+function soldiOre(e){return PC().soldiOre(ctxProg(),e);}
+function contiAttivita(evs){return PC().contiAttivita(ctxProg(),evs);}
+const kmOf=e=>PC().kmOf(e);
+const motivo=e=>PC().motivo(ctxProg(),e);
+const etichetta=e=>PC().etichetta(ctxProg(),e);
 const meseKey=(pid,ym)=>`${pid}|${ym}`;
-function meseExtra(pid,ym){const p=prog(pid);return Object.assign({pedaggi:0,altro:0,altroDesc:'',pernN:'',pernEur:0,pastiN:'',pastiEur:0,allegati:'',dataFirma:'',tariffa:p.rimborso.tariffa,tariffaData:p.rimborso.tariffaData},D().mesi[meseKey(pid,ym)]||{});}
-let docData; // v21: versione originale tolta (non usata); definita in plus.js
-function riepilogo(prefix){ // prefix: 'YYYY-MM' o 'YYYY'
-  const per={};const tot={km:0,rimb:0,ore:0,lordo:0,rit:0,netto:0,n:0};
-  for(const p of progetti())per[p.id]={p,km:0,rimb:0,ore:0,lordo:0,rit:0,netto:0,n:0};
-  const mesi=new Set();
-  const evP={};
-  for(const e of eventi()){if(!e.data.startsWith(prefix)||!per[e.pid])continue;const t=per[e.pid];t.n++;
-    (evP[e.pid]||(evP[e.pid]=[])).push(e);
-    if(e.rimborso&&kmOf(e)>0)t.km+=kmOf(e);if((e.rimborso&&kmOf(e)>0)||(e.spese||[]).length)mesi.add(e.pid+'|'+e.data.slice(0,7));}
-  for(const pid in evP){const c=contiAttivita(evP[pid]),t=per[pid];t.ore=c.ore;t.lordo=c.lordo;t.rit=c.rit;t.netto=c.netto;}
-  for(const k of mesi){const [pid,ym]=k.split('|');per[pid].rimb+=docData(pid,ym).tot;}
-  for(const t of Object.values(per)){for(const k of ['km','rimb','ore','lordo','rit','netto']){t[k]=r2(t[k]);tot[k]=r2(tot[k]+t[k]);}tot.n+=t.n;}
-  return {per,tot};
-}
+const meseExtra=(pid,ym)=>PC().meseExtra(ctxProg(),pid,ym);
+const docData=(pid,ym)=>PC().docData(ctxProg(),pid,ym);
+const riepilogo=prefix=>PC().riepilogo(ctxProg(),prefix); // prefix: 'YYYY-MM' o 'YYYY'
 
 // ---------------- unione dati (vince la modifica più recente) ----------------
 function mergeMap(a,b){const o={};for(const k of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){const x=a?.[k],y=b?.[k];o[k]=!x?y:!y?x:((y.updatedAt||0)>(x.updatedAt||0)?y:x);}return o;}

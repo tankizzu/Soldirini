@@ -4,7 +4,7 @@
 // Funzioni pure: ricevono i dati e restituiscono numeri; niente DOM, niente D(), niente salvataggi.
 // Arrotondamento R-ARR (r2 di app.js) riga per riga, come nei documenti veri.
 (function (g) {
-  const R = x => r2(x);
+  const R = x => g.Comuni.r2(x); // 48: r2 di numeri.js (uguale a quello di app.js), così il file si usa anche fuori dal sito
 
   // ---------- valori dell'anno (FC-16.13, 04 §1.5-§1.6 e §3) ----------
   // Gli anni senza valori propri usano quelli dell'ultimo anno conosciuto, con vecchi=true («valori 2026: quelli del 2027 escono a febbraio»).

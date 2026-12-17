@@ -266,9 +266,10 @@ async function salvaCedolino(){const c=leggiCed();
   if(n(c.netto)==null){toast('Scrivi il netto accreditato.','err');$('cd-netto').focus();return;}
   const L=messaggiCed();if(L.some(x=>x.tipo==='errore')){toast('Il netto non può essere più alto del lordo: controlla il valore.','err');$('cd-netto').focus();return;}
   if(cedDi(c.mese)&&c.mese!==cd.key&&!await ask(`Hai già il cedolino di ${MESI[+c.mese.slice(5)-1]}. Lo sostituisco con questo?`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Sostituisci',v:true}]))return;
-  if(cd.key&&cd.key!==c.mese){const o=CED()[cd.key];if(o){o.deleted=true;o.updatedAt=Date.now();}}
-  const vecchio=cd.key?CED()[cd.key]:null;
-  const x=Object.assign({},vecchio&&!vecchio.deleted?{file:vecchio.file,nomeFile:vecchio.nomeFile,daCaricare:vecchio.daCaricare,lettura:vecchio.lettura}:{},c,{deleted:false,updatedAt:Date.now()});
+  // 48 · B1 (04, ok di Ste del 16/12): prima si legge il vecchio, poi si segna tolto; cambiando mese passa solo la lettura («Scritto a mano»), il file no (è salvato col mese vecchio)
+  const vecchio=cd.key?CED()[cd.key]:null;const prima=vecchio&&!vecchio.deleted?vecchio:null;
+  if(cd.key&&cd.key!==c.mese&&vecchio){vecchio.deleted=true;vecchio.updatedAt=Date.now();}
+  const x=Object.assign({},prima?(cd.key===c.mese?{file:prima.file,nomeFile:prima.nomeFile,daCaricare:prima.daCaricare,lettura:prima.lettura}:{lettura:prima.lettura}):{},c,{deleted:false,updatedAt:Date.now()});
   delete x.daControllare; // salvando dalla finestra l'utente ha visto i valori
   if(cd.file){await soldiriniFile.fset('ced|'+c.mese,{nome:cd.file.name,tipo:cd.file.type||'application/pdf',blob:cd.file});x.daCaricare=true;x.nomeFile=cd.file.name;x.lettura={auto:true};if(cd.key&&cd.key!==c.mese)x.file=null;}
   else if(!cd.key)x.lettura={manuale:true};

@@ -26,28 +26,7 @@ async function pdfNelCestino(file){try{await gfetch('PATCH',`${DRIVE}/files/${en
   catch(e){toast('Il PDF è rimasto su Drive: Soldirini non è riuscita a raggiungerlo. Puoi toglierlo da Drive.','err');}}
 
 // ---------- spese con foto ----------
-function speseMese(pid,ym){
-  const s={pedaggi:0,altro:0,altroTipi:new Set(),pasti:0,pastiN:0,pern:0,pernN:0,foto:[],voci:[]};
-  for(const e of eventiDel(e=>e.pid===pid&&e.data.startsWith(ym)))for(const x of (e.spese||[])){
-    const v=r2(x.importo);s.voci.push({...x,data:e.data});if(x.foto)s.foto.push({...x,data:e.data,att:etichetta(e)});
-    if(x.tipo==='pedaggio')s.pedaggi+=v;else if(x.tipo==='pasto'){s.pasti+=v;s.pastiN++;}else if(x.tipo==='pernottamento'){s.pern+=v;s.pernN++;}else{s.altro+=v;s.altroTipi.add(x.tipo==='parcheggio'?'Parcheggio':(x.nota||'Altro'));}
-  }
-  for(const k of ['pedaggi','altro','pasti','pern'])s[k]=r2(s[k]);
-  return s;
-}
-docData=function(pid,ym){
-  const p=prog(pid),R=p.rimborso,x=meseExtra(pid,ym),pr=D().profilo,sp=speseMese(pid,ym);
-  const rows=eventiDel(e=>e.pid===pid&&e.rimborso&&e.data.startsWith(ym)&&kmOf(e)>0)
-    .map(e=>({date:e.data,itinerary:R.origine?`${R.origine} - ${e.luogo||''} - ${R.origine}`:(e.luogo||''),reason:motivo(e),km:kmOf(e)}));
-  const km=r2(rows.reduce((s,r)=>s+r.km,0)),rate=+x.tariffa||0,kmEur=r2(km*rate);
-  const pedaggi=r2(+x.pedaggi+sp.pedaggi),altro=r2(+x.altro+sp.altro),pernEur=r2(+x.pernEur+sp.pern),pastiEur=r2(+x.pastiEur+sp.pasti);
-  const altroDesc=sp.altro&&!+x.altro?[...sp.altroTipi].join(', '):x.altroDesc;
-  const totViaggio=r2(kmEur+pedaggi+altro),totSogg=r2(pernEur+pastiEur);
-  return {p:{cognome:pr.cognome,natoA:pr.natoA,dataNascita:pr.dataNascita,residenza:pr.residenza,via:pr.via,cf:pr.cf},assoc:R.assoc,auto:pr.auto,occasione:R.occasione,mansione:R.mansione,
-    from:`${ym}-01`,to:`${ym}-${pad(lastDay(ym))}`,rate,rateDate:x.tariffaData,km,kmEur,pedaggi,altro,altroDesc,
-    pernN:x.pernN||(sp.pernN||''),pernEur,pastiN:x.pastiN||(sp.pastiN||''),pastiEur,
-    dataFirma:x.dataFirma||`${ym}-${pad(lastDay(ym))}`,allegati:x.allegati||(sp.foto.length||''),totViaggio,totSogg,tot:r2(totViaggio+totSogg),rows,foto:sp.foto};
-};
+const speseMese=(pid,ym)=>PC().speseMese(ctxProg(),pid,ym); // 48: progcalc.js
 async function fotoJpeg(file,max=1000,q=0.62){
   const url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();
   const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
@@ -145,7 +124,7 @@ delEv=async function(){
   for(const x of L){markExport(exportKeysOf(x));D().eventi[x.id]=Object.assign({},x,{deleted:true,deletedAt:now,updatedAt:now});}
   closeEv();changed();render();toast(L.length>1?`Eliminate ${L.length} attività`:'Eliminata');
 };
-function daConfermare(){const t=today();return eventiDel(e=>e.stato==='previsto'&&e.data<=t,true);}
+function daConfermare(){return PC().daConfermare(ctxProg());}
 function confermaEv(ids,ok){const now=Date.now();for(const id of ids){const e=D().eventi[id];if(!e)continue;
   if(ok){delete e.stato;e.updatedAt=now;markExport(exportKeysOf(e));}else D().eventi[id]=Object.assign({},e,{deleted:true,deletedAt:now,updatedAt:now});}
   changed();render();toast(ok?(ids.length>1?`Confermate ${ids.length} attività`:'Confermata'):'Tolta: non l’hai fatta');}
@@ -182,15 +161,7 @@ async function calcKmUI(origine,dest,btn,set){
 }
 
 // ---------- pagamenti: pagato / da incassare ----------
-function dovuti(prefix){
-  const out=[];const seen=new Set();
-  for(const e of eventi()){const p=prog(e.pid);if(!p||p.deleted)continue;const ym=e.data.slice(0,7);if(prefix&&!ym.startsWith(prefix))continue;
-    if(e.rimborso||(e.spese||[]).length)seen.add(`${e.pid}|${ym}|r`);if(e.ore)seen.add(`${e.pid}|${ym}|o`);}
-  for(const k of seen){const [pid,ym,t]=k.split('|');const p=prog(pid);
-    const imp=t==='r'?docData(pid,ym).tot:contiAttivita(eventi().filter(e=>e.pid===pid&&e.ore&&e.data.startsWith(ym))).netto;
-    if(imp>0)out.push({key:k,pid,ym,t,p,imp,pag:pagOk(pagamenti()[k])?pagamenti()[k]:null});}
-  return out.sort((a,b)=>a.ym.localeCompare(b.ym)||a.p.nome.localeCompare(b.p.nome));
-}
+function dovuti(prefix){pagamenti();return PC().dovuti(ctxProg(),prefix);} // 48: progcalc.js (pagamenti() crea la raccolta, come prima)
 async function chiediPagamento(key){
   const g=pagamenti()[key];const [pid,ym,t]=key.split('|');const p=prog(pid);
   const btns=[{t:'Annulla',v:null,cls:'ghost'}];if(g?.pagato)btns.push({t:'Non entrati',v:'no',cls:'danger'});btns.push({t:'Salva',v:'ok'});
@@ -203,21 +174,8 @@ const giorniDa=ym=>Math.max(0,Math.round((new Date()-new Date(+ym.slice(0,4),+ym
 // ---------- soglie ----------
 const addMesi=(ym,n)=>{const [a,b]=ym.split('-').map(Number);const d=new Date(a,b-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;};
 // mese in cui arrivano i soldi: la data segnata come pagata, altrimenti quella prevista dal progetto
-function meseIncasso(pid,ym,t){const g=pagamenti()[`${pid}|${ym}|${t}`];if(pagOk(g))return g.data.slice(0,7);return addMesi(ym,+(prog(pid)?.pagamento?.ritardo||0));}
-function aggrega(y){
-  const z=()=>({km:0,rimb:0,ore:0,lordo:0,rit:0,netto:0,n:0});
-  const per={};for(const p of progetti())per[p.id]={p,...z()};const tot=z();const mesi=Array.from({length:12},z);
-  const add=(dst,t,keys)=>keys.forEach(k=>dst[k]=r2(dst[k]+t[k]));
-  for(const ym of new Set(eventi().map(e=>e.data.slice(0,7)))){
-    for(const [pid,t] of Object.entries(riepilogo(ym).per)){if(!per[pid]||!t.n)continue;
-      const O=['ore','lordo','rit','netto'],R=['km','rimb'];let c=false;
-      if(t.lordo){const m=meseIncasso(pid,ym,'o');if(m.startsWith(y)){add(per[pid],t,O);add(tot,t,O);add(mesi[+m.slice(5)-1],t,O);c=true;}}
-      if(t.rimb){const m=meseIncasso(pid,ym,'r');if(m.startsWith(y)){add(per[pid],t,R);add(tot,t,R);add(mesi[+m.slice(5)-1],t,R);c=true;}}
-      if(!t.lordo&&!t.rimb&&ym.startsWith(y))c=true;
-      if(c){per[pid].n+=t.n;tot.n+=t.n;}}}
-  mesi.forEach(m=>m.n=m.lordo||m.rimb?1:0);
-  return {per,tot,mesi};
-}
+function meseIncasso(pid,ym,t){pagamenti();return PC().meseIncasso(ctxProg(),pid,ym,t);}
+function aggrega(y){pagamenti();return PC().aggrega(ctxProg(),y);}
 function soglieAnno(y){const L=aggrega(y).tot.lordo;return impost().soglie.map(s=>({...s,usato:L}));}
 function soglieHtml(y){
   const L=aggrega(y).tot.lordo;

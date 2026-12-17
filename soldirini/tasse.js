@@ -16,27 +16,13 @@ function soglieMigr(){const I=impost();if(I.soglie.some(s=>s.id==='sport15'))ret
 const soglia=id=>impost().soglie.find(s=>s.id===id)?.limite??(id==='sport15'?15000:5000);
 
 // ---------- ritenuta dei compensi sportivi: solo oltre i 15.000 € dell'anno ----------
-const _soldiOre=soldiOre;let SPC={k:'',m:{}};
-// 24c.35 (04 t81 §2.3): un solo contatore all'anno per i compensi sportivi. Entrano anche i lavori «Sportivo dilettante» (StipCalc.lordiSport,
-// nel mese dello stipendio); nello stesso mese prima i lavori (ord 'AAAA-MM0…'), poi i progetti (ord 'AAAA-MM1…', come prima per data)
-function sportProgetti(){const L=[];for(const e of eventi()){if(!e.ore)continue;const p=prog(e.pid);if(!p||catOf(p)!=='sportivo')continue;const s=_soldiOre(e);
-    const mi=meseIncasso(e.pid,e.data.slice(0,7),'o');L.push({id:e.id,y:mi.slice(0,4),ord:mi+'1'+e.data+(e.created||0),lordo:s.lordo,pct:s.rp});}return L;}
+// 48 (F6): la ritenuta dei compensi sportivi oltre la soglia (un solo contatore all'anno, anche con i lavori «Sportivo dilettante»)
+// sta in progcalc.js (ProgCalc.soldiOre, sportMap, vociSport); soldiOre di app.js la usa già.
 const lavoriSport=(y,escludi)=>typeof window.lordiLavoriSport==='function'?window.lordiLavoriSport(y,escludi):[]; // stipendio.js
-// voci dello stesso anno per la stima di un lavoro sportivo (tutte tranne quelle del lavoro stesso)
-window.vociSport=(y,escludi)=>lavoriSport(y,escludi).concat(sportProgetti().filter(x=>x.y===String(y)).map(x=>({ord:x.ord,lordo:x.lordo})));
-function sportMap(){
-  const k=DB.meta.seq+'|'+Object.keys(D().eventi).length+'|'+soglia('sport15');if(SPC.k===k)return SPC.m;
-  const P=sportProgetti();const L=P.concat([...new Set(P.map(x=>x.y))].flatMap(y=>lavoriSport(y,null)));
-  L.sort((a,b)=>a.ord.localeCompare(b.ord));const T=soglia('sport15');const cum={};const m={};
-  for(const x of L){const b=cum[x.y]||0,a=b+x.lordo;cum[x.y]=a;if(x.id)m[x.id]=r2(Math.max(0,a-Math.max(T,b))*x.pct/100);}
-  SPC={k,m};return m;
-}
-soldiOre=function(e){const s=_soldiOre(e);if(!e.ore)return s;const p=prog(e.pid);if(catOf(p)!=='sportivo')return s;
-  const rit=sportMap()[e.id]??0;return {...s,rit,netto:r2(s.lordo-rit),rp:s.lordo?Math.round(rit/s.lordo*10000)/100:0,pct:s.rp};};
+window.vociSport=(y,escludi)=>PC().vociSport(ctxProg(),y,escludi);
 
 // ---------- soglie dell'anno ----------
-soglieAnno=function(y){const A=aggrega(y);const lordo={};for(const t of Object.values(A.per)){const c=catOf(t.p);lordo[c]=r2((lordo[c]||0)+t.lordo);}
-  return impost().soglie.map(s=>({...s,usato:lordo[s.cat]||0}));};
+soglieAnno=function(y){return PC().soglieAnno(ctxProg(),y,impost().soglie);};
 soglieHtml=function(y){
   const A=aggrega(y);const lordo={};for(const t of Object.values(A.per)){if(!t.lordo)continue;const c=catOf(t.p);lordo[c]=r2((lordo[c]||0)+t.lordo);}
   const altri=Object.values(A.per).filter(t=>t.lordo&&catOf(t.p)==='altro').map(t=>t.p.nome);
@@ -50,15 +36,7 @@ soglieHtml=function(y){
 };
 
 // ---------- elenco dei pagamenti e delle attività dell'anno ----------
-function elencoPagamenti(y){
-  const out=[];
-  for(const ym of [...new Set(eventi().map(e=>e.data.slice(0,7)))].sort()){
-    for(const [pid,t] of Object.entries(riepilogo(ym).per)){if(!t.n)continue;
-      for(const [tp,val] of [['o',t.lordo],['r',t.rimb]]){if(!val)continue;const mi=meseIncasso(pid,ym,tp);if(!mi.startsWith(y))continue;
-        const g=pagamenti()[`${pid}|${ym}|${tp}`];
-        out.push({pid,p:t.p,ym,tp,mi,data:pagOk(g)?g.data:null,ore:tp==='o'?t.ore:0,lordo:tp==='o'?t.lordo:0,rit:tp==='o'?t.rit:0,netto:tp==='o'?t.netto:0,rimb:tp==='r'?t.rimb:0,km:tp==='r'?t.km:0});}}}
-  return out.sort((a,b)=>(a.data||a.mi+'-99').localeCompare(b.data||b.mi+'-99')||a.p.nome.localeCompare(b.p.nome));
-}
+function elencoPagamenti(y){pagamenti();return PC().elencoPagamenti(ctxProg(),y);} // 48: progcalc.js
 const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}`;
 function attivitaAnno(y){
   const ok=new Set(elencoPagamenti(y).map(i=>`${i.pid}|${i.ym}|${i.tp}`));
