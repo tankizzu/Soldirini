@@ -29,9 +29,17 @@ function voce(x){if(!x||typeof x!=='object')return null;
 function ricevi(arr,subito){if(!Array.isArray(arr))return;const visti=new Set(),V=[];
   for(const x of arr.slice(0,MAX)){const v=voce(x);if(v&&!visti.has(v.k)&&!fatte.includes(v.k)){visti.add(v.k);V.push(v);}}
   V.sort((a,b)=>b.quando-a.quando);L=V;riquadro();
-  const s=typeof subito==='string'&&K.test(subito)?V.find(v=>v.k===subito):null;
-  if(s){s.nuova=false;setTimeout(()=>{if(libera())aggiungi(s.k);},500);return;}
-  if(V.some(v=>v.nuova))setTimeout(apriSeLibero,700);}
+  const n=Math.min(arr.length,MAX),chiesta=typeof subito==='string'&&K.test(subito);
+  const s=chiesta?V.find(v=>v.k===subito):null;
+  if(s){s.nuova=false;apriQuando(s.k,0);return {n,ok:V.length,apri:'trovata'};}
+  if(V.some(v=>v.nuova))setTimeout(apriSeLibero,700);
+  return {n,ok:V.length,apri:chiesta?'non trovata':'nessuna'};}
+// 53.2: la spesa di «Aggiungi» si apre appena non ci sono altre finestre (prima, se ce n'era una, restava solo nel riquadro);
+// si riprova ogni secondo per 30 secondi, poi resta nel riquadro in cima al Calendario
+function apriQuando(k,t){setTimeout(()=>{if(!(L||[]).some(v=>v.k===k))return;
+  if(libera()){aggiungi(k);if(g.Androide&&Androide._nota)Androide._nota({apri:'aperta'});}
+  else if(t<30)apriQuando(k,t+1);
+  else if(g.Androide&&Androide._nota)Androide._nota({apri:'finestra occupata'});},t?1000:500);}
 const conta=()=>L?L.length:0;
 // il riquadro in cima al Calendario: solo il numero (H7)
 function riquadro(){const b=$s('sbBox');if(!b)return;const n=conta();b.hidden=!n;if(!n)return;

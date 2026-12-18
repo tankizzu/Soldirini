@@ -8,6 +8,16 @@
 // anti-riquadro (v24csp): app.js ora parte dopo la lettura di IndexedDB, quindi la pagina si nasconde già qui,
 // prima di qualsiasi attesa. app.js tiene il suo controllo (IN_RIQUADRO) come prima.
 try { if (window.top !== window.self) document.documentElement.style.display = 'none'; } catch (e) { document.documentElement.style.display = 'none'; }
+// 53.2: il canale dell'app per Android arriva quando la pagina ha finito di caricare, e può arrivare PRIMA di androide.js, che
+// si carica più tardi (dopo IndexedDB, con gli altri file). Un messaggio con una porta che arriva senza nessuno in ascolto va
+// perso, e l'app non sente mai «pronta» (registro di Ste del 18/12: «canale pronto» senza «pagina pronta»). Qui si tiene da parte
+// in memoria SOLO l'ultimo evento con porte; androide.js lo prende appena caricato e lo controlla come gli altri (origine, porta).
+(function (g) {
+  g.__canaleInAttesa = null;
+  const tieni = e => { if (!g.Androide && e.ports && e.ports.length) g.__canaleInAttesa = e; };
+  g.addEventListener('message', tieni);
+  g.__smettiDiTenereCanale = () => { g.removeEventListener('message', tieni); g.__canaleInAttesa = null; };
+})(window);
 (function (g) {
   const LS = 'soldirini-v1';             // vecchia voce: resta intatta come punto di ritorno (R3.1, D-087 1a)
   const CHIUSURA = 'chiusura'; // v24c (V10b di 03): la scrittura alla chiusura va in questa chiave, mai sopra il record dei dati

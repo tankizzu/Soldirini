@@ -116,7 +116,7 @@ test.describe('53.1 · origine del canale e diagnosi', () => {
     await canale(page, 'android-app://tankizzu.github.io', 2);
     await page.waitForTimeout(200);
     expect(await ricevuti(page)).toEqual([]);
-    expect(await page.evaluate(() => sessionStorage.getItem('soldirini-app-diagnosi'))).toBe('{"o":"android-app://tankizzu.github.io","p":2,"ok":false}');
+    expect(await page.evaluate(() => sessionStorage.getItem('soldirini-app-diagnosi'))).toBe('{"o":"android-app://tankizzu.github.io","p":2,"ok":false,"presto":false}');
     expect(await page.locator('#accLettura').getAttribute('hidden')).toBeNull(); // la voce c'è (in Impostazioni → Account)
     expect(await page.locator('#lbDiag').textContent()).toBe('Prova del canale: messaggio scartato, origine «android-app://tankizzu.github.io», porte 2.');
     await canale(page, 'null');
