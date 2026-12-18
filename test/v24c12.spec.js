@@ -73,6 +73,9 @@ test.describe('24c.12', () => {
       DB.meta.skipWelcome = true; changed(); tab = 'pro'; render(); });
     // la scelta in Impostazioni → Aspetto
     await page.evaluate(() => { const d = document.getElementById('contiDa').closest('details'); if (d) d.open = true; });
+    // 54 (revisione S1 di 02, punto 3): vuoto si legge «Dal primo mese con dati»; «Scegli un mese» mostra il campo
+    await expect(page.locator('#contiDaPrimo')).toBeVisible(); await expect(page.locator('#contiDa')).toBeHidden();
+    await page.click('#contiDaScegli'); await expect(page.locator('#contiDaScegli')).toHaveText('Togli: dal primo mese con dati');
     await page.locator('#contiDa').fill('2026-09'); await page.locator('#contiDa').dispatchEvent('change');
     expect(await page.evaluate(() => impost().contiDa)).toBe('2026-09');
     const vedi = ym => page.evaluate(ym => { tab = 'rie'; rieMode = 'mese'; cur = ym; render(); }, ym);

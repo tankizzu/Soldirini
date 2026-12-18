@@ -39,7 +39,7 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     // 33 (R2): nel Riepilogo i blocchi (riquadro, in arrivo, quadrati, quadrati delle pagine, mesi prima) sono a 12 px l'uno dall'altro, anche fra i quadrati
     const S = await page.evaluate(() => { const q = x => x.getBoundingClientRect(); const L = [...document.querySelectorAll('#v-rie > *')].filter(e => q(e).height > 0 && !e.matches('.monthbar, .mbact'));
       return { blocchi: L.slice(1).map((e, i) => Math.round(q(e).top - q(L[i]).bottom)), quadrati: ['#rieQuad .heroDet', '#v-rie .subnav'].map(x => getComputedStyle(document.querySelector(x)).rowGap) }; });
-    expect(S.blocchi.length).toBeGreaterThanOrEqual(2); expect(new Set(S.blocchi)).toEqual(new Set([12])); expect(S.quadrati).toEqual(['12px', '12px']);
+    expect(S.blocchi.length).toBeGreaterThanOrEqual(2); expect(new Set(S.blocchi)).toEqual(new Set([12])); expect(S.quadrati).toEqual(['8px', '8px']); // 54 (Scena S1): pulsantoni a 8 px come nel prototipo di 02
     await vai(page, 'tas');
     const a = await page.locator('#tasList > *').last().evaluate(e => e.getBoundingClientRect().bottom), b = await page.locator('#tasComm > *').first().evaluate(e => e.getBoundingClientRect().top);
     expect(Math.round(b - a)).toBe(12);
@@ -79,9 +79,10 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
 
   test('A3 e A4: caselle del riquadro con il testo in alto; numeri del calendario centrati e 🎉 in basso al centro', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    // 33 (S4): nei quadrati l'icona sta in alto, l'etichetta e la cifra in basso; due quadrati vicini sono alti uguali e allineati
-    const c = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.slice(0, 2).map(b => ({ ico: b.querySelector('.qi').getBoundingClientRect().top - b.getBoundingClientRect().top, top: b.querySelector('small').getBoundingClientRect().top - b.getBoundingClientRect().top, alta: b.getBoundingClientRect().height })));
-    expect(c[0].alta).toBe(c[1].alta); expect(Math.abs(c[0].top - c[1].top)).toBeLessThanOrEqual(1); expect(c[1].ico).toBeLessThanOrEqual(14); expect(c[1].top).toBeGreaterThan(c[1].ico + 24);
+    // 54 (Scena S1, pulsantoni C): icona grande a destra, nome e cifra centrati in altezza (justify-content: center); due pulsantoni vicini alti uguale
+    const c = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.slice(0, 2).map(b => { const r = b.getBoundingClientRect(), i = b.querySelector('.qi').getBoundingClientRect();
+      return { alta: r.height, jc: getComputedStyle(b).justifyContent, icoDx: r.right - i.right < 0}; }));
+    expect(c[0].alta).toBe(c[1].alta); for (const x of c) expect([x.jc, x.icoDx]).toEqual(['center', true]);
     await vai(page, 'cal');
     const g = await page.locator('#grid [data-day="2026-12-25"]').evaluate(d => { const r = d.getBoundingClientRect(), n = d.querySelector('.n').getBoundingClientRect(), f = d.querySelector('.fst')?.getBoundingClientRect();
       return { n: Math.abs((n.left + n.right) / 2 - (r.left + r.right) / 2), f: f && Math.abs((f.left + f.right) / 2 - (r.left + r.right) / 2), basso: f && r.bottom - f.bottom, nTop: n.top - r.top }; });
@@ -111,7 +112,7 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     await expect(page.locator('#dlg')).toBeVisible();
     await expect.poll(() => page.locator('#dlg .dlg').evaluate(e => Math.round(innerHeight - e.getBoundingClientRect().bottom))).toBe(0); // finita la salita
     const d = await page.locator('#dlg .dlg').evaluate(e => { const r = e.getBoundingClientRect(), m = getComputedStyle(e, '::before'); return { giu: innerHeight - r.bottom, w: r.width, rag: getComputedStyle(e).borderRadius, man: [m.width, m.height] }; });
-    expect(d).toEqual({ giu: 0, w: 390, rag: '20px 20px 0px 0px', man: ['40px', '4px'] });
+    expect(d).toEqual({ giu: 0, w: 390, rag: '20px 20px 0px 0px', man: ['40px', '4px'] }); // la domanda (#dlg) resta com'era: lo stile Scena non la tocca
     let b = await page.locator('#dlgBtns .btn').evaluateAll(L => L.map(x => x.getBoundingClientRect()).map(r => [Math.round(r.width), Math.round(r.top)]));
     expect(b[0][0]).toBe(b[1][0]); expect(b[0][1]).toBe(b[1][1]);
     await page.click('#dlgBtns [data-i="0"]'); await expect(page.locator('#dlg')).toBeHidden();
@@ -156,13 +157,13 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
 });
 
 test.describe('24c.49 · animazioni (02 §2)', () => {
-  test('M1 e M2: la finestra sale senza rimbalzo (320 ms × --t) e quando si chiude scende (220 ms) e non prende i tocchi', async ({ browser }) => {
+  test('M1 e M2: la finestra sale (54: 480 ms, molla) e quando si chiude scende (220 ms) e non prende i tocchi', async ({ browser }) => {
     const { page, errori } = await telefono(browser, MUOVE);
     const k = await page.evaluate(() => { for (const s of document.styleSheets) { let R; try { R = [...s.cssRules]; } catch (e) { continue; } const L = R.filter(r => r instanceof CSSKeyframesRule && r.name === 'sheetUp'); if (L.length) return [...L.pop().cssRules].map(r => r.keyText + ' ' + r.style.transform); } });
     expect(k).toEqual(['0% translateY(100%)', '100% none']);
     await page.evaluate(() => $('listBtn').click()); // 34: la finestra del giorno non si apre più dal calendario; stessa finestra dal basso: l'elenco
     const a = await page.locator('#listModal > .sheet').evaluate(e => [getComputedStyle(e).animationName, getComputedStyle(e).animationDuration]);
-    expect(a).toEqual(['sheetUp', '0.224s']);
+    expect(a).toEqual(['scSale', '0.48s']); // 54 (Scena S1, 02 §8): i fogli salgono in 480 ms con la curva molla
     await page.waitForTimeout(400);
     const chiusa = await page.evaluate(async () => { const m = $('listModal'), s = m.querySelector('.sheet'); chiudiSheets();
       // 24c.52: si guarda fotogramma per fotogramma (al massimo 200 ms, dentro i 220 della chiusura) invece di una sola misura dopo 40 ms,
@@ -174,12 +175,15 @@ test.describe('24c.49 · animazioni (02 §2)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('M3: lo sfondo della barra in basso scivola sotto la scheda scelta (240 ms × --t)', async ({ browser }) => {
+  // 54 (Scena S1, barra D di 02 §5): niente più sfondo che scivola; la voce scelta si allarga a 148 px in 500 ms con la curva molla
+  test('M3: la voce scelta della barra si allarga (500 ms, molla .22,1,.36,1) e le altre tornano icone da 50 px', async ({ browser }) => {
     const { page, errori } = await telefono(browser, MUOVE);
-    expect(await prima(page, 'nav.tabs', 'transitionDuration')).toBe('0.168s, 0.168s');
-    const pos = async () => { const n = await box(page, 'nav.tabs button.on'), b = await box(page, 'nav.tabs'); const t = tx(await prima(page, 'nav.tabs', 'transform')); return Math.abs(Math.round(b.l + 10 + t - (n.l + 4))); }; // 32 (R1 §2.2): barra galleggiante, pillola 4 px dentro la voce scelta
-    for (const t of ['cal', 'rie', 'pro']) { await page.click(`nav.tabs [data-tab="${t}"]`); await expect.poll(pos).toBe(0); }
-    expect(await page.locator('nav.tabs button.on').evaluate(b => getComputedStyle(b).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    const tr = await page.locator('nav.tabs button').first().evaluate(b => { const s = getComputedStyle(b); return [s.transitionProperty, s.transitionDuration, s.transitionTimingFunction]; });
+    expect(tr[0]).toContain('width'); expect(tr[1]).toContain('0.5s'); expect(tr[2]).toContain('cubic-bezier(0.22, 1, 0.36, 1)');
+    for (const t of ['cal', 'rie', 'pro']) {
+      await page.click(`nav.tabs [data-tab="${t}"]`);
+      await expect.poll(() => page.locator('nav.tabs button').evaluateAll(L => L.map(b => Math.round(b.getBoundingClientRect().width)))).toEqual(['cal', 'rie', 'pro'].map(x => x === t ? 148 : 50));
+    }
     expect(errori).toEqual([]);
   });
 

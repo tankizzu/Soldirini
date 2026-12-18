@@ -109,7 +109,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     const b = page.locator('#faVai');
     await expect(b).toBeVisible(); expect(await page.evaluate(() => document.querySelector('#v-rie .subnav button') === $('faVai'))).toBe(true);
     await expect(b.locator('.tx small')).toHaveText('Nessuna fattura nel 2026');
-    await expect(b.locator('.ico svg')).toHaveCount(1); expect(await b.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(119, 106, 82)'); // 33 (D2): il colore #776a52 è del quadrato intero
+    await expect(b.locator('.ico svg')).toHaveCount(1); expect(await b.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(243, 205, 94)'); // 54 (Scena S1, pulsantoni C): Fatture giallo #f3cd5e su tutto il pulsantone
     await b.click();
     await expect(page.locator('#fatBody .monthbar h2')).toHaveText('Fatture'); await expect(page.locator('.faan')).toHaveText('2026');
     await expect(page.locator('.fatesta')).toContainText('Fatture 2026'); await expect(page.locator('.fatesta')).not.toContainText('🧮');

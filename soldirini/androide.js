@@ -26,30 +26,21 @@ function scrivi(x){try{sessionStorage.setItem(SESS,JSON.stringify(x));}catch(e){
 // pagina web che manda un messaggio ha sempre la sua origine https://… e non può fingere questa.
 const ORIGINI_APP=['android-app://tankizzu.github.io/'+PACCHETTO,'android-app://tankizzu.github.io'];
 let porta=null;
-// 53.1, diagnosi da togliere dopo la prova (00, 18/12): dell'ultimo messaggio con porte si tengono SOLO l'origine, il numero di
-// porte e se è stato accettato, in sessionStorage (questa finestra), e si mostrano in Impostazioni → Account → Spese dalla banca.
-const DIAGNOSI='soldirini-app-diagnosi';
-function diagnosi(o,n,ok,presto){try{sessionStorage.setItem(DIAGNOSI,JSON.stringify({o:String(o).slice(0,120),p:n,ok,presto:!!presto}));}catch(e){}voce();}
-// 53.2: com'è andata la coda arrivata dall'app (solo numeri ed esito, nessun dato delle spese)
-function notaCoda(x){const d=leggiDiagnosi();if(!d)return;Object.assign(d,x);try{sessionStorage.setItem(DIAGNOSI,JSON.stringify(d));}catch(e){}voce();}
-function leggiDiagnosi(){try{const x=JSON.parse(sessionStorage.getItem(DIAGNOSI)||'null');return x&&typeof x==='object'?x:null;}catch(e){return null;}}
 function stato_(x){scrivi({lettura:[0,1,2].includes(x.lettura)?x.lettura:null,v:Number.isInteger(x.v)&&x.v>=0&&x.v<1e5?x.v:null});
   voce();ritorno();setTimeout(chiedi,900);}
 // un messaggio dall'app: testo JSON {t:'stato'|'coda'|'spesa', …}; ogni altra forma si butta
 function dallApp(d){let x;try{x=typeof d==='string'&&d.length<2e5?JSON.parse(d):null;}catch(e){return;}
   if(!x||typeof x!=='object')return;
   if(x.t==='stato')stato_(x);
-  else if(x.t==='coda'&&g.SpeseBanca){const r=SpeseBanca.ricevi(x.voci,x.apri);if(r)notaCoda({c:`${r.ok} su ${r.n}`,apri:r.apri});}
+  else if(x.t==='coda'&&g.SpeseBanca)SpeseBanca.ricevi(x.voci,x.apri);
   else if(x.t==='spesa'&&g.Veloce)Veloce.daLink({spesa:x.spesa==null?null:String(x.spesa),dove:x.dove==null?null:String(x.dove),data:x.data==null?null:String(x.data)});}
 function manda(o){if(porta)try{porta.postMessage(JSON.stringify(o));}catch(e){}}
-function canale(e,presto){const n=e.ports?e.ports.length:0;
-  if(!ORIGINI_APP.includes(e.origin)||n!==1){if(n)diagnosi(e.origin,n,false,presto);return;}
-  diagnosi(e.origin,n,true,presto);
+function canale(e){if(!ORIGINI_APP.includes(e.origin)||!e.ports||e.ports.length!==1)return;
   if(porta)try{porta.close();}catch(x){} // l'app ha riaperto il canale (Soldirini riaperto dall'app): vale l'ultimo
   porta=e.ports[0];porta.onmessage=m=>dallApp(m.data);
   if(g.SpeseBanca)SpeseBanca.collega(k=>manda({t:'fatte',k}));
   manda({t:'pronta'});}
-g.addEventListener('message',e=>canale(e,false));
+g.addEventListener('message',canale);
 // dentro l'app: il segno di questa finestra, oppure (prima apertura senza segno) il referrer android-app:// dell'app
 function inApp(){if(leggi())return true;
   if(/^android-app:\/\/io\.github\.tankizzu\.soldirini(\/|$)/.test(document.referrer||'')){scrivi({lettura:null,v:null});return true;}
@@ -61,10 +52,8 @@ const STATI={
   1:{tag:'Da completare',cls:'w',t:'Manca un passo: Android non ha ancora dato a Soldirini l’accesso alle notifiche.',b:'Completa',a:'Completa la lettura delle spese dalla banca'},
   2:{tag:'Accesa ✓',cls:'ok',t:'Le spese trovate compaiono in cima al Calendario. Per cambiare banca o spegnerla, tocca Apri.',b:'Apri',a:'Apri Spese dalla banca nell’app'},
   null:{tag:'',cls:'',t:'Tocca Apri per vedere se è accesa.',b:'Apri',a:'Apri Spese dalla banca nell’app'}};
-function voce(){const d=$a('accLettura');if(!d)return;const si=inApp(),dg=leggiDiagnosi(),pd=$a('lbDiag');
-  if(pd){pd.hidden=!dg;pd.textContent=!dg?'':(dg.ok?`Prova del canale: arrivato dall’app (${dg.o})${dg.presto?', prima del caricamento':''}.`:`Prova del canale: messaggio scartato, origine «${dg.o||'vuota'}», porte ${dg.p}.`)+
-    (dg.c?` Spese ricevute: ${dg.c}. Da aprire: ${dg.apri}.`:'');}
-  d.hidden=!si&&!dg;if(!si&&!dg)return;
+function voce(){const d=$a('accLettura');if(!d)return;const si=inApp();
+  d.hidden=!si;if(!si)return;
   const x=STATI[stato()]||STATI.null,tg=$a('lbTag');
   tg.textContent=x.tag;tg.hidden=!x.tag;tg.className='tag'+(x.cls?' '+x.cls:'');
   $a('lbTesto').textContent=x.t;const b=$a('lbApri');b.textContent=x.b;b.setAttribute('aria-label',x.a);}
@@ -91,8 +80,8 @@ function avvio(){voce();const b=$a('lbApri');if(b)b.onclick=apri;
   const m=$a('lbModal');if(m){$a('lbSi').onclick=()=>risposta(true);$a('lbNo').onclick=()=>risposta(false);
     m.addEventListener('click',e=>{if(e.target===m)risposta(false);});}
   setTimeout(chiedi,900);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(chiedi,600);});}
-g.Androide={inApp,_dallApp:dallApp,_nota:notaCoda,stato,voce,chiedi,LINK,aperta,nonOra:()=>risposta(false)};
+g.Androide={inApp,_dallApp:dallApp,stato,voce,chiedi,LINK,aperta,nonOra:()=>risposta(false)};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',avvio);else avvio();
 // 53.2: il canale arrivato prima di questo file (tenuto da parte da archivio.js), dopo che tutto il file è pronto
-{const e=g.__canaleInAttesa;if(typeof g.__smettiDiTenereCanale==='function')g.__smettiDiTenereCanale();if(e)canale(e,true);}
+{const e=g.__canaleInAttesa;if(typeof g.__smettiDiTenereCanale==='function')g.__smettiDiTenereCanale();if(e)canale(e);}
 })(window);

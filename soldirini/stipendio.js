@@ -1021,11 +1021,11 @@ async function leggiMolte(files){
       await fset(key,{nome:f.name,tipo:f.type||'application/pdf',blob:f});
       righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${esc(monthName(r.mese))} · ${lt.html}${vecchia&&!vecchia.deleted?' · sostituisce quella già presente':''}</small></span>${lt.manca.length?'<small class="bdg warn">⚠ da completare</small>':'<small class="bdg ok">✓ salvata</small>'}</div>`);}
     else{molte.push({f,r:r||{},valori:valori(r||{})});const j=molte.length-1;
-      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?esc(err):'Non trovo il mese'}${lt?' · '+lt.html:''}</small><span class="row"><input type="month" id="bpFixM${j}" aria-label="Mese della busta"><button class="btn sm" data-bpfix="${j}">Salva</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}
+      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?esc(err):'Non trovo il mese'}${lt?' · '+lt.html:''}</small><span class="row"><input type="month" id="bpFixM${j}" aria-label="Mese della busta"><button class="btn sm" data-bpfix="${j}">Salva la busta</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}
   }
   changed();render();$('bpProg').hidden=true;$('bpRis').hidden=false;
   const salvate=righe.length-molte.length;
-  $('bpRis').innerHTML=`<p><b>${salvate} ${salvate===1?'busta salvata':'buste salvate'} su ${files.length}.</b> ${molte.length?'Per quelle senza mese scegli il mese e tocca Salva.':''} Quelle “da completare” le puoi correggere dall’archivio (Modifica).</p>${righe.join('')}<div class="foot"><button class="btn" id="bpFine">Fatto</button></div>`;
+  $('bpRis').innerHTML=`<p><b>${salvate} ${salvate===1?'busta salvata':'buste salvate'} su ${files.length}.</b> ${molte.length?'Per quelle senza mese scegli il mese e tocca Salva la busta.':''} Quelle “da completare” le puoi correggere dall’archivio (Modifica).</p>${righe.join('')}<div class="foot"><button class="btn" id="bpFine">Chiudi</button></div>`;
   $('bpFine').onclick=()=>{chiudi('bpModal');if(!$('bpArch').hidden)renderArchivio();};
   if(DB.meta.account&&navigator.onLine)caricaPendenti(true).then(()=>{if(!$('bpArch').hidden)renderArchivio();toast('Buste salvate anche su Drive.');}).catch(()=>{});
 }
@@ -1082,7 +1082,7 @@ function riepilogoRilettura(lid,es,n){const mese=m=>(x=>x[0].toUpperCase()+x.sli
   if(es.diversi.length)p.push(`<p>${plur(es.diversi.length,'1 busta ha numeri diversi da quelli salvati: controllala.','{n} buste hanno numeri diversi da quelli salvati: controllale.')}</p>`+elenco(es.diversi,true));
   if(es.senza.length)p.push(`<p>${plur(es.senza.length,'1 busta non ha il file su Drive: ricaricala a mano.','{n} buste non hanno il file su Drive: ricaricale a mano.')}</p>`+elenco(es.senza.map(b=>b.mese),false));
   if(es.errori.length)p.push(`<p>${plur(es.errori.length,'1 busta non si è potuta leggere.','{n} buste non si sono potute leggere.')}</p>`+elenco(es.errori,false));
-  $('bpRis').innerHTML=p.join('')+'<div class="foot"><button class="btn" id="bpFine">Fatto</button></div>';$('bpRis').hidden=false;
+  $('bpRis').innerHTML=p.join('')+'<div class="foot"><button class="btn" id="bpFine">Chiudi</button></div>';$('bpRis').hidden=false;
   $('bpFine').onclick=()=>chiudi('bpModal');}
 async function salvaSenzaMese(j){const x=molte[j];const m=$('bpFixM'+j).value;if(!x||!/^\d{4}-\d{2}$/.test(m)){toast('Scegli il mese.','err');return;}
   const key=`${bp.lid}|${m}`;BUS()[key]=Object.assign({},x.valori,{lid:bp.lid,mese:m,unitaFerie:lav(bp.lid).ferie.unita,unitaPerm:lav(bp.lid).perm.unita,nomeFile:x.f.name,daCaricare:true,deleted:false,lettura:{auto:[],manca:['mese']},updatedAt:Date.now()});

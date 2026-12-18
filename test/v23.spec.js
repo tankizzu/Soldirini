@@ -23,10 +23,15 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     expect(await aperte(page, '#v-pro')).toBe(0);
     await tocca(page.locator('#foldLav > summary'));
     await tocca(page.locator('#foldFix > summary'));
-    expect(await aperte(page, '#v-pro')).toBe(2);
-    await page.evaluate(() => render()); // un aggiornamento mentre resto nella pagina non le richiude
-    expect(await aperte(page, '#v-pro')).toBe(2);
-    await page.click('nav [data-tab=cal]'); await page.click('nav [data-tab=pro]');
+    // 54 (stile Scena S1): ogni sezione è un foglio dal basso, uno alla volta: aprendo «Uscite fisse» si chiude «Lavoro»
+    expect(await aperte(page, '#v-pro')).toBe(1);
+    await expect(page.locator('#foldFix')).toHaveAttribute('open', '');
+    await page.evaluate(() => render()); // un aggiornamento mentre resto nella pagina non la richiude
+    expect(await aperte(page, '#v-pro')).toBe(1);
+    // il foglio copre la barra: si cambia pagina con Indietro del telefono, che chiude il foglio, e poi la barra
+    await page.goBack(); await expect(page.locator('#foldFix')).not.toHaveAttribute('open', '');
+    await tocca(page.locator('#foldFix > summary'));
+    await page.evaluate(() => vaiA('cal')); await page.click('nav [data-tab=pro]');
     expect(await aperte(page, '#v-pro')).toBe(0);
     // le vecchie memorie non ci sono più, né sul telefono né nei dati
     expect(await page.evaluate(() => [localStorage.getItem('soldirini-sez'), localStorage.getItem('soldirini-foldpro'), DB.meta.fold ?? null])).toEqual([null, null, null]);
@@ -168,6 +173,8 @@ test.describe('C · Google Calendar', () => {
       if (await page.locator(sel).getAttribute('open') === null) await page.locator(sel + ' > summary').click();
   }
   async function apriConsenso(page) {
+    // 54: con un foglio delle Impostazioni aperto la barra in basso è coperta, come per la persona: prima lo chiudo
+    if (await page.locator('#v-pro details.fold[open]').count()) await page.keyboard.press('Escape');
     await page.click('nav [data-tab=pro]');
     await apriCardGcal(page);
     await page.click('#gcalOn');

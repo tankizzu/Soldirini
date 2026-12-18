@@ -134,7 +134,8 @@ test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante 
     const { page, errori } = await telefono(browser, { ...MUOVE, viewport: { width: 390, height: 1400 } });
     const r = await apri(page, 'pro');
     const righe = r.L.filter(a => /\bcard fold\b/.test(a.c)); expect(righe.length).toBeGreaterThanOrEqual(8); expect(righe.every(a => !a.op)).toBe(true);
-    expect(r.L.filter(a => a.ps === '::after').length).toBeGreaterThanOrEqual(8);
+    // 54 (Scena S1): la freccia è un'icona dentro la riga; entrano dall'alto nome e spiegazione di ogni riga, e i titoli dei gruppi
+    expect(r.L.filter(a => a.c === 'nome').length).toBeGreaterThanOrEqual(8); expect(r.L.filter(a => a.c === 'spieg').length).toBeGreaterThanOrEqual(8); expect(r.L.filter(a => a.c === 'sezt').length).toBe(3);
     dallAlto(r.L); tempi(r.L);
     const link = r.L.map(a => a.el).filter(e => e.startsWith('A:')); expect(link).toEqual(['A:Privacy', 'A:Termini', 'A:Licenze']);
     await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 60; } });

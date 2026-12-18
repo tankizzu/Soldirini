@@ -405,6 +405,8 @@ test.describe('Condividi verso Soldirini', () => {
     await expect(page.locator('#scoModal')).toBeVisible();
     await expect(page.locator('#vlModal')).toBeHidden(); expect(await vuota(page)).toBe(false);
     await page.click('#scoClose');
+    // 54: chiudendo un foglio la sua voce della cronologia si toglie subito dopo (history.back): si aspetta prima di cambiare indirizzo
+    await expect.poll(() => page.evaluate(() => (history.state && history.state.foglio) || 0)).toBe(0); await page.waitForTimeout(100);
     await metti(page, 'rifiutato', '1');
     await page.goto(BASE + '?condividi=1'); await page.waitForFunction(() => window.Veloce);
     await expect(page.locator('#toast')).toHaveText('Soldirini può ricevere solo una foto, uno screenshot o un testo, fino a 10 MB. Condividi uno di questi.');

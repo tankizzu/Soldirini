@@ -14,9 +14,11 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="soldirini-tonda-192.png">
 <link rel="apple-touch-icon" href="soldirini-quadrata-192.png">
-<!-- v21b: font dell'interfaccia Nunito (SIL OFL 1.1) dentro l'app, al posto di Pally da Fontshare (D-022, D-032) -->
-<link rel="preload" href="nunito.woff2" as="font" type="font/woff2" crossorigin>
-<style>@font-face{font-family:"Nunito";src:url(nunito.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+<!-- 54 (stile Scena S1, 02 §1): caratteri dell'interfaccia dentro l'app (SIL OFL 1.1), al posto di Nunito: Instrument Sans per il testo, Bricolage Grotesque per titoli e cifre -->
+<link rel="preload" href="instrument.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:"Instrument Sans";src:url(instrument.woff2) format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url(bricolage.woff2) format("woff2");font-weight:200 800;font-style:normal;font-display:swap}
 /* v27 · P2a Partita IVA (02 t93): pagina Fatture, clienti, nuova fattura, anteprima A4; colore #776a52 di Documenti, nessun colore nuovo */
 #faPrev{z-index:55}#clModal{z-index:62}.faanno{justify-content:flex-start}.faanno h2{flex:1}.faan{font-weight:750;font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
 .fatesta{flex-direction:column;align-items:stretch}.fatesta .fat{width:100%;text-align:left}.fat b{font-size:17px}.facasl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -95,7 +97,7 @@
 </style>
 <link rel="stylesheet" href="fonts.css">
 <style>
-:root{color-scheme:light;--gold-chiaro:#f3c969;--gold-scuro:#d49a12;--bg:#f1f0ee;--card:#fff;--ink:#1b1c1e;--mut:#6b6a68;--line:#e2e0dc;--pri:#2a2c30;--pri2:#3d4046;--pri-ink:#fff;--top:#17191c;--gold:#e0a93a;--err:#a33a28;--festa:#b3261e;--ok:#356d47;--warn:#a8460d;--field:#8d8983;--tabmix:85%;--sezink:80%;--sez:#5b6475;--shadow:0 1px 2px rgba(20,20,20,.05),0 4px 14px rgba(20,20,20,.05);--r:14px;--font:"Nunito",ui-rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{color-scheme:light;--gold-chiaro:#f3c969;--gold-scuro:#d49a12;--bg:#f1f0ee;--card:#fff;--ink:#1b1c1e;--mut:#6b6a68;--line:#e2e0dc;--pri:#2a2c30;--pri2:#3d4046;--pri-ink:#fff;--top:#17191c;--gold:#e0a93a;--err:#a33a28;--festa:#b3261e;--ok:#356d47;--warn:#a8460d;--field:#8d8983;--tabmix:85%;--sezink:80%;--sez:#5b6475;--shadow:0 1px 2px rgba(20,20,20,.05),0 4px 14px rgba(20,20,20,.05);--r:14px;--font:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :root[data-theme="light"]{color-scheme:only light} /* 24c.4 (D-128): tema Chiaro scelto in Impostazioni: il browser non scurisce la pagina da solo */
 :root[data-theme="dark"]{--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:none;color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:none;color-scheme:dark}}
@@ -1149,6 +1151,8 @@ details.cambia34>.tuchips{margin-top:4px}
 .dvresto{padding:10px 12px;border-top:1px solid var(--line)}.dvresto>div{display:flex;justify-content:space-between;font-weight:700}.dvresto p{margin:2px 0 0}
 .dvpiede{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:stretch;gap:2px;padding-top:10px;background:var(--card);margin-bottom:calc(-16px - env(safe-area-inset-bottom));padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 </style>
+<!-- 54 (stile Scena S1): barra in basso, pulsantoni, Impostazioni a elenco, fogli dal basso -->
+<link rel="stylesheet" href="scena.css">
 </head>
 <body>
 <header class="top">
@@ -1205,6 +1209,8 @@ details.cambia34>.tuchips{margin-top:4px}
     <div class="rem pacons" id="paAgg" role="status" hidden></div>
     <div id="rieTot"></div>
     <!-- 33 (restyling R2 §2.3): i quadrati (le caselle del riquadro, aspetto.js) e sotto i quadrati delle pagine; poi «Dai mesi prima» -->
+    <!-- 54 (revisione S1 di 02, punto 1): quadrati e quadrati delle pagine in una sola griglia, due per riga -->
+    <div id="rieGriglia">
     <div id="rieQuad" class="quadrati"></div>
     <div class="subnav">
       <!-- v27 · P2a Partita IVA (02 t93 §1): primo pulsante, solo con la partita IVA accesa (fatture.js) -->
@@ -1212,6 +1218,7 @@ details.cambia34>.tuchips{margin-top:4px}
       <button data-goto="tas"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M9 17l6-6"/><circle cx="9.5" cy="11.5" r=".9"/><circle cx="14.5" cy="16.5" r=".9"/></svg></span><span class="tx"><b>Tasse</b><small>Quanto mettere da parte, soglie, commercialista</small></span><span class="chev">›</span></button>
       <button data-goto="ris"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9c1.2.3 2 1.3 2 2.5V13h-2l-1 3h-3v2h-3v-2H8l-1-2c-1.7-.7-3-2.5-3-4.5C4 6.5 7.6 5 11 5c2 0 3.6.5 4.8 1.3L18 5v3.2"/><circle cx="15.5" cy="10.5" r=".8" fill="currentColor"/></svg></span><span class="tx"><b>Risparmi</b><small>Obiettivi, salvadanaio, andamento</small></span><span class="chev">›</span></button>
       <button data-goto="pen"><span class="ico"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span><span class="tx"><b>Pensione</b><small>Fondo pensione, pensione futura</small></span><span class="chev">›</span></button>
+    </div>
     </div>
     <div id="rieRimPosto"></div>
   </section>
@@ -1356,14 +1363,19 @@ details.cambia34>.tuchips{margin-top:4px}
         <details class="subfold" id="accLettura" hidden><summary>🏦 Spese dalla banca<span class="tag" id="lbTag" hidden></span></summary>
           <p class="sm" id="lbTesto" style="margin-top:0"></p>
           <div class="acts"><button type="button" class="btn sm" id="lbApri">Apri</button></div>
-          <p class="muted lbnota">Si apre una pagina dell’app. Per tornare, tocca Torna a Soldirini.</p>
-          <p class="muted sm" id="lbDiag" style="margin:6px 0 0" hidden></p></details>
+          <p class="muted lbnota">Si apre una pagina dell’app. Per tornare, tocca Torna a Soldirini.</p></details>
         </div>
-        <div class="card"><h3>Aspetto</h3><label>Tema<select id="tema"><option value="auto">Come il telefono</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></label>
-          <label class="check"><input type="checkbox" id="festeCal" aria-describedby="festeCalNota"> Mostra le feste nel calendario</label>
+        <!-- 54 (revisione S1 di 02, punto 3): come nell'app. Tema con tre pastiglie (il menu resta nascosto e tiene il valore), feste con la leva,
+             «Inizia i conti da» con «Dal primo mese con dati» e «Scegli un mese» al posto del campo vuoto (scena.js, aspettoVista) -->
+        <div class="card"><h3>Aspetto</h3><span class="lab" id="temaLab">Tema</span>
+          <div class="pastiglie" id="temaPast" role="radiogroup" aria-labelledby="temaLab"><button type="button" role="radio" data-tema="auto">Come il telefono</button><button type="button" role="radio" data-tema="light">Chiaro</button><button type="button" role="radio" data-tema="dark">Scuro</button></div>
+          <select id="tema" hidden aria-hidden="true" tabindex="-1"><option value="auto">Come il telefono</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select>
+          <label class="check leva"><input type="checkbox" role="switch" id="festeCal" aria-describedby="festeCalNota"> Mostra le feste nel calendario</label>
           <p class="muted sm" id="festeCalNota">Le feste nazionali italiane, con 🎉. Il santo patrono si aggiunge nel lavoro, in “Feste locali”.</p>
           <!-- 24c.12 (D-157): mese da cui parte "Rimasti dai mesi prima" -->
-          <label>Inizia i conti da<input type="month" id="contiDa" aria-describedby="contiDaNota"></label>
+          <span class="lab" id="contiDaLab">Inizia i conti da</span>
+          <div class="contiRiga"><span id="contiDaPrimo">Dal primo mese con dati</span><input type="month" id="contiDa" aria-labelledby="contiDaLab" aria-describedby="contiDaNota"></div>
+          <button type="button" class="btn ghost" id="contiDaScegli">Scegli un mese</button>
           <p class="muted sm" id="contiDaNota">Vale solo per “Rimasti dai mesi prima” nel Riepilogo: somma i mesi da qui in poi. I dati dei mesi prima restano nell’app. Vuoto: dal primo mese con dati.</p></div>
         <div class="card"><h3>Blocco dell’app</h3><div id="sicBox"></div></div>
         <!-- 24c.20 (D-182, D-190 punto 1): Copia di sicurezza, Cestino e Storico in una sezione sola (02, tornate 62-63 A3) -->
@@ -1453,7 +1465,7 @@ details.cambia34>.tuchips{margin-top:4px}
         <label>Dal mese<input id="evFixDal" type="month"></label><label>Durata<select id="evFixDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
         <label id="evFixRateL" hidden>Rate<input id="evFixRate" type="number" inputmode="numeric" min="1"></label><label id="evFixAlL" hidden>Fino al mese<input id="evFixAl" type="month"></label></div>
       <p class="sm err" id="evFixErr" hidden></p><p class="muted sm" id="evFixCorto" hidden>Nei mesi più corti si paga l’ultimo giorno del mese.</p></div></details>
-    <div class="foot"><button class="btn danger" id="evDel">Elimina</button><button class="btn ghost" id="evDup">Copia</button><button class="btn" id="evSave">Salva</button></div>
+    <div class="foot"><button class="btn danger" id="evDel">Elimina</button><button class="btn ghost" id="evDup">Copia</button><button class="btn" id="evSave">Salva l’attività</button></div>
   </div>
 </div>
 
@@ -1631,7 +1643,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <div id="tuCassa" hidden><label for="tuCassaOre" id="tuCassaLb">Ore in cassa integrazione</label><input id="tuCassaOre" type="text" inputmode="decimal" autocomplete="off" aria-describedby="tuCassaN tuCassaE"><p class="muted sm" id="tuCassaN">Se quel giorno hai lavorato in parte, scrivi solo le ore in cassa.</p><p class="err sm" id="tuCassaE" role="alert" hidden></p></div>
   <p class="muted sm" id="tuChiusoNota" hidden>Questo giorno è in «Lavoro chiuso»: il turno resta segnato ma non conta come lavoro.</p>
   <label id="tuNotaL">Nota<input id="tuNota"></label>
-  <div class="foot"><button class="btn ghost" id="tuDel">Togli</button><button class="btn ghost" id="tuClear">Togli turni</button><button class="btn" id="tuSave">Salva</button></div></div></div>
+  <div class="foot"><button class="btn ghost" id="tuDel">Togli</button><button class="btn ghost" id="tuClear">Togli turni</button><button class="btn" id="tuSave">Salva il turno</button></div></div></div>
 <!-- 24c.39 (02 t83 §1.5, B8): ore della banca ore pagate in busta; stipendio.js (apriBoPag, salvaBoPag) -->
 <div class="modal" id="boModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="boTit">
   <div class="sheethead"><h2 id="boTit">Ore della banca ore pagate in busta</h2><button class="x" id="boClose" aria-label="Chiudi">×</button></div>
@@ -1675,7 +1687,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <p class="sm"><a href="https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addirpef_newDF/download/tabella.htm" target="_blank" rel="noopener" class="a44">Trova le aliquote del tuo Comune ↗</a></p></div></details>
   <fieldset class="lvcal" id="penDetrBox" hidden><legend>Quest’anno hai anche uno stipendio. Quale detrazione applico?</legend><label class="check"><input type="radio" name="penDetr" value="pensione"> Quella per la pensione</label><label class="check"><input type="radio" name="penDetr" value="lavoro"> Quella per il lavoro dipendente</label></fieldset>
   <div class="live" id="penLive" aria-live="polite"></div>
-  <div class="foot"><button class="btn ghost" id="penDel" hidden>Togli</button><button class="btn" id="penSave">Salva</button></div></div></div>
+  <div class="foot"><button class="btn ghost" id="penDel" hidden>Togli</button><button class="btn" id="penSave">Salva la pensione</button></div></div></div>
 <div class="modal" id="fpModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fpTit">
   <div class="sheethead"><h2 id="fpTit">Fondo pensione</h2><button class="x" id="fpClose" aria-label="Chiudi">×</button></div>
   <label>Nome del fondo (facoltativo)<input id="fpNome"></label>
@@ -1684,7 +1696,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <label class="s2"><span>Reddito dell’anno (€) <small class="dc" id="fpRedDc" hidden>da controllare</small></span><input id="fpReddito" inputmode="decimal"></label></div>
   <div class="live" id="fpLive" aria-live="polite"></div>
   <p class="muted sm">Se hai iniziato a lavorare dal 2007 potresti dedurre di più: chiedi al tuo fondo.</p>
-  <div class="foot"><button class="btn ghost" id="fpDel" hidden>Togli</button><button class="btn" id="fpSave">Salva</button></div></div></div>
+  <div class="foot"><button class="btn ghost" id="fpDel" hidden>Togli</button><button class="btn" id="fpSave">Salva il fondo pensione</button></div></div></div>
 <div class="modal" id="cdModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cdTit">
   <div class="sheethead"><h2 id="cdTit">Cedolino</h2><button class="x" id="cdClose" aria-label="Chiudi">×</button></div>
   <div id="cdStep1"><p>Carica il PDF del cedolino (o una foto): leggo io le voci principali. Puoi sceglierne anche più di uno insieme.</p>
@@ -1759,7 +1771,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <label id="fxRateL" hidden>Rate<input id="fxRate" type="number" inputmode="numeric" min="1"></label><label id="fxAlL" hidden>Fino al mese<input id="fxAl" type="month"></label>
     <label class="s2">Nota<input id="fxNota"></label></div>
   <div class="card" id="fxFineBox" hidden><b id="fxFineTit">Non la paghi più?</b><p class="muted sm" id="fxFineNota">Scegli l’ultimo giorno: i mesi prima restano come sono.</p><button class="btn ghost" id="fxFine">Termina</button></div>
-  <div class="foot"><button class="btn ghost" id="fxDel">Elimina</button><button class="btn" id="fxSave">Salva</button></div></div></div>
+  <div class="foot"><button class="btn ghost" id="fxDel">Elimina</button><button class="btn" id="fxSave">Salva l’uscita fissa</button></div></div></div>
 <div class="modal" id="tmModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tmTit">
   <div class="sheethead"><h2 id="tmTit">Termina</h2><button class="x" id="tmClose" aria-label="Chiudi">×</button></div>
   <label>Ultimo giorno<input id="tmData" type="date"></label>
@@ -1770,7 +1782,7 @@ details.cambia34>.tuchips{margin-top:4px}
 <div class="modal" id="obModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="obTit">
   <div class="sheethead"><h2 id="obTit">Obiettivo</h2><button class="x" id="obClose" aria-label="Chiudi">×</button></div>
   <div class="g2"><label class="s2">Nome<input id="obNome" placeholder="es. Vacanze, Fondo emergenze, Auto"></label><label>Quanto €<input id="obTarget" inputmode="decimal"></label><label>Entro<input id="obEntro" type="month"></label></div>
-  <div class="foot"><button class="btn ghost" id="obDel">Elimina</button><button class="btn" id="obSave">Salva</button></div></div></div>
+  <div class="foot"><button class="btn ghost" id="obDel">Elimina</button><button class="btn" id="obSave">Salva l’obiettivo</button></div></div></div>
 <div class="modal" id="mvModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mvTit">
   <!-- 24c.20: testi definitivi di 02 (tornata 59 §2.2) -->
   <div class="sheethead"><h2 id="mvTit">Ho messo da parte</h2><button class="x" id="mvClose" aria-label="Chiudi">×</button></div>
@@ -1788,7 +1800,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="sm" id="enPrevPass" style="margin:0 0 8px;color:var(--warn);font-weight:650" role="status" hidden></p><div class="spcats" id="enStato" role="group" aria-label="Sono entrati?" hidden><button type="button" class="chip" data-enst="si">Sono entrati</button><button type="button" class="chip" data-enst="no">Non ancora arrivati</button></div>
   <label id="enDataL">Quando è entrato<input id="enData" type="date"></label><p class="sm" id="enDataMsg" style="margin:4px 0 0" aria-live="polite"></p>
   <div id="enPrevBox" hidden><p class="sm" style="margin:10px 0 4px;font-weight:650">In che mese arriveranno?</p><div class="spcats" id="enPrevMesi" role="group" aria-label="In che mese arriveranno?"></div><p class="muted sm" style="margin:4px 0 0">Contano nelle tasse e nelle soglie dell’anno in cui arrivano.</p><p class="muted sm" id="enPrevSport" style="margin:4px 0 0" hidden>Compensi sportivi: se arrivano entro il 12 gennaio contano nell’anno prima.</p></div>
-  <div class="foot"><button class="btn ghost danger" id="enNo" hidden>Non entrato</button><button class="btn ghost" id="enAnn">Annulla</button><button class="btn" id="enSave">Salva</button></div></div></div>
+  <div class="foot"><button class="btn ghost danger" id="enNo" hidden>Non entrato</button><button class="btn ghost" id="enAnn">Annulla</button><button class="btn" id="enSave">Salva l’entrata</button></div></div></div>
 <!-- 24c.13 (D-165, D-074): scegli cos'è un'entrata da confermare / modifica un'entrata extra (extra.js) -->
 <!-- 24c.15 (D-171): modifica di una spesa giornaliera, da "Già segnato in questo giorno"; attivita.js -->
 <!-- 50 · familiare a carico (bozza 02 §2.2; 03 FA-1/FA-2: niente nome né codice fiscale) -->
@@ -1796,7 +1808,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <div class="sheethead"><h2 id="famTit">Familiare a carico</h2><button class="x" id="famClose" aria-label="Chiudi">×</button></div>
   <p class="muted sm" style="margin-top:0">Soldirini non chiede nome né codice fiscale.</p>
   <div id="famBody"></div><p class="sm err" id="famErr" role="alert" hidden></p>
-  <div class="foot"><button type="button" class="btn danger" id="famDel" hidden>Togli</button><button type="button" class="btn" id="famSave">Salva</button></div>
+  <div class="foot"><button type="button" class="btn danger" id="famDel" hidden>Togli</button><button type="button" class="btn" id="famSave">Salva il familiare</button></div>
 </div></div>
 <div class="modal" id="spModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spmTit">
   <div class="sheethead"><h2 id="spmTit">Spesa giornaliera</h2><button class="x" id="spmClose" aria-label="Chiudi">×</button></div>
@@ -1805,7 +1817,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <label class="s2">Nota<input id="spmNota" maxlength="60" placeholder="es. regalo, pranzo" autocomplete="off"></label></div>
   <label class="sansw" for="spmSan"><span class="tx">Da detrarre nel 730<small>Farmaci, visite, analisi, occhiali… Pagati con carta, bancomat o bonifico (i farmaci anche in contanti).</small></span><input type="checkbox" class="pvsw" role="switch" id="spmSan"></label>
   <p class="sm err" id="spmErr" role="alert" hidden></p>
-  <div class="foot"><button type="button" class="btn danger" id="spmDel">Elimina</button><button type="button" class="btn ghost" id="spmAnnulla">Annulla</button><button type="button" class="btn" id="spmOk">Salva</button></div>
+  <div class="foot"><button type="button" class="btn danger" id="spmDel">Elimina</button><button type="button" class="btn ghost" id="spmAnnulla">Annulla</button><button type="button" class="btn" id="spmOk">Salva la spesa</button></div>
 </div></div>
 <!-- 24c.24 (D-181, D-190 punti 5-6): scontrino fotografato. C2 «Leggo lo scontrino…», C3 «Controlla la spesa», C4 lettura non riuscita (02 §19); scontrino.js -->
 <div class="modal" id="scoModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="scoTit">
@@ -1910,7 +1922,7 @@ details.cambia34>.tuchips{margin-top:4px}
       <p class="vcavv" id="xePgGia" hidden></p></div></div>
   <p class="muted sm" id="xePNo" hidden>Si toglie dall’elenco e non conta nei soldi. Se importi di nuovo la stessa lista, non ricompare.</p>
   <p class="sm err" id="xeErr" role="alert" hidden></p>
-  <div class="foot"><button class="btn danger" id="xeDel" hidden>Elimina</button><button class="btn ghost" id="xeAnn">Annulla</button><button class="btn" id="xeOk" disabled>Salva</button></div></div></div>
+  <div class="foot"><button class="btn danger" id="xeDel" hidden>Elimina</button><button class="btn ghost" id="xeAnn">Annulla</button><button class="btn" id="xeOk" disabled>Salva l’entrata</button></div></div></div>
 <!-- 24c.10 (D-147): movimenti della banca da CSV (banca.js); 24c.11 (D-153) anche Excel -->
 <input type="file" id="bcFile" accept=".csv,text/csv,text/comma-separated-values,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div class="modal" id="bcModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bcTit">
@@ -1923,7 +1935,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="sm" id="bcTot" style="margin:10px 0 0"></p><p class="muted sm" id="bcTipi" style="margin:2px 0 0"></p>
   <!-- 24c.17 (D-160): dopo «Importa», cosa fare del file della banca (02, tornata 52 schermi B1-B4) -->
   <div id="bcDopo" hidden></div>
-  <div class="foot"><button class="btn ghost" id="bcAnn">Annulla</button><button class="btn" id="bcImporta">Importa</button><button class="btn" id="bcFatto" hidden>Fatto</button></div></div></div>
+  <div class="foot"><button class="btn ghost" id="bcAnn">Annulla</button><button class="btn" id="bcImporta">Importa</button><button class="btn" id="bcFatto" hidden>Chiudi</button></div></div></div>
 <div class="modal" id="dlg" hidden><div class="sheet dlg" role="alertdialog" aria-modal="true" aria-describedby="dlgMsg" aria-label="Domanda"><p id="dlgMsg"></p><div class="acts" id="dlgBtns"></div></div></div>
 <div class="modal" id="cuModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cuTitle">
@@ -1939,7 +1951,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <div id="cuDip" class="g2 blk" style="align-items:end" hidden><label>Punto 1 · Reddito di lavoro a tempo indeterminato<input id="cu-p1" inputmode="decimal"></label><label>Punto 2 · Reddito di lavoro a tempo determinato<input id="cu-p2" inputmode="decimal"></label>
       <label>Punto 21 · Ritenute IRPEF<input id="cu-p21" inputmode="decimal"></label><label>Punto 391 · Trattamento integrativo pagato<input id="cu-p391" inputmode="decimal"></label>
       <label>Punto 725 · Taglio del cuneo (somma non tassata)<input id="cu-p725" inputmode="decimal"></label><label>Punto 6 · Giorni di lavoro<input id="cu-p6" inputmode="numeric"></label></div>
-    <div class="foot"><button class="btn danger" id="cuDel">Elimina</button><button class="btn" id="cuSave">Salva</button></div>
+    <div class="foot"><button class="btn danger" id="cuDel">Elimina</button><button class="btn" id="cuSave">Salva la CU</button></div>
   </div>
 </div>
 <div class="lock" id="lock" hidden><div class="lockbox"><img src="soldirini-tonda-192.png" alt="" width="72" height="72"><h2>Soldirini è bloccata</h2>

@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='53.2';
+const APP_VERSIONE='54';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -20,7 +20,7 @@ function vaiA(t){
   const da=tab;tab=t;chiudiSheets();render();scrollTo(0,0);if(parte)$(parte).scrollIntoView({block:'start'});
   if(SUB[t]&&!SUB[da])history.pushState({sub:t},'');
 }
-addEventListener('popstate',()=>{if(SUB[tab]){tab=SUB[tab];render();scrollTo(0,0);}});
+addEventListener('popstate',e=>{if(window.Scena&&Scena.prendiPop(e))return;if(SUB[tab]){tab=SUB[tab];render();scrollTo(0,0);}});
 
 const _render8=render;
 // 24b.1 (D-098, mockup 02 tornata 23 §2): testata scura delle pagine, con l'icona e lo stesso importo della casella toccata

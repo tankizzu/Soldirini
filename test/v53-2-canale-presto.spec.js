@@ -1,5 +1,5 @@
 // 53.2 · il canale dell'app arriva a fine caricamento, che può venire PRIMA di androide.js (si carica dopo IndexedDB con gli
-// altri file): archivio.js tiene da parte l'evento e androide.js lo usa appena caricato. Poi la diagnosi della coda e
+// altri file): archivio.js tiene da parte l'evento e androide.js lo usa appena caricato. Poi (fino alla 53.2 con la diagnosi della coda)
 // l'apertura di «Aggiungi» che aspetta la finestra libera. Dati INVENTATI (D-089).
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo, dopoAvvio } = require('./helpers/app');
@@ -33,13 +33,12 @@ test.describe('53.2 · canale arrivato prima di androide.js', () => {
     await dallApp(page, { t: 'coda', voci: VOCI, apri: K0 });
     await expect(page.locator('#vlModal')).toBeVisible();
     await expect(page.locator('#vlImp')).toHaveValue('12,50');
-    expect(await page.evaluate(() => document.getElementById('lbDiag').textContent))
-      .toBe('Prova del canale: arrivato dall’app (android-app://tankizzu.github.io), prima del caricamento. Spese ricevute: 2 su 2. Da aprire: aperta.');
+    await expect(page.locator('#lbDiag')).toHaveCount(0); // 54: la diagnosi «Prova del canale» è tolta
     expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain('Bar di Prova');
     expect(errori).toEqual([]);
   });
 
-  test('«Aggiungi» con un’altra finestra aperta: si apre appena si chiude; codice che non c’è: «non trovata»', async ({ browser }) => {
+  test('«Aggiungi» con un’altra finestra aperta: si apre appena si chiude; codice che non c’è: non si apre niente', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => {
       const c = new MessageChannel(); window.__app = []; window.__lato = c.port2; c.port2.onmessage = m => __app.push(JSON.parse(m.data));
@@ -55,7 +54,9 @@ test.describe('53.2 · canale arrivato prima di androide.js', () => {
     await expect(page.locator('#vlImp')).toHaveValue('9,90');
     await page.click('#vlClose');
     await dallApp(page, { t: 'coda', voci: VOCI, apri: 'f'.repeat(24) });
-    await expect.poll(() => page.evaluate(() => document.getElementById('lbDiag').textContent)).toContain('Spese ricevute: 2 su 2. Da aprire: non trovata.');
+    // codice che non c'è: non si apre niente (54: senza più la riga della diagnosi)
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#vlModal')).toBeHidden();
     expect(errori).toEqual([]);
   });
 });

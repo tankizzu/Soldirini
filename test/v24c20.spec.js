@@ -24,8 +24,9 @@ test.describe('24c.20 · D-182 Impostazioni più leggere', () => {
   test('colonna di destra: Account, Aspetto, Blocco, «Dati e copie di sicurezza»; Google Calendar e Promemoria dentro Account, separati; copia, cestino e storico in una sezione; tutto chiuso', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => vaiA('pro'));
-    const tit = await page.locator('#v-pro .two > .stack:last-child > details.fold > summary .st').allTextContents();
-    expect(tit.map(t => t.trim())).toEqual(['👤Account', '🎨Aspetto', '🔒Blocco dell’app', '💾Dati e copie di sicurezza']);
+    // 54 (Scena S1): righe con icona disegnata, nome e spiegazione; l'emoji del titolo non c'è più
+    const tit = await page.locator('#v-pro .two > .stack:last-child > details.fold > summary .nome').allTextContents();
+    expect(tit.map(t => t.trim())).toEqual(['Account', 'Aspetto', 'Blocco dell’app', 'Dati e copie di sicurezza']);
     expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details')].filter(d => d.open).length)).toBe(0);
     // Account: i tuoi dati, firma, poi Google Calendar e Promemoria (sorelle, non una dentro l'altra)
     const acc = page.locator('#v-pro details.fold', { has: page.locator('summary', { hasText: 'Account' }) });

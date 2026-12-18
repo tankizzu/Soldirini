@@ -160,7 +160,7 @@
     if (PF().ibanOk(v)) return '';
     return v.startsWith('IT') && v.length !== 27 ? 'L’IBAN italiano ha 27 caratteri e comincia con IT.' : 'Controlla l’IBAN: lettere e cifre non tornano.';
   }
-  const bottoni = () => `<div class="acts pvacts"><button type="button" class="btn" id="pvSalva">Salva</button><button type="button" class="btn ghost" id="pvSpegni">Spegni la partita IVA</button></div>`;
+  const bottoni = () => `<div class="acts pvacts"><button type="button" class="btn" id="pvSalva">Salva la Partita IVA</button><button type="button" class="btn ghost" id="pvSpegni">Spegni la partita IVA</button></div>`;
   function frase5(c) {
     if (!annoOk(c.anno)) return '';
     const a = +c.anno, fino = a + 4, y = annoOggi();

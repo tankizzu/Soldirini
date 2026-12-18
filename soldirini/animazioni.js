@@ -110,4 +110,9 @@ render=function(){
 render();
 })();
 // 32 (restyling R1, §2.2 di 02): scorrendo in giù la barra in basso si stringe (solo icone); torna larga in cima
-(function(){let su=null;const f=()=>{const v=window.scrollY>24;if(v!==su){su=v;document.body.classList.toggle('barStretta',v);}};addEventListener('scroll',f,{passive:true});f();})();
+// 54 (Scena S1, barra D): si stringe scorrendo in giù oltre 24 px, torna larga scorrendo in su, in cima o toccandola (il primo
+// tocco sulla barra stretta la riapre soltanto: le altre voci sono larghe 0 e non si possono toccare per sbaglio)
+(function(){let st=null,y0=window.scrollY;const set=v=>{if(v!==st){st=v;document.body.classList.toggle('barStretta',v);}};
+  addEventListener('scroll',()=>{const y=window.scrollY;if(y<=24)set(false);else if(y>y0+1)set(true);else if(y<y0-1)set(false);y0=y;},{passive:true});
+  set(window.scrollY>24);
+  const n=document.querySelector('nav.tabs');if(n)n.addEventListener('click',e=>{if(st){set(false);e.preventDefault();e.stopImmediatePropagation();}},true);})();

@@ -2,7 +2,7 @@
 // per sbaglio si recupera per 30 giorni da Impostazioni → Dati e copie di sicurezza → Cestino. Le prove ripetono quello che fa
 // la persona col dito, sul telefono (390 × 844). Orologio fisso al 009/12/2026, dati inventati (D-089).
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, dopoAvvio, barra } = require('./helpers/app');
 
 const OGGI = '2026-12-09T08:00:00+01:00';
 async function telefono(browser) {
@@ -13,7 +13,7 @@ async function telefono(browser) {
 const vive = (page, racc) => page.evaluate(r => Object.values(D()[r] || {}).filter(x => !x.deleted).map(x => x.id).sort(), racc);
 const rimasti = page => page.evaluate(() => contiMese('2026-12'));
 async function apriCestino(page) {
-  await page.click('nav.tabs button:has-text("Impostazioni")');
+  await barra(page, 'Impostazioni');
   const dati = page.locator('details:has(> summary:has-text("Dati e copie di sicurezza"))');
   if ((await dati.getAttribute('open')) === null) await dati.locator('> summary').click();
   if ((await page.locator('#datCest').getAttribute('open')) === null) await page.click('#datCest > summary');
@@ -60,7 +60,7 @@ test.describe('24c.53 · cestino per spese, entrate extra e uscite fisse', () =>
     await page.locator('.modal:not([hidden]) button:has-text("Elimina")').last().click();
     await page.click('#dlgBtns button:has-text("Elimina")'); await expect(page.locator('#toast')).toHaveText('✓ Spesa eliminata: è nel cestino per 30 giorni.');
     if (await page.isVisible('#dayModal')) await page.click('#dayClose');
-    await page.click('nav.tabs button:has-text("Impostazioni")');
+    await barra(page, 'Impostazioni');
     const fissi = page.locator('details:has(> summary:has-text("Uscite fisse"))'); if ((await fissi.getAttribute('open')) === null) await fissi.locator('> summary').click();
     await page.click('#fixList [data-fx="f1"]'); await page.click('#fxDel'); await expect(page.locator('#dlgMsg')).toHaveText('Eliminare “Affitto prova”?');
     await page.click('#dlgBtns button:has-text("Elimina")'); await expect(page.locator('#toast')).toHaveText('✓ Uscita fissa eliminata: è nel cestino per 30 giorni.');

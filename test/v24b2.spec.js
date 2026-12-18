@@ -31,7 +31,7 @@ test.describe('24b.2 · riquadro (D-101)', () => {
     await page.evaluate(() => { const id = uid(); D().fissi = { [id]: { id, nome: 'Affitto', cat: 'altro', importo: '450', giorno: '3', dal: '2026-10', al: '', rate: '', updatedAt: 1 } }; changed(); render(); });
     expect(await caselle(page)).toEqual(['Spese']); // 24c.14 (D-168)
     // le caselle-pulsante hanno il fondo del riquadro (nella 24b.1 avevano il fondo chiaro del navigatore: testo bianco su grigio)
-    expect(await page.locator('#heroDet > button.hcel').first().evaluate(b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).display, getComputedStyle(b).borderRadius])).toEqual(['rgb(91, 100, 117)', 'flex', '18px']); // 33 (S4): quadrato «Spese» grigio-blu, raggio 18
+    expect(await page.locator('#heroDet > button.hcel').first().evaluate(b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).display, getComputedStyle(b).borderRadius])).toEqual(['rgb(246, 164, 124)', 'flex', '22px']); // 54 (Scena S1, pulsantoni C): «Spese» arancio chiaro, raggio 22
     await expect(page.locator('#heroDet .nient')).toHaveCount(1);
     expect(await page.evaluate(() => contiMese('2026-11').usciti)).toBe(450);
     expect(errori).toEqual([]);

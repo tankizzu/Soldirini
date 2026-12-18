@@ -100,7 +100,7 @@ test.describe('24c.52 · 2: stipendio in arrivo e «È entrato» direttamente ne
     await expect(page.locator('#rieTot')).toContainText('Entrate 0,00 €'); // non conta finché non si segna
     await sez.locator('[data-en]').first().click();
     const fin = page.locator('.modal:not([hidden])', { hasText: 'Stipendio di novembre' }); await expect(fin).toBeVisible();
-    await fin.getByRole('button', { name: 'Salva', exact: true }).click(); // 51: c'è anche «Salva il mese previsto» (nascosto) await expect(fin).toBeHidden();
+    await fin.getByRole('button', { name: 'Salva l’entrata', exact: true }).click(); // 51: c'è anche «Salva il mese previsto» (nascosto); 54: il pulsante dice cosa salva await expect(fin).toBeHidden();
     await expect(page.locator('#rieTot')).toContainText('Entrate ' + imp);
     await expect(page.locator('#rieIn')).not.toContainText('Stipendio in arrivo');
     expect(errori).toEqual([]);

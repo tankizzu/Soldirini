@@ -1,5 +1,5 @@
 // v21b: font e licenze. I font dei documenti non usano più i nomi originali (riservati dalle licenze),
-// Nunito è dentro l'app (niente Fontshare), Privacy e Licenze sono raggiungibili e funzionano anche offline.
+// I caratteri sono dentro l'app (dalla 54 Instrument Sans e Bricolage Grotesque; niente Fontshare né Google Fonts), Privacy e Licenze sono raggiungibili e funzionano anche offline.
 const { test, expect } = require('./helpers/prova');
 const fs = require('fs');
 const path = require('path');
@@ -54,18 +54,23 @@ test('font dei documenti: nessun nome originale riservato (Carlito, Liberation, 
   }
 });
 
-test('Nunito: file nell\'app con copyright e licenza, nessuna richiesta a Fontshare', async ({ browser }) => {
-  const N = nomi(tabelleWoff2(fs.readFileSync(path.join(SITO, 'nunito.woff2'))).name);
-  expect(N.find(x => x.id === 1).testo).toBe('Nunito');
-  expect(N.find(x => x.id === 0).testo).toMatch(/Nunito Project Authors/);
-  expect(N.find(x => x.id === 13).testo).toMatch(/Open Font License/);
+// 54 (stile Scena S1): Instrument Sans per il testo e Bricolage Grotesque per titoli e cifre al posto di Nunito
+test('caratteri: Instrument Sans e Bricolage Grotesque nell\'app con copyright e licenza, nessuna richiesta fuori', async ({ browser }) => {
+  for (const [file, fam] of [['instrument.woff2', 'Instrument Sans'], ['bricolage.woff2', 'Bricolage Grotesque']]) {
+    const N = nomi(tabelleWoff2(fs.readFileSync(path.join(SITO, file))).name);
+    expect(N.find(x => x.id === 1).testo.startsWith(fam), file).toBe(true);
+    expect(N.find(x => x.id === 0).testo).toMatch(new RegExp(fam + ' Project Authors'));
+    expect(N.find(x => x.id === 13).testo).toMatch(/Open Font License/);
+  }
+  expect(fs.existsSync(path.join(SITO, 'nunito.woff2'))).toBe(false);
   const { ctx, page, errori } = await nuovoDispositivo(browser);
   const richieste = []; ctx.on('request', r => richieste.push(r.url()));
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('600 15px Nunito') && getComputedStyle(document.body).fontFamily.startsWith('Nunito'))).toBe(true);
-  expect(richieste.filter(u => /fontshare/.test(u))).toEqual([]);
-  expect(richieste.some(u => u.endsWith('/nunito.woff2'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('600 15px "Instrument Sans"') && document.fonts.check('700 20px "Bricolage Grotesque"') && getComputedStyle(document.body).fontFamily.startsWith('"Instrument Sans"'))).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('main h2') || document.querySelector('h1')).fontFamily)).toMatch(/^(\"Bricolage Grotesque\"|"Bricolage Grotesque")/);
+  expect(richieste.filter(u => /fontshare|fonts\.g/.test(u))).toEqual([]);
+  expect(richieste.some(u => u.endsWith('/instrument.woff2'))).toBe(true);
   expect(errori).toEqual([]);
 });
 
@@ -109,10 +114,10 @@ test('pagina Licenze: ogni collegamento ai testi delle licenze porta a un file e
   for (const h of locali) expect(fs.existsSync(path.join(SITO, 'licenze', h)), h).toBe(true);
 });
 
-test('uso offline: ogni file della lista del service worker esiste, compresi Nunito, Privacy e Licenze', () => {
+test('uso offline: ogni file della lista del service worker esiste, compresi i caratteri, Privacy e Licenze', () => {
   const sw = fs.readFileSync(path.join(SITO, 'sw.js'), 'utf8');
   const lista = JSON.parse('[' + /const FILE = \[([\s\S]*?)\];/.exec(sw)[1].replace(/'/g, '"') + ']');
-  for (const f of ['nunito.woff2', 'privacy.html', 'licenze/index.html', 'licenze/OFL-Nunito.txt']) expect(lista).toContain(f);
+  for (const f of ['instrument.woff2', 'bricolage.woff2', 'scena.css', 'scena.js', 'privacy.html', 'licenze/index.html', 'licenze/OFL-Instrument.txt', 'licenze/OFL-Bricolage.txt']) expect(lista).toContain(f);
   for (const f of lista) { const p = f === './' ? 'index.html' : f.endsWith('/') ? f + 'index.html' : f; expect(fs.existsSync(path.join(SITO, p)), f).toBe(true); }
   expect(sw).not.toMatch(/fontshare/);
 });

@@ -113,9 +113,9 @@ test.describe('v26 · chi non accende la partita IVA', () => {
     await expect(page.locator('.subnav button[data-goto="tas"] .tx small')).toHaveText('Quanto mettere da parte, soglie, commercialista');
     await page.evaluate(() => { tab = 'pro'; render(); });
     await expect(page.locator('#foldPivaSum')).toHaveText('Spenta');
-    await expect(page.locator('#foldPiva > summary .ic')).toHaveText('🧮'); await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('aria-hidden', 'true'); // 02 t92 B
-    await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('style', '--ic:#7d5c52'); // 02 t92 D2: colore di Tasse
-    expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details.fold')].map(d => d.getBoundingClientRect().height).every((h, i, L) => h === L[0]))).toBe(true);
+    // 54 (Scena S1): al posto dell'emoji 🧮 l'icona disegnata della riga, nascosta al lettore dello schermo
+    await expect(page.locator('#foldPiva > summary .ic svg')).toHaveCount(1); await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('aria-hidden', 'true');
+    expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details.fold')].map(d => d.getBoundingClientRect().height).every(h => h >= 72))).toBe(true); // 54: righe di almeno 72 px (la spiegazione può andare su due righe)
     await page.locator('#foldPiva summary').click();
     await expect(page.locator('#pivaBox')).toContainText('Hai la partita IVA con il regime forfettario? Soldirini stima imposta e contributi dai compensi che segni nei progetti.');
     await expect(page.locator('#pvAccendi')).toHaveText('Accendi la partita IVA');

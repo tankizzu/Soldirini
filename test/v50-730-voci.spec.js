@@ -217,5 +217,5 @@ test('50 · informativa versione 50 con la frase di 03; Primo.PRIVACY 50', async
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
   expect(t).toContain('<i>Aggiornata il 17 dicembre 2026 (versione 50)</i>');
   expect(t).toContain('Se segni una spesa come <b>sanitaria</b> o aggiungi <b>familiari a carico</b>, questi dati restano dove stanno gli altri: sul telefono, o nel tuo Drive se lo scegli. Non vanno nel calendario né nei file per il commercialista. Dei familiari Soldirini non chiede nome né codice fiscale.');
-  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['50', '53.2']);
+  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['50', '54']);
 });

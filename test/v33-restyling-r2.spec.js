@@ -26,7 +26,7 @@ async function telefono(browser, contesto, { entrato = false, novembre = true } 
 const box = (page, sel) => page.locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, w: r.width, h: r.height }; });
 const stile = (page, sel, p, ps) => page.locator(sel).first().evaluate((e, [p, ps]) => getComputedStyle(e, ps || null)[p], [p, ps]);
 // ordine dall'alto in basso dei blocchi visibili del Riepilogo
-const ordine = page => page.evaluate(() => [['rim', '#rieTot .rim'], ['arrivo', '#rieIn'], ['quadrati', '#rieQuad'], ['pagine', '#v-rie .subnav'], ['mesiPrima', '#rieRimPosto']]
+const ordine = page => page.evaluate(() => [['rim', '#rieTot .rim'], ['arrivo', '#rieIn'], ['quadrati', '#rieQuad .heroDet > :first-child'], ['pagine', '#v-rie .subnav > button:not([hidden])'], ['mesiPrima', '#rieRimPosto']]
   .map(([k, s]) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? [k, r.top] : null; }).filter(Boolean).sort((a, b) => a[1] - b[1]).map(x => x[0]));
 
 test.describe('33 · Riepilogo (§2.3)', () => {
@@ -90,14 +90,17 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('quadrati: alti almeno 104 px, colore della sezione, testo bianco; Tasse e Risparmi senza cifra con «Tasse, apri»; un tocco apre la pagina', async ({ browser }) => {
+  test('quadrati (54: pulsantoni C): alti almeno 92 px, colore della sezione, testo scuro; Tasse e Risparmi senza cifra con «Tasse, apri»; un tocco apre la pagina', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const Q = await page.locator('#rieQuad .heroDet > button.hcel').evaluateAll(L => L.map(e => [e.dataset.vai, Math.round(e.getBoundingClientRect().height), getComputedStyle(e).backgroundColor, getComputedStyle(e).color, !!e.querySelector('svg.qi')]));
     expect(Q.map(q => q[0])).toEqual(['dlav', 'drit', 'dsp']); // ordine del §1.5
-    for (const q of Q) { expect(q[1]).toBeGreaterThanOrEqual(104); expect(q[3]).toBe('rgb(255, 255, 255)'); expect(q[4]).toBe(true); }
-    expect(Q.map(q => q[2])).toEqual(['rgb(110, 96, 121)', 'rgb(110, 96, 121)', 'rgb(91, 100, 117)']);
-    // l'ultimo, da solo nella riga, a tutta larghezza
-    const sp = await box(page, '#rieQuad [data-vai="dsp"]'), q = await box(page, '#rieQuad .heroDet'); expect(Math.round(sp.w)).toBe(Math.round(q.w));
+    for (const q of Q) { expect(q[1]).toBeGreaterThanOrEqual(92); expect(q[3]).toBe('rgb(27, 28, 30)'); expect(q[4]).toBe(true); }
+    expect(Q.map(q => q[2])).toEqual(['rgb(183, 162, 230)', 'rgb(127, 196, 236)', 'rgb(246, 164, 124)']); // 54: lilla Lavoro, azzurro Progetti (la ritenuta), arancio Spese
+    // 54 (revisione S1 di 02, punto 1): una griglia sola con i quadrati delle pagine, due per riga; solo se sono dispari l'ultimo prende la riga
+    const g = await page.evaluate(() => { const L = [...document.querySelectorAll('#rieQuad .heroDet > button.hcel:not(.qriga), #v-rie .subnav > button')].filter(b => !b.hidden), W = document.getElementById('rieGriglia').getBoundingClientRect().width;
+      return [L.length, ...L.map((b, i) => Math.abs(b.getBoundingClientRect().width - (i === L.length - 1 && L.length % 2 ? W : (W - 8) / 2)) <= 1)]; });
+    expect(g.slice(1).every(Boolean)).toBe(true); expect(g[0]).toBeGreaterThanOrEqual(4);
+    const sp = await box(page, '#rieQuad [data-vai="dsp"]'), q = await box(page, '#rieGriglia'); expect(Math.abs(sp.w - (q.w - 8) / 2)).toBeLessThanOrEqual(1); // Spese accanto a Tasse
     // nota corta su una riga, intera nell'aria-label
     const nota = page.locator('#rieQuad [data-vai="dlav"] small.nota');
     expect(await nota.evaluate(e => getComputedStyle(e).whiteSpace)).toBe('nowrap');
@@ -106,7 +109,7 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     const tas = page.locator('#v-rie .subnav [data-goto="tas"]');
     await expect(tas).toHaveAttribute('aria-label', 'Tasse, apri');
     await expect(page.locator('#v-rie .subnav [data-goto="ris"]')).toHaveAttribute('aria-label', 'Risparmi, apri');
-    expect(await tas.evaluate(e => [getComputedStyle(e).backgroundColor, Math.round(e.getBoundingClientRect().height), e.innerText.trim()])).toEqual(['rgb(125, 92, 82)', 104, 'Tasse']); // G1: la frase sotto il nome non si vede più
+    expect(await tas.evaluate(e => [getComputedStyle(e).backgroundColor, Math.round(e.getBoundingClientRect().height), e.innerText.trim()])).toEqual(['rgb(236, 143, 134)', 92, 'Tasse']); // G1: la frase sotto il nome non si vede più; 54: Tasse rosa corallo #ec8f86, alto 92
     await page.locator('#rieQuad [data-vai="dsp"]').click(); await expect.poll(() => page.evaluate(() => tab)).toBe('dsp');
     await page.evaluate(() => vaiA('rie')); await tas.click(); await expect.poll(() => page.evaluate(() => tab)).toBe('tas');
     expect(errori).toEqual([]);

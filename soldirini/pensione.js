@@ -289,9 +289,9 @@ async function leggiMolti(files){$('cdStep1').hidden=true;$('cdStep2').hidden=tr
       await soldiriniFile.fset('ced|'+r.mese,{nome:f.name,tipo:f.type||'application/pdf',blob:f});
       righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${esc(monthName(r.mese))}${r.netto!=null?' · netto '+eu(r.netto):''}${vecchio?' · sostituisce quello già presente':''}</small></span><small class="dc">da controllare</small></div>`);}
     else{senzaMese.push({f,v:valoriLetti(r||{})});const j=senzaMese.length-1;
-      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?esc(err):'Non trovo il mese'}</small><span class="row"><input type="month" id="cdFixM${j}" aria-label="Mese del cedolino"><button class="btn sm" data-cdfix="${j}">Salva</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}}
+      righe.push(`<div class="bai"><span class="tx"><b>${esc(f.name)}</b><small>${err?esc(err):'Non trovo il mese'}</small><span class="row"><input type="month" id="cdFixM${j}" aria-label="Mese del cedolino"><button class="btn sm" data-cdfix="${j}">Salva il cedolino</button></span></span><small class="bdg warn">⚠ indica il mese</small></div>`);}}
   changed();render();$('cdProg').hidden=true;$('cdRis').hidden=false;const ok=righe.length-senzaMese.length;
-  $('cdRis').innerHTML=`<p><b>${ok} ${ok===1?'cedolino salvato':'cedolini salvati'} su ${files.length}.</b> ${senzaMese.length?'Per quelli senza mese scegli il mese e tocca Salva.':''} Controlla i valori dall’elenco dei mesi (pagina Pensione).</p>${righe.join('')}<div class="foot"><button class="btn" id="cdFine">Fatto</button></div>`;
+  $('cdRis').innerHTML=`<p><b>${ok} ${ok===1?'cedolino salvato':'cedolini salvati'} su ${files.length}.</b> ${senzaMese.length?'Per quelli senza mese scegli il mese e tocca Salva il cedolino.':''} Controlla i valori dall’elenco dei mesi (pagina Pensione).</p>${righe.join('')}<div class="foot"><button class="btn" id="cdFine">Chiudi</button></div>`;
   if(DB.meta.account&&navigator.onLine)caricaPendenti(true).catch(()=>{});}
 async function salvaSenzaMese(j){const x=senzaMese[j];const m=$('cdFixM'+j).value;if(!x||!/^\d{4}-\d{2}$/.test(m)){toast('Scegli il mese.','err');return;}
   CED()[m]=Object.assign({mese:m},x.v,{nomeFile:x.f.name,daCaricare:true,deleted:false,lettura:{auto:true},updatedAt:Date.now()});

@@ -47,7 +47,7 @@ for (const t of ['light', 'dark']) {
       expect(s).toEqual({ backgroundColor: 'rgba(0, 0, 0, 0)', borderTopStyle: 'dashed', borderTopColor: rgb(await vare(page, '--line')), borderRadius: '14px', minHeight: '58px', color: rgb(await vare(page, '--mut')), gridColumnStart: '1', gridColumnEnd: '-1' });
       // la casella accanto è un pulsante con il fondo pieno del riquadro: le due si distinguono
       const c = await stile(page.locator('#heroDet > button.hcel').first(), 'backgroundColor', 'borderRadius', 'minHeight');
-      expect(c).toEqual({ backgroundColor: 'rgb(91, 100, 117)', borderRadius: '18px', minHeight: '104px' }); // 33 (S4): quadrato «Spese» pieno
+      expect(c).toEqual({ backgroundColor: 'rgb(246, 164, 124)', borderRadius: '22px', minHeight: '92px' }); // 54 (Scena S1): pulsantone «Spese» pieno
       expect(errori).toEqual([]);
     });
 
@@ -131,9 +131,9 @@ for (const t of ['light', 'dark']) {
       // 33 (S4): le caselle sono quadrati pieni, tutti uguali (colonna, raggio 18, almeno 104 px); l'unica <div> rimasta è la riga larga della CU
       const P = ['display', 'flexDirection', 'backgroundColor', 'borderRadius', 'minHeight'];
       const bt = await stile(page.locator('#heroDet > button.hcel').first(), ...P);
-      expect(bt).toEqual({ display: 'flex', flexDirection: 'column', backgroundColor: 'rgb(110, 96, 121)', borderRadius: '18px', minHeight: '104px' });
+      expect(bt).toEqual({ display: 'flex', flexDirection: 'column', backgroundColor: 'rgb(183, 162, 230)', borderRadius: '22px', minHeight: '92px' }); // 54: pulsantoni C, «Lavoro» lilla
       const tutte = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.map(b => { const s = getComputedStyle(b); return [s.borderRadius, s.minHeight, getComputedStyle(b.querySelector('small')).fontSize, getComputedStyle(b.querySelector('b')).fontSize]; }));
-      expect(new Set(tutte.map(x => x.join())).size).toBe(1); expect(tutte[0]).toEqual(['18px', '104px', '13px', '19px']);
+      expect(new Set(tutte.map(x => x.join())).size).toBe(1); expect(tutte[0]).toEqual(['22px', '92px', '14px', '21px']); // 54: nome 14, cifra 21
       // A4: frecce del Riepilogo con l'etichetta
       await expect(page.locator('#rPrev')).toHaveAttribute('aria-label', 'Periodo prima'); await expect(page.locator('#rNext')).toHaveAttribute('aria-label', 'Periodo dopo');
       expect(errori).toEqual([]);
@@ -255,7 +255,9 @@ test.describe('24c.1 · ordine delle caselle del riquadro', () => {
     await page.evaluate(() => { D().lavori = {}; D().pensione = {}; D().progetti = {}; D().eventi = {}; changed(); });
     await vai(page, 'rie'); await apri(page);
     expect(await page.evaluate(() => [...document.querySelectorAll('#heroDet > *')].map(e => e.classList.contains('nient') ? 'frase' : e.querySelector('small').textContent))).toEqual(['frase', 'Spese']);
-    w = await larg(); expect(w[0]).toBe(w[1]); // frase e casella "Spese" sulla stessa riga
+    // 54 (revisione S1 di 02, punto 1): la frase resta a tutta riga; «Spese» sta nella griglia unica con i quadrati delle pagine, due per riga
+    w = await larg(); const g = await page.evaluate(() => [Math.round(document.getElementById('rieGriglia').getBoundingClientRect().width), [...document.querySelectorAll('#v-rie .subnav > button')].filter(b => !b.hidden).length + 1]);
+    expect(w[0]).toBe(g[0]); expect(Math.abs(w[1] - (g[1] % 2 ? g[0] : (g[0] - 8) / 2))).toBeLessThanOrEqual(1);
     expect(errori).toEqual([]);
   });
 });

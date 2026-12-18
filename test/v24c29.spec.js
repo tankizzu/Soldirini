@@ -201,38 +201,34 @@ const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 
 const contrasto = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 test.describe('24c.29 · barra in basso (02 t74, §24)', () => {
-  // 32 (R1 §2.2 di 02): barra scura e sospesa; la voce attiva è bianca (scuro: --ink) sulla pastiglia bianca al 14% sopra il fondo della barra
-  for (const tema of ['dark', 'light']) test(`voce attiva nel tema ${tema === 'dark' ? 'scuro' : 'chiaro'}: contrasto ≥ 4,5:1 sulla pastiglia, grassetto 750 (le altre 650); ombra della barra sospesa`, async ({ browser }) => {
+  // 54 (stile Scena S1, barra D di 02): pillola chiara (fondo --card) con la voce scelta piena (--ink) e il nome in --card
+  for (const tema of ['dark', 'light']) test(`voce attiva nel tema ${tema === 'dark' ? 'scuro' : 'chiaro'}: contrasto ≥ 4,5:1 sulla pillola piena, grassetto 750 (le altre 650); icone delle altre leggibili; ombra della barra`, async ({ browser }) => {
     const { page, errori } = await telefono(browser, { tema });
     for (const tb of ['cal', 'rie', 'pro']) {
-      await page.locator(`nav.tabs button[data-tab="${tb}"]`).click(); await page.waitForTimeout(200);
+      await page.locator(`nav.tabs button[data-tab="${tb}"]`).click(); await page.waitForTimeout(600);
       const on = page.locator(`nav.tabs button[data-tab="${tb}"]`), c = await colori(on);
-      // il fondo vero sotto la voce: la pastiglia (nav.tabs::before, trasparente) disegnata sopra il fondo della barra
-      c.bg = await page.locator('nav.tabs').evaluate(e => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = getComputedStyle(e).backgroundColor; x.fillRect(0, 0, 1, 1); x.fillStyle = getComputedStyle(e, '::before').backgroundColor; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); });
       expect(contrasto(c.fg, c.bg)).toBeGreaterThanOrEqual(4.5); expect(c.peso).toBe('750');
-      expect(c.bg).not.toEqual((await colori(page.locator('nav.tabs'))).bg); // pastiglia, diversa dalla barra
+      const barra = (await colori(page.locator('nav.tabs'))).bg;
+      expect(c.bg).not.toEqual(barra); // la voce scelta è piena, diversa dalla barra
       const off = await colori(page.locator('nav.tabs button:not(.on)').first()); expect(off.peso).toBe('650');
-      expect(contrasto(off.fg, (await colori(page.locator('nav.tabs'))).bg)).toBeGreaterThanOrEqual(4.5);
-      if (tema === 'dark') expect(c.fg).toEqual(await page.evaluate(() => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(); x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); }));
+      expect(contrasto(off.fg, barra)).toBeGreaterThanOrEqual(4.5);
     }
     const ombra = await page.locator('nav.tabs').evaluate(e => getComputedStyle(e).boxShadow);
-    expect(ombra).toContain('0px 8px 24px'); expect(ombra).not.toContain('inset');
+    expect(ombra).not.toBe('none'); expect(ombra).not.toContain('inset');
     expect(errori).toEqual([]);
   });
-  for (const w of [900, 1280]) test(`a ${w} px la barra sospesa resta in basso, larga 366 px e centrata, con tre voci uguali`, async ({ browser }) => {
+  for (const w of [900, 1280]) test(`a ${w} px la barra resta in basso a sinistra (14 px dal bordo, 12 dal fondo), alta 66, con la voce scelta larga 148`, async ({ browser }) => {
     const { page, errori } = await telefono(browser, { w });
-    const nav = await page.locator('nav.tabs').boundingBox(); expect(Math.round(nav.width)).toBe(366); expect(Math.round(nav.y + nav.height)).toBe(788);
-    expect(Math.abs(nav.x - (w - nav.x - nav.width))).toBeLessThan(2); // centrata
-    const bb = []; for (let i = 0; i < 3; i++) bb.push(await page.locator('nav.tabs button').nth(i).boundingBox());
-    for (const x of bb) expect(Math.abs(x.width - bb[0].width)).toBeLessThan(1);
+    const nav = await page.locator('nav.tabs').boundingBox(); expect([Math.round(nav.x), Math.round(nav.height), Math.round(nav.y + nav.height)]).toEqual([14, 66, 788]);
+    expect(Math.round((await page.locator('nav.tabs button.on').boundingBox()).width)).toBe(148);
     expect(errori).toEqual([]);
   });
-  test('a 390 px le voci occupano tutta la barra sospesa (366 − 12 px di margine dentro); le tre icone hanno lo stesso ingombro (3–21 nel viewBox)', async ({ browser }) => {
+  test('a 390 px le tre icone hanno lo stesso ingombro (3–21 nel viewBox) e la barra con il «+» sta nella larghezza', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { w: 390 });
-    const bb = []; for (let i = 0; i < 3; i++) bb.push(await page.locator('nav.tabs button').nth(i).boundingBox());
-    expect(Math.round(bb[2].x + bb[2].width - bb[0].x)).toBe(354);
     const ing = await page.locator('nav.tabs svg').evaluateAll(L => L.map(s => { const g = s.getBBox(); return [g.x, g.x + g.width, g.y + g.height].map(v => Math.round(v * 10) / 10); }));
     expect(ing).toEqual([[3, 21, 21], [3, 21, 21], [3, 21, 21]]);
+    const n = await page.locator('nav.tabs').boundingBox(), f = await page.locator('#fab').boundingBox();
+    expect(n.x + n.width + 8).toBeLessThanOrEqual(f.x); expect(f.x + f.width).toBeLessThanOrEqual(390 - 14 + 0.5);
     expect(errori).toEqual([]);
   });
 });

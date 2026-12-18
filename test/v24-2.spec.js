@@ -47,8 +47,8 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await expect(hero).not.toContainText('Lavorato nei progetti');
     // "Uscite fisse" e "Spese giornaliere" grandi come "Lavoro dipendente"
     const dim = await page.evaluate(() => [...document.querySelectorAll('#heroDet > *')].map(d => [getComputedStyle(d.querySelector('b')).fontSize, Math.round(d.getBoundingClientRect().height)]));
-    expect(new Set(dim.map(d => d[0])).size).toBe(1);
-    expect(dim[0]).toEqual(dim[1]); // 24c.14 (D-168): due caselle, una accanto all'altra
+    expect(dim.every(d => ['21px', '18px'].includes(d[0]))).toBe(true); // 54 (revisione S1 di 02): la cifra lunga scende a 18 px
+    expect(dim[0][1]).toBe(dim[1][1]); // 24c.14 (D-168): due caselle, una accanto all'altra
     // 24b.1 (D-098 punto 3): ogni casella porta alla sua pagina di dettaglio, con il pulsante per tornare (24c.1: "Indietro")
     const pagine = await page.evaluate(() => [...document.querySelectorAll('#heroDet > *')].map(c => [c.tagName, c.dataset.vai]));
     expect(pagine).toEqual([['BUTTON', 'dlav'], ['BUTTON', 'dsp']]);
@@ -92,10 +92,11 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     // 24b.2 (D-101): nessuna entrata → solo le spese e la frase dell'utente al posto delle caselle delle entrate
     expect(await caselle(page)).toEqual(['Spese']);
     await expect(page.locator('#heroDet .nient')).toHaveText('🙁Mi dispiace che non hai entrate');
-    // una casella sola (dispari) occupa tutta la riga, come la frase (02)
-    const w = await page.evaluate(() => { const c = [...document.querySelectorAll('#heroDet > *')]; return [c.length, c[0].classList.contains('dispari'), Math.round(c[0].getBoundingClientRect().width), Math.round(c[1].getBoundingClientRect().width)]; });
-    expect(w).toEqual([2, false, w[2], w[2]]); // 24c.1 (4b): prima la frase (al posto delle entrate), poi le uscite
-    expect(await page.evaluate(() => document.querySelectorAll('#heroDet > *')[1].classList.contains('dispari'))).toBe(true);
+    // 24c.1 (4b): prima la frase (al posto delle entrate), a tutta riga, poi le uscite.
+    // 54 (revisione S1 di 02, punto 1): Spese sta nella griglia unica con i quadrati delle pagine, due per riga: è «dispari» solo se il totale lo è
+    const w = await page.evaluate(() => { const c = [...document.querySelectorAll('#heroDet > *')], n = [...document.querySelectorAll('#v-rie .subnav > button')].filter(b => !b.hidden).length + 1, W = document.getElementById('rieGriglia').getBoundingClientRect().width;
+      return [c.length, c[0].classList.contains('dispari'), Math.round(c[0].getBoundingClientRect().width) === Math.round(W), c[1].classList.contains('dispari') === (n % 2 === 1)]; });
+    expect(w).toEqual([2, false, true, true]);
     // con un compenso da incassare la frase sparisce (c'è una casella delle entrate) e il calcolo non cambia
     await page.evaluate(() => { const p = nuovoProgetto(); p.nome = 'Squadra'; p.ore.attivo = true; D().progetti = { [p.id]: p }; const id = uid();
       D().eventi = { [id]: { id, pid: p.id, data: '2026-11-02', tipo: 'altro', titolo: '', ore: true, fasce: [], fisso: '100', rimborso: false, spese: [], created: 1, updatedAt: 1 } }; changed(); render(); });

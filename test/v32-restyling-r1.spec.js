@@ -82,32 +82,35 @@ test.describe('32 · testata (§2.1)', () => {
 });
 
 test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
-  for (const [w, larga] of [[390, 366], [375, 351]]) test(`a ${w} px: scura e sospesa (12 px dal fondo, raggio 22, larga ${larga}, alta 64); scorrendo si stringe a 222 × 52 con le sole icone; in cima torna com'era`, async ({ browser }) => {
+  // 54 (stile Scena S1): la barra D di 02 prende il posto di quella scura e centrata della 32
+  for (const w of [390, 375]) test(`a ${w} px: pillola in basso a sinistra (14 px dal bordo, 12 dal fondo, alta 66, raggio 33); scorrendo in giù si stringe a 54 con la sola voce scelta (44); in cima torna com'era`, async ({ browser }) => {
     const { page, errori } = await telefono(browser, Object.assign({ viewport: { width: w, height: 812 } }, MUOVE));
     await page.evaluate(() => { vaiA('pro'); scrollTo(0, 0); });
+    await page.waitForTimeout(600);
     const n = await box(page, 'nav.tabs');
-    expect([Math.round(n.w), Math.round(n.h), Math.round(812 - n.b), Math.round(n.l)]).toEqual([larga, 64, 12, Math.round((w - larga) / 2)]);
-    expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(31, 33, 37)');
-    expect(await stile(page, 'nav.tabs', 'borderTopLeftRadius')).toBe('22px');
-    expect(await stile(page, 'nav.tabs', 'transitionDuration')).toBe('0.182s, 0.182s'); // 260 ms × --t
-    await expect(page.locator('nav.tabs button span').first()).toBeVisible();
-    await page.evaluate(() => scrollTo(0, 200));
+    expect([Math.round(n.h), Math.round(812 - n.b), Math.round(n.l)]).toEqual([66, 12, 14]);
+    expect(await stile(page, 'nav.tabs', 'borderTopLeftRadius')).toBe('33px');
+    await expect(page.locator('nav.tabs button.on span')).toBeVisible();
+    await page.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 200); });
     await expect(page.locator('body')).toHaveClass(/barStretta/);
-    await expect.poll(async () => { const b = await box(page, 'nav.tabs'); return [Math.round(b.w), Math.round(b.h)]; }).toEqual([222, 52]);
-    expect(await page.locator('nav.tabs button span').evaluateAll(L => L.map(s => s.getBoundingClientRect().height))).toEqual([0, 0, 0]);
-    for (const b of await page.locator('nav.tabs button').all()) { const r = await b.boundingBox(); expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(44); }
+    await expect.poll(async () => Math.round((await box(page, 'nav.tabs')).h)).toBe(54);
+    await expect.poll(() => page.locator('nav.tabs button.on').evaluate(b => Math.round(b.getBoundingClientRect().width))).toBe(44);
+    expect(await page.locator('nav.tabs button:not(.on)').evaluateAll(L => L.map(b => Math.round(b.getBoundingClientRect().width)))).toEqual([0, 0]);
     // niente scorrimento orizzontale con la barra stretta
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-    await page.evaluate(() => scrollTo(0, 0));
+    // il primo tocco sulla barra stretta la riapre e basta
+    await page.locator('nav.tabs button.on').click();
     await expect(page.locator('body')).not.toHaveClass(/barStretta/);
-    await expect.poll(async () => Math.round((await box(page, 'nav.tabs')).w)).toBe(larga);
+    expect(await page.evaluate(() => tab)).toBe('pro');
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect.poll(async () => Math.round((await box(page, 'nav.tabs')).h)).toBe(66);
     expect(errori).toEqual([]);
   });
 
-  test('tema scuro: barra #232428 con il bordo #34353a; testata col fondo scuro della pagina', async ({ browser }) => {
+  test('tema scuro: barra col fondo delle schede (--card) e il bordo --line; testata col fondo scuro della pagina', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { colorScheme: 'dark' });
-    expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(35, 36, 40)');
-    expect(await stile(page, 'nav.tabs', 'borderTopColor')).toBe('rgb(52, 53, 58)');
+    expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(26, 27, 30)');
+    expect(await stile(page, 'nav.tabs', 'boxShadow')).toContain('0px 0px 0px 1px');
     expect(await stile(page, 'header.top', 'backgroundColor')).toBe('rgb(15, 16, 17)');
     await page.evaluate(() => { DB.meta.drivePausa = true; renderSync(); });
     await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(212, 154, 18)'); // nello scuro la nuvola gialla resta --gold-scuro

@@ -97,18 +97,19 @@ async function pagina(browser) {
   return d;
 }
 
-test.describe('53.1 · origine del canale e diagnosi', () => {
+// 54: la diagnosi «Prova del canale» (53.1) è tolta: restano i controlli dell'origine e delle porte
+test.describe('53.1 · origine del canale', () => {
   for (const o of ['android-app://tankizzu.github.io', 'android-app://tankizzu.github.io/io.github.tankizzu.soldirini']) {
     test(`accettata: ${o}`, async ({ browser }) => {
       const { page, errori } = await pagina(browser);
       await canale(page, o);
       await expect.poll(() => ricevuti(page)).toEqual([{ t: 'pronta' }]);
-      expect(await page.locator('#lbDiag').textContent()).toBe(`Prova del canale: arrivato dall’app (${o}).`);
+      await expect(page.locator('#lbDiag')).toHaveCount(0);
       expect(errori).toEqual([]);
     });
   }
 
-  test('scartate: altre app, altri siti, https, «null», due porte; la diagnosi tiene solo origine e porte', async ({ browser }) => {
+  test('scartate: altre app, altri siti, https, «null», due porte; nessuna diagnosi', async ({ browser }) => {
     const { page, errori } = await pagina(browser);
     for (const o of ['https://tankizzu.github.io', 'android-app://tankizzu.github.io/com.altra.app', 'android-app://altro.github.io',
       'android-app://tankizzu.github.io.altro.com', 'null', ''])
@@ -116,14 +117,10 @@ test.describe('53.1 · origine del canale e diagnosi', () => {
     await canale(page, 'android-app://tankizzu.github.io', 2);
     await page.waitForTimeout(200);
     expect(await ricevuti(page)).toEqual([]);
-    expect(await page.evaluate(() => sessionStorage.getItem('soldirini-app-diagnosi'))).toBe('{"o":"android-app://tankizzu.github.io","p":2,"ok":false,"presto":false}');
-    expect(await page.locator('#accLettura').getAttribute('hidden')).toBeNull(); // la voce c'è (in Impostazioni → Account)
-    expect(await page.locator('#lbDiag').textContent()).toBe('Prova del canale: messaggio scartato, origine «android-app://tankizzu.github.io», porte 2.');
-    await canale(page, 'null');
-    expect(await page.locator('#lbDiag').textContent()).toBe('Prova del canale: messaggio scartato, origine «null», porte 1.');
-    // un messaggio senza porte (di qualsiasi pagina) non cambia la diagnosi
-    await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { origin: 'https://esempio.it', data: 'x' })));
-    expect(await page.locator('#lbDiag').textContent()).toBe('Prova del canale: messaggio scartato, origine «null», porte 1.');
+    // niente diagnosi: nulla nella memoria della scheda, nessuna riga, e fuori dall'app la voce non si vede
+    expect(await page.evaluate(() => sessionStorage.getItem('soldirini-app-diagnosi'))).toBeNull();
+    await expect(page.locator('#lbDiag')).toHaveCount(0);
+    expect(await page.locator('#accLettura').getAttribute('hidden')).not.toBeNull();
     expect(errori).toEqual([]);
   });
 });

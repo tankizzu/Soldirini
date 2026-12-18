@@ -120,4 +120,12 @@ async function tocca(summary) {
 // carica il fotogramma dopo può tardare): si misurano colori e posizioni solo a pagina ferma (prove-data 03/12/2026).
 const ferma = page => page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
 
-module.exports = { accediOra, ferma, tocca, confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };
+// 54 (stile Scena S1): tocca una voce della barra in basso come la persona. Un foglio delle Impostazioni aperto copre la barra:
+// prima si chiude (Esc, come Indietro); la barra stretta (pagina scorsa in giù) mostra solo la voce scelta: il primo tocco la riapre.
+async function barra(page, nome) {
+  if (await page.locator('#v-pro .stack > details.fold[open]').count()) { await page.keyboard.press('Escape'); await page.locator('#v-pro .stack > details.fold[open]').first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => {}); }
+  if (await page.evaluate(() => document.body.classList.contains('barStretta'))) { await page.locator('nav.tabs button.on').click(); await page.waitForFunction(() => !document.body.classList.contains('barStretta')); await page.waitForTimeout(550); }
+  await page.locator('nav.tabs button', { hasText: nome }).click();
+}
+
+module.exports = { barra, accediOra, ferma, tocca, confermaEsci, BASE, dopoAvvio, DriveFinto, CalendarFinto, nuovoDispositivo, conArchivio, avviata, accedi, accediEsistente, aspettaSync, sincronizza, statoSync, testoSync };

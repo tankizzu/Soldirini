@@ -8,26 +8,30 @@ async function telefono(browser, w = 390, h = 800) {
   await accedi(d.page); await d.page.waitForFunction(() => window.Stip15 && Archivio.avviata); await dopoAvvio(d.page); return d;
 }
 const box = (page, sel) => page.locator(sel).first().boundingBox();
-const vai = async (page, t) => { await page.locator(`nav.tabs button[data-tab="${t}"]`).click(); await page.waitForTimeout(250); };
+// 54 (barra D): scorrendo in giù la barra si stringe e resta solo la voce scelta; il primo tocco la riapre, poi si sceglie
+const vai = async (page, t) => {
+  if (await page.evaluate(() => document.body.classList.contains('barStretta'))) { await page.locator('nav.tabs button.on').click(); await expect(page.locator('body')).not.toHaveClass(/barStretta/); await page.waitForTimeout(550); }
+  await page.locator(`nav.tabs button[data-tab="${t}"]`).click(); await page.waitForTimeout(250); };
 
 test.describe('24c.28 · barra delle sezioni in basso (D-214)', () => {
-  for (const w of [390, 360]) test(`in basso in tutte e tre le schede a ${w} px: tre voci uguali con icona ed etichetta, voce attiva`, async ({ browser }) => {
+  // 54 (stile Scena S1, barra D di 02): pillola in basso a sinistra; la voce scelta è larga 148 px con icona e nome, le altre 50 px solo icona
+  for (const w of [390, 360]) test(`in basso in tutte e tre le schede a ${w} px: barra D, voce scelta larga con l’etichetta, le altre solo icona`, async ({ browser }) => {
     const { page, errori } = await telefono(browser, w);
     const nav = page.locator('nav.tabs');
     await expect(nav).toHaveAttribute('aria-label', 'Sezioni');
-    await expect(nav.locator('button')).toHaveText(['Calendario', 'Riepilogo', 'Impostazioni']);
+    await expect(nav.locator('button')).toHaveText(['Calendario', 'Riepilogo', 'Impostazioni']); // il nome resta per il lettore dello schermo
     for (const t of ['cal', 'rie', 'pro']) {
-      await vai(page, t);
+      await vai(page, t); await page.waitForTimeout(400);
       expect(await nav.evaluate(e => getComputedStyle(e).position)).toBe('fixed');
-      const b = await box(page, 'nav.tabs'); expect(Math.round(b.y + b.height)).toBe(788); expect(b.height).toBeGreaterThanOrEqual(56); // 32 (R1 §2.2): galleggia 12 px sopra il bordo
-      const bb = []; for (let i = 0; i < 3; i++) bb.push(await nav.locator('button').nth(i).boundingBox());
-      for (const x of bb) { expect(x.height).toBeGreaterThanOrEqual(44); expect(Math.abs(x.width - bb[0].width)).toBeLessThan(1); }
-      const sv = await nav.locator('button svg').evaluateAll(L => L.map(s => [s.getAttribute('width'), s.getAttribute('stroke-width'), s.getAttribute('aria-hidden')]));
-      expect(sv).toEqual(Array(3).fill(['22', '1.9', 'true']));
+      const b = await box(page, 'nav.tabs'); expect(Math.round(b.y + b.height)).toBe(788); expect(Math.round(b.height)).toBe(66); expect(Math.round(b.x)).toBe(14);
       const on = nav.locator(`button[data-tab="${t}"]`); await expect(on).toHaveClass(/on/); await expect(on).toHaveAttribute('aria-current', 'page');
       await expect(nav.locator('button[aria-current="page"]')).toHaveCount(1);
-      // l'icona sta sopra l'etichetta
-      const [si, sp] = [await on.locator('svg').boundingBox(), await on.locator('span').boundingBox()]; expect(si.y + si.height).toBeLessThanOrEqual(sp.y + 1);
+      for (const x of await nav.locator('button').evaluateAll(L => L.map(e => [e.classList.contains('on'), Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)])))
+        expect([x[1], x[2] >= 44]).toEqual([x[0] ? 148 : 50, true]);
+      const sv = await nav.locator('button svg').evaluateAll(L => L.map(s => [s.getAttribute('width'), s.getAttribute('stroke-width'), s.getAttribute('aria-hidden')]));
+      expect(sv).toEqual(Array(3).fill(['22', '1.9', 'true']));
+      // nella voce scelta l'icona sta a sinistra del nome, che si vede
+      const [si, sp] = [await on.locator('svg').boundingBox(), await on.locator('span').boundingBox()]; expect(si.x + si.width).toBeLessThanOrEqual(sp.x + 1); expect(sp.width).toBeGreaterThan(30);
     }
     // la vecchia barra in alto non c'è più: subito sotto l'intestazione c'è il contenuto
     const h = await box(page, 'header.top'), m = await box(page, 'main'); expect(m.y).toBeLessThanOrEqual(h.y + h.height + 1);
@@ -49,10 +53,11 @@ test.describe('24c.28 · barra delle sezioni in basso (D-214)', () => {
     expect(await sopra('#grid')).toBe(true);
   });
 
-  test('«+» e messaggi sopra la barra; una finestra copre la barra con «Salva» visibile e toccabile', async ({ browser }) => {
-    const { page } = await telefono(browser);
+  test('«+» sulla riga della barra senza toccarla, messaggi sopra; una finestra copre la barra con «Salva» visibile e toccabile', async ({ browser }) => {
+    const { page } = await telefono(browser, 360);
     const n = await box(page, 'nav.tabs'), f = await box(page, '#fab');
-    expect(f.y + f.height).toBeLessThanOrEqual(n.y - 8);
+    // 54 (barra D): il «+» tondo da 66 sta a destra sulla stessa riga della barra, con spazio tra i due anche a 360 px
+    expect([Math.round(f.width), Math.round(f.y + f.height)]).toEqual([66, Math.round(n.y + n.height)]); expect(f.x).toBeGreaterThanOrEqual(n.x + n.width + 8);
     await page.evaluate(() => toast('Messaggio di prova'));
     await expect(page.locator('#toast')).toHaveClass(/show/); await page.waitForTimeout(400);
     const t = await box(page, '#toast'); expect(t.y + t.height).toBeLessThanOrEqual(f.y);
@@ -80,6 +85,7 @@ test.describe('24c.28 · barra delle sezioni in basso (D-214)', () => {
     await expect(page.locator('nav.tabs')).toBeVisible(); await expect(page.locator('body')).not.toHaveClass(/kbd/);
     // un menu o una data della pagina non nascondono la barra; un campo in una finestra nemmeno (la finestra copre già tutto)
     await page.focus('#contiDa'); await expect(page.locator('nav.tabs')).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(page.locator('#v-pro details.fold[open]')).toHaveCount(0); // 54: il foglio copre la barra, prima si chiude
     await vai(page, 'cal'); await page.click('#fab'); await expect(page.locator('#evModal')).toBeVisible();
     await page.locator('#evModal input[type="date"], #evModal input').first().focus(); await expect(page.locator('body')).not.toHaveClass(/kbd/);
   });

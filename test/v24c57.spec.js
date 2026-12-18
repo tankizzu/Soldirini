@@ -4,7 +4,7 @@
 //      turni, buste e progetti; un turno tolto dal calendario diventa subito il segno.
 // Telefono 390 × 844, orologio fisso al 10/12/2026, dati inventati (D-089).
 const { test, expect } = require('./helpers/prova');
-const { DriveFinto, nuovoDispositivo, accedi, accediEsistente, sincronizza, dopoAvvio } = require('./helpers/app');
+const { DriveFinto, nuovoDispositivo, accedi, accediEsistente, sincronizza, dopoAvvio, barra } = require('./helpers/app');
 
 const OGGI = '2026-12-10T08:00:00+01:00';
 async function telefono(browser, drive = new DriveFinto(), esistente = false) {
@@ -92,7 +92,7 @@ test.describe('24c.57 · lavoro nel cestino e segno dopo 30 giorni', () => {
     expect(JSON.stringify(D0)).not.toMatch(/prova|1500|Affitto|500/);
     const box = await apriCestino(page); await expect(box).toHaveText('Il cestino è vuoto.');
     // le pagine si aprono senza errori con i segni nei dati
-    for (const t of ['Riepilogo', 'Calendario', 'Impostazioni']) await page.click(`nav.tabs button:has-text("${t}")`);
+    for (const t of ['Riepilogo', 'Calendario', 'Impostazioni']) await barra(page, t);
     await page.evaluate(() => { tab = 'pro'; render(); });
     expect(errori).toEqual([]);
   });
