@@ -17,8 +17,20 @@ const $a=id=>document.getElementById(id);
 function leggi(){try{return JSON.parse(sessionStorage.getItem(SESS)||'null');}catch(e){return null;}}
 function scrivi(x){try{sessionStorage.setItem(SESS,JSON.stringify(x));}catch(e){}}
 // --- il canale con l'app ---
-const ORIGINE_APP='android-app://tankizzu.github.io/'+PACCHETTO;
+// 53.1: le origini con cui Chrome consegna il canale. Chrome costruisce la sorgente dal sito verificato con use_as_origin:
+// «android-app://tankizzu.github.io/<pacchetto>» (OriginVerifier.getPostMessageUriFromVerifiedOrigin). Il Chrome di oggi la
+// trasforma in un'origine (MessagePortProvider::PostMessageToFrame, url::Origin::Create) e, siccome android-app è uno schema
+// «standard» in Chrome per Android, il pacchetto (che sta nel percorso) si perde: la pagina vede «android-app://tankizzu.github.io».
+// Il Chrome dell'emulatore del 14/12 passava ancora la forma intera. Si accettano solo queste due: la forma corta la produce solo
+// un'app che assetlinks.json di tankizzu.github.io autorizza con use_as_origin, cioè solo io.github.tankizzu.soldirini; una
+// pagina web che manda un messaggio ha sempre la sua origine https://… e non può fingere questa.
+const ORIGINI_APP=['android-app://tankizzu.github.io/'+PACCHETTO,'android-app://tankizzu.github.io'];
 let porta=null;
+// 53.1, diagnosi da togliere dopo la prova (00, 18/12): dell'ultimo messaggio con porte si tengono SOLO l'origine, il numero di
+// porte e se è stato accettato, in sessionStorage (questa finestra), e si mostrano in Impostazioni → Account → Spese dalla banca.
+const DIAGNOSI='soldirini-app-diagnosi';
+function diagnosi(o,n,ok){try{sessionStorage.setItem(DIAGNOSI,JSON.stringify({o:String(o).slice(0,120),p:n,ok}));}catch(e){}voce();}
+function leggiDiagnosi(){try{const x=JSON.parse(sessionStorage.getItem(DIAGNOSI)||'null');return x&&typeof x==='object'?x:null;}catch(e){return null;}}
 function stato_(x){scrivi({lettura:[0,1,2].includes(x.lettura)?x.lettura:null,v:Number.isInteger(x.v)&&x.v>=0&&x.v<1e5?x.v:null});
   voce();ritorno();setTimeout(chiedi,900);}
 // un messaggio dall'app: testo JSON {t:'stato'|'coda'|'spesa', …}; ogni altra forma si butta
@@ -28,8 +40,9 @@ function dallApp(d){let x;try{x=typeof d==='string'&&d.length<2e5?JSON.parse(d):
   else if(x.t==='coda'&&g.SpeseBanca)SpeseBanca.ricevi(x.voci,x.apri);
   else if(x.t==='spesa'&&g.Veloce)Veloce.daLink({spesa:x.spesa==null?null:String(x.spesa),dove:x.dove==null?null:String(x.dove),data:x.data==null?null:String(x.data)});}
 function manda(o){if(porta)try{porta.postMessage(JSON.stringify(o));}catch(e){}}
-g.addEventListener('message',e=>{
-  if(e.origin!==ORIGINE_APP||!e.ports||e.ports.length!==1)return;
+g.addEventListener('message',e=>{const n=e.ports?e.ports.length:0;
+  if(!ORIGINI_APP.includes(e.origin)||n!==1){if(n)diagnosi(e.origin,n,false);return;}
+  diagnosi(e.origin,n,true);
   if(porta)try{porta.close();}catch(x){} // l'app ha riaperto il canale (Soldirini riaperto dall'app): vale l'ultimo
   porta=e.ports[0];porta.onmessage=m=>dallApp(m.data);
   if(g.SpeseBanca)SpeseBanca.collega(k=>manda({t:'fatte',k}));
@@ -45,7 +58,9 @@ const STATI={
   1:{tag:'Da completare',cls:'w',t:'Manca un passo: Android non ha ancora dato a Soldirini l’accesso alle notifiche.',b:'Completa',a:'Completa la lettura delle spese dalla banca'},
   2:{tag:'Accesa ✓',cls:'ok',t:'Le spese trovate compaiono in cima al Calendario. Per cambiare banca o spegnerla, tocca Apri.',b:'Apri',a:'Apri Spese dalla banca nell’app'},
   null:{tag:'',cls:'',t:'Tocca Apri per vedere se è accesa.',b:'Apri',a:'Apri Spese dalla banca nell’app'}};
-function voce(){const d=$a('accLettura');if(!d)return;const si=inApp();d.hidden=!si;if(!si)return;
+function voce(){const d=$a('accLettura');if(!d)return;const si=inApp(),dg=leggiDiagnosi(),pd=$a('lbDiag');
+  if(pd){pd.hidden=!dg;pd.textContent=!dg?'':dg.ok?`Prova del canale: arrivato dall’app (${dg.o}).`:`Prova del canale: messaggio scartato, origine «${dg.o||'vuota'}», porte ${dg.p}.`;}
+  d.hidden=!si&&!dg;if(!si&&!dg)return;
   const x=STATI[stato()]||STATI.null,tg=$a('lbTag');
   tg.textContent=x.tag;tg.hidden=!x.tag;tg.className='tag'+(x.cls?' '+x.cls:'');
   $a('lbTesto').textContent=x.t;const b=$a('lbApri');b.textContent=x.b;b.setAttribute('aria-label',x.a);}

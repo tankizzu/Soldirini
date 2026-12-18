@@ -96,7 +96,20 @@ async function arriva(nuova){const prima=A||leggiAttesa();
     const tieni=await ask('<b>Sostituire la spesa in attesa?</b><br>È arrivata un’altra spesa mentre questa aspettava. Se la sostituisci, quella di prima non si salva.',
       [{t:'Tieni quella di prima',v:true,cls:'ghost'},{t:'Sostituisci',v:false}],true);
     A=tieni?prima:nuova;}else A=nuova;
+  // 53.1 (C2): «dopo» vale solo per la spesa della banca che era aperta: se ora la finestra ha un'altra spesa, salvarla non
+  // deve segnare come fatta quella della banca (che resta in coda nell'app)
+  if(A!==prima)dopo=null;
   salvaAttesa();mostra();}
+// 53.1 (C2): una spesa dall'elenco della banca con un'altra spesa già in attesa: prima si chiede, come per i link.
+// Se si tiene quella di prima, la spesa della banca resta nell'elenco (niente «fatte»).
+async function daBanca(x,fn){const nuova={...prepara(x,'banca'),da:'banca'},prima=A||leggiAttesa();
+  if(prima&&!(prima.imp===nuova.imp&&prima.dove===nuova.dove&&prima.data===nuova.data)){
+    const tieni=await ask('<b>Sostituire la spesa in attesa?</b><br>È arrivata un’altra spesa mentre questa aspettava. Se la sostituisci, quella di prima non si salva.',
+      [{t:'Tieni quella di prima',v:true,cls:'ghost'},{t:'Sostituisci',v:false}],true);
+    if(tieni){A=A||prima;mostra();return;}} // la finestra torna sulla spesa di prima
+  A=nuova;dopo=typeof fn==='function'?fn:null;
+  try{sessionStorage.removeItem(ATTESA);}catch(e){} // la spesa della banca non va in sessionStorage (H7)
+  mostra();}
 // Condividi: il service worker ha messo nella cache il file o il testo; si leggono e la cache si cancella subito (S2)
 async function condivisa(){if(!g.caches)return;let file=null,testo='',no=false;
   try{const c=await caches.open(CACHE);const f=await c.match('file'),t=await c.match('testo'),r=await c.match('rifiutato');
@@ -128,6 +141,6 @@ g.Veloce={importo,dove,data,daTesto,prepara,TETTO,doppione,daLink:x=>arriva(prep
   // 39: link con # ad app già aperta (plus.js, hashchange): come daLink, più l'avviso della cronologia la prima volta
   daIndirizzo:x=>{arriva(prepara(x,'link'));avvisoCronologia();},
   // 38: una spesa dall'elenco «Spese dalla banca»: non va in sessionStorage (H7), e fn() parte solo se si salva
-  daBanca:(x,fn)=>{A={...prepara(x,'banca'),da:'banca'};dopo=typeof fn==='function'?fn:null;mostra();},
+  daBanca,
   simile:(imp,d,nome)=>{const y=doppione(imp,d,nome);return y?{nota:y.x?y.x.nota||'':nome}:null;}}; // 31: link con # ad app già aperta (plus.js, hashchange)
 })(window);
