@@ -91,13 +91,22 @@ const pila=[]; // fogli aperti, l'ultimo è in cima: {el, chiudi, storia}
 let ignora=0,inSospeso=null,lung=history.length; // lung: voci della cronologia, per riconoscere un link #… (voce nuova) da Indietro
 
 function storiaApri(f){
+  // la voce di un foglio appena chiuso (non ancora tolta) si riusa per quello nuovo
+  if(inSospeso&&history.state&&history.state.foglio===inSospeso){try{history.replaceState(history.state,'');f.storia=inSospeso;}catch(e){}inSospeso=null;return;}
   const s=Object.assign({},history.state||{},{foglio:(history.state&&history.state.foglio||0)+1});
   try{history.pushState(s,'');f.storia=s.foglio;}catch(e){}lung=history.length;}
 // chiuso senza Indietro: tolgo la voce della cronologia, a meno che subito dopo l'app vada a un'altra pagina (la voce si riusa)
+// o stia lasciando la pagina: un history.back() partito mentre la pagina si ricarica (Esci, un'altra scheda) o va a un altro
+// indirizzo (l'app della banca, la posta) può annullare quella navigazione. In quel caso la voce resta: al massimo un Indietro a vuoto.
+let partendo=0;
+const parte=()=>{partendo=Date.now();};
+addEventListener('beforeunload',parte);
+if(window.navigation&&navigation.addEventListener)navigation.addEventListener('navigate',e=>{if(e.navigationType!=='traverse'&&!(e.destination&&e.destination.sameDocument))parte();});
 function storiaChiudi(f){
   if(!f.storia||!history.state||history.state.foglio!==f.storia)return;
   inSospeso=f.storia;
-  setTimeout(()=>{if(inSospeso===f.storia&&history.state&&history.state.foglio===f.storia){ignora++;history.back();}inSospeso=null;},0);}
+  // il back parte dopo la discesa del foglio (220 ms): fatto subito, sotto carico ritardava il disegno della chiusura
+  setTimeout(()=>{if(inSospeso===f.storia&&history.state&&history.state.foglio===f.storia&&Date.now()-partendo>2000){ignora++;history.back();}if(inSospeso===f.storia)inSospeso=null;},260);}
 const _push=history.pushState.bind(history);
 history.pushState=function(s,t,u){ // la pagina dopo un foglio chiuso prende il posto della sua voce
   if(inSospeso&&history.state&&history.state.foglio===inSospeso){inSospeso=null;return history.replaceState(s,t,u);}
@@ -109,6 +118,8 @@ function prendiPop(e){
   if(history.length>lung){lung=history.length;return false;}
   if(ignora){ignora--;return true;}
   const f=pila[pila.length-1],liv=(e.state&&e.state.foglio)||0;
+  // Indietro subito dopo la chiusura di un foglio, prima che la sua voce sia tolta: questo passo toglie la voce, l'Indietro vero è il prossimo
+  if(inSospeso&&liv<inSospeso){inSospeso=null;history.back();return true;}
   if(f&&f.storia&&liv<f.storia){f.storia=0;f.chiudi();
     // se il foglio non si è chiuso (per esempio ha chiesto conferma), la sua voce torna
     setTimeout(()=>{if(pila.includes(f)&&f.aperto())storiaApri(f);},0);return true;}

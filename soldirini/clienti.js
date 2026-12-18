@@ -55,7 +55,8 @@
       c: c ? Object.assign(vuoto(), c, { naz: c.naz === 'IT' ? 'Italia' : c.naz }) : d ? Object.assign(vuoto(), d, { naz: !d.naz || d.naz === 'IT' ? 'Italia' : d.naz }) : vuoto() };
     $('clTitle').textContent = c ? 'Modifica cliente' : d ? 'Cliente della fattura' : 'Nuovo cliente';
     disegna(); $('clModal').hidden = false; document.body.classList.add('noscroll');
-    requestAnimationFrame(() => $('clNome')?.focus());
+    // se intanto si scrive già in un campo della finestra, il focus non si sposta (54: il fotogramma può arrivare tardi)
+    requestAnimationFrame(() => { const a = document.activeElement; if (!($('clModal').contains(a) && a.matches('input,select,textarea'))) $('clNome')?.focus(); });
   }
   function chiudi() { $('clModal').hidden = true; S = null; if ($('faModal')?.hidden !== false && $('fzModal')?.hidden !== false && $('pjModal').hidden && $('evModal').hidden) document.body.classList.remove('noscroll'); }
   const campo = (id, et, v, x = '') => `<label for="${id}">${et}</label><input id="${id}" value="${esc(v)}" autocomplete="off" aria-describedby="${id}Err"${x}><p class="sm err pverr" id="${id}Err" role="alert"${S.err[id] ? '' : ' hidden'}>${esc(S.err[id] || '')}</p>`;

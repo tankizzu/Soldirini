@@ -146,6 +146,8 @@ body.foglioAperto nav.tabs,body.foglioAperto .fab{visibility:hidden}
 .contiRiga>[hidden]{display:none}
 #contiDaScegli{margin:6px 0 4px}
 @media (prefers-reduced-motion:reduce){.check.leva>input,.check.leva>input::before{transition:none}}
+/* «Riduci movimento»: le finestre spariscono subito alla chiusura (senza la transizione di display di 1 ms, che sotto carico durava qualche fotogramma) */
+@media (prefers-reduced-motion:reduce){.modal,.modal>.sheet,.modal>div{transition:none!important}}
 
 /* 54 (revisione S1 di 02, punto 2): la scritta non tocca l'icona. Al massimo fino a 100% − 44 px; nome su 2 righe al massimo; cifra mai a capo */
 #rieQuad .heroDet>button.hcel>:is(small,b),#v-rie .subnav>button>.tx{max-width:calc(100% - 44px);box-sizing:border-box}

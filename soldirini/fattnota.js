@@ -42,7 +42,7 @@
     const ca = FX().carta(f), imp = importoDi(f);
     N = { modo: 'app', fid: f.id, effetto, carta: ca, numero: ca ? String(FC().prossimoNC(FX().tutte(), +today().slice(0, 4))) : '', data: today(), bollo: FC().bolloNotaDovuto(imp), err: {}, sporco: false };
     FN().chiudi(); $('ncTitle').textContent = 'Nota di credito'; disegna(); apriModal();
-    requestAnimationFrame(() => $('ncNum')?.focus());
+    requestAnimationFrame(() => { const a = document.activeElement; if (!($('ncModal').contains(a) && a.matches('input,select,textarea'))) $('ncNum')?.focus(); }); // non toglie il campo in cui si scrive già
   }
   const annoN = () => FC().dataValida(N.data) ? +N.data.slice(0, 4) : +today().slice(0, 4);
   function testa(f, c1) {

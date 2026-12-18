@@ -120,6 +120,9 @@ try { if (window.top !== window.self) document.documentElement.style.display = '
       canale = new BroadcastChannel('soldirini');
       canale.onmessage = ev => ricevi(ev.data || {});
     }
+    // un «Esci» (o dati sostituiti) in un'altra scheda fra la lettura qui sopra e l'apertura del canale non arriva come messaggio:
+    // rileggo l'epoca adesso, e se è cresciuta faccio come col messaggio (questa scheda non deve tenere né rimettere i dati)
+    if (A.modo === 'idb') try { const rec = await leggi(); if (rec && (+rec.epoca || 0) > A.epoca) nuovaEpocaVista(); } catch (e) { }
   }
 
   // ---------- salvataggio (R2): una scrittura alla volta, sempre con lo stato più recente ----------

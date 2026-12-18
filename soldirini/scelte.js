@@ -38,7 +38,7 @@ function apri(lista,id,fatto){const s=id?prendi(id):null;if(id&&!s)return;
   $('scGiornoL').hidden=lista!=='fissi';for(const c of ['Nome','Imp','Giorno'])errore(c,'');
   const pieno=!s&&elenco(lista).length>=MAX;$('scMax').hidden=!pieno;$('scSave').disabled=pieno;
   disegnaIcone();$('scModal').hidden=false;document.body.classList.add('noscroll');$('scModal').querySelector('.sheet').scrollTop=0;
-  setTimeout(()=>{if(!$('scModal').hidden)$('scNome').focus();},50);}
+  setTimeout(()=>{const m=$('scModal'),a=document.activeElement;if(!m.hidden&&!(m.contains(a)&&a.matches('input,select,textarea')))$('scNome').focus();},50);} // se l'utente scrive già in un campo, il focus non gli viene tolto (54: con l'avvio più lento, «2,50» finiva nel nome)
 function chiudi(){$('scModal').hidden=true;st=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
 function salva(){if(!st||$('scSave').disabled)return;const ok=[controllaNome(),controllaImp(),controllaGiorno()];
   if(ok.includes(false)){const e=['Nome','Imp','Giorno'][ok.indexOf(false)];$('sc'+e).focus();return;}

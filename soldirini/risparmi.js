@@ -59,7 +59,7 @@ function apriMv(id,pre){const m=id?RS()['mv:'+id]:null;mv={id:id||uid(),tipo:m?(
   $('mvImp').value=m?String(Math.abs(num(m.importo))).replace('.',','):'';$('mvData').value=m?.data||today();$('mvNota').value=m?.nota||'';
   const O=obiettivi();$('mvOb').innerHTML='<option value="">Nessun obiettivo</option>'+O.map(o=>`<option value="${esc(o.id)}">${esc(o.nome)}</option>`).join('');$('mvOb').value=m?.ob||'';
   $('mvObL').hidden=!O.length&&!m?.ob;errMv('Imp','');errMv('Data','');contaMv();
-  tipoMv();apri('mvModal');setTimeout(()=>{if(!$('mvModal').hidden)$('mvImp').focus();},50);}
+  tipoMv();apri('mvModal');setTimeout(()=>{const m=$('mvModal'),a=document.activeElement;if(!m.hidden&&!(m.contains(a)&&a.matches('input,select,textarea')))$('mvImp').focus();},50);}
 function tipoMv(){document.querySelectorAll('#mvTipo button').forEach(b=>b.classList.toggle('on',b.dataset.t===mv.tipo));const fuori=mv.tipo==='out';
   $('mvTit').textContent=fuori?'Ho prelevato':'Ho messo da parte';contaMv();$('mvSave').textContent=fuori?'Segna come prelevati':'Segna come messi da parte';}
 function errMv(c,t){const e=$('mv'+c+'Err');e.textContent=t;e.hidden=!t;$('mv'+c).classList.toggle('bad',!!t);return !t;}

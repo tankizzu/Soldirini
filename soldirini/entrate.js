@@ -91,7 +91,7 @@ function apri(key){const v=voce(key);if(!v){toast('Questa voce non c’è più.'
   $('enNo').hidden=!v.ent;$('enNo').textContent=P.no;
   // 51: per i progetti non ancora entrati si può scegliere il mese in cui arriveranno (principio di cassa)
   {const g=v.tipo==='prog'&&!v.ent?pagamenti()[v.key.slice(5)]:null;prevM=g&&PC().prevOk(ctxProg(),g)&&g.prevista>=today().slice(0,7)?g.prevista:'';stato=prevM?'no':'si';}
-  mostraStato();$('enModal').hidden=false;document.body.classList.add('noscroll');setTimeout(()=>($('enImp').readOnly?$('enData'):$('enImp')).focus(),50);}
+  mostraStato();$('enModal').hidden=false;document.body.classList.add('noscroll');setTimeout(()=>{const m=$('enModal'),a=document.activeElement;if(!m.hidden&&!(m.contains(a)&&a.matches('input,select,textarea')))($('enImp').readOnly?$('enData'):$('enImp')).focus();},50);}
 function chiudi(){$('enModal').hidden=true;aperta=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
 function controlla(){const v=aperta;if(!v)return false;if(stato==='no'){$('enSave').disabled=false;$('enImpAvv').textContent='';return true;}const P=parole(v);const d=$('enData').value;const imp=num($('enImp').value);
   const md=$('enDataMsg');md.className='sm';md.textContent='';$('enData').classList.remove('bad');let ok=true;
