@@ -115,7 +115,8 @@ function prendiPop(e){
   return false;}
 
 function apri(f){if(pila.some(x=>x.el===f.el))return;pila.push(f);storiaApri(f);}
-function chiuso(el){const i=pila.findIndex(x=>x.el===el);if(i<0)return;const [f]=pila.splice(i,1);storiaChiudi(f);}
+let chiusi=0; // fogli chiusi finora: serve a Esc per sapere se un'altra regola ha già chiuso qualcosa
+function chiuso(el){const i=pila.findIndex(x=>x.el===el);if(i<0)return;const [f]=pila.splice(i,1);chiusi++;storiaChiudi(f);}
 
 // trascinando la maniglia in giù il foglio segue il dito; oltre il 30% o con un gesto veloce si chiude
 function trascina(maniglia,pan,chiudi){
@@ -146,9 +147,12 @@ new MutationObserver(L=>{for(const r of L){
   if(r.type==='attributes'){if(r.target.classList&&r.target.classList.contains('modal'))guarda(r.target);}
   else for(const n of r.addedNodes)if(n.nodeType===1&&n.classList.contains('modal'))guarda(n);}})
   .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
-// Esc: se nessun'altra regola ha chiuso il foglio in cima, lo chiudo io
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const f=pila[pila.length-1];if(!f)return;
-  if(vivo($('dlg')))return;setTimeout(()=>{if(pila.includes(f)&&f.aperto())f.chiudi();},0);});
+// Esc: se nessun'altra regola ha chiuso il foglio in cima, lo chiudo io. Guardo la pila PRIMA di tutti gli altri ascoltatori
+// (window, in cattura): se un'altra regola chiude la finestra in cima (per esempio «Nuovo progetto» sopra il foglio Progetti),
+// il foglio di sotto resta aperto. Prima, secondo l'ordine in cui gli ascoltatori erano registrati, si chiudeva anche quello
+// e il focus finiva sul body invece che sul pulsante di partenza.
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;const f=pila[pila.length-1];if(!f||vivo($('dlg')))return;const c=chiusi;
+  setTimeout(()=>{if(chiusi===c&&pila[pila.length-1]===f&&f.aperto()&&!vivo($('dlg')))f.chiudi();},0);},true);
 
 // sezioni delle Impostazioni: aperte diventano un foglio (una sola alla volta), con maniglia, titolo e ×
 function testa(d){
