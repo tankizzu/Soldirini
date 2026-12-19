@@ -49,7 +49,7 @@ test('finestra della busta: «Copia la forma» mostra il testo nascosto e lo cop
   await expect(page.locator('#dlgMsg')).toContainText('Controlla prima di copiare: non devono comparire nomi, indirizzi, codici o importi veri.');
   const pre = await page.locator('#formaTesto').textContent();
   for (const x of SENSIBILI) expect(pre.toUpperCase(), x).not.toContain(x.toUpperCase());
-  expect(pre).toContain('Forma della busta (Soldirini 54, PDF)');
+  expect(pre).toContain('Forma della busta (Soldirini 54.1, PDF)');
   await page.getByRole('button', { name: 'Copia la forma', exact: true }).click();
   await expect(page.locator('#toast')).toHaveText('Forma copiata: incollala nel messaggio per l’assistenza.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(pre);

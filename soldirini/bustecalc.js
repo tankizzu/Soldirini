@@ -74,6 +74,8 @@
     const trova = re => {
       const out = [];
       righe.forEach(r => { for (let i = 0; i < r.el.length; i++) for (let j = i; j < Math.min(r.el.length, i + 5); j++) {
+        // 56 (ricerca etichette, caso V08): parole lontane non sono un'etichetta sola («TOTALE» di un riquadro + «NETTO» di un altro)
+        if (j > i && r.el[j].x0 - r.el[j - 1].x1 > H * 2.5) break;
         const s = r.el.slice(i, j + 1).map(p => p.u).join(' ');
         if (re.test(s)) { out.push({ riga: r, x0: r.el[i].x0, x1: r.el[j].x1, yc: r.yc, j }); i = j; break; }
       } });
@@ -83,7 +85,14 @@
     // 24.2: ok(p) controlla il numero trovato; se non va bene il valore resta vuoto (non si passa al numero dopo, che è di un'altra voce)
     // 51: salta(p) toglie i numeri che non vanno guardati (per esempio quelli del riquadro dei progressivi dell'anno)
     const valoreDi = (e, ok = () => true, salta = () => false) => {
-      const dx = e.riga.el.slice(e.j + 1).filter(p => p.v != null && p.x0 >= e.x1 - 2 && !salta(p));
+      let dx = e.riga.el.slice(e.j + 1).filter(p => p.v != null && p.x0 >= e.x1 - 2 && !salta(p));
+      // 56 (ricerca etichette §1.2): riga di voce con base e aliquota («Contributo IVS 2.026,19 9,19000 % 186,21»): i numeri prima
+      // del «%» sono l'imponibile e l'aliquota, il valore della voce è dopo. Senza un numero dopo il «%» resta vuoto
+      // 04 (F1): il «%» è della voce solo se tra l'etichetta e il «%» ci sono solo numeri (base e aliquota), nessun'altra scritta
+      // («NETTO 1.587,10 … PART TIME 75,00 %» resta il netto); senza un numero dopo il «%» il valore è vuoto, non si cerca sotto
+      const pc0 = e.riga.el.findIndex((p, i) => i > e.j && /%$/.test(p.t) && p.x0 >= e.x1 - 2);
+      const pc = pc0 > e.j && e.riga.el.slice(e.j + 1, pc0).every(p => p.v != null) ? pc0 : -1;
+      if (pc >= 0) { dx = dx.filter(p => p.x0 >= e.riga.el[pc].x1 - 2 && p !== e.riga.el[pc]); if (!dx.length) return null; }
       if (dx.length) return ok(dx[0]) ? dx[0].v : null;
       // 51 (07 §1, forma F2): riga di etichette e numeri sotto, in colonna. Un numero che sta sotto un'ALTRA etichetta della stessa
       // riga (e non sotto questa) è di quella: con il riquadro di questa vuoto si prendeva il numero del riquadro accanto
@@ -245,10 +254,13 @@
     if (lordo == null) for (const e of etichette(/^LORDO$/)) { if (parteDi(e)) continue; const v = S.valoreDi(e, conCentesimi, inProg); if (v != null && v > 0) { lordo = v; break; } }
     // v22: voci per la pensione (etichette ipotizzate da 04: vanno sempre controllate dall'utente)
     // 51 (07 §2.6): IMP. PREVIDENZ., IMP. INPS, IMPONIBILE CONTRIBUTI
-    const imponibilePrev = primoCon(conCentesimi, /^IMPONIBILE PREVIDENZIALE$/, /^IMP(ON)?(IBILE|\.)? ?PREVID(ENZ)?(IALE|\.)?$/, /^IMP(ON)?(IBILE|\.)? ?INPS$/, /^IMPONIBILE CONTRIBUT(IVO|I)$/, /^IMPON(IBILE|\.)? ?CONTR(IBUTIVO|IBUTI|\.)? ?MESE$/);
+    const imponibilePrev = primoCon(conCentesimi, /^IMPONIBILE PREVIDENZIALE$/, /^IMP(ON)?(IBILE|\.)? ?PREVID(ENZ)?(IALE|\.)?$/, /^IMP(ON)?(IBILE|\.)? ?INPS$/, /^IMPONIBILE CONTRIBUT(IVO|I)$/, /^IMPON(IBILE|\.)? ?CONTR(IBUTIVO|IBUTI|\.)? ?MESE$/, /^IMP\.? ?PREV\.?$/);
     // 24.2: "CONTRIBUTI INPS" prima di "CONTRIBUTI IVS" (nelle buste TeamSystem "CONTRIBUTI IVS" è una riga di voce con la base)
     // 51 (07 §2.6): anche TOT. RIT. PREV., RITENUTE PREVIDENZIALI, CONTRIBUTO IVS
-    const contribLav = primoCon(conCentesimi, /^CONTRIBUTI PREVIDENZIALI$/, /^CONTRIBUT[OI] INPS$/, /^CONTR(IBUT[OI]|\.)? ?IVS$/, /^F\.? ?P\.? ?L\.? ?D\.?$/, /^TOT(ALE|\.)? ?CONTRIBUTI$/, /^TOT\.? RIT\.? PREV\.?$/, /^RITENUTE PREVIDENZIALI$/);
+    const contribLav = primoCon(conCentesimi, /^CONTRIBUTI PREVIDENZIALI$/, /^CONTRIBUT[OI] INPS$/, /^CONTR(IBUT[OI]|\.)? ?IVS$/, /^F\.? ?P\.? ?L\.? ?D\.?$/, /^TOT(ALE|\.)? ?CONTRIBUTI$/, /^TOT\.? RIT\.? PREV\.?$/, /^RITENUTE PREVIDENZIALI$/,
+      // 56 (ricerca etichette §2.7): «Fondo pensione lavoratori dipendenti» (FPLD dell'INPS, non un fondo complementare),
+      // «Ritenute prev. IVS», «CONTRIBUTI c/DIPENDENTE»
+      /^FONDO PENSIONE LAV(ORATORI|\.)? ?DIP(ENDENTI|\.)?$/, /^RIT(ENUTE|\.)? ?PREV(IDENZIALI|\.)? ?IVS$/, /^CONTRIBUTI C\/ ?DIP(ENDENTE|\.)?$/);
     const gi = primo(/^(GG|GIORNI) INPS$/, /^GIORNI RETRIBUITI$/);
     const giorniInps = gi != null && gi <= 31 && Number.isInteger(gi) ? gi : null;
     // 51 (07 §2.3): anche TOT. RITENUTE, TOTALE ELEMENTI/VOCI NEGATIVE
@@ -363,7 +375,16 @@
     const etichetta = (re, rp = () => true) => { for (const r of righe.slice().sort((a, c) => a.yc - c.yc)) if (re(r)) { const u = conSotto(r, rp); if (conNumeri(u)) return u; } return null; };
     const EXF = /EX[\s.\-]*FEST|FESTIVITA'?\s*(SOPPRESSE|NON GODUTE|ABOLITE|RIDOTTE)|FEST\.?\s*SOPPR/;
     // ferie: riga che inizia con FERIE (non permessi o ex festività)
-    let rf = etichetta(r => /^FERIE\b/.test(r.testo), u => /^FERIE/.test(u)) || etichetta(r => /\bFERIE\b/.test(r.testo) && !/PERMESS|FESTIVIT|ROL\b/.test(r.testo));
+    // 56 (ricerca etichette §1.4, caso V06): una riga di FERIE nella tabella delle voci pagate (intestazione con COMPETENZE o
+    // TRATTENUTE, senza RESIDUO/SALDO/GODUTO) sono le ferie pagate nel mese, non il residuo
+    const testaSopra = r => righe.filter(q => q.yc < r.yc && r.yc - q.yc < H * 14 && !conNumeri(q) && q.el.filter(p => LAB.test(p.u)).length >= 2).sort((a, c) => c.yc - a.yc)[0];
+    const vocePagata = r => { if (/RESI?DU|SALDO|DA GODERE/.test(r.testo)) return false; const t = testaSopra(r);
+      return !!t && t.el.filter(p => LAB.test(p.u)).length >= 3 && /COMPETENZ|TRATTENUT/.test(t.testo) && !/\bTOT(ALE|\.|ALI)?\b/.test(t.testo) && !/RESI?DU|SALDO|GODUT|MATURAT|SPETTAN/.test(t.testo); };
+    // 56 (ricerca etichette §1.3, casi V03 e V09): «FERIE AP» (anno prima) e «FERIE»/«FERIE AC» (anno in corso) su due righe:
+    // il residuo è la somma. La riga AP da sola non è il residuo di oggi
+    const AP = /^FERIE\s*(A\.?\s?P\.?|ANN[OI] PREC|PREC)/;
+    let rf = etichetta(r => /^FERIE\b/.test(r.testo) && !AP.test(r.testo) && !vocePagata(r), u => /^FERIE/.test(u)) || etichetta(r => /\bFERIE\b/.test(r.testo) && !/PERMESS|FESTIVIT|ROL\b/.test(r.testo) && !AP.test(r.testo) && !vocePagata(r));
+    const rfAP = etichetta(r => AP.test(r.testo) && !vocePagata(r), u => /^FERIE/.test(u));
     // v24.0.2: etichetta "FERIE" persa nella foto. Tabella con MATURATO / GODUTO / RESIDUO: la prima riga sotto le intestazioni,
     // con almeno due numeri e senza un'etichetta leggibile, è quella delle ferie (prima riga della tabella)
     if (!rf) { const th = righe.find(r => /MATURAT/.test(r.testo) && /GODUT/.test(r.testo) && /RESI?DU/.test(r.testo));
@@ -378,7 +399,11 @@
     // ex festività / festività non godute
     const rx = etichetta(r => r !== rf && (!rr || r.yc !== rr.yc) && EXF.test(r.testo), u => /^EX/.test(u));
     const sf = saldoDi(rf), sr = saldoDi(rr), sx = saldoDi(rx);
-    const ferieV = sf.v, unita = sf.unita;
+    let ferieV = sf.v; const unita = sf.unita;
+    // 04 (F2, scelta di 00): la somma solo con la riga dell'anno in corso scritta come tale («FERIE AC», «A.C.», «ANNO CORR.»,
+    // «CORRENTE»). Con «FERIE AP» e un «FERIE» generico (che in alcuni programmi è già il totale) il residuo resta vuoto
+    const AC = /\b(A\.?\s?C\.?|ANNO CORR(ENTE|\.)?|CORRENTE)\b/;
+    if (rfAP) { const sa = saldoDi(rfAP); ferieV = rf && AC.test(rf.testo) && ferieV != null && sa.v != null && (!sa.unita || !unita || sa.unita === unita) ? Math.round((ferieV + sa.v) * 100) / 100 : null; }
     // 24b.1 (D-095): contributi molto più piccoli del 9% circa dell'imponibile (meno della metà, 4,5%) sono letti male, per esempio
     // con la prima cifra persa in una foto sfocata: meglio vuoti (bordo rosso nella finestra) che sbagliati. Senza imponibile si
     // confronta con il lordo, che di solito è più grande dell'imponibile, quindi con una soglia più bassa (3%).

@@ -112,7 +112,7 @@ test.describe('54 · stile Scena S1', () => {
     expect(testi).toEqual({ evSave: 'Salva l’attività', tuSave: 'Salva il turno', penSave: 'Salva la pensione', fpSave: 'Salva il fondo pensione', fxSave: 'Salva l’uscita fissa', obSave: 'Salva l’obiettivo', enSave: 'Salva l’entrata', famSave: 'Salva il familiare', spmOk: 'Salva la spesa', xeOk: 'Salva l’entrata', cuSave: 'Salva la CU' });
     await expect(page.locator('#lbDiag')).toHaveCount(0);
     expect(await page.evaluate(() => typeof (window.Androide || {})._nota)).toBe('undefined');
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('54');
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('54.1');
     // revisione S1 di 02, punto 4: «Chiudi» dove il lavoro è già salvato
     expect(await page.locator('#bcFatto').textContent()).toBe('Chiudi');
     expect(errori).toEqual([]);

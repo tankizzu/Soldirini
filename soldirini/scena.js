@@ -177,7 +177,7 @@ function testa(d){
   return b;}
 document.addEventListener('toggle',e=>{
   const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.matches('#v-pro .stack>details.fold'))return;
-  if(d.open){testa(d);for(const x of document.querySelectorAll('#v-pro .stack>details.fold[open]'))if(x!==d)x.open=false;
+  if(d.open){const b=testa(d);if(b&&roCampo)roCampo.observe(b);for(const x of document.querySelectorAll('#v-pro .stack>details.fold[open]'))if(x!==d)x.open=false;
     apri({el:d,chiudi:()=>{d.open=false;},aperto:()=>d.open});}
   else chiuso(d);
 },true);
@@ -189,6 +189,9 @@ function campoInVista(){const a=document.activeElement,b=a&&a.closest&&a.closest
   const r=a.getBoundingClientRect(),q=b.getBoundingClientRect();
   if(r.bottom>q.bottom-12)b.scrollTop+=Math.ceil(r.bottom-q.bottom+12);else if(r.top<q.top+80)b.scrollTop-=Math.ceil(q.top+80-r.top);}
 addEventListener('resize',()=>setTimeout(campoInVista,60));
+// 54.1: anche quando il foglio cambia davvero altezza (dopo il ridisegno): sotto carico il ridisegno arrivava dopo i 60 ms del
+// resize e il campo restava sotto la tastiera (v24c28 «tastiera»)
+let roCampo=null;try{roCampo=new ResizeObserver(()=>campoInVista());}catch(e){}
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(campoInVista,60));
 document.addEventListener('focusin',()=>setTimeout(campoInVista,60));
 
