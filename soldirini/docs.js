@@ -199,6 +199,7 @@ function buildNota(d,measureHost){
 
 // ---------- PDF ----------
 async function pagesToPdf(pages){
+  await libPdf(); // 58
   await document.fonts.ready;
   const host=el('div','position:fixed;left:-20000px;top:0;width:'+PAGE_W+'px;z-index:-1');
   document.body.appendChild(host);

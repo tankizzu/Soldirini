@@ -92,7 +92,7 @@ test.describe('31 · spesa dal link dopo #', () => {
     expect(t).toContain('I link scritti con <b>?</b> (…/Soldirini/?spesa=…), il formato di prima, <b>non si aprono più</b>: quella parte del link arriva a GitHub, che ospita l’app, già quando lo apri, e resta nella cronologia del browser. Se ne apri uno, Soldirini toglie subito i dati dall’indirizzo, non li legge e ti spiega come rifare il link con #. Usa i link con # e, meglio ancora, falli aprire all’app Soldirini per Android.'); // 40
     expect(t).not.toContain('Il link non manda dati a nessuno');
     expect(t).not.toContain('dalla barra e dalla cronologia');
-    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['50', '57']);
+    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['50', '58']);
   });
 });
 
@@ -117,7 +117,8 @@ test('H5: le pagine vanno al sito senza «?…» (anche ?tab=&spesa=); gli altri
   await manda(naviga(SCOPE + '?tab=pro&spesa=3,00&dove=Altro#x'));
   await manda(naviga(SCOPE + 'privacy.html?spesa=1'));
   await manda(new Request(SCOPE + 'app.js?x=1'));
-  expect(rete).toEqual([SCOPE, SCOPE, SCOPE + 'privacy.html', SCOPE + 'app.js?x=1']);
+  // 58: dalla seconda volta la pagina viene dalla copia salvata (sotto l'indirizzo senza parametri), senza chiedere al sito
+  expect(rete).toEqual([SCOPE, SCOPE + 'privacy.html', SCOPE + 'app.js?x=1']);
   expect(rete.filter(u => /spesa=|dove=/.test(u))).toEqual([]);
   await new Promise(r => setTimeout(r, 20));
   expect([...cache.keys()].filter(k => /[?#]/.test(k))).toEqual([]);

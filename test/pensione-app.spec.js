@@ -204,6 +204,7 @@ test('cedolino da PDF: voci lette "da controllare", altre trattenute senza descr
   const { page, errori } = await nuovoDispositivo(browser, { ora: ORA, drive });
   await accedi(page); await profilo(page);
   // PDF inventato creato nel browser con jsPDF (lo stesso dell'app)
+  await page.evaluate(() => libPdf()); // 58: jsPDF si carica quando serve
   const b64 = await page.evaluate(() => { const doc = new jspdf.jsPDF(); doc.setFontSize(10);
     const r = [['INPS - Rata di luglio 2026', ''], ['Pensione lorda', '1.450,00'], ['Somma aggiuntiva - c.d. quattordicesima l. n. 127/2007', '655,00'],
       ['Importo lordo del pagamento', '2.105,00'], ['Trattenute IRPEF', '195,00'], ['Addizionale IRPEF regionale a debito del pensionato anno 2025', '22,00'],

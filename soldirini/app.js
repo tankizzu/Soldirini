@@ -135,10 +135,12 @@ const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)
 let TOK=(()=>{try{return JSON.parse(localStorage.getItem('soldirini-tok')||'null');}catch(e){return null;}})();
 let tokenClient=null,tokWait=null;
 /* v30: se lo script è già nella pagina (un altro caricamento in corso) si aspetta l'oggetto di quel file, non gapi per tutti */
-const PRONTO={'lib/pdf-lib.min.js':()=>window.PDFLib,'lib/pdf.min.js':()=>window.pdfjsLib,'https://accounts.google.com/gsi/client':()=>window.google?.accounts?.oauth2,'https://apis.google.com/js/api.js':()=>window.gapi};
+const PRONTO={'lib/jspdf.umd.min.js':()=>window.jspdf,'lib/html2canvas.min.js':()=>window.html2canvas,'lib/pdf-lib.min.js':()=>window.PDFLib,'lib/pdf.min.js':()=>window.pdfjsLib,'https://accounts.google.com/gsi/client':()=>window.google?.accounts?.oauth2,'https://apis.google.com/js/api.js':()=>window.gapi};
 const loadScript=src=>new Promise((res,rej)=>{const c=document.querySelector(`script[src="${src}"]`),ok=()=>PRONTO[src]?!!PRONTO[src]():!!(c&&c.dataset.caricato);
   if(c){if(ok())return res();const t=setInterval(()=>{if(ok()){clearInterval(t);res();}},50);c.addEventListener('error',()=>{clearInterval(t);rej(new Error('Non riesco a caricare '+src));});setTimeout(()=>{clearInterval(t);rej(new Error('caricamento'))},15000);return;}
   const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>{s.dataset.caricato='1';res();};s.onerror=()=>{s.remove();rej(new Error('Non riesco a caricare '+src));};document.head.appendChild(s);});
+// 58 (ottimizzazione approvata da Ste): le librerie dei PDF si caricano la prima volta che servono (dalla copia del service worker, anche senza rete)
+async function libPdf(){if(!window.jspdf)await loadScript('lib/jspdf.umd.min.js');if(!window.html2canvas)await loadScript('lib/html2canvas.min.js');}
 function gisReady(){return !!window.google?.accounts?.oauth2;}
 // v25 (V12, V16 di 03): lo script di Google si scarica solo con un account collegato o dopo la scelta di Google Drive
 // (forza=true: un tocco che porta all'accesso). Chi ha scelto «Solo su questo telefono» non contatta Google.

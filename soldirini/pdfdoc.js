@@ -233,7 +233,7 @@ azioneWord=async function(pid,tipo){
   const p=prog(pid);if(!ricStd(p))return _azioneWord53(pid,tipo);
   const S=[...(wSel[pid]||[])];if(!S.length){toast('Scegli almeno un mese.','err');return;}
   const data=document.querySelector(`[data-wdata="${CSS.escape(pid)}"]`)?.value||today();
-  try{const f=pdfRicevutaStd(pid,S,data);logStorico('Documento',`Ricevuta ${p.nome} · ${f.v.periodo}`);persist();
+  try{await libPdf();const f=pdfRicevutaStd(pid,S,data);logStorico('Documento',`Ricevuta ${p.nome} · ${f.v.periodo}`);persist();
     if(tipo==='scarica'){download(f.bytes,f.nome,'application/pdf');toast('Ricevuta scaricata: firmala e consegnala.');}
     else if(tipo==='invia')await inviaPdf({bytes:f.bytes,name:f.nome},p,`Ricevuta ${f.v.periodo} – ${f.v.nome}`,`Buongiorno,\nin allegato la ricevuta per ${f.v.periodo}: netto ${eur(f.v._n.netto)}.\n\nGrazie,\n${f.v.nome}`);
   }catch(e){toast(errMsg(e),'err');}

@@ -24,7 +24,7 @@ test.describe('23b · pdf.js con isEvalSupported:false', () => {
     const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto() });
     await accedi(page);
     const r = await page.evaluate(async () => {
-      const doc = new jspdf.jsPDF(); doc.setFontSize(12); for (let i = 0; i < 6; i++) doc.text(`Prova di lettura PDF inventata riga ${i + 1} importo 1.234,56`, 15, 20 + i * 8); // più di 15 parole: non è una scansione
+      await libPdf(); /* 58 */ const doc = new jspdf.jsPDF(); doc.setFontSize(12); for (let i = 0; i < 6; i++) doc.text(`Prova di lettura PDF inventata riga ${i + 1} importo 1.234,56`, 15, 20 + i * 8); // più di 15 parole: non è una scansione
       const b64 = doc.output('datauristring').split(',')[1];
       const file = () => new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'prova.pdf', { type: 'application/pdf' });
       // la libreria non permette di cambiare le sue funzioni: la avvolgo in un Proxy che registra le opzioni di getDocument

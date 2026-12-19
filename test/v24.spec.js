@@ -560,7 +560,7 @@ test.describe('v24 · confronti con la 24csp pubblicata', () => {
     const doc = async page => { try { return await page.evaluate(async () => {
       const sha = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(x => x.toString(16).padStart(2, '0')).join('');
       const png = c => new Promise(ok => c.toBlob(b => ok(b.arrayBuffer()), 'image/png'));
-      const foto = []; const orig = window.html2canvas; window.html2canvas = async (...a) => { const c = await orig(...a); foto.push(await sha(await png(c))); return c; };
+      if (window.libPdf) await libPdf(); /* 58: il sito 24csp non ha libPdf */ const foto = []; const orig = window.html2canvas; window.html2canvas = async (...a) => { const c = await orig(...a); foto.push(await sha(await png(c))); return c; };
       try { await pdfRimbBytes('pX', '2026-10'); const n = foto.length; await pagesToPdf(pagineOre('2026-10'));
         const mesi = [{ ym: '2026-10', d: docData('pX', '2026-10') }];
         const parti = async b => { const z = await JSZip.loadAsync(b); const o = {}; for (const k of Object.keys(z.files).sort()) o[k] = await sha(await z.files[k].async('uint8array')); return JSON.stringify(o); };

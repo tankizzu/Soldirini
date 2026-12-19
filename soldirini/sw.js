@@ -1,6 +1,6 @@
 // Soldirini funziona anche senza rete.
 // Quando cambi i file su GitHub, aumenta il numero di versione qui sotto.
-const VERSIONE = 'soldirini-57';
+const VERSIONE = 'soldirini-58';
 const FILE = ['./', 'index.html', 'archivio.js', 'config.js', 'numeri.js', 'progcalc.js', 'app.js', 'plus.js', 'tassecalc.js', 'tasse.js', 'ui.js', 'word.js', 'pdfdoc.js', 'stipcalc.js', 'pencalc.js', 'bustecalc.js', 'lavoricalc.js', 'buste.js', 'stipendio.js', 'sceltecalc.js', 'scelte.js', 'spesecalc.js', 'attivita.js', 'programma.js', 'fototurni.js', 'scontrinocalc.js', 'scontrino.js', 'prodotti.js', 'gcal.js', 'stimecalc.js', 'stime.js', 'entratecalc.js', 'soldicalc.js', 'soldi.js', 'risparmi.js', 'pensione.js', 'entrate.js', 'extra.js', 'banca.js', 'veloce.js', 'dividi.js', 'spesebanca.js', 'androide.js', 'copiacalc.js', 'copia.js', 'ponte.js', 'pivacalc.js', 'piva.js', 'fattcalc.js', 'fattdati.js', 'fatture.js', 'clienti.js', 'fattnuova.js', 'fattpdf.js', 'p7m.js', 'fattxml.js', 'fattallega.js', 'fattnota.js', 'commcalc.js', 'comm.js', 'primoavvio.js', 'eliminamese.js', 'giorno.js', 'aspetto.js', 'nuova.js', 'animazioni.js', 'xlsx.js', 'modelli.js', 'docs.js', 'fonts.css', 'bricolage.woff2', 'instrument.woff2', 'scena.css', 'scena.js', 'scenarie.js', 'argomenti.js', 'manifest.json', 'privacy.html', 'termini.html',
   'licenze/', 'licenze/index.html', 'licenze/OFL-Bricolage.txt', 'licenze/OFL-Instrument.txt', 'licenze/OFL-Carlito.txt', 'licenze/LICENSE-Liberation.txt', 'licenze/GUST-FONT-LICENSE.txt', 'licenze/LPPL-1.3c.txt',
   'licenze/LICENSE-jszip.txt', 'licenze/MIT-pako.txt', 'licenze/MIT-jspdf.txt', 'licenze/MIT-html2canvas.txt', 'licenze/MIT-pdf-lib.txt', 'licenze/Apache-2.0.txt',
@@ -8,7 +8,8 @@ const FILE = ['./', 'index.html', 'archivio.js', 'config.js', 'numeri.js', 'prog
   'lib/jszip.min.js', 'lib/jspdf.umd.min.js', 'lib/html2canvas.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/pdf-lib.min.js', 'tpl/ricevuta.xlsx', 'tpl/nota.xlsx', 'tpl/ore.xlsx', 'tpl/elenco.xlsx'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE)).then(() => self.skipWaiting()));
+  // 58: i file della versione nuova si prendono dal sito, mai dalla memoria del browser (cache: 'reload')
+  e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE.map(f => new Request(new URL(f, location.href).href, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('soldirini-') && k !== VERSIONE) || k === 'font-soldirini').map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -34,20 +35,24 @@ async function riceviCondivisione(req) {
   return Response.redirect(new URL('./?condividi=1', self.registration.scope).href, 303);
 }
 const senzaParametri = x => { const u = new URL(x); u.search = ''; u.hash = ''; return u.href; };
-// Prima la rete (così prendi sempre l'ultima versione), se non c'è rete la copia salvata
+// 58 (ottimizzazione approvata da Ste il 19/12): prima la copia sul telefono, così Soldirini si apre subito anche con la rete lenta.
+// Le novità arrivano con un file solo: a ogni apertura il browser chiede al sito questo sw.js; se VERSIONE è cambiata, il
+// service worker nuovo scarica tutti i file della versione nuova (install) e prende il posto del vecchio. La pagina aperta resta
+// com'è (niente ricariche da sole): la versione nuova si vede all'apertura dopo. Un file che non è nella copia si chiede al sito
+// e se ne tiene una copia. Prima (fino alla 57) ogni apertura richiedeva al sito tutti gli 80 file.
+const dallaRete = req => fetch(new Request(req.mode === 'navigate' ? senzaParametri(req.url) : req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(res => {
+  // 24c.42 · D-188 n. 16 (03 t36 L8): la copia si salva sotto l'indirizzo senza parametri (?tab=, ?nuovo=…), mai quello completo
+  if (res.ok) { const copy = res.clone(), u = new URL(req.url); u.search = ''; u.hash = ''; caches.open(VERSIONE).then(c => c.put(u.href, copy)); }
+  return res;
+});
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method === 'POST' && req.url.split(/[?#]/)[0] === new URL('./condividi', self.registration.scope).href) { e.respondWith(riceviCondivisione(req)); return; }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    // chiedo sempre al sito se il file è cambiato (evita di mescolare file vecchi e nuovi)
-    // 31 (R1 di 03): le pagine si chiedono al sito senza «?…» (spesa, dove, data, tab…): la pagina li legge lo stesso dal suo indirizzo
-    fetch(new Request(req.mode === 'navigate' ? senzaParametri(req.url) : req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(res => {
-      // 24c.42 · D-188 n. 16 (03 t36 L8): la copia si salva sotto l'indirizzo senza parametri (?tab=, ?nuovo=…), mai quello completo
-      if (res.ok) { const copy = res.clone(), u = new URL(req.url); u.search = ''; u.hash = ''; caches.open(VERSIONE).then(c => c.put(u.href, copy)); }
-      return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-  );
+  // 31 (R1 di 03): le pagine si cercano senza «?…» (spesa, dove, data, tab…): la pagina li legge lo stesso dal suo indirizzo
+  const chiave = req.mode === 'navigate' ? senzaParametri(req.url) : req.url;
+  e.respondWith(caches.open(VERSIONE).then(c => c.match(chiave, { ignoreSearch: true })).catch(() => null)
+    .then(r => r || dallaRete(req).catch(() => caches.match(req, { ignoreSearch: true }).then(x => x || caches.match('index.html')))));
 });
 
 // Promemoria anche ad app chiusa (Chrome con app installata): controllo le attività previste di oggi

@@ -111,7 +111,7 @@ test.describe('CSP · documenti identici alla 23b', () => {
       ev('e2', '2026-10-12', { rimborso: true, km: 25, luogo: 'Palestra di prova' });
       ev('e3', '2026-10-14', { ore: true, fasce: [{ da: '17:00', a: '19:30' }] });
       ev('e4', '2026-10-21', { ore: true, fasce: [{ da: '17:00', a: '19:00' }] });
-      const foto = []; const orig = window.html2canvas;
+      if (window.libPdf) await libPdf(); const foto = []; const orig = window.html2canvas; // 58: le librerie dei PDF si caricano quando servono
       window.html2canvas = async (...a) => { const c = await orig(...a); foto.push(c.toDataURL('image/png')); return c; };
       try { await pdfRimbBytes(p.id, '2026-10'); const n = foto.length; await pagesToPdf(pagineOre('2026-10')); return { rimborso: foto.slice(0, n), ore: foto.slice(n) }; }
       finally { window.html2canvas = orig; }
