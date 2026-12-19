@@ -98,15 +98,15 @@ test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante 
     expect(errori).toEqual([]);
   });
 
-  test('toccare di nuovo la stessa voce rifà l’ingresso; cambiare mese no (resta lo scorrimento di lato)', async ({ browser }) => {
+  test('toccare di nuovo la stessa voce rifà l’ingresso; dalla 56 (02 §9) anche cambiare mese, senza scorrimento di lato', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const a = await apri(page, 'cal'); expect(a.L.length).toBeGreaterThan(100);
     await page.waitForTimeout(2000);
     const b = await apri(page, 'cal'); expect(b.L.length).toBe(a.L.length);
     await page.waitForTimeout(2000);
     const m = await page.evaluate(() => { document.getElementById('next').click(); return document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length; });
-    expect(m).toBe(0);
-    expect(await page.evaluate(() => document.getElementById('grid').classList.contains('mA-r'))).toBe(true);
+    expect(m).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.getElementById('grid').classList.contains('mA-r'))).toBe(false);
     expect(errori).toEqual([]);
   });
 

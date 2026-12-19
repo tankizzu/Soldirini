@@ -110,7 +110,7 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     await expect(page.locator('#dlg')).toBeVisible();
     await expect.poll(() => page.locator('#dlg .dlg').evaluate(e => Math.round(innerHeight - e.getBoundingClientRect().bottom))).toBe(0); // finita la salita
     const d = await page.locator('#dlg .dlg').evaluate(e => { const r = e.getBoundingClientRect(), m = getComputedStyle(e, '::before'); return { giu: innerHeight - r.bottom, w: r.width, rag: getComputedStyle(e).borderRadius, man: [m.width, m.height] }; });
-    expect(d).toEqual({ giu: 0, w: 390, rag: '20px 20px 0px 0px', man: ['40px', '4px'] }); // la domanda (#dlg) resta com'era: lo stile Scena non la tocca
+    expect(d).toEqual({ giu: 0, w: 390, rag: '28px 28px 0px 0px', man: ['40px', '4px'] }); // 56 (revisione S3 di 02, D3): la domanda (#dlg) ha il raggio dei fogli, il resto resta com'era
     let b = await page.locator('#dlgBtns .btn').evaluateAll(L => L.map(x => x.getBoundingClientRect()).map(r => [Math.round(r.width), Math.round(r.top)]));
     expect(b[0][0]).toBe(b[1][0]); expect(b[0][1]).toBe(b[1][1]);
     await page.click('#dlgBtns [data-i="0"]'); await expect(page.locator('#dlg')).toBeHidden();

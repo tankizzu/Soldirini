@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='55';
+const APP_VERSIONE='56';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -69,8 +69,8 @@ render=function(){
     // 24c.14 (D-168): pagina "Spese", frase se una delle due parti è vuota; 24c.17: testi di 02 (tornata 55 §1.3)
     if(tab==='dsp'){const fx=!!$('rieFix').innerHTML.trim(),sp=!!$('rieSpese').innerHTML.trim(),mn=MESI[+cur.slice(5)-1];
       $('rieFixVuoto').hidden=fx;$('rieSpeseVuoto').hidden=sp;$('rieSpeseAgg').hidden=sp;
-      if(!fx)$('rieFixVuoto').textContent=`Nessuna uscita fissa ${anno?'nel '+y:'a '+mn}. Le aggiungi da Nuova attività o da Impostazioni → Uscite fisse.`;
-      if(!sp)$('rieSpeseVuoto').textContent=`Nessuna spesa giornaliera ${anno?'nel '+y:'a '+mn}. Aggiungila qui sotto o importa i movimenti della banca.`;}
+      if(!fx)$('rieFixVuoto').innerHTML=`<b>${anno?'Nel '+y:'A '+mn} non ci sono ancora uscite fisse.</b> Le aggiungi da Nuova attività o da Impostazioni → Uscite fisse.`; // 56 (02, revisione S2: stati vuoti con le frasi di C1)
+      if(!sp)$('rieSpeseVuoto').innerHTML=`<b>${anno?'Nel '+y:'A '+mn} non ci sono ancora spese giornaliere.</b> Aggiungile qui sotto o importa i movimenti della banca.`;}
   }
   // 02 (Decisione 2, consiglio): il pulsante Pensione resta solo per chi non ha né lavoro dipendente né profilo pensione
   const bp=document.querySelector('#v-rie .subnav [data-goto="pen"]');if(bp)bp.hidden=!!((typeof lavori==='function'&&lavori().length)||(window.Pensione&&Pensione.profilo()));

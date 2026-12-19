@@ -62,7 +62,8 @@ for (const t of ['light', 'dark']) {
       await expect(sc).not.toContainText('›');
       // colori e fondi: la scheda ha il fondo, il bordo e il raggio delle altre schede; il quadrato ha il colore di "Ancora da incassare" e il disegno bianco come Tasse
       const card = await stile(sc, 'backgroundColor', 'borderTopColor', 'borderRadius');
-      expect(card).toEqual({ backgroundColor: rgb(await vare(page, '--card')), borderTopColor: rgb(await vare(page, '--line')), borderRadius: (await stile(page.locator('.card').first(), 'borderRadius')).borderRadius });
+      // 56 (Scena S3, 02 §4): sotto la scena le sezioni non hanno riquadro: niente fondo né angoli, resta la riga di sopra
+      expect(card).toEqual({ backgroundColor: 'rgba(0, 0, 0, 0)', borderTopColor: rgb(await vare(page, '--line')), borderRadius: '0px' });
       // 33 (S3): nel Riepilogo la testa resta per il lettore di schermo (aria-labelledby) ma non si vede: la riga parla da sola
       expect((await sc.locator('.inhead').boundingBox()).width).toBeLessThanOrEqual(1);
       const riga = sc.locator('.ir').first();

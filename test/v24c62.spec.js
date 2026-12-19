@@ -29,7 +29,7 @@ test.describe('24c.62 · benvenuto, pagine vuote e soglie', () => {
     const { page, errori } = await telefono(browser);
     // Spese, mese in corso: la spesa va su oggi
     await page.evaluate(() => { cur = '2026-12'; vaiA('dsp'); });
-    await expect(page.locator('#rieSpeseVuoto')).toHaveText('Nessuna spesa giornaliera a dicembre. Aggiungila qui sotto o importa i movimenti della banca.');
+    await expect(page.locator('#rieSpeseVuoto')).toHaveText('A dicembre non ci sono ancora spese giornaliere. Aggiungile qui sotto o importa i movimenti della banca.');
     await expect(page.locator('#rieSpeseAddBtn')).toBeVisible(); await expect(page.locator('#rieSpeseAddBtn')).toHaveText('+ Aggiungi spesa');
     await page.click('#rieSpeseAddBtn');
     await expect(page.locator('#evModal')).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('24c.62 · benvenuto, pagine vuote e soglie', () => {
     await page.evaluate(() => { $('evModal').hidden = true; });
     // Spese, un altro mese: il primo giorno di quel mese
     await page.evaluate(() => { cur = '2026-11'; vaiA('dsp'); });
-    await expect(page.locator('#rieSpeseVuoto')).toHaveText('Nessuna spesa giornaliera a novembre. Aggiungila qui sotto o importa i movimenti della banca.');
+    await expect(page.locator('#rieSpeseVuoto')).toHaveText('A novembre non ci sono ancora spese giornaliere. Aggiungile qui sotto o importa i movimenti della banca.');
     await page.click('#rieSpeseAddBtn');
     expect(await page.evaluate(() => [$('secSpese').open, md.dates])).toEqual([true, ['2026-11-01']]);
     await page.evaluate(() => { $('evModal').hidden = true; cur = '2026-12'; });

@@ -96,8 +96,9 @@ render=function(){
   const chiave=tab+'|'+cur+'|'+(typeof rieMode!=='undefined'?rieMode:'');
   // 42 (Ste 14/12): nel Riepilogo, cambiando periodo (frecce, scorrimento col dito, Mese↔Anno) la cascata riparte
   // uguale all'apertura, al posto dello scorrimento di lato. Tocchi veloci: ingresso() annulla quella in corso e ne parte una nuova.
-  const periodo=tab==='rie'&&ultima.startsWith('rie|')&&chiave!==ultima;
-  if(dir&&tab==='cal')anima($('grid'),dir);
+  // 56 (Scena S3, 02 §9): anche nel Calendario, cambiando mese, la cascata riparte (prima: scorrimento di lato della griglia)
+  const periodo=(tab==='rie'||tab==='cal')&&ultima.startsWith(tab+'|')&&chiave!==ultima;
+  if(dir&&tab==='cal'&&!periodo)anima($('grid'),dir);
   if(dir&&tab==='rie'&&!periodo)for(const id of ['rieTot','rieAnno'])anima($(id),dir);
   if(dir&&$('v-'+tab)?.classList.contains('pagrie'))for(const c of $('v-'+tab).querySelectorAll(':scope>.cards'))anima(c,dir); // 24b.1 (D-098)
   dir=0;

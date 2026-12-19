@@ -132,11 +132,11 @@ test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale 
     expect(errori).toEqual([]);
   });
 
-  test('C5 il Calendario non cambia: le frecce del mese fanno solo lo scorrimento di lato', async ({ browser }) => {
+  test('C5 dalla 56 (Scena S3, 02 §9) anche nel Calendario le frecce del mese rifanno la cascata, senza scorrimento di lato', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await apri(page, 'cal'); await page.waitForTimeout(2000);
-    expect((await fai(page, 'cal', "document.getElementById('next').click()")).L.length).toBe(0);
-    expect(await page.evaluate(() => document.getElementById('grid').classList.contains('mA-r'))).toBe(true);
+    expect((await fai(page, 'cal', "document.getElementById('next').click()")).L.length).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.getElementById('grid').classList.contains('mA-r'))).toBe(false);
     expect(errori).toEqual([]);
   });
 });

@@ -192,8 +192,8 @@ test.describe('34 · Nuova attività (§2.5)', () => {
     await riquadro(page, 'secExtra').click(); await riquadro(page, 'secSpese').click();
     expect(await accesi(page)).toEqual(['secSpese', 'secExtra']); expect(await visibili(page)).toEqual(['secSpese', 'secExtra']);
     await expect(riquadro(page, 'secSpese')).toHaveAttribute('aria-pressed', 'true');
-    // acceso: bordo di 2 px del suo colore, fondo al 10%; gli spenti non sono sbiaditi
-    await expect.poll(() => riquadro(page, 'secSpese').evaluate(e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderTopColor, s.opacity]; })).toEqual(['2px', 'rgb(91, 100, 117)', '1']);
+    // acceso: bordo di 2 px del suo colore (56: il colore del pulsantone Spese scurito, 55 % con l'inchiostro), fondo tenue; gli spenti non sono sbiaditi
+    await expect.poll(() => riquadro(page, 'secSpese').evaluate(e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderTopColor, s.opacity]; })).toEqual(['2px', 'color(srgb 0.578235 0.403137 0.320392)', '1']);
     expect(await riquadro(page, 'secLav').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
     // ogni modulo ha il suo titolo, che non apre e non chiude
     await expect(page.locator('#secSpese > summary .st')).toBeVisible(); await page.locator('#secSpese > summary').click();

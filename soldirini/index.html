@@ -1190,14 +1190,17 @@ details.cambia34>.tuchips{margin-top:4px}
   </div>
 
   <section id="v-cal">
-    <div class="monthbar"><button class="ib" id="prev" aria-label="Mese prima">‹</button><h2 id="mese"></h2><button class="ib" id="next" aria-label="Mese dopo">›</button></div>
+    <!-- 56 (Scena S3, 02 §7): la fascia in alto ha il colore della stagione del mese mostrato (scenarie.js); i messaggi stanno sotto -->
+    <div class="calStag" id="calStag">
+    <div class="monthbar"><button class="ib" id="prev" aria-label="Mese prima">‹</button><h2 id="mese"></h2><span class="stNome" id="stNome"></span><button class="ib" id="next" aria-label="Mese dopo">›</button></div>
     <!-- 24c.49 (02 A2, D-258): il titolo del mese al centro tra le frecce; le azioni sotto, su una riga -->
     <div class="mbact"><div id="filtri"></div><span class="mbsp"></span><button class="ib" id="listBtn" aria-label="Elenco e ricerca attività"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button class="btn ghost sm" id="oggi">Oggi</button></div>
+    <div class="grid" id="grid"></div>
+    </div>
     <button type="button" class="sbbox" id="sbBox" hidden><span aria-hidden="true">🏦</span><span class="sbt"><b id="sbBoxT"></b><span>Tocca per aggiungerle o ignorarle.</span></span><span class="sbf" aria-hidden="true">›</span></button>
     <div class="sbbox occavv" id="occAvv" role="status" hidden></div>
     <button class="confbanner" id="confBanner" hidden></button>
     <div class="rem pacons" id="paCons" role="status" hidden></div>
-    <div class="grid" id="grid"></div>
     <button id="multiBtn" hidden>Più giorni</button>
     <div class="multibar" id="multiBar" hidden><span id="multiN"></span><button class="btn ghost sm" id="multiCancel">Annulla</button><button class="btn sm" id="multiAdd">Aggiungi attività</button></div>
     <button class="fab" id="fab" aria-label="Aggiungi attività">+</button>
@@ -1252,7 +1255,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <div class="testa"></div>
     <div class="cards" id="rieLav"></div>
     <!-- 24c.62 (M8, 02): pagina senza lavori -->
-    <div class="vuotobox" id="lavVuoto" hidden><p class="muted">Non hai ancora un lavoro. Aggiungilo per vedere la stima dello stipendio.</p><div class="acts"><button type="button" class="btn" id="lavVuotoNew">+ Nuovo lavoro</button></div></div>
+    <div class="vuotobox" id="lavVuoto" hidden><p><b>Non hai ancora un lavoro.</b> Aggiungilo per vedere la stima dello stipendio.</p><div class="acts"><button type="button" class="btn" id="lavVuotoNew">+ Nuovo lavoro</button></div></div>
     <div id="penLav"></div>
   </section>
 

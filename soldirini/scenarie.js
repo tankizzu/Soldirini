@@ -51,4 +51,11 @@ function conta(el,a,f){const da=+el.dataset.v||0;if(da===a&&el.dataset.v!=null&&
   const t0=performance.now(),p=n=>{const k=Math.min(1,(n-t0)/520);el.textContent=f(k<1?da+(a-da)*(1-Math.pow(1-k,4)):a);if(k<1)el.giro=requestAnimationFrame(p);};el.giro=requestAnimationFrame(p);}
 
 window.ScenaRie={Scena,FORME,STAG,tinteMese,nomeStag,sfondoMese,conta,fermo};
+
+// 56 · Stile «Scena» S3 (02 §7): nel Calendario la fascia in alto prende il colore della stagione del mese mostrato
+// (stessa tabella della scena; marzo e giugno sfumati) e sotto il titolo c'è il nome della stagione («Inverno → Primavera»)
+function calStag(){const f=document.getElementById('calStag'),n=document.getElementById('stNome');if(!f||typeof cur!=='string')return;
+  const m=+cur.slice(5,7)-1;if(!(m>=0&&m<12))return;const x=tinteMese(m);
+  f.style.background=x.grad?sfondoMese(m):'';f.style.backgroundColor=x.grad?'':x.tinte[0];f.dataset.stagione=nomeStag(m);if(n)n.textContent=nomeStag(m);}
+if(typeof renderCal==='function'){const _renderCal=renderCal;renderCal=function(){_renderCal();calStag();};calStag();}
 })();

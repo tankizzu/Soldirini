@@ -5,8 +5,9 @@
 // Spegnendo un riquadro con qualcosa di scritto la finestra chiede prima e poi lo svuota (revisione R3 di 02, scopo di D-017 n. 10);
 // un riquadro spento non si salva (attivita.js, saveEv).
 (function(){
-const TILE=[['secSpese','sp','Spese giornaliere','#5b6475'],['secLav','lav','Lavoro dipendente','#6e6079'],['secProg','pro','Progetti','#776a52'],
-  ['secExtra','inc','Entrata extra','#5c7d52'],['secFix','fx','Uscita fissa','#7d5c52']];
+// 56 (revisione S1 di 02): i colori dei pulsantoni del Riepilogo; Uscita fissa grigio chiaro
+const TILE=[['secSpese','sp','Spese giornaliere','#f6a47c'],['secLav','lav','Lavoro dipendente','#b7a2e6'],['secProg','pro','Progetti','#7fc4ec'],
+  ['secExtra','inc','Entrata extra','#f3a5c8'],['secFix','fx','Uscita fissa','#d3dae6']];
 const ridotte=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const M=()=>$('evModal'),griglia=()=>M().classList.contains('griglia34');
 let cosa=null,nav=null;const disp=new Set(),mie=new Set(); // riquadri disponibili; sezioni nascoste da qui perché spente

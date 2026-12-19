@@ -87,7 +87,7 @@ test('senza :has() (browser vecchi) due turni restano grandi, uno sotto l\'altro
   const tolte = await page.evaluate(() => { let n = 0;
     const giro = l => { for (let i = l.cssRules.length - 1; i >= 0; i--) { const r = l.cssRules[i]; if (r.cssRules && !r.selectorText) giro(r); else if (/:has\(/.test(r.selectorText || '')) { l.deleteRule(i); n++; } } };
     for (const s of document.styleSheets) { try { giro(s); } catch (e) {} } return n; });
-  expect(tolte).toBe(12); // 32 (R1): più le 3 della pastiglia della barra sospesa e di Mese/Anno; // 24c.49: più le 5 regole dello sfondo che scivola (02 M3 e M4); v25: anche la scheda scelta del primo avvio (.paopt:has), che senza :has() resta con la sola casella spuntata
+  expect(tolte).toBe(13); // 56: più l'angolo del riquadro vuoto delle spese (#rieSpeseVuoto:has) // 32 (R1): più le 3 della pastiglia della barra sospesa e di Mese/Anno; // 24c.49: più le 5 regole dello sfondo che scivola (02 M3 e M4); v25: anche la scheda scelta del primo avvio (.paopt:has), che senza :has() resta con la sola casella spuntata
   const due = casella(page, '2026-11-10').locator('.ev.tu');
   for (const i of [0, 1]) {
     expect(await due.nth(i).evaluate(e => getComputedStyle(e).flexDirection)).toBe('column');
@@ -134,8 +134,9 @@ test('temi chiaro e scuro: fondo tenue diverso dalla casella, scritta del colore
   const ev = casella(page, '2026-11-09').locator('.ev.tu');
   for (const tema of ['light', 'dark']) {
     await page.evaluate(t => { document.documentElement.dataset.theme = t; }, tema);
-    await expect.poll(() => ev.evaluate(e => getComputedStyle(e).color === getComputedStyle(document.body).color)).toBe(true);
-    const c = await ev.evaluate(e => ({ fondo: getComputedStyle(e).backgroundColor, card: getComputedStyle(document.documentElement).getPropertyValue('--card').trim() }));
+    // 56 (Scena S3): la casella sta nella fascia della stagione, dove il testo è sempre scuro (come il tema chiaro)
+    await expect.poll(() => ev.evaluate(e => getComputedStyle(e).color === getComputedStyle(document.getElementById('calStag')).color)).toBe(true);
+    const c = await ev.evaluate(e => ({ fondo: getComputedStyle(e).backgroundColor, card: getComputedStyle(e.closest('.day')).backgroundColor }));
     expect(c.fondo).not.toBe('rgba(0, 0, 0, 0)');
     expect(c.fondo).not.toBe(c.card);
   }

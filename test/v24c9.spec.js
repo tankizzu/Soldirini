@@ -30,7 +30,8 @@ test.describe('24c.9 · D-146: feste più visibili', () => {
       await ferma(page);
       expect(await rosse(page)).toEqual(['2026-12-08', '2026-12-25', '2026-12-26']);
       const m = await page.evaluate(CONTRASTO => { const c = eval(CONTRASTO);
-        const bg = getComputedStyle(document.getElementById('grid')).backgroundColor !== 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.getElementById('grid')).backgroundColor : getComputedStyle(document.body).backgroundColor;
+        // 56 (Scena S3): fuori dalle caselle c'è la fascia della stagione (dicembre = inverno), non più lo sfondo della pagina
+        const fs = document.getElementById('calStag'), bg = fs ? getComputedStyle(fs).backgroundColor : getComputedStyle(document.getElementById('grid')).backgroundColor !== 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.getElementById('grid')).backgroundColor : getComputedStyle(document.body).backgroundColor;
         return ['2026-12-08', '2026-12-25', '2026-12-26', '2026-12-09'].map(d => { const b = document.querySelector(`[data-day="${d}"]`), s = getComputedStyle(b), n = getComputedStyle(b.querySelector('.n'));
           const f = b.querySelector('.fst');
           return { d, numero: c(n.color, n.backgroundColor !== 'rgba(0, 0, 0, 0)' ? n.backgroundColor : s.backgroundColor), bordoFuori: c(s.borderTopColor, bg), bordoDentro: c(s.borderTopColor, s.backgroundColor),

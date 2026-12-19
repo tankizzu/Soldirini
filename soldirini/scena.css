@@ -217,3 +217,56 @@ body.nascondi .scenarie :is(.frase b,.barra>b){filter:blur(7px)}
 .scenarie .srRiga:last-child{border-bottom:1px solid var(--line)}
 .scenarie .srRiga b{font-weight:700;white-space:nowrap}
 body.nascondi .scenarie .srRiga b{filter:blur(7px)}
+
+/* 56 · Stile «Scena» S3 (02 §7): Calendario con la fascia della stagione del mese mostrato (colore in scenarie.js).
+   Nella fascia il testo è sempre scuro, anche con il tema scuro: dentro valgono i colori del tema chiaro; caselle bianche al 55%. */
+#v-cal{overflow-x:visible} /* la fascia va da bordo a bordo (prima: clip per lo scorrimento di lato della griglia) */
+.calStag{--card:rgb(255 255 255/.55);--ink:#1b1c1e;--mut:rgb(27 28 30/.62);--line:transparent;--field:rgb(27 28 30/.28);--festa:#b3261e;--pri:#2a2c30;--pri-ink:#fff;
+  color:#1b1c1e;margin:-14px -16px 0;padding:14px 16px 14px;background:#cfe0ee;transition:background-color .5s}
+.calStag .monthbar{grid-template-rows:auto auto;row-gap:0}
+.calStag .monthbar>h2{color:#1b1c1e;grid-row:1}
+.calStag .monthbar>.ib{grid-row:1/3;width:44px;height:44px;min-width:44px;border-radius:22px;border:0;box-shadow:none;background:rgb(255 255 255/.55);color:#1b1c1e}
+.calStag .stNome{grid-column:2;grid-row:2;text-align:center;font-weight:600;font-size:14px;color:rgb(27 28 30/.75);line-height:1.3}
+.calStag .mbact :is(.ib,.btn,.calbtn,.fchip){background:rgb(255 255 255/.55);border-color:transparent;color:#1b1c1e;box-shadow:none}
+.calStag .dow{color:rgb(27 28 30/.7)}
+.calStag .grid .day{border-color:transparent;color:#1b1c1e}
+.calStag .grid .day.empty{background:none}
+.calStag .grid .day.festa{border-color:#b3261e;background:rgb(255 255 255/.7)}
+.calStag .grid .day.msel{background:color-mix(in srgb,var(--gold) 45%,#fff);border-color:#d49a12}
+.calStag .grid .day.sel{outline-color:var(--gold-scuro)}
+/* i messaggi (banca, da confermare) restano sotto la fascia, sullo sfondo normale */
+.calStag+*{margin-top:12px}
+
+/* 56 (02 §4, revisione S2): sotto la scena le sezioni non hanno riquadro: padding 30 px e una riga di 1 px fra una e l'altra */
+.conScena .cards{gap:0}
+.conScena .cards>.card,.conScena>.card{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;margin:0;padding:30px 4px 32px}
+.conScena .cards>.card.fold,.conScena>.card.fold{padding:0 4px}
+.conScena #rieIn>.insub{border-radius:0;padding:30px 4px 32px} /* più forte di #rieIn .insub */
+:is(#v-rie,#v-dlav,#v-dsp,#v-dinc,#v-tas).conScena .cards>.card.fold>summary{ /* più forte di #v-tas details.fold>summary */ min-height:72px;box-sizing:border-box;padding:14px 0}
+.conScena>.card.fold>summary{min-height:72px;box-sizing:border-box;padding:14px 0}
+.conScena .cards>.card.fold[open],.conScena>.card.fold[open]{padding-bottom:24px}
+/* stati vuoti: una frase (come quelle della frase-risultato) e un pulsante che dice cosa fare */
+.conScena :is(.vuotobox,.favuoto,.spvuoto){background:color-mix(in srgb,var(--ink) 6%,transparent);border:0;border-radius:20px;padding:18px 20px;margin:12px 0;box-shadow:none;color:var(--ink);font-size:15px}
+.conScena :is(.vuotobox,.favuoto,.spvuoto) b{font-weight:700}
+.conScena :is(.vuotobox,.favuoto) .acts{margin-top:12px}
+.conScena #rieSpeseVuoto:not([hidden])+#rieSpeseAgg{margin-top:-12px;border-radius:0 0 20px 20px;padding-top:4px}
+.conScena #rieSpeseVuoto:has(+#rieSpeseAgg:not([hidden])){border-radius:20px 20px 0 0;padding-bottom:4px}
+
+/* 56 (revisione S1 di 02): nel foglio «Nuova attività» i quadratini prendono i colori dei pulsantoni, con l'icona scura */
+.cosaq .qq{color:#1b1c1e}
+.cosaq.on{border-color:color-mix(in srgb,var(--c) 55%,#1b1c1e);background:color-mix(in srgb,var(--c) 22%,var(--card))}
+:root[data-theme="dark"] .cosaq.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cosaq.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card))}}
+
+/* 56 · revisione S3 di 02 */
+/* C1: il titolo di un foglio riceve il fuoco all'apertura (ui.js) ma non è un campo: niente segno del fuoco */
+.modal :is(h2,h3)[tabindex="-1"]:focus{outline:none}
+/* D1-D2: sotto la fascia, il consiglio e il resoconto del giorno sono sezioni senza riquadro (padding 30, riga di 1 px sopra);
+   gli avvisi che chiedono un'azione (banca, da confermare, occasionali) tengono il loro fondo leggero */
+#v-cal>#paCons,#v-cal>#calGiorno{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;margin:12px 0 0;padding:30px 4px 32px}
+#v-cal>#calGiorno .cgtesta h3{font-family:var(--font-t);font-size:20px;letter-spacing:-.01em}
+/* D3: finestre di conferma, solo l'aspetto: titolo nel carattere dei titoli, raggio dei fogli, «Annulla» come testo semplice; cancellare resta rosso */
+.dlg{border-radius:28px}
+@media(max-width:699px){.dlg{border-radius:28px 28px 0 0}}
+.dlg .dlgt{font-family:var(--font-t);font-size:19px;letter-spacing:-.01em}
+.dlg .btn.ghost{background:none;border-color:transparent;box-shadow:none}

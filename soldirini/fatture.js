@@ -202,7 +202,7 @@
     }
     const sel = L.filter(f => filtro === 'tutte' ? true : filtro === 'da' ? aperta(f) : filtro === 'pagate' ? !pf(f) && f.stato === 'pagata' : filtro === 'note' ? nota(f) : pf(f) && f.stato !== 'bozza')
       .sort((a, b) => (b.data || '9999').localeCompare(a.data || '9999') || (b.numero || 0) - (a.numero || 0));
-    if (!L.length) h += `<div class="card favuoto"><p>Nessuna fattura nel ${y}. Con «Nuova fattura» prepari una copia di cortesia o un pro-forma${g.FattAllega ? '; con «Allega una fattura» archivi quelle fatte con un altro programma' : ''}.</p><div class="acts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button></div></div>`;
+    if (!L.length) h += `<div class="card favuoto"><p><b>Nessuna fattura nel ${y}.</b> Con «Nuova fattura» prepari una copia di cortesia o un pro-forma${g.FattAllega ? '; con «Allega una fattura» archivi quelle fatte con un altro programma' : ''}.</p><div class="acts"><button type="button" class="btn" data-fanuova="">+ Nuova fattura</button></div></div>`;
     else h += `<div class="card falista">${sel.map(riga).join('') || '<p class="muted sm">Nessuna fattura con questo filtro.</p>'}</div>`;
     box.innerHTML = h;
   }
