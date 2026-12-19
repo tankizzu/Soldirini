@@ -109,7 +109,7 @@ for (const t of ['light', 'dark']) {
     test('D-112: "Indietro" è un vero pulsante in tutte le pagine dei blocchi (fondo, bordo, ombra, raggio 11, 44 px, freccia a linea)', async ({ browser }) => {
       const { page, errori } = await telefono(browser); await tema(page, t);
       const ombra = await page.evaluate(() => { const e = document.createElement('i'); e.style.boxShadow = 'var(--shadow)'; document.body.append(e); const v = getComputedStyle(e).boxShadow; e.remove(); return v; });
-      for (const p of PAGINE) {
+      for (const p of PAGINE.filter(p => !['dsp', 'dlav', 'dinc', 'tas'].includes(p))) { // 55 (S2): negli argomenti c'è la scena al posto di «Indietro»
         await vai(page, p);
         const b = page.locator(`#v-${p} > .back`);
         await expect(b).toBeVisible(); await expect(b).toHaveText(p === 'tas' ? 'Riepilogo' : 'Indietro'); // 33 (§2.6): in Tasse «‹ Riepilogo» await expect(b).toHaveAttribute('aria-label', 'Indietro al Riepilogo');

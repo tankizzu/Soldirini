@@ -46,7 +46,7 @@ const subito = (page, t) => page.evaluate(t => {
   const niente = c => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
   const fuori = [];
   for (const R of radici) for (const e of [R, ...R.querySelectorAll('*')]) {
-    if (e === R && R.id) continue; if (e.closest('[hidden]') || (e.checkVisibility && !e.checkVisibility())) continue;
+    if (e === R && R.id) continue; if (e.closest('[hidden],[data-senza-cascata]') || (e.checkVisibility && !e.checkVisibility())) continue;
     const r = e.getBoundingClientRect(); if (r.width <= 1 || r.height <= 1 || r.top >= innerHeight || r.bottom <= 0) continue; // .vh (1 px) solo per i lettori di schermo
     const cs = getComputedStyle(e), testo = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || /^(IMG|SVG|INPUT|SELECT|TEXTAREA|PROGRESS|CANVAS)$/i.test(e.tagName);
     if (testo && !dentro(e)) fuori.push('testo:' + (e.id || e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 20));
@@ -79,14 +79,15 @@ const tuttoVisibile = page => page.evaluate(() => [...document.querySelectorAll(
 const scorrimento = page => page.evaluate(() => ['rieTot', 'rieAnno'].filter(id => document.getElementById(id)?.classList.contains('mA-r') || document.getElementById(id)?.classList.contains('mA-l')));
 
 test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale all’apertura', () => {
-  for (const [nome, js] of [['freccia avanti', "document.getElementById('rNext').click()"], ['freccia indietro', "document.getElementById('rPrev').click()"]])
+  for (const [nome, js] of [['freccia avanti', "document.getElementById('srDopo').click()"], ['freccia indietro', "document.getElementById('srPrima').click()"]])
     test(`C1 ${nome}: stessi tempi e ordine dell’apertura, niente compare subito, niente scorrimento di lato`, async ({ browser }) => {
       const { page, errori } = await telefono(browser);
       const a = await apri(page, 'rie'); await page.waitForTimeout(2000);
       const r = await fai(page, 'rie', js);
-      expect(r.L.length).toBe(r.n); expect(r.n).toBeGreaterThan(20); expect(Math.abs(r.n - a.n)).toBeLessThan(a.n / 2);
+      // 55 (S2): le frecce sono quelle della scena; la scena resta ferma (non riparte), la cascata è quella sotto
+      expect(r.L.length).toBe(r.n); expect(r.n).toBeGreaterThan(5); expect(Math.abs(r.n - a.n)).toBeLessThanOrEqual(Math.max(6, a.n / 2)); // 55: sotto la scena entrano meno pezzi, cambiano di più da un mese all'altro
       tempi(r.L); dallAlto(r.L); expect(r.L.filter(x => x.cont)).toEqual([]);
-      expect(r.L.find(x => /\brim\b/.test(x.c)).op).toBe(false);
+      expect(r.L.filter(x => /^#sr(?!Frase)|scelta|eroe/.test(x.el))).toEqual([]); expect(r.L.some(x => x.el.startsWith('#srFrase'))).toBe(true);
       expect(await scorrimento(page)).toEqual([]);
       await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 60; } });
       expect(await subito(page, 'rie')).toEqual([]);
@@ -98,11 +99,11 @@ test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale 
   test('C2 Mese → Anno → Mese: ogni volta la cascata riparte; un nuovo disegno dello stesso periodo no', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await apri(page, 'rie'); await page.waitForTimeout(2000);
-    const anno = await fai(page, 'rie', "document.querySelector('#rieSeg [data-m=\"anno\"]').click()");
-    expect(await page.evaluate(() => rieMode)).toBe('anno'); expect(anno.L.length).toBe(anno.n); expect(anno.n).toBeGreaterThan(10); tempi(anno.L); dallAlto(anno.L);
+    const anno = await fai(page, 'rie', "document.getElementById('srQuando').click()"); // 55 (S2): tocco sul nome del mese
+    expect(await page.evaluate(() => rieMode)).toBe('anno'); expect(anno.L.length).toBe(anno.n); expect(anno.n).toBeGreaterThan(5); tempi(anno.L); dallAlto(anno.L);
     await page.waitForTimeout(2000); expect(await tuttoVisibile(page)).toEqual([]);
-    const mese = await fai(page, 'rie', "document.querySelector('#rieSeg [data-m=\"mese\"]').click()");
-    expect(await page.evaluate(() => rieMode)).toBe('mese'); expect(mese.L.length).toBe(mese.n); expect(mese.n).toBeGreaterThan(10); tempi(mese.L);
+    const mese = await fai(page, 'rie', "document.getElementById('srQuando').click()");
+    expect(await page.evaluate(() => rieMode)).toBe('mese'); expect(mese.L.length).toBe(mese.n); expect(mese.n).toBeGreaterThan(5); tempi(mese.L);
     await page.waitForTimeout(2000);
     // stesso periodo, nessun cambio: un nuovo disegno (es. dopo un salvataggio) non rifà la cascata
     expect(await fai(page, 'rie', 'render()').then(x => x.L.length)).toBe(0);
@@ -112,8 +113,8 @@ test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale 
   test('C3 tocchi veloci sulle frecce: la cascata nuova sostituisce quella in corso; alla fine nessun pezzo resta invisibile', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await apri(page, 'rie'); await page.waitForTimeout(2000);
-    for (let i = 0; i < 6; i++) { await page.locator('#rNext').click({ force: true }); await page.waitForTimeout(70); }
-    await page.locator('#rPrev').click({ force: true });
+    for (let i = 0; i < 6; i++) { await page.locator('#srDopo').click({ force: true }); await page.waitForTimeout(70); }
+    await page.locator('#srPrima').click({ force: true });
     const r = await page.evaluate(() => { const A = document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition));
       return { attive: A.length, pezzi: +document.getElementById('v-rie').dataset.pezzi, cur }; });
     expect(r.cur).toBe('2027-05'); expect(r.attive).toBe(r.pezzi); // solo l'ultima cascata, nessuna rimasta a metà
@@ -124,7 +125,7 @@ test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale 
   test('C4 «Riduci animazioni»: cambiando periodo o Mese/Anno niente cascata e niente scorrimento, tutto subito', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { reducedMotion: 'reduce' });
     await apri(page, 'rie');
-    for (const js of ["document.getElementById('rNext').click()", "document.querySelector('#rieSeg [data-m=\"anno\"]').click()"]) {
+    for (const js of ["document.getElementById('srDopo').click()", "document.getElementById('srQuando').click()"]) {
       const n = await page.evaluate(js => { (0, eval)(js); return document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length; }, js);
       expect(n).toBe(0); expect(await scorrimento(page)).toEqual([]); expect(await tuttoVisibile(page)).toEqual([]);
     }

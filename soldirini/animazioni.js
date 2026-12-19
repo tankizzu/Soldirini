@@ -49,7 +49,8 @@ function pezzi(t){const s=$('v-'+t);if(!s)return [];const out=[];
       // con un fondo/bordo/ombra o con un testo suo (es. la freccia › delle righe)
       if(sfondo(c)||bordo(c)||c.boxShadow!=='none'||!/^(""|'')$/.test(c.content))out.push({el,tipo:'pseudo',pseudo:ps,r});}};
   // restituisce true se el (o qualcosa dentro) disegna qualcosa
-  const visita=el=>{if(el.hidden)return false;const cs=getComputedStyle(el);
+  // 55 (S2): la scena in cima (pillola, cifra, colonne) ha la sua entrata e non riparte: resta fuori dalla cascata, la frase sotto no
+  const visita=el=>{if(el.hidden)return false;if(el.hasAttribute('data-senza-cascata'))return true;const cs=getComputedStyle(el);
     // display:contents non ha una scatola sua (checkVisibility dice false): contano i figli
     if(cs.display==='contents'){let x=false;for(const c of el.children)x=visita(c)||x;return x;}
     if(el.checkVisibility&&!el.checkVisibility())return false;

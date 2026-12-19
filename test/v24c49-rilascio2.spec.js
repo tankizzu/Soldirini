@@ -89,34 +89,31 @@ test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilog
     return cur;
   }, [sel, dx, dy]);
 
-  test('Riepilogo: si scorre sulla barra del mese e sui totali (24c.52: non sul resto della pagina); a sinistra il mese dopo, a destra quello prima; in verticale niente', async ({ browser }) => {
-    const { page, errori } = await telefono(browser);
-    await expect(page.locator('#rieTitle')).toBeVisible();
-    expect(await scorri(page, '#rieTitle', -120)).toBe('2027-01');
-    expect(await scorri(page, '#v-rie .mbact', 120)).toBe('2027-01'); // 24c.52: Mese/Anno non cambia mese
-    expect(await scorri(page, '#v-rie .subnav', 120)).toBe('2027-01'); // 24c.52: nemmeno i blocchi sotto
-    expect(await scorri(page, '#rieTot', 120)).toBe('2026-12');
-    expect(await scorri(page, '#rieTot', 120)).toBe('2026-11'); // i totali come prima
-    expect(await scorri(page, '#rieTitle', -50)).toBe('2026-11'); // troppo corto
-    expect(await scorri(page, '#rieTitle', -90, 120)).toBe('2026-11'); // più in verticale che di lato
-    // dentro una riga che scorre di lato da sola il dito sposta la riga, non il mese
-    await page.evaluate(() => $('rieTot').insertAdjacentHTML('afterbegin', '<div id="zzRiga" style="overflow-x:auto;white-space:nowrap"><span style="display:inline-block;width:900px">riga lunga</span></div>'));
-    expect(await scorri(page, '#zzRiga span', -120)).toBe('2026-11');
-    expect(errori).toEqual([]);
-  });
+  // 55 (S2, 02 §3): con la scena il dito a destra e sinistra cambia argomento (Tutto · Lavoro · Spese · Progetti · Tasse), non più il mese.
+  // Oltre 80 px, oppure oltre 30 px se veloce; le colonne dei mesi sono escluse; il mese si cambia con ‹ › o toccando una colonna
+  const trascina = (page, sel, dx, dy = 0, ms = 300) => page.evaluate(async ([sel, dx, dy, ms]) => {
+    const el = document.querySelector(sel), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 20);
+    const t = (cx, cy) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: cy });
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t(x, y)], changedTouches: [t(x, y)] }));
+    for (let k = 1; k <= 4; k++) { await new Promise(f => setTimeout(f, ms / 4)); el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [t(x + dx * k / 4, y + dy * k / 4)], changedTouches: [t(x + dx * k / 4, y + dy * k / 4)] })); }
+    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [t(x + dx, y + dy)] }));
+    return [tab, cur];
+  }, [sel, dx, dy, ms]);
 
-  test('pagine dei blocchi: il periodo cambia con il dito sulla barra del periodo come con ‹ ›, anche nella vista Anno; sotto no (24c.52)', async ({ browser }) => {
+  test('55 · il dito cambia argomento: a sinistra il prossimo, a destra quello prima; corto, verticale o sulle colonne niente; il mese resta', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    await page.evaluate(() => vaiA('dlav'));
-    await expect(page.locator('#v-dlav .pgper')).toBeVisible();
-    expect(await scorri(page, '#v-dlav .pgper', -120)).toBe('2027-01');
-    await expect(page.locator('#v-dlav .pgper')).toContainText('gennaio 2027');
-    expect(await scorri(page, '#v-dlav .inarr, #v-dlav .cards', 120)).toBe('2027-01'); // 24c.52: il contenuto non cambia periodo
-    expect(await scorri(page, '#v-dlav .pgper', 120)).toBe('2026-12');
-    await page.evaluate(() => { rieMode = 'anno'; render(); });
-    expect(await scorri(page, '#v-dlav .pgper', 120)).toBe('2025-12');
-    await page.evaluate(() => { rieMode = 'mese'; cur = '2026-12'; vaiA('dsp'); });
-    expect(await scorri(page, '#v-dsp .pgper', 120)).toBe('2026-11');
+    await expect(page.locator('#scenaRie')).toBeVisible(); await expect(page.locator('#rieTitle')).toBeHidden();
+    expect(await trascina(page, '#srCifraBox', -120)).toEqual(['dlav', '2026-12']);
+    expect(await trascina(page, '#srCifraBox', -120)).toEqual(['dsp', '2026-12']);
+    expect(await trascina(page, '#srCifraBox', 120)).toEqual(['dlav', '2026-12']);
+    expect(await trascina(page, '#srCifraBox', -50)).toEqual(['dlav', '2026-12']); // corto e lento
+    expect(await trascina(page, '#srCifraBox', -50, 0, 60)).toEqual(['dsp', '2026-12']); // corto ma veloce
+    expect(await trascina(page, '#srCifraBox', -90, 140)).toEqual(['dsp', '2026-12']); // più in verticale che di lato
+    expect(await trascina(page, '#srCol', -120)).toEqual(['dsp', '2026-12']); // le colonne sono escluse
+    await page.click('#srPrima'); expect(await page.evaluate(() => cur)).toBe('2026-11');
+    await page.click('#srCol [data-m="9"]'); expect(await page.evaluate(() => [cur, rieMode])).toEqual(['2026-10', 'mese']);
+    // prima e ultima: oltre non si va
+    await page.click('#scenaRie [data-arg=rie]'); expect(await trascina(page, '#srCifraBox', 120)).toEqual(['rie', '2026-10']);
     expect(errori).toEqual([]);
   });
 });

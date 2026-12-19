@@ -39,7 +39,7 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
     await expect(rim.locator('.dm')).toHaveCount(0);
     await expect(rim.locator('b')).toHaveText('1.150,00 €');
     await expect(rim.locator('.det')).toHaveText('Entrate 1.800,00 € · Uscite 650,00 €');
-    await rim.click();
+    // 55 (S2): il riquadro scuro è sostituito dalla scena (nascosto, stessi testi)
     // 24c.1 (4b): prima le entrate, poi Spese giornaliere e Uscite fisse in fondo
     // 24c.14 (D-168): una sola casella "Spese" = uscite fisse 570 + spese giornaliere 80
     await expect(page.locator('#heroDet > *').nth(-1)).toHaveText('Spese650,00 €'); // 24c.17 (02, tornata 55 §1.1): il lettore di schermo legge l'aria-label

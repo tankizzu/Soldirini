@@ -46,7 +46,7 @@ const subito = (page, t) => page.evaluate(t => {
   const niente = c => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
   const fuori = [];
   for (const R of radici) for (const e of [R, ...R.querySelectorAll('*')]) {
-    if (e === R && R.id) continue; if (e.closest('[hidden]') || (e.checkVisibility && !e.checkVisibility())) continue;
+    if (e === R && R.id) continue; if (e.closest('[hidden],[data-senza-cascata]') || (e.checkVisibility && !e.checkVisibility())) continue;
     const r = e.getBoundingClientRect(); if (r.width <= 1 || r.height <= 1 || r.top >= innerHeight || r.bottom <= 0) continue; // .vh (1 px) solo per i lettori di schermo
     const cs = getComputedStyle(e), testo = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || /^(IMG|SVG|INPUT|SELECT|TEXTAREA|PROGRESS|CANVAS)$/i.test(e.tagName);
     if (testo && !dentro(e)) fuori.push('testo:' + (e.id || e.className || e.tagName) + ':' + (e.textContent || '').trim().slice(0, 20));
@@ -110,23 +110,19 @@ test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante 
     expect(errori).toEqual([]);
   });
 
-  test('Riepilogo: il riquadro scuro è una cornice (colori e copertura del fondo sfumato), le sue parti entrano dall’alto in basso; niente compare subito', async ({ browser }) => {
+  test('Riepilogo: la scena in cima resta ferma, sotto entra tutto dall’alto in basso (frase, quadrati); niente compare subito', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const r = await apri(page, 'rie');
     expect(r.L.filter(a => a.cont)).toEqual([]); dallAlto(r.L); tempi(r.L);
-    const hero = r.L.find(a => /\brim\b/.test(a.c)); expect(hero.op).toBe(false); // il riquadro scuro (fondo sfumato)
+    // 55 (S2): il riquadro scuro è nascosto, in cima c'è la scena: ha la sua entrata e resta fuori dalla cascata; la frase sotto entra, poi i quadrati
+    expect(r.L.filter(x => /^#sr(?!Frase)|scelta|eroe/.test(x.el))).toEqual([]);
     const pos = n => r.L.findIndex(a => a.el.startsWith(n));
-    expect(pos('#rPrev')).toBeLessThan(pos('.tit:')); 
-    const tit = pos('.tit:'), cifra = r.L.findIndex(a => a.el.startsWith('B:')), barra = pos('.barra');
-    expect(tit).toBeLessThan(cifra); expect(cifra).toBeLessThan(barra);
-    expect(pos('.e:Entrate')).toBeLessThan(pos('.u:Uscite'));
-    const q = r.L.map((a, i) => [a.el, i]).filter(([e]) => e.startsWith('.hcel')); expect(q.length).toBeGreaterThanOrEqual(2); expect(q[0][1]).toBeGreaterThan(pos('.u:Uscite'));
-    expect(r.L.some(a => /Stipendio di/.test(a.el))).toBe(true); // la riga «Ancora da incassare» (display:contents) entra anche lei
-    expect(r.L.some(a => a.ps === '::before')).toBe(true); // la pastiglia di Mese/Anno
+    expect(pos('#srFrase')).toBeGreaterThanOrEqual(0);
+    const q = r.L.map((a, i) => [a.el, i]).filter(([e]) => e.startsWith('.hcel')); q.forEach(([, i]) => expect(i).toBeGreaterThan(pos('#srFrase')));
     await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 60; } });
     expect(await subito(page, 'rie')).toEqual([]);
     await page.evaluate(() => { for (const a of document.getAnimations()) a.play(); });
-    await page.waitForTimeout(1900); expect(await fermo(page)).toBe(0); expect(await page.locator('#v-rie .hero b').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
+    await page.waitForTimeout(1900); expect(await fermo(page)).toBe(0); expect(await page.locator('#srFrase').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
     expect(errori).toEqual([]);
   });
 

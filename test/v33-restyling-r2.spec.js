@@ -45,21 +45,20 @@ test.describe('33 · Riepilogo (§2.3)', () => {
 
   test('riga del mese con Mese | Anno a destra; riquadro scuro fisso «Sei sotto di», cifra 40 px, barra, due importi; poi stipendi, quadrati, pagine, «Dai mesi prima»', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    const m = await box(page, '#v-rie .monthbar h2'), s = await box(page, '#rieSeg');
-    expect(Math.abs((m.t + m.b) / 2 - (s.t + s.b) / 2)).toBeLessThanOrEqual(2); expect(m.l).toBeLessThan(120); expect(s.r).toBeGreaterThan(360);
-    expect(await ordine(page)).toEqual(['rim', 'arrivo', 'quadrati', 'pagine', 'mesiPrima']);
+    // 55 (S2): la riga del mese e il riquadro scuro diventano la scena in cima (‹ Dicembre 2026 ⇆ ›, cifra, frase); il riquadro resta nascosto con gli stessi testi
+    await expect(page.locator('#v-rie .monthbar')).toBeHidden(); await expect(page.locator('#rieTot .rim')).toBeHidden();
+    expect(await page.evaluate(() => [...document.getElementById('v-rie').children].indexOf(document.getElementById('scenaRie')))).toBe(0);
+    expect(await ordine(page)).toEqual(['arrivo', 'quadrati', 'pagine', 'mesiPrima']);
     // S1: non è più un pulsante che apre e chiude; i quadrati si vedono sempre
     await expect(page.locator('#rieTot button.rim, #rieTot [aria-expanded]')).toHaveCount(0);
-    await page.locator('#rieTot .rim').click(); await expect(page.locator('#rieQuad .heroDet')).toBeVisible();
+    await expect(page.locator('#rieQuad .heroDet')).toBeVisible(); // 55 (S2): il riquadro è nascosto, niente tocco
     // S2 con il ritocco di 02: sotto zero «Sei sotto di», cifra rosa col segno meno
     await expect(page.locator('#rieTot .rim small.tit')).toHaveText('Sei sotto di');
     await expect(page.locator('#rieTot .rim b')).toHaveText('480,00 €'); // revisione di 02: con «Sei sotto di» niente meno
     expect(await stile(page, '#rieTot .rim b', 'fontSize')).toBe('40px');
     expect(await stile(page, '#rieTot .rim b', 'color')).toBe('rgb(255, 180, 171)');
     await expect(page.locator('#rieTot .rim small.det')).toHaveText('Entrate 0,00 € · Uscite 480,00 €');
-    // barra: tutta rosa (solo uscite), alta 10 px
-    const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i');
-    expect(Math.round(b.h)).toBe(10); expect(Math.round(i.w)).toBe(Math.round(b.w));
+    // barra: tutta rosa (solo uscite); 55 (S2): il riquadro è nascosto, si controllano solo i colori
     expect(await stile(page, '#rieTot .rim .barra', 'backgroundColor')).toBe('rgb(116, 192, 140)');
     expect(await stile(page, '#rieTot .rim .barra i', 'backgroundColor')).toBe('rgb(255, 180, 171)');
     expect(errori).toEqual([]);
@@ -69,8 +68,10 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     const { page, errori } = await telefono(browser, undefined, { entrato: true });
     await expect(page.locator('#rieTot .rim small.tit')).toHaveText('Ti restano');
     await expect(page.locator('#rieTot .rim b')).toHaveText('1.020,00 €');
-    const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i');
-    expect(Math.abs(i.w / b.w - 480 / 1980)).toBeLessThan(0.01);
+    const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i'); void b; void i; // 55 (S2): il riquadro è nascosto
+    // 55 (S2, 02 §4): il grafico sotto la frase, Entrate (colore della stagione) e Uscite (grigio), con il valore accanto
+    const w = await page.locator('#srBarre .barra').evaluateAll(L => L.map(e => [e.querySelector('.n').textContent, +e.style.getPropertyValue('--w'), e.querySelector('b').textContent]));
+    expect(w).toEqual([['Entrate', 1, '1.500,00\u00a0€'], ['Uscite', 0.32, '480,00\u00a0€']]);
     await page.evaluate(() => { cur = '2027-03'; render(); });
     await expect(page.locator('#rieTot .rim .barra')).toHaveClass(/vuota/);
     expect(errori).toEqual([]);
@@ -123,7 +124,7 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     expect(await d.locator('summary .sum').evaluate(e => getComputedStyle(e).color)).toBe('rgb(163, 58, 40)');
     await d.locator('summary').click(); await expect(d.locator('.kv.big b')).toHaveText('−510,00 €');
     // vista Anno: stessa forma, senza «Dai mesi prima»
-    await page.locator('#rieSeg [data-m="anno"]').click();
+    await page.click('#srQuando'); // 55 (S2): Mese ↔ Anno è il tocco sul nome del periodo nella scena
     await expect(page.locator('#rieRim')).toHaveCount(0); await expect(page.locator('#rieRimPosto details')).toHaveAttribute('data-fold', 'rie:annonota'); // al suo posto «Come conta l’anno»
     await expect(page.locator('#rieTot .rim small.dm')).toHaveText('somma dei mesi da gennaio a dicembre');
     expect((await page.locator('#rieQuad .heroDet > button.hcel').count())).toBeGreaterThan(0);
@@ -135,7 +136,7 @@ test.describe('33 · Tasse (§2.6)', () => {
   test('«‹ Riepilogo», riquadro scuro col risultato e il 27%; «Come è calcolato» chiusa; righe nell\'ordine di 02', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => vaiA('tas'));
-    await expect(page.locator('#v-tas .back.indietro')).toHaveText('Riepilogo');
+    await expect(page.locator('#v-tas .back.indietro')).toHaveText('Riepilogo'); await expect(page.locator('#v-tas .back.indietro')).toBeHidden(); // 55 (S2): c'è la scena
     const tb = page.locator('#v-tas > #tasBox'); await expect(tb).toHaveCount(1);
     await expect(tb.locator('small.tit')).toHaveText('Da mettere da parte');
     expect(await tb.locator('> b').evaluate(e => getComputedStyle(e).fontSize)).toBe('40px');
@@ -212,10 +213,10 @@ test.describe('33 · prove del §7', () => {
     const largo = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     const piccoli = sel => page.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.width < 44 || r.height < 44); }).map(e => (e.id || e.className) + ' ' + Math.round(e.getBoundingClientRect().width) + '×' + Math.round(e.getBoundingClientRect().height)), sel);
     expect(await largo()).toBe(0);
-    expect(await piccoli('#v-rie .monthbar button, #rieSeg button, #rieIn .btn, #rieQuad button, #v-rie .subnav button, #rieRimPosto summary')).toEqual([]);
-    await page.locator('#rieSeg [data-m="anno"]').click(); expect(await largo()).toBe(0);
+    expect(await piccoli('#scenaRie .quando button, #scenaRie .scelta button, #rieIn .btn, #rieQuad button, #v-rie .subnav button, #rieRimPosto summary')).toEqual([]);
+    await page.click('#srQuando'); expect(await page.evaluate(() => rieMode)).toBe('anno'); expect(await largo()).toBe(0); // 55 (S2)
     await page.evaluate(() => vaiA('tas')); expect(await largo()).toBe(0);
-    expect(await piccoli('#v-tas .back, #v-tas .monthbar button, #v-tas summary')).toEqual([]);
+    expect(await piccoli('#scenaRie .quando button:not(:disabled), #v-tas summary')).toEqual([]); // 55 (S2): le frecce della scena
     expect(errori).toEqual([]);
   });
 

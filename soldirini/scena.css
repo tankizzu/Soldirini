@@ -154,3 +154,66 @@ body.foglioAperto nav.tabs,body.foglioAperto .fab{visibility:hidden}
 #rieQuad .heroDet>button.hcel>small:not(.nota),#v-rie .subnav .tx b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 #rieQuad .heroDet>button.hcel>b.lunga{font-size:18px}#rieQuad .heroDet>button.hcel>b.lunga.lunghissima{font-size:16px}
 .bai .row{flex-wrap:wrap}
+
+/* ===== 55 · Stile «Scena», rilascio S2 (02 §2-§4): la scena del Riepilogo e gli argomenti (argomenti.js, scenarie.js) =====
+   Colori chiari della stagione con il testo scuro in tutti e due i temi, come nel prototipo */
+.scenarie{position:relative;flex:none;margin:-14px -16px 0;width:calc(100% + 32px);box-sizing:border-box;color:#1b1c1e}
+.scenarie .fissa{position:sticky;top:56px;z-index:6;height:60px;margin-bottom:-60px;padding:8px 16px 0;box-sizing:border-box;transition:background-color .35s}
+.scenarie .fissa.su{background:var(--k)}
+.scenarie .scelta{position:relative;display:flex;background:rgb(27 28 30/.1);border-radius:24px;padding:4px}
+.scenarie .scelta button{flex:1;min-width:0;min-height:44px;padding:0 2px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:#1b1c1e;position:relative;z-index:1;cursor:pointer;transition:color .25s}
+.scenarie .scelta button[aria-pressed=true]{color:#fff}
+.scenarie .scelta button:focus-visible{outline:2px solid #1b1c1e;outline-offset:2px;border-radius:20px}
+.scenarie .scelta>i{position:absolute;top:4px;bottom:4px;left:4px;width:0;border-radius:20px;background:#1b1c1e;transition:transform .65s var(--rimbalzo),width .65s var(--rimbalzo)}
+.scenarie .eroe{position:relative;height:max(450px,54vh);padding-top:60px;box-sizing:border-box;overflow:hidden;isolation:isolate}
+.scenarie .eroe canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;
+  -webkit-mask:linear-gradient(#000 calc(100% - 96px),rgb(0 0 0/.55) calc(100% - 48px),transparent);mask:linear-gradient(#000 calc(100% - 96px),rgb(0 0 0/.55) calc(100% - 48px),transparent)}
+.scenarie .quando{display:flex;align-items:center;gap:2px;margin:12px 10px 0;min-height:48px}
+.scenarie .quando .ib{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:none;color:inherit;font-size:26px;line-height:1;cursor:pointer}
+.scenarie .quando .qb{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;border:0;background:none;color:inherit;font:inherit;font-weight:650;font-size:18px;cursor:pointer}
+.scenarie .quando .qb svg{width:18px;height:18px;opacity:.7}.scenarie .quando .qb:disabled{cursor:default;opacity:1}.scenarie .quando .qb:disabled svg{display:none}
+.scenarie .dici{margin:2px 20px 4px;font-weight:600;font-size:16px;min-height:22px}
+.scenarie .cifra{margin:0 20px;display:flex;align-items:last baseline;gap:10px;font-family:var(--font-t);font-weight:700;line-height:.92;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.scenarie .cifra span:first-child{font-size:clamp(64px,21vw,92px);white-space:nowrap}
+.scenarie .cifra span:last-child{font-size:26px;letter-spacing:-.01em;line-height:1.05}
+.scenarie .scarto{margin:10px 20px 0;font-size:17px;font-weight:500;min-height:26px;white-space:nowrap}
+.scenarie .colonne{position:absolute;left:16px;right:16px;bottom:44px;height:27%;display:flex;gap:5px;padding-bottom:34px;box-sizing:border-box;touch-action:pan-y}
+.scenarie .colonne[hidden]{display:none}
+.scenarie .colonne button{flex:1;position:relative;min-width:0;display:flex;align-items:flex-end;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.scenarie .colonne i{display:block;width:100%;height:calc(var(--h)*100%);min-height:3px;background:#1b1c1e;opacity:.26;border-radius:5px 5px 0 0;transform-origin:bottom;transition:opacity .2s}
+.scenarie .colonne [aria-pressed=true] i{opacity:1}
+.scenarie .colonne.nasce i{animation:srNasce .7s var(--molla) both;animation-delay:calc(var(--n)*28ms)}
+@keyframes srNasce{from{transform:scaleY(0)}}
+.scenarie .colonne span{position:absolute;left:-6px;right:-6px;top:100%;text-align:center;font-size:12.5px;font-weight:500;padding-top:7px;opacity:.78}
+.scenarie .colonne [aria-pressed=true] span{font-weight:700;opacity:1}
+/* con la scena, la riga del periodo e la testata delle pagine non servono più: le fa la scena */
+#v-rie.conScena>:is(.monthbar,.mbact),#v-tas.conScena>.monthbar,#v-rie.conScena #rieTot .rim,.conScena>:is(.back,.monthbar,.per,.testa){display:none}
+.conScena>.scenarie+*{margin-top:16px}
+/* occhio: anche la cifra della scena e il confronto si nascondono */
+body.nascondi .scenarie :is(.cifra span:first-child,.scarto){filter:blur(10px)}
+@media (prefers-reduced-motion:reduce){.scenarie .scelta>i,.scenarie .fissa{transition:none}.scenarie .colonne.nasce i{animation:none}}
+#v-rie.conScena{overflow-x:visible}
+section>#scenaRie{flex:0 0 calc(100% + 32px);width:calc(100% + 32px);margin:-14px -16px 0}
+
+/* §4 · sotto la scena: frase-risultato (23 px, cifre in grassetto mai a capo) e grafico a barre col valore accanto */
+.scenarie .sotto{padding:22px 20px 8px;color:var(--ink)}
+.scenarie .frase{font:500 23px/1.36 var(--font-t);letter-spacing:-.01em;margin:0;text-wrap:pretty}
+.scenarie .frase b{font-weight:700;white-space:nowrap}
+.scenarie .barre{display:grid;gap:10px;margin:18px 0 6px}.scenarie .barre[hidden]{display:none}
+.scenarie .barra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.scenarie .barra .n{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--mut)}
+.scenarie .barra .pista{height:14px;border-radius:7px;background:none;overflow:hidden}
+.scenarie .barra .pista i{display:block;height:100%;width:calc(var(--w)*100%);min-width:4px;border-radius:7px;background:var(--k2);transform-origin:left;transform:scaleX(0)}
+.scenarie .barra .pista i.grigia{background:var(--field)}
+.scenarie .barre.visto .pista i{transform:none;transition:transform .9s var(--molla);transition-delay:calc(var(--n)*90ms)}
+.scenarie .barra>b{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.nascondi .scenarie :is(.frase b,.barra>b){filter:blur(7px)}
+@media (prefers-reduced-motion:reduce){.scenarie .barra .pista i{transform:none;transition:none}}
+
+/* revisione 02 di S2 (C4): Tasse senza riquadro scuro sotto la scena; percentuale, acconto e INPS come righe normali */
+#v-tas.conScena #tasBox{display:none}
+.scenarie .righe{margin:14px 0 4px}.scenarie .righe[hidden]{display:none}
+.scenarie .srRiga{margin:0;padding:12px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45;color:var(--ink)}
+.scenarie .srRiga:last-child{border-bottom:1px solid var(--line)}
+.scenarie .srRiga b{font-weight:700;white-space:nowrap}
+body.nascondi .scenarie .srRiga b{filter:blur(7px)}

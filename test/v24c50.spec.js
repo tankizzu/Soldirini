@@ -164,7 +164,7 @@ test.describe('24c.50 · M2, B2 e lettura dell’imposta sostitutiva (R-A1-6, R-
     await expect(page.locator('#v-dlav')).toContainText(M2);
     // con una busta caricata la frase non c'è più
     await page.evaluate(() => { D().buste['a|2026-09'] = { lid: 'a', mese: '2026-09', lordo: '1000', netto: '820', updatedAt: 1 }; changed(); render(); });
-    await expect(page.locator('#v-dlav .pgper')).toBeVisible(); await expect(page.locator('#v-dlav')).not.toContainText(M2);
+    await expect(page.locator('#srQTesto')).toBeVisible(); // 55 (S2): il periodo lo dice la scena await expect(page.locator('#v-dlav')).not.toContainText(M2);
     expect(errori).toEqual([]);
   });
 });

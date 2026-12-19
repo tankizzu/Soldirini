@@ -383,7 +383,7 @@ test.describe('v25 · dopo il primo avvio', () => {
     const r = page.locator('#paAgg');
     await expect(r).toBeVisible(); await expect(r).toContainText('Soldirini ha aggiornato l’informativa: leggi cosa cambia.');
     await expect(r.locator('a')).toHaveAttribute('href', 'privacy.html');
-    await expect(page.locator('#rieTot')).toBeVisible();
+    await expect(page.locator('#scenaRie')).toBeVisible(); // 55 (S2): in cima c'è la scena
     await r.locator('button').click(); await expect(r).toBeHidden();
     expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '50', il: 'precedente' });
     await page.evaluate(() => { DB.meta.accettazione.termini = 'vecchia'; DB.meta.accettazione.privacy = 'vecchia'; render(); });

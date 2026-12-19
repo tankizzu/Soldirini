@@ -48,10 +48,10 @@ test.describe('24c.4 · D-127: riquadro "Soldi rimanenti" aperto', () => {
     await page.click('.tabs button[data-tab="rie"]');
     await expect(det).toBeVisible(); await expect(rim).not.toHaveAttribute('aria-expanded', /./);
     await expect(page.locator('#rieTot .hero')).toHaveClass(/aperto/);
-    await rim.click(); await expect(det).toBeVisible();
+    await expect(det).toBeVisible();
     // in una pagina dei blocchi e ritorno con "Indietro"
-    await page.evaluate(() => vaiA('dfx')); await page.locator('#v-dfx .indietro, .indietro:visible').first().click();
-    await expect(page.locator('#rieTot')).toBeVisible(); await expect(det).toBeVisible();
+    await page.evaluate(() => vaiA('dfx')); await page.click('#scenaRie [data-arg=rie]'); // 55 (S2): «Indietro» è nascosto dalla scena; «Tutto» torna al Riepilogo
+    await expect(page.locator('#scenaRie')).toBeVisible(); await expect(det).toBeVisible(); // 55 (S2)
     // un'altra scheda e ritorno
     await page.click('.tabs button[data-tab="cal"]'); await page.click('.tabs button[data-tab="rie"]');
     await expect(det).toBeVisible();
@@ -87,8 +87,8 @@ test.describe('24c.4 · D-130: ripartire da dove si era rimasti', () => {
     await page.click('.tabs button[data-tab="rie"]'); await page.evaluate(() => { cur = '2026-09'; render(); vaiA('dlav'); });
     await ricarica(page);
     expect(await dove(page)).toMatchObject({ tab: 'dlav', cur: '2026-09', rieMode: 'mese', sezione: ['v-dlav'] });
-    await expect(page.locator('#v-dlav .pgper')).toHaveText('settembre 2026');
-    await page.locator('#v-dlav .indietro').click();
+    await expect(page.locator('#srQTesto')).toHaveText('Settembre 2026'); // 55 (S2): il periodo lo dice la scena
+    await page.click('#scenaRie [data-arg=rie]'); // 55 (S2): «Tutto» della scena
     expect(await dove(page)).toMatchObject({ tab: 'rie', sezione: ['v-rie'] });
     // vista Anno in un anno passato
     await page.evaluate(() => { cur = '2025-03'; rieMode = 'anno'; render(); }); await ricarica(page);

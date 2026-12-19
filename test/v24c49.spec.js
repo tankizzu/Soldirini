@@ -52,7 +52,8 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
 
   test('A2: ‹ Titolo › al centro con frecce di 44 px; le azioni sotto, su una riga, a destra; il titolo della pagina resta sopra a sinistra', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    for (const [v, bar, tit] of [['rie', '#v-rie .monthbar', '#rieTitle'], ['cal', '#v-cal .monthbar', '#mese'], ['tas', '#v-tas .monthbar', '#tasTitle'], ['dlav', '#v-dlav .per', '#v-dlav .pgper']]) {
+    // 55 (S2): Riepilogo, Tasse e Lavoro hanno la scena (‹ Dicembre 2026 ⇆ ›, prove in v55); qui resta il Calendario
+    for (const [v, bar, tit] of [['cal', '#v-cal .monthbar', '#mese']]) {
       await vai(page, v);
       const r = await page.locator(bar).evaluate((b, t) => { const q = x => x.getBoundingClientRect(), B = q(b), [s, d] = [...b.querySelectorAll(':scope > .ib, :scope > button')].map(q), T = document.querySelector(t), R = document.createRange(); R.selectNodeContents(T); const P = R.getBoundingClientRect();
         return { centro: Math.abs((P.left + P.right) / 2 - (B.left + B.right) / 2), s: [s.width, s.height, s.left - B.left], d: [d.width, d.height, B.right - d.right], peso: getComputedStyle(T).fontWeight, size: getComputedStyle(T).fontSize, maiusc: T.textContent.trim()[0] === T.textContent.trim()[0].toUpperCase() || getComputedStyle(T).textTransform === 'capitalize' }; }, tit);
@@ -95,14 +96,11 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('A5 e M4: Mese/Anno alto 44 px, raggio 11 px fuori e 10 px dentro; il bianco scivola (200 ms × --t)', async ({ browser }) => {
+  test('A5 e M4 (55, S2): Mese/Anno è il tocco sul nome del periodo nella scena; il vecchio interruttore è nascosto', async ({ browser }) => {
     const { page, errori } = await telefono(browser, MUOVE);
-    const s = await page.locator('#rieSeg').evaluate(e => ({ r: getComputedStyle(e).borderRadius, h: e.getBoundingClientRect().height, b: [...e.children].map(x => [x.getBoundingClientRect().height, getComputedStyle(x).borderRadius]), pr: getComputedStyle(e, '::before').borderRadius }));
-    expect(s).toEqual({ r: '11px', h: 44, b: [[44, '10px'], [44, '10px']], pr: '10px' });
-    expect(await prima(page, '#rieSeg', 'transitionDuration')).toBe('0.14s');
-    expect(tx(await prima(page, '#rieSeg', 'transform'))).toBe(0);
-    await page.click('#rieSeg [data-m="anno"]'); await expect(page.locator('#rieSeg [data-m="anno"]')).toHaveClass(/on/);
-    await expect.poll(async () => Math.round(tx(await prima(page, '#rieSeg', 'transform')))).toBe(Math.round((await box(page, '#rieSeg')).w / 2) - 3);
+    await expect(page.locator('#rieSeg')).toBeHidden();
+    await page.click('#srQuando'); expect(await page.evaluate(() => rieMode)).toBe('anno'); await expect(page.locator('#srQTesto')).toHaveText(/^Anno \d{4}$/);
+    await page.click('#srQuando'); expect(await page.evaluate(() => rieMode)).toBe('mese');
     expect(errori).toEqual([]);
   });
 

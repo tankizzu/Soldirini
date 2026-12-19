@@ -57,7 +57,8 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     // D-098 punto 5: per chi non è in pensione, contributi, fondo pensione e pensione futura sono qui (stesse sezioni della pagina Pensione)
     expect(await p.locator('#penLav .pensez').evaluateAll(d => d.map(x => x.dataset.sez))).toEqual(['contributi', 'fondo', 'futura']);
     await expect(p.locator('#penLav details[open]')).toHaveCount(0); // chiuse all'apertura (D-010)
-    await p.locator('.back').click(); await expect(page.locator('#v-rie')).toBeVisible();
+    if (await p.locator('#scenaRie').count()) await page.click('#scenaRie [data-arg=rie]'); else await p.locator('.back').click(); // 55 (S2): negli argomenti «Tutto»
+    await expect(page.locator('#v-rie')).toBeVisible();
     // Rimborsi spese: la scheda del rimborso del progetto (prima in Documenti), aperta all'arrivo; testata con l'importo del riquadro
     p = await vai('Rimborsi spese', 'drim');
     await expect(p.locator('.testa small')).toHaveText('Rimborsi spese di ottobre');
@@ -88,10 +89,10 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     const p = page.locator('#v-dsp');
     await expect(p.locator('#rieSpese h3')).toHaveText('🛒 Spese giornaliere');
     await expect(p.locator('#rieSpese .kv.big b')).toHaveText('80,00 €');
-    await p.locator('.pgPrev').click();
+    await page.click('#srPrima'); // 55 (S2): le frecce della scena
     await expect(p.locator('.pgper')).toHaveText('ottobre 2026');
     await expect(p.locator('#rieSpese')).toBeEmpty();
-    await p.locator('.pgNext').click();
+    await page.click('#srDopo');
     await expect(p.locator('#rieSpese .kv.big b')).toHaveText('80,00 €');
     expect(errori).toEqual([]);
   });
@@ -112,7 +113,7 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     await p.locator('.mesibox .mrow').click(); await expect(p.locator('.pgper')).toHaveText('ottobre 2026');
     await expect(p.locator('#docList')).toBeVisible(); await expect(p.locator('.mesibox')).toBeEmpty();
     await page.evaluate(() => { rieMode = 'anno'; render(); });
-    await p.locator('.pgPrev').click(); await expect(p.locator('.pgper')).toHaveText('2025');
+    if (await p.locator('#scenaRie').count()) await page.click('#srPrima'); else await p.locator('.pgPrev').click(); await expect(p.locator('.pgper')).toHaveText('2025');
     await expect(p.locator('.mesibox')).toContainText('Niente in questo anno.');
     // soglie e "Per il commercialista" sono in Tasse
     await page.evaluate(() => { cur = '2026-11'; vaiA('tas'); });

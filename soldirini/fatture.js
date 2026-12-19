@@ -225,7 +225,7 @@
   // ======================= collegamenti =======================
   if (typeof SUB !== 'undefined') SUB.fat = 'rie';
   const _render = render;
-  render = function () { const r = _render.apply(this, arguments); try { rigaPulsante(); if (tab === 'fat') { if (!attive()) { tab = 'rie'; return _render.apply(this, arguments); } renderPagina(); } } catch (e) { console.warn('Soldirini:', e); } return r; };
+  render = function () { const r = _render.apply(this, arguments); try { rigaPulsante(); if (tab === 'fat') { if (!attive()) { tab = 'rie'; return _render.apply(this, arguments); } renderPagina(); } else if (tab === 'dinc' && attive()) renderPagina(); /* 55 (S2): con la P.IVA le fatture stanno anche in fondo a Progetti */ } catch (e) { console.warn('Soldirini:', e); } return r; };
   // Soldi del mese: la fattura pagata entra con il suo totale, una volta sola (i compensi collegati sono già «Entrati»: si somma la differenza)
   if (g.Entrate) {
     const _ind = g.Entrate.indice;

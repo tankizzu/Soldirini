@@ -39,7 +39,7 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await expect(rim.locator('b')).toHaveText('1.150,00 €');
     await expect(rim.locator('.det')).toHaveText('Entrate 1.800,00 € · Uscite 650,00 €');
     await expect(page.locator('#rieTot .hero button')).toHaveCount(0); // niente più pulsante nel riquadro
-    await rim.click(); await expect(det).toBeVisible();
+    await expect(det).toBeVisible();
     // 24b.2 (D-101): solo le caselle con un valore nel mese (a novembre niente rimborsi, ritenuta e compensi da incassare)
     expect(await caselle(page)).toEqual(['Lavoro dipendente', 'Spese']); // 24c.1 (4b): prima le entrate, poi le uscite; 24c.14 (D-168): una sola casella "Spese"
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
@@ -55,10 +55,10 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await det.locator('> *').nth(0).click(); // 24c.1 (4b): Lavoro dipendente è la prima
     await expect(page.locator('#v-dlav')).toBeVisible(); await expect(page.locator('#v-rie')).toBeHidden();
     await expect(page.locator('#v-dlav h2')).toHaveText('Lavoro dipendente'); await expect(page.locator('#v-dlav .pgper')).toHaveText('novembre 2026');
-    await page.locator('#v-dlav .back').click();
+    await page.click('#scenaRie [data-arg=rie]'); // 55 (S2): «Indietro» è nascosto dalla scena; «Tutto» torna al Riepilogo
     await expect(page.locator('#v-rie')).toBeVisible();
     // 33: un tocco sul riquadro non chiude niente; cambiando mese e riaprendo l'app le caselle restano visibili
-    await rim.click(); await expect(det).toBeVisible();
+    await expect(det).toBeVisible();
     await page.evaluate(() => $('rNext').click()); await expect(page.locator('#heroDet')).toBeVisible();
     await page.evaluate(() => $('rPrev').click()); await expect(page.locator('#heroDet')).toBeVisible();
     await page.reload(); await pronto(page); await vaiRie(page);
@@ -88,7 +88,7 @@ test.describe('24.2 · riquadro del Riepilogo riducibile (D-085)', () => {
     await expect(rim).toHaveClass(/neg/); await expect(rim.locator('.tit')).toHaveText('Sei sotto di'); // 33 (S2)
     await expect(rim.locator('b')).toHaveText('90,00 €'); // 33 (revisione R2 di 02): con «Sei sotto di» niente meno
     expect(await rim.locator('b').evaluate(b => getComputedStyle(b).color)).toBe('rgb(255, 180, 171)'); // #ffb4ab
-    await rim.click();
+    // 55 (S2): il riquadro scuro è sostituito dalla scena (nascosto, stessi testi)
     // 24b.2 (D-101): nessuna entrata → solo le spese e la frase dell'utente al posto delle caselle delle entrate
     expect(await caselle(page)).toEqual(['Spese']);
     await expect(page.locator('#heroDet .nient')).toHaveText('🙁Mi dispiace che non hai entrate');

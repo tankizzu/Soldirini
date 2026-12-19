@@ -305,7 +305,9 @@ function bind18(){
   // 24c.49 · S4 (02 §3, D-257): tutto il Riepilogo (prima solo i totali) e le pagine dei blocchi cambiano periodo con il dito, come il Calendario
   // 24c.52 (segnalazione di Ste dell'08/12): su tutta la pagina il dito cambiava mese per sbaglio mentre si scorreva in giù; ora solo
   // la barra del mese e i totali, come prima della 24c.49
-  for(const el of [document.querySelector('#v-rie .monthbar'),$('rieTot')])swipe(el,()=>$('rNext').click(),()=>$('rPrev').click());
+  // 55 (S2): con la scena il dito cambia argomento (argomenti.js), non più il mese
+  const senzaScena=f=>()=>{if(!$('v-rie').classList.contains('conScena'))f();};
+  for(const el of [document.querySelector('#v-rie .monthbar'),$('rieTot')])swipe(el,senzaScena(()=>$('rNext').click()),senzaScena(()=>$('rPrev').click()));
   document.querySelectorAll('.pagrie').forEach(p=>{const vai=c=>()=>{const per=p.querySelector('.per');if(per&&!per.hidden&&per.offsetParent)per.querySelector(c)?.click();};if(p.querySelector('.per'))swipe(p.querySelector('.per'),vai('.pgNext'),vai('.pgPrev'));});
   // 33 (R2): i quadrati stanno sotto il riquadro, fuori da #rieTot: l'ascolto è su tutto il Riepilogo; niente più apri/chiudi
   $('v-rie').addEventListener('click',e=>{const pg=e.target.closest('[data-vai]');if(pg){const inc=pg.textContent.startsWith('Compensi dei progetti');window.testaInc=inc;vaiA(pg.dataset.vai);if(inc)apriSezione('#rieAnno','Mese per mese');return;}}); // 24b.1 (D-098)

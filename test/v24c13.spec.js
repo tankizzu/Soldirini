@@ -200,7 +200,7 @@ test.describe('24c.13', () => {
       D().entrateExtra.x3 = { data: '2026-11-02', importo: -3, updatedAt: 1 }; D().entrateExtra['<b>'] = { data: '2026-11-02', importo: 4, tipo: '<i>', nota: '<img src=x>', updatedAt: 1 };
       D().daConfermare.y1 = { data: '2026-11-02', importo: 7, nome: '<script>x</script>', updatedAt: 1 }; changed(); render(); });
     expect(await page.evaluate(() => contiMese('2026-11').ext)).toBe(4);
-    expect(await page.locator('#v-dinc img, #v-dinc script, #v-dinc i').count()).toBe(0);
+    expect(await page.locator('#v-dinc img, #v-dinc script, #v-dinc i:not(#scenaRie i)').count()).toBe(0); // 55: la scena ha i suoi <i> (pillola, colonne)
     await expect(page.locator('#rieExtra .ir .tx b')).toHaveText('• Altro');
     await expect(page.locator('#rieExtra .ir .tx small')).toHaveText('02/11/2026 · <img src=x>');
     // niente nelle tasse
