@@ -90,7 +90,7 @@ test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilog
   }, [sel, dx, dy]);
 
   // 55 (S2, 02 §3): con la scena il dito a destra e sinistra cambia argomento (Tutto · Lavoro · Spese · Progetti · Tasse), non più il mese.
-  // Oltre 80 px, oppure oltre 30 px se veloce; le colonne dei mesi sono escluse; il mese si cambia con ‹ › o toccando una colonna
+  // Oltre 80 px, oppure oltre 30 px se veloce; il mese si cambia con ‹ › (57: niente più colonne dei mesi)
   const trascina = (page, sel, dx, dy = 0, ms = 300) => page.evaluate(async ([sel, dx, dy, ms]) => {
     const el = document.querySelector(sel), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 20);
     const t = (cx, cy) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: cy });
@@ -100,7 +100,7 @@ test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilog
     return [tab, cur];
   }, [sel, dx, dy, ms]);
 
-  test('55 · il dito cambia argomento: a sinistra il prossimo, a destra quello prima; corto, verticale o sulle colonne niente; il mese resta', async ({ browser }) => {
+  test('55 · il dito cambia argomento: a sinistra il prossimo, a destra quello prima; corto o verticale niente; il mese resta', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await expect(page.locator('#scenaRie')).toBeVisible(); await expect(page.locator('#rieTitle')).toBeHidden();
     expect(await trascina(page, '#srCifraBox', -120)).toEqual(['dlav', '2026-12']);
@@ -109,9 +109,8 @@ test.describe('24c.49 · S4: scorrere con il dito per cambiare mese nel Riepilog
     expect(await trascina(page, '#srCifraBox', -50)).toEqual(['dlav', '2026-12']); // corto e lento
     expect(await trascina(page, '#srCifraBox', -50, 0, 60)).toEqual(['dsp', '2026-12']); // corto ma veloce
     expect(await trascina(page, '#srCifraBox', -90, 140)).toEqual(['dsp', '2026-12']); // più in verticale che di lato
-    expect(await trascina(page, '#srCol', -120)).toEqual(['dsp', '2026-12']); // le colonne sono escluse
     await page.click('#srPrima'); expect(await page.evaluate(() => cur)).toBe('2026-11');
-    await page.click('#srCol [data-m="9"]'); expect(await page.evaluate(() => [cur, rieMode])).toEqual(['2026-10', 'mese']);
+    await page.click('#srPrima'); expect(await page.evaluate(() => [cur, rieMode])).toEqual(['2026-10', 'mese']);
     // prima e ultima: oltre non si va
     await page.click('#scenaRie [data-arg=rie]'); expect(await trascina(page, '#srCifraBox', 120)).toEqual(['rie', '2026-10']);
     expect(errori).toEqual([]);

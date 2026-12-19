@@ -30,7 +30,7 @@ const attesa = (page, t) => page.evaluate(t => {
 const cifra = page => page.locator('#srCifra');
 
 test.describe('55 · stile Scena S2', () => {
-  test('ogni argomento mostra la cifra dei conti di prima, con l’etichetta, il confronto col mese prima e le colonne', async ({ browser }) => {
+  test('ogni argomento mostra la cifra dei conti di prima, con l’etichetta, il confronto col mese prima (57: senza le colonne dei mesi)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const sc = page.locator('#scenaRie');
     await expect(sc).toBeVisible();
@@ -45,7 +45,7 @@ test.describe('55 · stile Scena S2', () => {
       await expect(page.locator('#srQTesto')).toHaveText('Dicembre 2026');
       // revisione 02 (C3): il confronto solo se novembre ha un movimento di questo argomento (Tutto e Spese sì, Lavoro e Progetti no)
       if (t === 'rie' || t === 'dsp') await expect(page.locator('#srScarto')).toContainText('rispetto a novembre'); else await expect(page.locator('#srScarto')).toHaveText('');
-      await expect(page.locator('#srCol button')).toHaveCount(12);
+      await expect(page.locator('#srCol')).toHaveCount(0); // 57 (Ste): niente mesi sotto la cifra
       await expect(page.locator('#srFrase')).toContainText('A dicembre');
       // la pagina di prima resta sotto, senza Indietro e senza la sua riga del mese
       if (t !== 'rie') { await expect(page.locator(`#v-${t} > .back`)).toBeHidden(); await expect(page.locator(`#v-${t} > .monthbar`)).toBeHidden(); }
@@ -60,7 +60,7 @@ test.describe('55 · stile Scena S2', () => {
     await expect(page.locator('#srDici')).toHaveText(/^(Da mettere da parte|Probabile rimborso|In pari) nel 2026$/);
     await expect(cifra(page)).toHaveText(await attesa(page, 'tas'));
     await expect(cifra(page)).not.toHaveText(/[−-]/);
-    await expect(page.locator('#srCol')).toBeHidden();
+    await expect(page.locator('#srCol')).toHaveCount(0);
     await expect(page.locator('#srQuando')).toBeDisabled();
     await page.click('#srPrima');
     expect(await page.evaluate(() => cur)).toBe('2025-12');
@@ -70,19 +70,18 @@ test.describe('55 · stile Scena S2', () => {
     expect(errori).toEqual([]);
   });
 
-  test('Mese ⇆ Anno: tocco sul nome del mese, colonne tutte accese, cifra dell’anno, frecce di un anno', async ({ browser }) => {
+  test('Mese ⇆ Anno: tocco sul nome del mese, cifra dell’anno, frecce di un anno', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.click('#srQuando');
     expect(await page.evaluate(() => rieMode)).toBe('anno');
     await expect(page.locator('#srQTesto')).toHaveText('Anno 2026');
-    await expect(page.locator('#srCol button[aria-pressed=true]')).toHaveCount(12);
     await expect(cifra(page)).toHaveText(await attesa(page, 'rie'));
     await expect(page.locator('#srScarto')).toContainText('al mese');
     await page.click('#srPrima'); expect(await page.evaluate(() => cur)).toBe('2025-12');
     await page.click('#srDopo'); await page.click('#srQuando');
     expect(await page.evaluate(() => [rieMode, cur])).toEqual(['mese', '2026-12']);
-    // una colonna porta a quel mese
-    await page.click('#srCol button[data-m="10"]');
+    // 57: senza colonne il mese si cambia con le frecce
+    await page.click('#srPrima');
     expect(await page.evaluate(() => cur)).toBe('2026-11');
     await expect(page.locator('#srQTesto')).toHaveText('Novembre 2026');
     expect(errori).toEqual([]);
@@ -154,7 +153,6 @@ test.describe('55 · stile Scena S2', () => {
       return { cifra: document.getElementById('srCifra').textContent, anim: document.getAnimations().filter(a => !(a instanceof CSSTransition)).length }; });
     expect(r.cifra).toBe(await attesa(page, 'dsp'));
     expect(r.anim).toBe(0);
-    expect(await page.locator('#srCol').evaluate(e => e.classList.contains('nasce'))).toBe(false);
     expect(errori).toEqual([]);
   });
 

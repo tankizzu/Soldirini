@@ -240,6 +240,67 @@ const V14 = [
 ];
 const V14_ATT = { mese: '2026-11', lordo: 2880, trattenute: 1402.8, netto: 1477.2 };
 
+// V15 · TeamSystem stampato da uno studio paghe, poi salvato di nuovo in PDF da un telefono o da Chrome (PDFium): la FORMA della
+// busta vera che non si legge (19/12/2026, solo la forma, tutti i valori inventati). Le etichette piccole (L) arrivano dal PDF
+// UNA LETTERA PER PEZZO, attaccate tra loro («M»,«E»,«N»,«S»… per MENSILITA'): il lettore non trova nessuna etichetta. Il netto
+// è stampato con gli spazi («1 . 359 , 00», S). In margine ci sono scritte in verticale, una lettera per riga (V).
+// Etichette sopra e numeri sotto (riquadri), tabella COMPETENZE · TRATTENUTE con la colonna DATI STATISTICI in mezzo
+// (quota TFR, «(Mese p. …)»), ARROTONDAMENTO PRECEDENTE nella colonna trattenute e ATTUALE nella colonna competenze, TOTALI con
+// due numeri sotto, NETTO BUSTA, riquadro IRPEF con righe MESE e ANNO (l'ANNO è progressivo ma non c'è la parola PROGRESSIVI),
+// ratei ANNO PREC. · MATURATO · GODUTO · RESIDUO · PROIEZIONE con caselle vuote e «h» per le ore.
+// Si usa con pezziFini(V15) (non con pezziDi); disegnaGenerica e pdfGenerica non rifanno le lettere staccate.
+const L = 'L', S = 'S', V = 'V';
+const V15 = [
+  ['Ditta', 180, 40, 0, L], ['ESEMPIO SOC. COOP. SOCIALE', 300, 80], ['Foglio N.', 920, 165, 0, L], ['00123', 1020, 170],
+  ["MENSILITA'", 60, 190, 0, L], ['COD. AZIE', 215, 190, 0, L], ['COGNOME E NOME', 660, 190, 0, L], ['DATA NASCITA', 1070, 190, 0, L],
+  ['NOVEMBRE', 60, 218], ['2026', 165, 218], ['0001', 265, 218], ['ROSSI ANNA', 660, 218], ['01/01/1990', 1070, 218],
+  ['LIVELLO', 60, 370, 0, L], ['QUALIFICA', 125, 370, 0, L], ['TIPO RETRIBUZIONE', 375, 370, 0, L], ['RETR. DI FATTO', 515, 370, 0, L], ['RETR. ORARIA CONTR.', 645, 370, 0, L],
+  ['3', 60, 400], ['OPERATORE ESEMPIO', 125, 400], ['Fissa mensile', 375, 400], ['1.650,00', 630, 400, D], ['11,00000', 760, 400, D],
+  ['VOCE', 60, 418, 0, L], ['CTR IRP', 135, 418, 0, L], ['DESCRIZIONE', 195, 418, 0, L], ['ORE/GIORNI', 495, 418, 0, L], ['BASE', 595, 418, 0, L], ['DATI STATISTICI', 735, 418, 0, L], ['COMPETENZE', 885, 418, 0, L], ['TRATTENUTE', 1080, 418, 0, L],
+  ['MC01', 85, 445], ['PAGA BASE', 195, 445], ['(Mese p.', 495, 445], ['1.650,00)', 680, 445, D], ['1.650,00', 875, 445, D],
+  ['MCT', 95, 466], ['TOTALE RETRIBUZIONE', 195, 466], ['(Mese p.', 495, 466], ['1.650,00)', 680, 466, D], ['1.650,00', 875, 466, D],
+  ['0001', 85, 516], ['*', 135, 516], ['*', 165, 516], ['LAVORO ORDINARIO ORE', 195, 516], ['130,00', 580, 516, D], ['11,00000', 700, 516, D], ['1.430,00', 1020, 516, D],
+  ['0045', 85, 537], ['*', 135, 537], ['*', 165, 537], ['FEST. NON GODUTA (ore)', 195, 537], ['6,00', 580, 537, D], ['11,00000', 700, 537, D], ['66,00', 1020, 537, D],
+  ['0046', 85, 558], ['*', 135, 558], ['*', 165, 558], ["EX FESTIVITA' 4 NOVEMBRE", 195, 558], ['6,00', 580, 558, D], ['11,00000', 700, 558, D], ['66,00', 1020, 558, D],
+  ['0300', 85, 583], ['*', 135, 583], ['*', 165, 583], ['TREDICESIMA DOD. PTIME', 195, 583], ['1,00', 580, 583, D], ['137,50000', 700, 583, D], ['137,50', 1020, 583, D],
+  ['0400', 85, 608], ['*', 135, 608], ['*', 165, 608], ['ASSENZE (ore)', 195, 608], ['4,00', 580, 608, D], ['-11,00000', 700, 608, D], ['-44,00', 1020, 608, D],
+  ['0500', 85, 629], ['*', 135, 629], ['*', 165, 629], ['MAGG. 30% DOMEN/FEST', 195, 629], ['12,00', 580, 629, D], ['3,30000', 700, 629, D], ['39,60', 1020, 629, D],
+  ['0900', 85, 650], ['QUOTA TFR MESE INPS', 195, 650], ['125,45', 860, 650, D],
+  ['0910', 85, 675], ['CREDITO FGTFR-INPS', 195, 675], ['2,10', 860, 675, D],
+  ['10001', 75, 720], ['CONTRIBUTI INPS', 195, 720], ['155,77', 1185, 720, D],
+  ['10002', 75, 766], ['RITENUTE IRPEF', 195, 766], ['180,40', 1185, 766, D],
+  ['10003', 75, 812], ['ARROTONDAMENTO PRECEDENTE', 195, 812], ['0,53', 1185, 812, D],
+  ['10004', 75, 833], ['ARROTONDAMENTO ATTUALE', 195, 833], ['0,60', 1020, 833, D],
+  ['IBAN', 60, 1312, 0, L], ['TOTALI', 835, 1312, 0, L], ['1.695,70', 1020, 1318, D], ['336,70', 1185, 1318, D],
+  ['NETTO BUSTA', 885, 1333, 0, L], ['1 . 359 , 00', 1075, 1355, 0, S],
+  ['ONERI DED.', 140, 1380, 0, L], ['IMPONIBILE IRPEF', 225, 1380, 0, L], ['IRPEF LORDA', 380, 1380, 0, L], ['DET. CONIU.', 540, 1380, 0, L], ['DET. LAVORO', 755, 1380, 0, L], ['IRPEF NETTA', 1000, 1380, 0, L],
+  ['MESE', 60, 1404, 0, L], ['1.539,33', 360, 1408, D], ['354,05', 530, 1408, D], ['173,65', 860, 1408, D], ['180,40', 1185, 1408, D],
+  ['ANNO', 60, 1425, 0, L], ['16.932,63', 360, 1429, D], ['3.894,50', 530, 1429, D], ['1.910,15', 860, 1429, D], ['1.984,35', 1185, 1429, D],
+  ['CONGUAGLIO', 60, 1446, 0, L],
+  ['ANNO PREC.', 140, 1467, 0, L], ['MATURATO', 222, 1467, 0, L], ['GODUTO', 302, 1467, 0, L], ['RESIDUO', 383, 1467, 0, L], ['PROIEZIONE', 462, 1467, 0, L],
+  ['FERIE', 60, 1488, 0, L], ['h', 145, 1492], ['141,63', 295, 1492, D], ['24,00', 375, 1492, D], ['117,63', 455, 1492, D], ['160,00', 535, 1492, D],
+  ['PERMESSI', 60, 1508, 0, L], ['R.O.L.', 60, 1529, 0, L],
+  ['EX FEST.', 60, 1550, 0, L], ['h', 145, 1554], ['18,00', 295, 1554, D], ['18,00', 455, 1554, D], ['24,00', 535, 1554, D],
+  ['IMPONIBILE INAIL MESE', 545, 1554, 0, L], ['IMPONIBILE CONTR. MESE', 735, 1554, 0, L], ['IMPONIBILE CONTR. ANNO', 933, 1554, 0, L], ['CONTRIBUTI ANNO', 1120, 1554, 0, L],
+  ['FLESS.', 60, 1571, 0, L], ['1.695,00', 700, 1575, D], ['1.695,00', 900, 1575, D], ['18.640,00', 1095, 1575, D], ['1.713,02', 1235, 1575, D],
+  ['BANCA ORE', 60, 1592, 0, L],
+  ['stampato il 05/12/26 alle ore 10:00:00 presso Studio Esempio', 1210, 640, 0, V],
+];
+const V15_ATT = { mese: '2026-11', lordo: 1695.7, trattenute: 336.7, netto: 1359, ferie: 117.63, unita: 'ore', rol: null, exfest: 18, imponibilePrev: 1695, contribLav: 155.77 };
+
+// pezzi come li dà pdf.js per V15: L = una lettera per pezzo (larghezza 8, altezza 14, attaccate; spazio = 6), S = ogni pezzo
+// separato da uno spazio largo, V = una lettera per riga in verticale; il resto come pezziDi (una parola per pezzo)
+function pezziFini(b) {
+  const out = [];
+  for (const [t, x, y, dx, tipo] of b) {
+    if (tipo === L) { let xx = x; for (const ch of t) { if (ch === ' ') { xx += 6; continue; } out.push({ t: ch, x0: xx, x1: xx + 8, y0: y - 11, y1: y + 3 }); xx += 8; } }
+    else if (tipo === V) { let yy = y; for (const ch of t) { if (ch !== ' ') out.push({ t: ch, x0: x, x1: x + 8, y0: yy - 11, y1: yy + 3 }); yy += 9; } }
+    else if (tipo === S) { let xx = x; for (const w of t.split(' ')) { out.push({ t: w, x0: xx, x1: xx + w.length * 11, y0: y - 16, y1: y + 4 }); xx += w.length * 11 + 9; } }
+    else { let xx = dx ? x - t.length * 11 : x; for (const w of t.split(' ').filter(Boolean)) { out.push({ t: w, x0: xx, x1: xx + w.length * 11, y0: y - 16, y1: y + 4 }); xx += w.length * 11 + 6; } }
+  }
+  return out;
+}
+
 const VARIANTI = {
   'V01 Zucchetti tabella+ratei': [V01, V01_ATT], 'V02 Zucchetti residuo AP in fondo': [V02, V02_ATT],
   'V03 banca BCC minuscolo': [V03, V03_ATT], 'V04 contatori (GIORNI)/(ORE)': [V04, V04_ATT], 'V05 NoiPA RATA': [V05, V05_ATT],
@@ -247,4 +308,6 @@ const VARIANTI = {
   'V09 ferie AP e AC': [V09, V09_ATT], 'V10 banca bollettino': [V10, V10_ATT], 'V11 universita': [V11, V11_ATT],
   'V12 sigle IMP. PREV.': [V12, V12_ATT], 'V13 tredicesima a parte': [V13, V13_ATT], 'V14 calendario differito': [V14, V14_ATT],
 };
-module.exports = { VARIANTI };
+// V15 va letta con pezziFini, non con pezziDi
+const FINI = { 'V15 TeamSystem lettere staccate': [V15, V15_ATT] };
+module.exports = { VARIANTI, FINI, pezziFini };

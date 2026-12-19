@@ -10,12 +10,33 @@
     pezzi.slice().sort((a,b)=>yc(a)-yc(b)).forEach(p=>{const l=linee.find(l=>Math.abs(l.y-yc(p))<Math.max(1,p.y1-p.y0)*0.5);if(l)l.el.push(p);else linee.push({y:yc(p),el:[p]});});
     const S=[].concat(...linee.map(l=>l.el.sort((a,b)=>a.x0-b.x0)));
     const ok=t=>/^\d{1,3}(\.\d{3})*,\d{2}$|^\d+,\d{2}$/.test(t);
+    // 57: «1 . 359 , 00» (cinque pezzi, busta TeamSystem risalvata): «1.359» si tiene insieme solo se dopo, vicino, arriva la virgola
+    const virgolaDopo=(t,i)=>{const q=S[i+1],r=S[i+2];if(!/^\d{1,3}(\.\d{3})+$/.test(t)||!q||!r)return false;const h=Math.max(1,q.y1-q.y0);
+      return /^,/.test(r.t)&&r.x0-q.x1<h*1.2&&Math.abs((q.y0+q.y1)/2-(r.y0+r.y1)/2)<h*0.5;};
     for(let i=0;i<S.length;i++){let p=Object.assign({},S[i]);
       while(i+1<S.length){const q=S[i+1],h=Math.max(1,p.y1-p.y0),stessa=Math.abs((p.y0+p.y1)/2-(q.y0+q.y1)/2)<h*0.5,vicino=q.x0-p.x1<h*1.2&&q.x1>p.x1;
         const t=p.t+q.t;
-        if(stessa&&vicino&&(/[.,]$/.test(p.t)||/^[.,]/.test(q.t))&&/^[\d.,]+$/.test(p.t)&&/^[\d.,]+$/.test(q.t)&&(ok(t)||/^\d{1,3}[.,]$/.test(t)||/^\d{1,3}\.\d{3},$/.test(t)||/^\d+,$/.test(t))){
+        if(stessa&&vicino&&(/[.,]$/.test(p.t)||/^[.,]/.test(q.t))&&/^[\d.,]+$/.test(p.t)&&/^[\d.,]+$/.test(q.t)&&(ok(t)||/^\d{1,3}[.,]$/.test(t)||/^\d{1,3}\.\d{3},$/.test(t)||/^\d+,$/.test(t)||virgolaDopo(t,i))){
           p={t,x0:Math.min(p.x0,q.x0),y0:Math.min(p.y0,q.y0),x1:Math.max(p.x1,q.x1),y1:Math.max(p.y1,q.y1)};i++;} else break;}
       out.push(p);}
+    return out;
+  }
+  // 57 (ricerca del 19/12 sulla busta TeamSystem risalvata con PDFium, cioè Chrome o Android): pdf.js può dare le etichette piccole
+  // UNA LETTERA PER PEZZO, attaccate («M»,«E»,«N»,«S»…). Prima di leggere riunisco i pezzi della stessa riga e della stessa altezza
+  // quando fra loro c'è al massimo 0,15 volte l'altezza (fra due parole lo spazio è almeno 0,3). Solo per i PDF con il testo
+  // (non per la foto) e solo quando molti pezzi sono di 1-2 caratteri: i PDF di sempre restano come sono.
+  // 04 (F1): fra due cifre solo fino a 0,05 altezze, perché due numeri di colonne vicine («12» e «1.850,00») non diventino uno
+  function unisciLettere(pezzi){
+    if(pezzi.length<20||pezzi.some(p=>p.ocr))return pezzi;
+    const corti=pezzi.filter(p=>String(p.t).trim().length<=2).length;if(corti<pezzi.length*0.4)return pezzi;
+    const yc=p=>(p.y0+p.y1)/2,h=p=>Math.max(1,p.y1-p.y0),linee=[];
+    pezzi.slice().sort((a,b)=>yc(a)-yc(b)).forEach(p=>{const l=linee.find(l=>Math.abs(l.y-yc(p))<h(p)*0.25&&Math.abs(l.h-h(p))<=0.5);if(l)l.el.push(p);else linee.push({y:yc(p),h:h(p),el:[p]});});
+    const out=[];
+    for(const l of linee){const el=l.el.sort((a,b)=>a.x0-b.x0);let p=null;
+      for(const q of el){const g=p?q.x0-p.x1:0;
+        if(p&&g<=h(p)*(/\d$/.test(p.t)&&/^\d/.test(q.t)?0.05:0.15)&&g>=-h(p)*0.3&&Math.abs(h(p)-h(q))<=0.5)p={t:p.t+q.t,x0:p.x0,y0:Math.min(p.y0,q.y0),x1:Math.max(p.x1,q.x1),y1:Math.max(p.y1,q.y1)};
+        else{if(p)out.push(p);p=Object.assign({},q);}}
+      if(p)out.push(p);}
     return out;
   }
   /** Testo della busta con le posizioni: [{t,x0,y0,x1,y1}] (y dall'alto, +10000 per ogni pagina). */
@@ -63,7 +84,7 @@
     };
     // 51: nelle foto la «I» dopo una lettera può diventare «]», «|» o «!» («ELEMENT]», «ELEMENT!»): per le etichette torna «I»
     const lettere = u => u.replace(/(?<=[A-Z])[\]|!](?=[A-Z.]|$)/g, 'I');
-    const P = unisciNumeri(raddrizza(pezzi)).map(p => Object.assign({}, p, { u: lettere(N(p.t)), yc: (p.y0 + p.y1) / 2, h: p.y1 - p.y0, v: numero(p.t) }));
+    const P = unisciNumeri(raddrizza(unisciLettere(pezzi))).map(p => Object.assign({}, p, { u: lettere(N(p.t)), yc: (p.y0 + p.y1) / 2, h: p.y1 - p.y0, v: numero(p.t) }));
     const hs = P.map(p => p.h).sort((a, b) => a - b), H = hs[Math.floor(hs.length / 2)] || 10;
     // righe
     const righe = [];
@@ -397,7 +418,8 @@
     const rr = etichetta(r => r !== rf && /\bR\.?O\.?L\.?\b|RIDUZ(IONE|\.)?\s*ORARIO|^P\.?A\.?R\.?\b/.test(r.testo) && !EXF.test(r.testo) && !/BANCA ORE/.test(r.testo))
       || etichetta(r => r !== rf && /^PERM(ESS[OI]|\.)\b(?!.*(STUDIO|SINDAC|ELETTOR|LUTTO|104))/.test(r.testo) && !EXF.test(r.testo) && !/BANCA ORE/.test(r.testo));
     // ex festività / festività non godute
-    const rx = etichetta(r => r !== rf && (!rr || r.yc !== rr.yc) && EXF.test(r.testo), u => /^EX/.test(u));
+    // 57: come per le ferie, la voce pagata del mese («EX FESTIVITA' 4 NOVEMBRE» fra le competenze, busta TeamSystem) non è il residuo
+    const rx = etichetta(r => r !== rf && (!rr || r.yc !== rr.yc) && EXF.test(r.testo) && !vocePagata(r), u => /^EX/.test(u));
     const sf = saldoDi(rf), sr = saldoDi(rr), sx = saldoDi(rx);
     let ferieV = sf.v; const unita = sf.unita;
     // 04 (F2, scelta di 00): la somma solo con la riga dell'anno in corso scritta come tale («FERIE AC», «A.C.», «ANNO CORR.»,

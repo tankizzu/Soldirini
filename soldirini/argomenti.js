@@ -30,7 +30,6 @@ box.innerHTML=`<div class="fissa" data-senza-cascata><div class="scelta" role="g
  <div class="dici" id="srDici"></div>
  <div class="cifra" id="srCifraBox"><span id="srCifra">0</span><span>€</span></div>
  <div class="scarto" id="srScarto"></div>
- <div class="colonne" id="srCol"></div>
 </div>
 <div class="sotto"><p class="frase" id="srFrase"></p><div class="righe" id="srRighe" hidden></div><div class="barre" id="srBarre" hidden></div></div>`;
 const canvas=box.querySelector('canvas'),pill=box.querySelector('.scelta'),pi=pill.querySelector('i'),btn=[...pill.querySelectorAll('button')];
@@ -67,10 +66,9 @@ function aggiorna(da){
   $('srQuando').disabled=a.t==='tas';
   $('srPrima').setAttribute('aria-label',anno?'Anno prima':'Mese prima');$('srDopo').setAttribute('aria-label',anno?'Anno dopo':'Mese dopo');
   $('srDici').textContent=dici;
-  R.conta($('srCifra'),v,x=>numero(x));
+  R.conta($('srCifra'),v,x=>numero(x));adattaPoi(numero(v));
   $('srCifraBox').classList.toggle('neg',a.t==='rie'&&v<0);
   $('srScarto').textContent=scarto;
-  colonne(a,S,m);
   frase(a,v,y,m);
   scena.livello(liv);
   if(prima&&prima!==a.t&&!R.fermo.matches){const verso=ARG.findIndex(x=>x.t===a.t)>ARG.findIndex(x=>x.t===prima)?1:-1;
@@ -86,7 +84,7 @@ function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:
   let f='',barre=null;
   if(a.t==='rie'&&C){const e=C.entrate,u=C.usciti;
     f=!e&&!u?`${quando} non ci sono ancora entrate né uscite.`
-      :`${quando} ${e?`sono entrati ${B(e)}`:'non ci sono ancora entrate'} e ${u?`sono usciti ${B(u)}`:'non ci sono ancora uscite'}. ${C.rimanenti<0?'Sei sotto di':'Restano'} ${B(C.rimanenti)}.`;
+      :`${quando} ${e?`sono entrati ${B(e)}`:'non ci sono ancora entrate'} e ${u?`sono usciti ${B(u)}`:'non ci sono ancora uscite'}.${e?` ${C.rimanenti<0?'Sei sotto di':'Restano'} ${B(C.rimanenti)}.`:''}`; // 57 (02): senza entrate il resto ripeterebbe le uscite
     barre=[['Entrate',e],['Uscite',u]];}
   else if(a.t==='dlav'&&C){const l=typeof C.lav==='number'?C.lav:C.lav.v;f=l?`${quando} lo stipendio netto è ${B(l)}.`:`${quando} non è ancora entrato uno stipendio.`;}
   else if(a.t==='dsp'&&C){const x=C.fTot,g=C.spContate;
@@ -102,11 +100,21 @@ function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:
   g.classList.remove('visto');if(R.fermo.matches)g.classList.add('visto');else vede.observe(g);}
 // i grafici crescono una volta sola quando entrano nello schermo
 const vede=new IntersectionObserver(E=>{for(const e of E)if(e.isIntersecting){e.target.classList.add('visto');vede.unobserve(e.target);}},{threshold:.3});
-let colPrima='';
-function colonne(a,S,m){const c=$('srCol');if(!S){c.hidden=true;c.innerHTML='';c._h='';colPrima='';return;}c.hidden=false;
-  const mx=Math.max(...S.map(x=>Math.max(0,x))),anno=rieMode==='anno',k=a.t+cur.slice(0,4);
-  const h=S.map((v,i)=>`<button type="button" data-m="${i}" aria-pressed="${anno||i===m}" aria-label="${nomeMese(i)}: ${eur(v)}" style="--h:${mx>0?(Math.max(0,v)/mx).toFixed(3):0};--n:${i}"><i></i><span aria-hidden="true">${MESI[i].slice(0,1).toUpperCase()}</span></button>`).join('');if(c._h!==h){c._h=h;c.innerHTML=h;}
-  if(k!==colPrima&&!R.fermo.matches){c.classList.remove('nasce');void c.offsetWidth;c.classList.add('nasce');}colPrima=k;}
+// 57 (Ste): la cifra non esce mai dai margini di 20 px. Si misura il valore finale alla grandezza piena e, se non ci sta,
+// la si rimpicciolisce quanto basta; in più il riquadro taglia tutto quello che va oltre (anche i passaggi della corsa)
+const cifraBox=box.querySelector('#srCifraBox'),cifraN=box.querySelector('#srCifra');let cifraPrima='';
+// nessuna transizione sulla grandezza (anche quella da 1 ms di «riduci animazioni»): la misura deve leggere subito la grandezza piena
+cifraN.style.setProperty('transition','none','important');
+function adatta(testo){const largo=cifraBox.clientWidth-2;if(largo<=0)return;const k=testo+'|'+largo;if(k===cifraPrima)return;cifraPrima=k;
+  cifraN.style.fontSize='';const t=cifraN.textContent;cifraN.textContent=testo;
+  const sx=cifraBox.getBoundingClientRect().left,pieno=parseFloat(getComputedStyle(cifraN).fontSize),num=cifraN.getBoundingClientRect().width;
+  const serve=Math.max(cifraBox.scrollWidth,cifraBox.lastElementChild.getBoundingClientRect().right-sx);cifraN.textContent=t;
+  // solo il numero si rimpicciolisce (il € resta di 26 px): gli si toglie lo spazio che manca, più 2 px di aria per i bordi dei caratteri
+  if(serve>largo)cifraN.style.fontSize=Math.max(10,Math.floor(pieno*(num-(serve-largo))/num))+'px';}
+// la misura legge il disegno: si fa nel fotogramma dopo (prima che si veda), non in mezzo a render(), che altrimenti
+// dovrebbe calcolare la pagina a metà (più lento, e le transizioni partirebbero da uno stato intermedio)
+let adattaGiro=0,adattaTesto='';function adattaPoi(t){adattaTesto=t;if(!adattaGiro)adattaGiro=requestAnimationFrame(()=>{adattaGiro=0;adatta(adattaTesto);});}
+const rifai=()=>{cifraPrima='';const v=+cifraN.dataset.v;if(isFinite(v))adatta(numero(v));};addEventListener('resize',rifai);try{document.fonts.ready.then(rifai);}catch(e){}
 
 // ---------- dove sta la scena ----------
 function posta(){const a=ARGT[tab],sec=a&&$('v-'+tab);
@@ -143,17 +151,12 @@ pill.addEventListener('keydown',e=>{if(!/^Arrow(Left|Right)$/.test(e.key))return
 $('srPrima').onclick=()=>shift(tab==='tas'||rieMode==='anno'?-12:-1);
 $('srDopo').onclick=()=>shift(tab==='tas'||rieMode==='anno'?12:1);
 $('srQuando').onclick=()=>{if(tab==='tas')return;rieMode=rieMode==='anno'?'mese':'anno';render();};
-$('srCol').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;const ym=cur.slice(0,4)+'-'+pad(+b.dataset.m+1);
-  const r=b.getBoundingClientRect(),q=canvas.getBoundingClientRect();
-  if(ym===cur&&rieMode==='mese')return;const prima=meseScena;cur=ym;rieMode='mese';meseScena=+b.dataset.m;
-  if(scena&&prima!==meseScena){const a=ARGT[tab];scena.cambia(chiave(a),[r.left+r.width/2-q.left,r.top-q.top]);}render();});
-
-// ---------- dito a destra e sinistra: oltre 80 px, o 30 px se veloce; il contenuto segue al 45% (le colonne sono escluse) ----------
+// ---------- dito a destra e sinistra: oltre 80 px, o 30 px se veloce; il contenuto segue al 45% ----------
 (()=>{let x0=null,y0=0,t0=0,dx=0,on=false,sec=null;const corpi=()=>sec?[$('srCifraBox'),$('srDici'),$('srScarto'),...[...sec.children].filter(e=>e!==box&&!e.hidden)]:[];
   const vicino=d=>{const i=ARG.findIndex(a=>a.t===tab);return ARG[i+(d<0?1:-1)];};
   const sp=v=>{for(const e of corpi())e.style.transform=v?`translateX(${v}px)`:'';};
   document.addEventListener('touchstart',e=>{on=false;dx=0;sec=ARGT[tab]?$('v-'+tab):null;
-    x0=sec&&e.touches.length===1&&sec.contains(e.target)&&!e.target.closest('.colonne,.fissa,input,textarea,select,.modal,details.fold[open],[data-noswipe]')?e.touches[0].clientX:null;y0=e.touches[0].clientY;t0=e.timeStamp;},{passive:true});
+    x0=sec&&e.touches.length===1&&sec.contains(e.target)&&!e.target.closest('.fissa,input,textarea,select,.modal,details.fold[open],[data-noswipe]')?e.touches[0].clientX:null;y0=e.touches[0].clientY;t0=e.timeStamp;},{passive:true});
   document.addEventListener('touchmove',e=>{if(x0==null)return;const d=e.touches[0].clientX-x0,y=e.touches[0].clientY-y0;
     if(!on){if(Math.abs(y)>10&&Math.abs(y)>Math.abs(d)){x0=null;return;}if(Math.abs(d)<14||Math.abs(d)<Math.abs(y)*1.4)return;on=true;}
     if(e.cancelable)e.preventDefault();dx=d;sp(d*(vicino(d)?.45:.12));},{passive:false});
