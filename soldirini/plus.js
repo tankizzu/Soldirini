@@ -548,7 +548,9 @@ function renderFirma(){const f=D().profilo.firma;$('firmaPrev').innerHTML=f?`<im
 // 24c.5 (D-132): nel browser Samsung (Samsung Internet) con "Come il telefono" l'app usa il suo tema scuro: il browser non dice
 // in modo affidabile se il telefono è scuro e il suo filtro rovina le pagine chiare; una pagina già scura resta leggibile.
 function applyTema(){const t=impost().tema,r=document.documentElement;
-  if(t==='auto'&&SAMSUNG_INTERNET)r.dataset.theme='dark';else if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;}
+  if(t==='auto'&&SAMSUNG_INTERNET)r.dataset.theme='dark';else if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;
+  // apertura senza lampi: tema.js lo rimette prima del primo disegno (solo «light» o «dark», nessun dato)
+  try{if(r.dataset.theme)localStorage.setItem('soldirini-tema',r.dataset.theme);else localStorage.removeItem('soldirini-tema');}catch(e){}}
 // 24c.49 (02 A7): le soglie di partenza (tasse.js) si mostrano con un'etichetta corta, su una riga; una soglia rinominata resta com'è
 const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · franchigia contributiva INPS'};
 const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: franchigia contributiva INPS'};

@@ -58,5 +58,8 @@ test('service worker: un file che non è nella copia si chiede al sito (senza «
 test('service worker: nessuna ricarica da sola (né reload né controllerchange) e una sola VERSIONE uguale a quella dell’app', () => {
   const t = fs.readFileSync(path.join(SITO, 'sw.js'), 'utf8'), ui = fs.readFileSync(path.join(SITO, 'ui.js'), 'utf8');
   expect(/reload\(|navigate\(|controllerchange/.test(t)).toBe(false);
-  expect(t.match(/const VERSIONE = 'soldirini-(\d+)'/)[1]).toBe(ui.match(/APP_VERSIONE='(\d+)'/)[1]);
+  // anche le versioni di correzione: 'soldirini-59-1' nel service worker è APP_VERSIONE '59.1'
+  const sw = t.match(/const VERSIONE = 'soldirini-(\d+(?:-\d+)?)'/), app = ui.match(/APP_VERSIONE='(\d+(?:\.\d+)?)'/);
+  expect(sw && app).toBeTruthy();
+  expect(sw[1].replace('-', '.')).toBe(app[1]);
 });

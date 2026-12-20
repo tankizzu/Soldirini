@@ -335,7 +335,8 @@ try { if (window.top !== window.self) document.documentElement.style.display = '
   function carica() {
     let ultimo = null;
     for (const s of SCRIPT) { const e = document.createElement('script'); e.src = s; e.async = false; document.body.appendChild(e); ultimo = e; }
-    const fine = () => { A.avviata = true; try { if (typeof g.dopoAvvioArchivio === 'function') g.dopoAvvioArchivio(); } catch (e) { } };
+    // apertura senza lampi: la parte centrale si mostra ora, già disegnata con lo stile Scena (regola in index.html)
+    const fine = () => { document.documentElement.classList.add('pronta'); A.avviata = true; try { if (typeof g.dopoAvvioArchivio === 'function') g.dopoAvvioArchivio(); } catch (e) { } };
     ultimo.addEventListener('load', fine); ultimo.addEventListener('error', fine);
   }
   // dati già spostati in passato ma IndexedDB ora non risponde: la vecchia voce in localStorage è la copia del giorno dello spostamento.

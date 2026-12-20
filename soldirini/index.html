@@ -11,6 +11,8 @@
 <meta name="color-scheme" content="light dark">
 <!-- 24c.5 (D-132): l'estensione Dark Reader non scurisce la pagina (l'app ha già il suo tema scuro) -->
 <meta name="darkreader-lock">
+<!-- Apertura senza lampi: tema scelto messo prima del primo disegno (tema.js) -->
+<script src="tema.js"></script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="soldirini-tonda-192.png">
 <link rel="apple-touch-icon" href="soldirini-quadrata-192.png">
@@ -1153,6 +1155,10 @@ details.cambia34>.tuchips{margin-top:4px}
 </style>
 <!-- 54 (stile Scena S1): barra in basso, pulsantoni, Impostazioni a elenco, fogli dal basso -->
 <link rel="stylesheet" href="scena.css">
+<!-- Apertura senza lampi (Ste, 20/12: «c'è un momento in cui apre la vecchia versione»): i file dell'app si caricano uno dopo l'altro
+     e fra il primo disegno (plus.js) e lo stile Scena (scena.js, fra gli ultimi) si vedeva il calendario senza Scena. La parte centrale
+     resta nascosta finché archivio.js non mette «pronta» (tutti i file caricati); se qualcosa si inceppa, si mostra comunque dopo 4 secondi. -->
+<style>html:not(.pronta) main{visibility:hidden;animation:soldiriniMostra 0s 4s forwards}@keyframes soldiriniMostra{to{visibility:visible}}</style>
 </head>
 <body>
 <header class="top">
