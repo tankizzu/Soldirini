@@ -6,10 +6,13 @@
 // Soldirini. Si salvano solo le spese che l'utente aggiunge, come spese normali.
 // Il «fatto» (aggiunta o ignorata) torna all'app tutto insieme quando la finestra dell'elenco si chiude (H6): per
 // ogni codice l'app toglie la voce dalla sua coda. Arriva all'app sul canale di androide.js (SpeseBanca.collega(invia)).
+// 59 (scelta di Ste del 19/12, «chiede sempre»; EB-1…EB-9 di 03): arrivano anche i soldi in entrata, con e:true e il nome di chi
+// manda (senza cifre lunghe, al massimo 60 caratteri). Il nome resta solo qui, in memoria, e non si salva mai (EB-2). Ogni entrata
+// si apre con «Scegli» nella finestra «Soldi in entrata» (extra.js), con la scelta già proposta; non entra in «Aggiungi tutte».
 (function(g){
 const $s=id=>document.getElementById(id);
 const MAX=50,K=/^[0-9a-f]{24}$/,T=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
-let L=null;          // le voci da controllare: [{k,imp,dove,data,ora,quando,nuova}] (solo in memoria)
+let L=null;          // le voci da controllare: [{k,imp,dove,data,ora,quando,nuova,e,chi}] (solo in memoria)
 let fatte=[];        // codici già decisi, da mandare all'app alla chiusura della finestra
 let invia=null;      // funzione che manda i codici all'app (strada scelta in androide.js)
 let sospese=[];      // Ignora / Aggiungi tutte con Annulla ancora possibile: [{k, timer}]
@@ -17,13 +20,15 @@ let sospese=[];      // Ignora / Aggiungi tutte con Annulla ancora possibile: [{
 function voce(x){if(!x||typeof x!=='object')return null;
   const k=String(x.k||''),c=Number(x.c),t=String(x.t||'').match(T);
   if(!K.test(k)||!Number.isInteger(c)||c<=0||!t)return null;
-  const imp=c/100;if(g.Veloce&&imp>Veloce.TETTO)return null;
+  const e=x.e===true,EB=g.EntrataBancaCalc;if(e&&!EB)return null;
+  const imp=c/100;if(e?imp>EB.TETTO:(g.Veloce&&imp>Veloce.TETTO))return null;
   const data=`${t[1]}-${t[2]}-${t[3]}`;if(typeof valida==='function'&&!valida(data))return null;
   if(+t[4]>23||+t[5]>59)return null;
   const quando=new Date(+t[1],+t[2]-1,+t[3],+t[4],+t[5]).getTime();
   if(!(quando<=Date.now()+864e5))return null;
+  if(e)return {k,imp,dove:'',chi:EB.chi(x.n),data,ora:`${t[4]}:${t[5]}`,quando,nuova:x.nu===1||x.nu===true,e:true};
   const dove=g.Veloce?Veloce.dove(x.n):String(x.n||'').trim().slice(0,60);
-  return {k,imp,dove,data,ora:`${t[4]}:${t[5]}`,quando,nuova:x.nu===1||x.nu===true};}
+  return {k,imp,dove,data,ora:`${t[4]}:${t[5]}`,quando,nuova:x.nu===1||x.nu===true,e:false};}
 // l'elenco arrivato dall'app (sostituisce quello di prima: la coda vera è nell'app)
 // subito = codice della voce toccata con «Aggiungi» nell'avviso dell'app: si apre subito la sua finestra da confermare
 function ricevi(arr,subito){if(!Array.isArray(arr))return;const visti=new Set(),V=[];
@@ -41,9 +46,12 @@ function apriQuando(k,t){setTimeout(()=>{if(!(L||[]).some(v=>v.k===k))return;
   else if(t<30)apriQuando(k,t+1);},t?1000:500);}
 const conta=()=>L?L.length:0;
 // il riquadro in cima al Calendario: solo il numero (H7)
+// 59: con le entrate il testo dice quante spese e quante entrate (testi da rivedere con 02)
+function quante(){const V=L||[],e=V.filter(v=>v.e).length,s=V.length-e;
+  const S=s===1?'1 spesa':`${s} spese`,E=e===1?'1 entrata':`${e} entrate`;return !e?S:!s?E:`${S} e ${E}`;}
 function riquadro(){const b=$s('sbBox');if(!b)return;const n=conta();b.hidden=!n;if(!n)return;
-  $s('sbBoxT').textContent=n===1?'1 spesa dalla banca da controllare':`${n} spese dalla banca da controllare`;
-  b.setAttribute('aria-label',n===1?'Controlla 1 spesa dalla banca':`Controlla ${n} spese dalla banca`);}
+  $s('sbBoxT').textContent=`${quante()} dalla banca da controllare`;
+  b.setAttribute('aria-label',`Controlla ${quante()} dalla banca`);}
 // si apre da sola (scelta di Ste, 14/12) solo se non c'è già un'altra finestra (primo avvio, #spesa, domanda)
 function libera(){if(g.Primo&&Primo.attivo())return false;return [...document.querySelectorAll('.modal')].every(m=>m.hidden);}
 function apriSeLibero(){if(conta()&&libera())apri();}
@@ -55,8 +63,19 @@ function quandoTesto(v){const o=typeof oggi==='function'?oggi():new Date().toISO
   const d=new Date(v.quando);return `${SETT[d.getDay()]} ${v.data.slice(8)}/${v.data.slice(5,7)}, ${v.ora}`;}
 function categoria(v){const k=v.dove&&g.Scontrino?Scontrino.categoriaDa(v.dove,g.Scelte?Scelte.elenco('spese'):[]):'';return k||'altro';}
 function icona(k){if(g.Scelte){const c=Scelte.cat(k);if(c)return c[1];}const c=(g.CATS_SPESE||[]).find(x=>x[0]===k);return c&&c[1]!=='•'?c[1]:'🧾';}
-const simile=v=>g.Veloce&&Veloce.simile?Veloce.simile(v.imp,v.data,v.dove):null;
-function riga(v){const li=document.createElement('li');li.className='sbriga';li.dataset.k=v.k;
+const simile=v=>!v.e&&g.Veloce&&Veloce.simile?Veloce.simile(v.imp,v.data,v.dove):null;
+// 59: la riga di un'entrata: 🪙, chi manda (solo in memoria), «+ importo», Ignora e Scegli
+function rigaEntrata(v){const li=document.createElement('li');li.className='sbriga sbentrata';li.dataset.k=v.k;
+  const ico=document.createElement('span');ico.className='sbico';ico.setAttribute('aria-hidden','true');ico.textContent='🪙';
+  const mez=document.createElement('div');mez.className='sbmez';
+  const n=document.createElement('b');n.textContent=v.chi||'Soldi in entrata';
+  const q=document.createElement('span');q.className='muted sm';q.textContent=quandoTesto(v);mez.append(n,q);
+  const imp=document.createElement('span');imp.className='sbimp';imp.textContent='+ '+eur(v.imp);
+  const az=document.createElement('div');az.className='sbaz';const a=`${eur(v.imp)} in entrata${v.chi?' · '+v.chi:''}`;
+  const no=document.createElement('button');no.type='button';no.className='btn ghost sm';no.textContent='Ignora';no.setAttribute('aria-label',`Ignora ${a}`);no.onclick=()=>ignora(v.k);
+  const si=document.createElement('button');si.type='button';si.className='btn sm';si.textContent='Scegli';si.setAttribute('aria-label',`Scegli cosa sono ${a}`);si.onclick=()=>aggiungi(v.k);
+  az.append(no,si);li.append(ico,mez,imp,az);return li;}
+function riga(v){if(v.e)return rigaEntrata(v);const li=document.createElement('li');li.className='sbriga';li.dataset.k=v.k;
   const d=simile(v);if(d)li.classList.add('doppia');
   const ico=document.createElement('span');ico.className='sbico';ico.setAttribute('aria-hidden','true');ico.textContent=icona(categoria(v));
   const mez=document.createElement('div');mez.className='sbmez';
@@ -70,11 +89,16 @@ function riga(v){const li=document.createElement('li');li.className='sbriga';li.
   if(d){const p=document.createElement('p');p.className='sm sbdoppia';
     p.textContent=`⚠ Sembra già segnata: ${eur(v.imp)} il ${v.data.slice(8)}/${v.data.slice(5,7)}${d.nota?' · '+d.nota:''}. Controllala prima di aggiungerla.`;li.append(p);}
   return li;}
-function disegna(){const ul=$s('sbLista');if(!ul)return;ul.textContent='';for(const v of L||[])ul.append(riga(v));piede();}
-function piede(){const V=L||[],buone=V.filter(v=>!simile(v)),dop=V.length-buone.length,b=$s('sbTutte'),p=$s('sbTutteP');
+// 59 (02, T1): con le entrate l'introduzione dice anche a cosa serve Scegli
+const INTRO='Controlla ognuna: Aggiungi la salva, Ignora la toglie.';
+function disegna(){const ul=$s('sbLista');if(!ul)return;ul.textContent='';for(const v of L||[])ul.append(riga(v));
+  const i=$s('sbIntro');if(i)i.textContent=(L||[]).some(v=>v.e)?INTRO+' Con Scegli dici dove vanno i soldi in entrata.':INTRO;piede();}
+function piede(){const V=(L||[]).filter(v=>!v.e),buone=V.filter(v=>!simile(v)),dop=V.length-buone.length,b=$s('sbTutte'),p=$s('sbTutteP');
   const si=V.length>=2&&buone.length>=1&&!(dop&&buone.length<1);
   $s('sbPiede').hidden=!si;if(!si)return;
-  b.textContent=dop?`Aggiungi le altre (${buone.length})`:`Aggiungi tutte (${buone.length})`;
+  // 59 (02, T2): con un'entrata nell'elenco «tutte» la farebbe sembrare compresa
+  const conE=(L||[]).some(v=>v.e);
+  b.textContent=dop?`Aggiungi le altre (${buone.length})`:conE?(buone.length===1?'Aggiungi la spesa':`Aggiungi le ${buone.length} spese`):`Aggiungi tutte (${buone.length})`;
   p.textContent=dop?(dop===1?'Quella con ⚠ resta qui: controllala da sola.':'Quelle con ⚠ restano qui: controllale da sole.'):'Con la categoria proposta. La cambi dopo, toccando la spesa nel Calendario.';}
 function apri(){if(!conta()||!$s('sbModal'))return;for(const v of L)v.nuova=false;
   disegna();$s('sbModal').hidden=false;document.body.classList.add('noscroll');$s('sbModal').querySelector('.sheet').scrollTop=0;}
@@ -89,15 +113,18 @@ function togliRiga(k){L=(L||[]).filter(v=>v.k!==k);const li=document.querySelect
   riquadro();}
 function fatta(k){if(!fatte.includes(k))fatte.push(k);}
 // Aggiungi: la finestra «Nuova spesa da confermare» già compilata; se la salva, la riga si chiude
-function aggiungi(k){const v=(L||[]).find(x=>x.k===k);if(!v||!g.Veloce)return;
+// 59: per un'entrata, la finestra «Soldi in entrata» con la scelta proposta (stessa strada, EB-4)
+function aggiungi(k){const v=(L||[]).find(x=>x.k===k);if(!v)return;
+  if(v.e){if(g.EntrateExtra)EntrateExtra.daNotifica({imp:v.imp,data:v.data,chi:v.chi},()=>{fatta(k);togliRiga(k);if($s('sbModal').hidden)manda();});return;}
+  if(!g.Veloce)return;
   Veloce.daBanca({spesa:v.imp.toFixed(2).replace('.',','),dove:v.dove,data:v.data},()=>{fatta(k);togliRiga(k);if($s('sbModal').hidden)manda();});}
 // Ignora: la riga si chiude; per 5 s si può annullare, poi il codice è pronto per l'app (proposta di 02)
 function ignora(k){const v=(L||[]).find(x=>x.k===k);if(!v)return;fatta(k);togliRiga(k);
   const s={k,timer:setTimeout(()=>{sospese=sospese.filter(x=>x!==s);if($s('sbModal').hidden)manda();},5000)};sospese.push(s);
-  toastAzione('Spesa ignorata.','Annulla',()=>{clearTimeout(s.timer);sospese=sospese.filter(x=>x!==s);fatte=fatte.filter(x=>x!==k);
+  toastAzione(v.e?'Entrata ignorata.':'Spesa ignorata.','Annulla',()=>{clearTimeout(s.timer);sospese=sospese.filter(x=>x!==s);fatte=fatte.filter(x=>x!==k);
     L=(L||[]).concat(v).sort((a,b)=>b.quando-a.quando);riquadro();if(!$s('sbModal').hidden)disegna();else apri();},5000);}
 // Aggiungi tutte: solo le voci senza ⚠ (H7), con la categoria proposta e il negozio della banca come nota (P6)
-function tutte(){const V=(L||[]).filter(v=>!simile(v));if(!V.length)return;
+function tutte(){const V=(L||[]).filter(v=>!v.e&&!simile(v));if(!V.length)return;
   const SP=D().spesePers||(D().spesePers={}),now=Date.now(),fatti=[];let tot=0;
   for(const v of V){const id=uid(),cat=categoria(v),s={id,data:v.data,cat,importo:v.imp,nota:v.dove,created:now,updatedAt:now};
     const c=g.Scelte?Scelte.copia(cat):{};if(c.catNome)Object.assign(s,c);SP[id]=s;fatti.push({id,v});tot+=v.imp;fatta(v.k);}

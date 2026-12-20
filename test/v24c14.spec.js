@@ -79,7 +79,7 @@ test.describe('24c.14', () => {
     await page.evaluate(() => vaiA('dinc'));
     await page.locator('#dcCard [data-dc]').click();
     await expect(page.locator('#xeChi')).toHaveText('Da RESTITUZIONE ESEMPIO');
-    await expect(page.locator('#xeScelte .check b')).toHaveText(['Entrata extra', 'Compenso o rimborso di un progetto', 'Non è un’entrata']);
+    await expect(page.locator('#xeScelte .check:visible b')).toHaveText(['Entrata extra', /* 59: «Stipendio o pensione» solo per le notifiche */ 'Compenso o rimborso di un progetto', 'Non è un’entrata']);
     await page.locator('#xeScelte input[value="prog"]').check();
     await expect(page.locator('#xePgVuoto')).toHaveText('Nessun progetto ha attività da collegare. Scegli «Entrata extra», oppure segna prima le attività in Progetti.');
     await expect(page.locator('#xeOk')).toBeDisabled();
@@ -87,7 +87,7 @@ test.describe('24c.14', () => {
     await expect(page.locator('#xeNota')).toHaveValue(''); // D-167 (3)
     await expect(page.locator('#xeNota')).toHaveAttribute('placeholder', 'es. parte dell’affitto');
     await expect(page.locator('#xePExtra')).toContainText('Non conta per le tasse. Per i compensi di un lavoro usa «Progetti».');
-    for (const c of await page.locator('#xeTipi .chip, #xeScelte .check').all()) expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    for (const c of await page.locator('#xeTipi .chip, #xeScelte .check:visible').all()) expect((await c.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await page.click('#xeOk');
     await expect(page.locator('#toast')).toHaveText('✓ Entrata extra salvata: conta in novembre.');
     const ex = await page.evaluate(() => Object.values(D().entrateExtra)[0]);

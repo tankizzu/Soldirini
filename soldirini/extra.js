@@ -12,6 +12,7 @@
 (function(){
 const EX=()=>D().entrateExtra||(D().entrateExtra={});
 const DC=()=>D().daConfermare||(D().daConfermare={});
+const EN=()=>D().entrate||(D().entrate={}); // 59: «È entrato» dello stipendio da una notifica
 // tipi e testi di 02 (mockup D-072, schermata 20)
 const TIPI=[['restituzione','↩️','Restituzione'],['regalo','🎁','Regalo'],['vendita','🏷️','Vendita'],['altro','•','Altro']];
 const tipoDi=t=>TIPI.find(x=>x[0]===t)||TIPI[3];
@@ -77,31 +78,61 @@ apriGiorno=function(d){_apriGiorno13.apply(this,arguments);
       `<button type="button" class="btn sm ghost" data-xe="${esc(e.id)}" aria-label="Modifica l’entrata extra di ${eur(e.importo)} del ${gmA(e.data)}">Modifica</button></div>`;}).join('')}</div>`:'';};
 
 // ---------- finestra: scegli cos'è / modifica un'entrata extra ----------
-let F=null; // {modo:'dc'|'ex', id, voce, scelta, tipo}
+// 59: anche modo 'nb' = soldi in entrata da una notifica della banca (spesebanca.js). La voce è solo in memoria (EB-1 di 03):
+// il nome di chi manda si mostra e serve alla proposta, ma non si salva mai (EB-2). Alla fine si chiama F.fatto(), che toglie la
+// voce dall'elenco e manda il codice all'app (H6).
+let F=null; // {modo:'dc'|'ex'|'nb', id, voce, scelta, tipo, fatto?, stip?}
+const NO_DC='Per esempio soldi spostati da un tuo conto.',NO_NB='Per esempio soldi spostati da un tuo conto, o già segnati.';
+const P_NO_DC='Si toglie dall’elenco e non conta nei soldi. Se importi di nuovo la stessa lista, non ricompare.',P_NO_NB='Si toglie dall’elenco e non conta nei soldi.';
 const pagabili=()=>(window.dovuti?dovuti():[]).sort((a,b)=>(!!a.pag-!!b.pag)||b.ym.localeCompare(a.ym)||a.p.nome.localeCompare(b.p.nome));
-function apri(modo,id){
-  const v=modo==='dc'?daConf().find(x=>x.id===id):extra().find(x=>x.id===id);if(!v)return;
+function apri(modo,id,nb){
+  const v=modo==='nb'?nb.voce:modo==='dc'?daConf().find(x=>x.id===id):extra().find(x=>x.id===id);if(!v)return;
   F={modo,id,voce:v,scelta:modo==='ex'?'extra':null,tipo:modo==='ex'?v.tipo:'restituzione'};
-  $('xeTit').textContent=modo==='dc'?'Entrata da confermare':'Entrata extra';
-  $('xeSub').hidden=modo!=='dc';$('xeScelte').hidden=modo!=='dc';
-  if(modo==='dc'){$('xeChi').textContent=chiDi(v);$('xeQuando').textContent=`${gmA(v.data)} · ${eur(v.importo)} · dalla lista movimenti`;
+  const sc=modo!=='ex';
+  $('xeTit').textContent=modo==='nb'?'Soldi in entrata':modo==='dc'?'Entrata da confermare':'Entrata extra';
+  $('xeSub').hidden=!sc;$('xeScelte').hidden=!sc;$('xeProp').hidden=true;
+  $('xeSNoT').textContent=modo==='nb'?NO_NB:NO_DC;$('xePNo').textContent=modo==='nb'?P_NO_NB:P_NO_DC;
+  const stip=modo==='nb'?nb.stip:[];F.stip=stip;$('xeSStip').hidden=!stip.length;
+  $('xeSt').innerHTML=stip.map(x=>`<option value="${esc(x.key)}">${esc(x.titolo)} · ${esc(x.fonteNome)}${x.imp>0?' · '+eur(x.imp):''}${x.ent?' · già entrato':''}</option>`).join('');
+  $('xeStData').value=v.data;$('xeStData').max=today();$('xeStImp').value=String(v.importo).replace('.',',');
+  if(sc){$('xeChi').textContent=modo==='nb'?(v.nome||'Soldi arrivati sul conto'):chiDi(v);
+    $('xeQuando').textContent=`${gmA(v.data)} · ${eur(v.importo)} · ${modo==='nb'?'dalla notifica della banca':'dalla lista movimenti'}`;
     for(const r of document.querySelectorAll('input[name="xeS"]'))r.checked=false;}
+  if(modo==='nb'){F.fatto=nb.fatto;F.tipo='altro';}
   $('xeData').value=v.data;$('xeData').max=today();$('xeImp').value=String(v.importo).replace('.',',');$('xeNota').value=modo==='ex'?v.nota:'';
   $('xePgData').value=v.data;$('xePgData').max=today();$('xePgImp').value=String(v.importo).replace('.',',');
   const P=pagabili();$('xePg').innerHTML=P.map(d=>`<option value="${esc(d.key)}">${esc(d.p.nome)} · ${d.t==='r'?'Rimborsi spese':'Compensi'} di ${esc(monthName(d.ym))} · ${eur(d.imp)}${d.pag?' · già entrati':''}</option>`).join('');
   $('xePgVuoto').hidden=!!P.length;$('xePgCampi').hidden=!P.length;
+  if(modo==='nb')proposta(nb.prop,P);
   $('xeDel').hidden=modo!=='ex';
   $('xeErr').hidden=true;aggiorna();$('xeModal').hidden=false;$('xeModal').querySelector('.sheet').scrollTop=0;document.body.classList.add('noscroll');}
+// 59: la scelta proposta (EntrataBancaCalc.proponi) già segnata, con la frase che dice perché (testi da rivedere con 02)
+function proposta(p,P){if(!p)return;let s=p.scelta,t='';const v=p.voce;
+  if(p.gia)t=`Già segnato come entrato il ${gmA(p.gia.data)}: ${v.titolo} (${v.fonteNome}). Se sono gli stessi soldi, tocca «Togli dall’elenco».`;
+  else if(p.doppia)t=`⚠ Forse è già segnata: un’entrata extra di ${eur(p.doppia.importo)} del ${gmA(p.doppia.data).slice(0,5)}. Se sono gli stessi soldi, tocca «Togli dall’elenco».`;
+  else if(s==='stip'){if(F.stip.some(x=>x.key===p.key)){$('xeSt').value=p.key;t=`Sembra ${v.tipo==='pen'?'la pensione':'lo stipendio'}: ${v.titolo} (${v.fonteNome}).`;}else s='extra';}
+  else if(s==='prog'){const k=p.key.slice(5);if(P.some(d=>d.key===k)){$('xePg').value=k;
+      // P3 di 04: compensi + rimborsi dello stesso mese arrivati in un solo bonifico → si segnano tutti e due, ognuno col suo importo
+      const ins=p.insieme&&p.insieme.map(x=>({k:x.key.slice(5),imp:x.imp}));
+      if(ins&&ins.every(x=>P.some(d=>d.key===x.k))){F.insieme=ins;t=`Sembrano compensi e rimborsi di ${monthName(v.ym)} del progetto «${v.fonteNome}»: si segnano entrati tutti e due.`;}
+      else t=`Sembra ${v.t==='r'?'il rimborso':'il compenso'}: ${v.titolo} del progetto «${v.fonteNome}».`;}else s='extra';}
+  if(s==='extra'&&!t)t='Non sembra uno stipendio né un compenso: scegli tu cos’è.';
+  // P2 di 04: una voce simile è già entrata in quei giorni, ma con un altro importo o un altro giorno
+  if(p.altro&&(s==='stip'||s==='prog'))t+=` Il ${gmA(p.altro.data).slice(0,5)} hai già segnato ${p.altro.importo!=null?eur(p.altro.importo)+' ':''}in «${p.altro.voce.titolo}»: sono altri soldi?`;
+  F.scelta=s;const r=document.querySelector(`input[name="xeS"][value="${s}"]`);if(r)r.checked=true;
+  $('xeProp').textContent=t;$('xeProp').hidden=!t;}
 function chiudi(){$('xeModal').hidden=true;F=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
-function chips(){$('xeTipi').innerHTML=TIPI.map(t=>`<button type="button" class="chip ${F.tipo===t[0]?'on':''}" data-xt="${t[0]}" aria-pressed="${F.tipo===t[0]}">${t[1]} ${t[2]}</button>`).join('');}
+function chips(){$('xeTipi').innerHTML=TIPI.map(t=>`<button type="button" class="chip ${F.tipo===t[0]?'on':''}" data-xt="${t[0]}" aria-pressed="${F.tipo===t[0]}">${t[1]==='•'?t[2]:t[1]+' '+t[2]}</button>`).join('');}
 function aggiorna(){if(!F)return;const s=F.scelta;
-  $('xePExtra').hidden=s!=='extra';$('xePProg').hidden=s!=='prog';$('xePNo').hidden=s!=='no';
+  $('xePExtra').hidden=s!=='extra';$('xePProg').hidden=s!=='prog';$('xePNo').hidden=s!=='no';$('xePStip').hidden=s!=='stip';
+  const st=F.stip&&F.stip.find(x=>x.key===$('xeSt').value);$('xeStGia').hidden=!(s==='stip'&&st&&st.ent);
+  if(st&&st.ent)$('xeStGia').textContent=`⚠ Già segnato come entrato il ${gmA(st.ent.data)}. Salvando, lo sostituisci con questo.`;
   chips();$('xeVendita').hidden=F.tipo!=='vendita';contaIn();
   const k=$('xePg').value,d=pagabili().find(x=>x.key===k);
   notePg(s,d);
   $('xePgGia').hidden=!(s==='prog'&&d&&d.pag);if(d&&d.pag)$('xePgGia').textContent=`⚠ Già segnati come entrati il ${gmA(d.pag.data)}. Salvando, li sostituisci con questi.`;
   const b=$('xeOk');b.disabled=!s||(s==='prog'&&!pagabili().length);
-  b.textContent=F.modo==='ex'?'Salva':s==='prog'?'Segna come entrati':s==='no'?'Togli dall’elenco':s==='extra'?'Salva l’entrata extra':'Salva';
+  b.textContent=F.modo==='ex'?'Salva':s==='prog'?'Segna come entrati':s==='stip'?'Segna come entrato':s==='no'?'Togli dall’elenco':s==='extra'?'Salva l’entrata extra':'Salva';
   b.classList.toggle('danger',s==='no');}
 // 24c.41 · D-188 n. 9 (consiglio A, domande 95 e 96; testi del report 04 t53): solo per i compensi (i rimborsi non sono tasse).
 // (a) la data del bonifico è in un altro anno del mese delle attività → le tasse seguono l'anno in cui ti pagano;
@@ -124,15 +155,34 @@ function togliConf(id,esito){DC()[id]={id,deleted:true,esito,updatedAt:Date.now(
 function salva(){if(!F)return;const v=F.voce,now=Date.now();let msg='';
   if(F.scelta==='extra'){const x=letti('xeData','xeImp');if(!x)return;const nota=testo($('xeNota').value);
     const id=F.modo==='ex'?F.id:uid();const prima=F.modo==='ex'?EX()[id]:null;
-    EX()[id]={id,data:x.data,...mc(v,x.data),importo:x.importo,tipo:F.tipo,nota,...(prima&&prima.origine||F.modo==='dc'?{origine:'banca'}:{}),created:prima&&prima.created||now,updatedAt:now};
+    EX()[id]={id,data:x.data,...mc(v,x.data),importo:x.importo,tipo:F.tipo,nota,...(prima&&prima.origine||F.modo!=='ex'?{origine:'banca'}:{}),created:prima&&prima.created||now,updatedAt:now};
     if(F.modo==='dc')togliConf(F.id,'extra');msg=F.modo==='ex'?'✓ Entrata extra salvata.':`✓ Entrata extra salvata: conta in ${MESI[+meseContoDi(x.data,EX()[id].meseConto).slice(5)-1]}.`;}
   else if(F.scelta==='prog'){const k=$('xePg').value,d=pagabili().find(x=>x.key===k);if(!d)return errore('Scegli a cosa si riferisce.');
     const x=letti('xePgData','xePgImp');if(!x)return;
-    pagamenti()[k]={pagato:true,data:x.data,...mc(v,x.data),importo:x.importo,updatedAt:now};togliConf(F.id,'progetto');
-    msg=`✓ ${d.t==='r'?'Rimborsi':'Compensi'} di ${MESI[+d.ym.slice(5)-1]} segnati come entrati.`;}
-  else if(F.scelta==='no'){togliConf(F.id,'no');msg='✓ Tolta dall’elenco.';}
+    const ins=F.modo==='nb'&&F.insieme&&F.insieme[0].k===k&&Math.round(x.importo*100)===Math.round((F.insieme[0].imp+F.insieme[1].imp)*100)?F.insieme:null;
+    if(ins){for(const y of ins)pagamenti()[y.k]={pagato:true,data:x.data,importo:r2(y.imp),updatedAt:now};
+      msg=`✓ Compensi e rimborsi di ${MESI[+d.ym.slice(5)-1]} segnati come entrati.`;}
+    else{pagamenti()[k]={pagato:true,data:x.data,...mc(v,x.data),importo:x.importo,updatedAt:now};if(F.modo==='dc')togliConf(F.id,'progetto');
+    msg=`✓ ${d.t==='r'?'Rimborsi':'Compensi'} di ${MESI[+d.ym.slice(5)-1]} segnati come entrati.`;}}
+  else if(F.scelta==='stip'&&F.modo==='nb'){const st=F.stip.find(x=>x.key===$('xeSt').value);if(!st)return errore('Scegli lo stipendio o la pensione.');
+    const x=letti('xeStData','xeStImp');if(!x)return;
+    // come «È entrato» (entrate.js): data e importo, niente nome di chi manda (EB-2)
+    EN()[st.key]={entrato:true,data:x.data,importo:x.importo,updatedAt:now};
+    msg=`✓ ${st.titolo} segnato come entrato: conta nei soldi di ${monthName(Entrate.meseConta(st.key,Entrate.leggi(EN()[st.key])))}.`;}
+  else if(F.scelta==='no'){if(F.modo==='dc')togliConf(F.id,'no');msg='✓ Tolta dall’elenco.';}
   else return;
-  chiudi();changed();render();giornoAperto();toast(msg);}
+  const fatto=F.modo==='nb'?F.fatto:null;
+  chiudi();changed();render();giornoAperto();toast(msg);if(typeof fatto==='function')fatto();}
+// 59: soldi in entrata da una notifica della banca. e = {imp, data, chi} (solo in memoria), fatto = chiamata dopo il salvataggio.
+// Le voci attese sono quelle del mese della data e del mese prima (lo stipendio di novembre entra a dicembre, D-253).
+function daNotifica(e,fatto){const EB=window.EntrataBancaCalc;if(!EB||!e||!(e.imp>0)||!dOk(e.data))return;
+  const ym=e.data.slice(0,7),prima=Comuni.mesePrima(ym);
+  const viste=new Set(),V=[];
+  for(const m of [ym,prima])for(const v of Entrate.voci(m))if(!viste.has(v.key)&&['lav','pen','prog'].includes(v.tipo)){viste.add(v.key);V.push(v);}
+  const voci=V.map(v=>({key:v.key,tipo:v.tipo,t:v.t,nome:v.fonteNome,imp:v.pr&&typeof v.pr.imp==='number'?v.pr.imp:null,ym:v.ym,mp:window.EntrateCalc?EntrateCalc.mesePaga(v):v.ym,ent:v.ent?{data:v.ent.data,importo:typeof v.ent.importo==='number'?v.ent.importo:null}:null,titolo:v.titolo,fonteNome:v.fonteNome}));
+  const prop=EB.proponi({imp:e.imp,data:e.data,chi:e.chi||''},voci,extra().map(x=>({data:x.data,importo:x.importo})));
+  const stip=voci.filter(v=>v.tipo!=='prog');
+  apri('nb',null,{voce:{data:e.data,importo:e.imp,nome:e.chi||''},prop,stip,fatto});}
 // stessa conferma dell'eliminazione di una spesa giornaliera (02, tornata 53 §1.6)
 // 24c.53 (Ste, 09/12): la voce resta intera nel cestino per 30 giorni; poi resta solo il segno (svuotaVecchi in tasse.js, D-105, D-164)
 async function elimina(){if(!F||F.modo!=='ex')return;const id=F.id,v=F.voce;
@@ -181,10 +231,10 @@ function bind(){
     const c=t.closest('[data-xt]');if(c&&F){F.tipo=c.dataset.xt;aggiorna();return;}
     const d=t.closest('[data-ext]');if(d){exTipo=d.dataset.ext;exChips();}});
   $('xeScelte').addEventListener('change',e=>{if(e.target.name==='xeS'&&F){F.scelta=e.target.value;aggiorna();}});
-  $('xePg').addEventListener('change',aggiorna);$('xePgData').addEventListener('input',aggiorna);$('xePgImp').addEventListener('input',aggiorna);$('xeData').addEventListener('input',contaIn);
+  $('xePg').addEventListener('change',aggiorna);$('xeSt').addEventListener('change',aggiorna);$('xePgData').addEventListener('input',aggiorna);$('xePgImp').addEventListener('input',aggiorna);$('xeData').addEventListener('input',contaIn);
   $('xeClose').onclick=chiudi;$('xeAnn').onclick=chiudi;$('xeOk').onclick=salva;$('xeDel').onclick=elimina;
   $('xeModal').addEventListener('click',e=>{if(e.target.id==='xeModal')chiudi();});
   $('evExImp').addEventListener('input',exSum);}
 bind();
-window.EntrateExtra={extra,daConf,apri,riquadro,TIPI,delGiorno,tipoDi};
+window.EntrateExtra={extra,daConf,apri,riquadro,TIPI,delGiorno,tipoDi,daNotifica};
 })();

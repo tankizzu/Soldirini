@@ -5,7 +5,7 @@ const { test, expect } = require('./helpers/prova');
 const t = fs.readFileSync(path.join(__dirname, '..', 'soldirini', 'privacy.html'), 'utf8');
 
 test('informativa 38: sezione nuova dopo «Notifiche» e prima di «Età minima», con lo sblocco «(da Android 12)»', () => {
-  expect(t).toContain('<i>Aggiornata il 17 dicembre 2026 (versione 50)</i>');
+  expect(t).toContain('<i>Aggiornata il 20 dicembre 2026 (versione 59)</i>');
   const h2 = [...t.matchAll(/<h2>([^<]+)<\/h2>/g)].map(m => m[1]);
   const i = h2.indexOf('Spese dalla banca (app per Android)');
   expect(i).toBeGreaterThan(0);
@@ -25,12 +25,12 @@ test('informativa 38: una riga in «Perché questi trattamenti sono leciti» e u
 
 test('Primo.PRIVACY è 50 (dalla 50)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'soldirini', 'primoavvio.js'), 'utf8');
-  expect(js).toMatch(/PRIVACY = '50'/);
+  expect(js).toMatch(/PRIVACY = '59'/);
 });
 
 test('informativa 38: le frasi del 14/12 (03 §5) e la cronologia del browser per i link con #', () => {
   expect(t).toContain('la prima volta Soldirini te lo chiede; poi Impostazioni → Account → Spese dalla banca');
-  expect(t).toContain('passa a Soldirini nello stesso telefono per mostrartelo: non arriva al sito, non si salva e sparisce quando chiudi Soldirini. Si salvano solo le spese che aggiungi.');
+  expect(t).toContain('passa a Soldirini nello stesso telefono per mostrartelo: non arriva al sito, non si salva e sparisce quando chiudi Soldirini. Si salvano solo le spese che aggiungi e le entrate che scegli, senza il nome di chi manda i soldi.');
   expect(t).toContain('non nell’indirizzo della pagina, quindi non finiscono nella cronologia del browser');
   expect(t).toContain('non mandarlo all’orologio, all’auto o ad altri dispositivi collegati');
   expect(t).toContain('Il browser però la salva nella sua <b>cronologia</b>');

@@ -2,7 +2,7 @@
 // per il "Force Dark" di Samsung Internet) e D-127 (riquadro "Soldi rimanenti" aperto a ogni apertura, chiudibile).
 // Orologio fisso al 17/11/2026. Dati inventati.
 const { test, expect } = require('./helpers/prova');
-const { BASE, DriveFinto, nuovoDispositivo } = require('./helpers/app');
+const { BASE, DriveFinto, nuovoDispositivo, barra } = require('./helpers/app');
 
 const OGGI = '2026-11-17T10:00:00+01:00';
 async function telefono(browser) {
@@ -53,7 +53,8 @@ test.describe('24c.4 · D-127: riquadro "Soldi rimanenti" aperto', () => {
     await page.evaluate(() => vaiA('dfx')); await page.click('#scenaRie [data-arg=rie]'); // 55 (S2): «Indietro» è nascosto dalla scena; «Tutto» torna al Riepilogo
     await expect(page.locator('#scenaRie')).toBeVisible(); await expect(det).toBeVisible(); // 55 (S2)
     // un'altra scheda e ritorno
-    await page.click('.tabs button[data-tab="cal"]'); await page.click('.tabs button[data-tab="rie"]');
+    // dopo lo scorrimento la barra in basso può essere stretta (solo la voce scelta, dalla 54): si tocca come la persona
+    await barra(page, 'Calendario'); await barra(page, 'Riepilogo');
     await expect(det).toBeVisible();
     // vista Anno
     await page.evaluate(() => { rieMode = 'anno'; render(); }); await expect(det).toBeVisible();

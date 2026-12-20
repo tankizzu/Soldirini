@@ -1868,7 +1868,7 @@ details.cambia34>.tuchips{margin-top:4px}
 <!-- 38: le spese dalla banca in attesa (spesebanca.js; 02 §3.2). Prima di vlModal: Aggiungi apre quella sopra questa -->
 <div class="modal" id="sbModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sbTit">
   <div class="sheethead"><h2 id="sbTit">Spese dalla banca</h2><button class="x" id="sbClose" aria-label="Chiudi">×</button></div>
-  <p class="sm muted" style="margin-top:0">Controlla ognuna: Aggiungi la salva, Ignora la toglie.</p>
+  <p class="sm muted" style="margin-top:0" id="sbIntro">Controlla ognuna: Aggiungi la salva, Ignora la toglie.</p>
   <ul id="sbLista"></ul>
   <div id="sbPiede" hidden><button type="button" class="btn" id="sbTutte"></button><p class="sm muted" id="sbTutteP"></p></div>
 </div></div>
@@ -1906,11 +1906,17 @@ details.cambia34>.tuchips{margin-top:4px}
 <div class="modal" id="xeModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="xeTit">
   <div class="sheethead"><h2 id="xeTit">Entrata da confermare</h2><button class="x" id="xeClose" aria-label="Chiudi">×</button></div>
   <div id="xeSub" class="xesub"><b id="xeChi"></b><span class="muted sm" id="xeQuando"></span></div>
+  <p class="sm xeprop" id="xeProp" hidden></p>
   <fieldset class="xescelte" id="xeScelte"><legend class="sm">Cos’è?</legend>
     <!-- 24c.14: testi definitivi di 02 (tornata 53 §1.5) -->
+    <label class="check" id="xeSStip" hidden><input type="radio" name="xeS" value="stip"><span><b>Stipendio o pensione</b><small class="muted">Si segna «È entrato» sul mese giusto, non è un’entrata in più.</small></span></label>
     <label class="check"><input type="radio" name="xeS" value="extra"><span><b>Entrata extra</b><small class="muted">Una restituzione, un regalo, una vendita o altro. Conta nei soldi rimanenti.</small></span></label>
     <label class="check"><input type="radio" name="xeS" value="prog"><span><b>Compenso o rimborso di un progetto</b><small class="muted">Si segna «Entrati» sul mese del progetto.</small></span></label>
-    <label class="check"><input type="radio" name="xeS" value="no"><span><b>Non è un’entrata</b><small class="muted">Per esempio soldi spostati da un tuo conto.</small></span></label></fieldset>
+    <label class="check"><input type="radio" name="xeS" value="no"><span><b>Non è un’entrata</b><small class="muted" id="xeSNoT">Per esempio soldi spostati da un tuo conto.</small></span></label></fieldset>
+  <div id="xePStip" hidden>
+    <label>Quale<select id="xeSt"></select></label>
+    <div class="g2"><label>Quando è entrato<input id="xeStData" type="date"></label><label>Importo €<input id="xeStImp" inputmode="decimal" autocomplete="off"></label></div>
+    <p class="vcavv" id="xeStGia" hidden></p></div>
   <div id="xePExtra" hidden>
     <div class="tuchips" id="xeTipi"></div>
     <p class="sm warn" id="xeVendita" hidden>⚠ Se compri per rivendere o vendi in modo continuativo, questi soldi possono essere tassati: chiedi a un commercialista. L’app non li conta nelle tasse.</p>
@@ -1923,7 +1929,7 @@ details.cambia34>.tuchips{margin-top:4px}
       <div class="g2"><label>Quando sono entrati<input id="xePgData" type="date"></label><label>Importo €<input id="xePgImp" inputmode="decimal" autocomplete="off"></label></div>
       <p class="muted sm xepgnota" id="xePgAnno" hidden></p><p class="muted sm xepgnota" id="xePgDiff" hidden></p>
       <p class="vcavv" id="xePgGia" hidden></p></div></div>
-  <p class="muted sm" id="xePNo" hidden>Si toglie dall’elenco e non conta nei soldi. Se importi di nuovo la stessa lista, non ricompare.</p>
+  <p class="muted sm" id="xePNo" hidden></p>
   <p class="sm err" id="xeErr" role="alert" hidden></p>
   <div class="foot"><button class="btn danger" id="xeDel" hidden>Elimina</button><button class="btn ghost" id="xeAnn">Annulla</button><button class="btn" id="xeOk" disabled>Salva l’entrata</button></div></div></div>
 <!-- 24c.10 (D-147): movimenti della banca da CSV (banca.js); 24c.11 (D-153) anche Excel -->
