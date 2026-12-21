@@ -95,7 +95,7 @@ test('Impostazioni: piede con Privacy e Licenze (tocco ≥ 44 px), versione e no
   await expect(page.locator('#sync')).toBeVisible();
 });
 
-test('schermata di benvenuto: "Privacy" accanto alla nota d\'autore, sotto «Accetta e inizia»', async ({ browser }) => {
+test('schermata di benvenuto: "Privacy" accanto alla nota d\'autore, sotto la scelta di dove salvare', async ({ browser }) => {
   const { page } = await nuovoDispositivo(browser, { primo: true }); // v25: il benvenuto è il primo passo del primo avvio
   // 24c.21: sopra c'è la riga dei Termini (03, bozza A di 02); qui il collegamento «Privacy» accanto alla nota d'autore
   const a = page.locator('#welcome p:last-of-type a.lnkw');

@@ -117,7 +117,10 @@ test.describe('24c.31 · verbi sui pulsanti (U3)', () => {
     const dir = path.join(__dirname, '..', 'soldirini');
     for (const f of [...fs.readdirSync(dir).filter(f => f.endsWith('.js')), 'index.html']) {
       const s = fs.readFileSync(path.join(dir, f), 'utf8');
-      expect(s.match(/>\s*(Ok|OK|Continua|Invia|Procedi)\s*<\/button>/g), f).toBeNull();
+      // 62 (02, revisione del primo avvio): nelle pagine 1 e 2 del primo avvio resta «Continua», come sulla tela approvata da Ste
+      const vietati = (s.match(/>\s*(Ok|OK|Continua|Invia|Procedi)\s*<\/button>/g) || []).filter(m => !(f === 'primoavvio.js' && /Continua/.test(m)));
+      expect(vietati, f).toEqual([]);
+      if (f === 'primoavvio.js') expect((s.match(/>Continua<\/button>/g) || []).length).toBe(2);
       expect(s.match(/t:\s*'(Ok|OK|Continua|Invia|Procedi)'/g), f).toBeNull();
       expect(s.match(/conferma\([^;]*,\s*'(Ok|OK|Continua|Invia|Procedi)'\)/g), f).toBeNull();
     }

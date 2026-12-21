@@ -624,16 +624,30 @@ body.primo-on #tondoImp,body:has(.modal:not([hidden])) #tondoImp{display:none}
    Benvenuto: fascia d'inverno in alto (#cfe0ee che sfuma nel fondo; scuro ×0,8 #a6b3be) con l'icona dell'app da 89 px al centro,
    titolo Bricolage 40 e i puntini (lineetta = adesso). Passi: puntini sopra il titolo, «Passo n di 4» solo per il lettore di schermo,
    scelte a righe con tondo o casella da 24 (pieni e scuri quando scelti), pulsante principale scuro a pillola da 52, il secondo è
-   solo testo. Testi, passi e ordine restano come prima (il riordino in 3 pagine aspetta 03 per l'ordine dell'accettazione). */
+   solo testo. Tre pagine (03 PA-1…PA-9): 1 #welcome, 2 e 3 in #primo.pabanda con la stessa fascia; i passi dopo l'accettazione
+   (accesso a Google, cartella, copia, inserimento rapido) restano col titolo semplice. */
+#primo.pabanda{--paf:#cfe0ee;margin:0 -16px;padding:0 0 20px;min-height:100dvh}
+:is(#welcome,#primo) .pah3{font-family:var(--font-t);font-size:21px;font-weight:700;margin:0 0 4px}
+:is(#welcome,#primo) .paopt .parischio{border-top:0;padding-top:0;margin-top:2px;font-size:12.5px}
+#primo .parighe{margin:0 0 8px}
+#primo .pariga{display:flex;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+#primo .pariga:last-child{border-bottom:0}
+#primo .pariga>span:not(.patondo){display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+#primo .pariga b{font-size:17px;font-weight:700}
+#primo .pariga small{font-size:13.5px;color:var(--mut);line-height:1.35}
+#primo .patondo{flex:none;width:40px;height:40px;border-radius:50%;background:var(--paf);color:#1b1c1e;display:grid;place-items:center}
+#primo .palink{min-height:52px}#primo .palink svg{color:var(--mut)}
+#primo .paaccetto{color:var(--mut);margin:10px 0 0}#primo .paaccetto a{color:var(--ink)}
+:is(#welcome,#primo) .pabtn .btn[aria-disabled=true]{opacity:.45}
 body.primo-on header.top{display:none}
 body.primo-on main{padding-top:0}
 #welcome.welcome{--paf:#cfe0ee;background:none;color:var(--ink);border:0;border-radius:0;box-shadow:none;margin:0 -16px;padding:0 0 20px;min-height:100dvh}
-#welcome .pafascia{position:relative;background:var(--paf);padding:32px 20px 8px;margin-bottom:64px}
-#welcome .pafascia::after{content:"";position:absolute;left:0;right:0;top:100%;height:64px;background:linear-gradient(var(--paf),color-mix(in srgb,var(--bg) 10%,var(--paf)) 20%,color-mix(in srgb,var(--bg) 35%,var(--paf)) 40%,color-mix(in srgb,var(--bg) 65%,var(--paf)) 60%,color-mix(in srgb,var(--bg) 90%,var(--paf)) 80%,var(--bg));pointer-events:none}
-#welcome.welcome>.paacc{padding-left:20px;padding-right:20px}
-#welcome.welcome .paicona{display:block;width:89px;height:89px;margin:0 auto 34px;border-radius:50%}
-#welcome.welcome h2{font-family:var(--font-t);font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.8px;margin:0 0 14px;color:#1b1c1e}
-#welcome .pafascia>p{font-size:17px;line-height:1.45;opacity:1;color:#1b1c1e;margin:0 0 10px}
+#welcome .pafascia,#primo.pabanda .pafascia{position:relative;background:var(--paf);padding:32px 20px 8px;margin-bottom:64px}
+#welcome .pafascia::after,#primo.pabanda .pafascia::after{content:"";position:absolute;left:0;right:0;top:100%;height:64px;background:linear-gradient(var(--paf),color-mix(in srgb,var(--bg) 10%,var(--paf)) 20%,color-mix(in srgb,var(--bg) 35%,var(--paf)) 40%,color-mix(in srgb,var(--bg) 65%,var(--paf)) 60%,color-mix(in srgb,var(--bg) 90%,var(--paf)) 80%,var(--bg));pointer-events:none}
+#welcome.welcome>.paacc,#primo.pabanda>.paacc{padding-left:20px;padding-right:20px}
+#welcome.welcome .paicona,#primo.pabanda .paicona{display:block;width:89px;height:89px;margin:0 auto 34px;border-radius:50%}
+#welcome.welcome h2,#primo.pabanda .pafascia h2{font-family:var(--font-t);font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.8px;margin:0 0 14px;color:#1b1c1e}
+#welcome .pafascia>p,#primo.pabanda .pafascia>p{font-size:17px;line-height:1.45;opacity:1;color:#1b1c1e;margin:0 0 10px}
 #welcome .pafascia>p+p{color:#3d4247}
 #welcome.welcome .paacc>p.sm,#welcome.welcome .paacc>p.muted,#welcome.welcome .muted{color:var(--mut);opacity:1}
 #welcome.welcome .lnkw{color:var(--ink)}
@@ -642,24 +656,24 @@ body.primo-on main{padding-top:0}
 .padots{display:flex;gap:6px;align-items:center;margin:18px 0 10px}
 .padots i{width:8px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 22%,transparent);transition:width .45s cubic-bezier(.2,.8,.2,1),background .45s}
 .padots i.on{width:22px;background:var(--ink)}
-#welcome .padots i{background:rgba(27,28,30,.22)}#welcome .padots i.on{background:#1b1c1e}
-#primo .papasso{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:is(#welcome,#primo.pabanda) .padots i{background:rgba(27,28,30,.22)}:is(#welcome,#primo.pabanda) .padots i.on{background:#1b1c1e}
+:is(#welcome,#primo) .papasso{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #primo{padding-top:16px}
 #primo h2{font-family:var(--font-t);font-size:24px;line-height:1.2;font-weight:700;margin:6px 0 12px}
-#primo .pagruppo{gap:0;margin:8px 0 12px}
-#primo .paopt{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 0;gap:16px;align-items:flex-start}
-#primo .paopt:last-child{border-bottom:0}
-#primo .paopt b{font-size:17px}
-#primo .paopt input{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin:0;flex:none;border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);background:none;display:grid;place-content:center;cursor:pointer}
-#primo .paopt input[type=radio]{border-radius:50%}
-#primo .paopt input[type=checkbox]{border-radius:7px}
-#primo .paopt input:checked{border-color:var(--ink);background:var(--ink)}
-#primo .paopt input[type=radio]:checked{background:radial-gradient(circle,var(--bg) 0 4px,var(--ink) 4.5px)}
-#primo .paopt input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
-#primo .paopt input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+:is(#welcome,#primo) .pagruppo{gap:0;margin:8px 0 12px}
+:is(#welcome,#primo) .paopt{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 0;gap:16px;align-items:flex-start}
+:is(#welcome,#primo) .paopt:last-child{border-bottom:0}
+:is(#welcome,#primo) .paopt b{font-size:17px}
+:is(#welcome,#primo) .paopt input{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin:0;flex:none;border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);background:none;display:grid;place-content:center;cursor:pointer}
+:is(#welcome,#primo) .paopt input[type=radio]{border-radius:50%}
+:is(#welcome,#primo) .paopt input[type=checkbox]{border-radius:7px}
+:is(#welcome,#primo) .paopt input:checked{border-color:var(--ink);background:var(--ink)}
+:is(#welcome,#primo) .paopt input[type=radio]:checked{background:radial-gradient(circle,var(--bg) 0 4px,var(--ink) 4.5px)}
+:is(#welcome,#primo) .paopt input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+:is(#welcome,#primo) .paopt input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 #primo .pabtn .btn:not(.ghost),#welcome .pabtn .btn:not(.ghost){min-height:52px;border-radius:26px;font-weight:700}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #welcome.welcome{--paf:#a6b3be}}
-:root[data-theme="dark"] #welcome.welcome{--paf:#a6b3be}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(#welcome.welcome,#primo.pabanda){--paf:#a6b3be}}
+:root[data-theme="dark"] :is(#welcome.welcome,#primo.pabanda){--paf:#a6b3be}
 @media (prefers-reduced-motion:reduce){.padots i{transition:none}}
 /* ---------- 62 giro 2 (revisione 02 C2, tela 16): Account a gruppi ----------
    Righe da 56: nome a sinistra (17, 600), valore grigio a destra; la protezione è una riga che si apre; pulsante scuro da 52,

@@ -1179,15 +1179,16 @@ details.cambia34>.tuchips{margin-top:4px}
   <div id="ponte" class="ponte" hidden></div>
   <!-- v25 (D-057, 02 t88 §1, 03 V1-V3 V7 V22): benvenuto, primo passo del primo avvio; gli altri passi in #primo (primoavvio.js) -->
   <div id="welcome" class="card welcome" hidden>
-    <!-- 62 (tela R8): in alto l'icona vera dell'app, il titolo grande della tela e i puntini dei passi (il primo è una lineetta) -->
+    <!-- 62 (tela R8, 03 PA-1…PA-9): pagina 1 di 3 del primo avvio. In alto l'icona vera dell'app, il titolo della tela e i puntini
+         (la lineetta è la pagina di adesso); sotto la scelta di dove tenere i dati, disegnata da primoavvio.js in #paScelta.
+         Le pagine 2 («Che lavoro fai?») e 3 («I tuoi dati restano tuoi», con «Accetto e inizio») stanno in #primo. -->
     <div class="pafascia"><img class="paicona" src="soldirini-tonda-192.png" alt="" width="89" height="89">
     <h2 tabindex="-1">Ciao, questo è Soldirini</h2>
-    <p>Soldirini ti aiuta a sapere quanti soldi ti restano nel mese: stipendio, turni, pensione, compensi e spese, con le stime delle tasse.</p>
-    <p>I tuoi dati restano tuoi: sul telefono e, se vuoi, nel tuo Google Drive.</p>
-    <div class="padots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+    <p>Scrivi turni e spese e ti dice quanto ti resta nel mese.</p>
+    <div class="padots" aria-hidden="true"><i class="on"></i><i></i><i></i></div><p class="papasso">Pagina 1 di 3</p></div>
     <div class="paacc">
-      <p class="sm">Toccando «Accetta e inizia» accetti i <a href="termini.html" class="lnkw frase" aria-label="Apri i Termini di Soldirini">Termini</a> e dichiari di aver letto l’<a href="privacy.html" class="lnkw frase" aria-label="Apri l’informativa sulla privacy">informativa</a>. Hai almeno 14 anni, oppure un genitore è d’accordo.</p>
-      <div class="pabtn"><button type="button" class="btn chiaro" data-pa="accetta">Accetta e inizia</button><button type="button" class="btn ghost" data-pa="ho">Ho già Soldirini</button></div>
+      <h3 class="pah3" id="paSalvaT">Dove vuoi salvare i dati?</h3>
+      <div id="paScelta"></div>
       <p class="muted sm" style="text-align:center"><a href="privacy.html" class="lnkw">Privacy</a> · © 2026 Stefano Tanca · Ideato da Stefano Tanca</p>
     </div>
   </div>
@@ -2015,12 +2016,17 @@ details.cambia34>.tuchips{margin-top:4px}
   <div id="emBody"></div><div class="foot emfoot" id="emFoot"></div></div></div>
 <!-- v25 (02 t88 §1b, 03 V22): «Ho già Soldirini» -->
 <div class="modal" id="paHoModal" hidden><div class="sheet dlg paho" role="dialog" aria-modal="true" aria-labelledby="paHoT">
-  <h2 id="paHoT">Riprendi i tuoi dati</h2><p class="muted sm">Scegli dove sono i dati che usavi.</p>
-  <p class="sm paho-acc">Toccando «Accedi con Google» o «Riprendi da una copia» accetti i <a href="termini.html" class="lnkfr" aria-label="Apri i Termini di Soldirini">Termini</a> e dichiari di aver letto l’<a href="privacy.html" class="lnkfr" aria-label="Apri l’informativa sulla privacy">informativa</a>. Hai almeno 14 anni, oppure un genitore è d’accordo.</p>
+  <!-- 62 (03 PA-3): prima si sceglie la via, poi la frase dei Termini con «Accetto e continua»; Google o la copia solo dopo -->
+  <h2 id="paHoT">Riprendi i tuoi dati</h2>
+  <div id="paHo1"><p class="muted sm">Scegli dove sono i dati che usavi.</p>
   <button type="button" class="btn google" id="paHoG" aria-describedby="paHoGs">Accedi con Google</button><p class="muted sm" id="paHoGs">Se usavi Soldirini con Google Drive. Ritrovi tutto, anche su un telefono nuovo.</p>
   <button type="button" class="btn ghost" id="paHoC" aria-describedby="paHoCs">Riprendi da una copia</button><p class="muted sm" id="paHoCs">Se usavi Soldirini solo sul telefono e hai un file di copia.</p>
+  <button type="button" class="btn ghost" id="paHoX">Annulla</button></div>
+  <div id="paHo2" hidden><p class="muted sm" id="paHoVia"></p>
+  <p class="sm paho-acc">Toccando «Accetto e continua» accetti i <a href="termini.html" target="_blank" rel="noopener" class="lnkfr" aria-label="Apri i Termini di Soldirini">Termini</a> e dichiari di aver letto l’<a href="privacy.html" target="_blank" rel="noopener" class="lnkfr" aria-label="Apri l’informativa sulla privacy">informativa</a>. Hai almeno 14 anni, oppure un genitore è d’accordo.</p>
   <p class="err sm" id="paHoErr" role="alert" hidden></p>
-  <button type="button" class="btn ghost" id="paHoX">Annulla</button>
+  <button type="button" class="btn" id="paHoOk">Accetto e continua</button>
+  <button type="button" class="btn ghost" id="paHoInd">Indietro</button></div>
 </div></div>
 <div class="modal" id="cpModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cpTit">
   <div class="sheethead"><h2 id="cpTit"></h2><button class="x" id="cpX" type="button" aria-label="Chiudi">×</button></div>

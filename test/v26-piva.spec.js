@@ -394,10 +394,10 @@ test.describe('v26 · progetti e primo avvio', () => {
   test('primo avvio con «Partita IVA»: frase nuova, progetto «Partita IVA» con ritenuta 0, partita IVA accesa da completare', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { primo: true, ora: OGGI });
     await page.waitForFunction(() => window.Primo);
-    await page.click('[data-pa=accetta]');
-    await expect(page.locator('.paopt', { hasText: 'Partita IVA' }).locator('small')).toHaveText('Compensi e stima delle tasse del forfettario.');
-    await page.check('[data-gu=piva]'); await page.click('[data-pa=aSalva]');
-    await page.check('[name=paSalva][value=telefono]'); await page.click('[data-pa=telefono]'); await page.click('[data-pa=aRapido]');
+    await page.check('[name=paSalva][value=telefono]'); await page.click('[data-pa=continua]'); // 62 (03 PA-1…PA-9): tre pagine
+    await expect(page.locator('.paopt:has([data-gu=piva]) small')).toHaveText('Fatture e tasse');
+    await page.check('[data-gu=piva]'); await page.click('[data-pa=aDati]');
+    await page.click('[data-pa=accetta]'); await page.click('[data-pa=aRapido]');
     await page.fill('#paCN', 'Studio Esempio'); await page.fill('#paCC', '100');
     await page.click('[data-pa=salvaDati]');
     if (await page.locator('#dlg:not([hidden])').count()) await page.click('#dlgBtns [data-i="0"]');
