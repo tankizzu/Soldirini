@@ -36,7 +36,7 @@ test.describe('v25 · primo avvio, telefono nuovo', () => {
     const { page, errori, google } = await telefono(browser);
     const w = page.locator('#welcome');
     await expect(w).toBeVisible();
-    await expect(w.locator('h2')).toHaveText('Benvenuto in Soldirini');
+    await expect(w.locator('h2')).toHaveText('Ciao, questo è Soldirini'); // 62 (tela R8)
     await expect(w).toContainText('Soldirini ti aiuta a sapere quanti soldi ti restano nel mese: stipendio, turni, pensione, compensi e spese, con le stime delle tasse.');
     await expect(w).toContainText('I tuoi dati restano tuoi: sul telefono e, se vuoi, nel tuo Google Drive.');
     await expect(w.locator('.paacc > p.sm').first()).toHaveText('Toccando «Accetta e inizia» accetti i Termini e dichiari di aver letto l’informativa. Hai almeno 14 anni, oppure un genitore è d’accordo.');

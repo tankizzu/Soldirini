@@ -53,7 +53,7 @@ function rigaStima(ym){const st=stimaDel(ym);
 // stato vuoto la prima volta (nessuna stima e nessuna spesa): 02 t85 §2.2
 // negli altri mesi senza spese e senza stima resta solo l'invito (sotto la frase «Nessuna spesa giornaliera…» della pagina)
 function vuoto(){if(haStime()||(g.spesePersonali&&spesePersonali(()=>true).length))return `<div class="ststima stsolo"><span class="muted sm">Non segni ogni spesa?</span><button type="button" class="btn link" data-stapri>Scrivi una stima</button></div>`;
-  return `<div class="card stvuoto"><h3>🛒 Spese giornaliere</h3><p class="sm">Non segni ogni spesa? Scrivi quanto spendi più o meno al mese: i Soldi rimanenti saranno più vicini al vero.</p><button type="button" class="btn ghost" data-stapri>Scrivi una stima</button></div>`;}
+  return `<div class="card stvuoto"><h3>${(window.IconaT?IconaT('carrello'):'')}Spese giornaliere</h3><p class="sm">Non segni ogni spesa? Scrivi quanto spendi più o meno al mese: i Soldi rimanenti saranno più vicini al vero.</p><button type="button" class="btn ghost" data-stapri>Scrivi una stima</button></div>`;}
 
 // ---------- finestra della stima (02 t85 §3) ----------
 const $s=id=>document.getElementById(id);

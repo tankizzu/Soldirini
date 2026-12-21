@@ -47,7 +47,7 @@ for (const t of ['light', 'dark']) {
       expect(s).toEqual({ backgroundColor: 'rgba(0, 0, 0, 0)', borderTopStyle: 'dashed', borderTopColor: rgb(await vare(page, '--line')), borderRadius: '14px', minHeight: '58px', color: rgb(await vare(page, '--mut')), gridColumnStart: '1', gridColumnEnd: '-1' });
       // la casella accanto è un pulsante con il fondo pieno del riquadro: le due si distinguono
       const c = await stile(page.locator('#heroDet > button.hcel').first(), 'backgroundColor', 'borderRadius', 'minHeight');
-      expect(c).toEqual({ backgroundColor: 'rgb(246, 164, 124)', borderRadius: '22px', minHeight: '92px' }); // 54 (Scena S1): pulsantone «Spese» pieno
+      expect(c).toEqual({ backgroundColor: t === 'dark' ? 'rgb(209, 139, 105)' : 'rgb(246, 164, 124)', borderRadius: '22px', minHeight: '92px' }); // 54 (Scena S1): pulsantone «Spese» pieno; 62 (tela R9): nel tema scuro ×0,85
       expect(errori).toEqual([]);
     });
 
@@ -132,7 +132,7 @@ for (const t of ['light', 'dark']) {
       // 33 (S4): le caselle sono quadrati pieni, tutti uguali (colonna, raggio 18, almeno 104 px); l'unica <div> rimasta è la riga larga della CU
       const P = ['display', 'flexDirection', 'backgroundColor', 'borderRadius', 'minHeight'];
       const bt = await stile(page.locator('#heroDet > button.hcel').first(), ...P);
-      expect(bt).toEqual({ display: 'flex', flexDirection: 'column', backgroundColor: 'rgb(183, 162, 230)', borderRadius: '22px', minHeight: '92px' }); // 54: pulsantoni C, «Lavoro» lilla
+      expect(bt).toEqual({ display: 'flex', flexDirection: 'column', backgroundColor: t === 'dark' ? 'rgb(156, 138, 196)' : 'rgb(183, 162, 230)', borderRadius: '22px', minHeight: '92px' }); // 54: pulsantoni C, «Lavoro» lilla; 62 (tela R9): ×0,85 nel tema scuro
       const tutte = await page.locator('#heroDet > button.hcel').evaluateAll(L => L.map(b => { const s = getComputedStyle(b); return [s.borderRadius, s.minHeight, getComputedStyle(b.querySelector('small')).fontSize, getComputedStyle(b.querySelector('b')).fontSize]; }));
       expect(new Set(tutte.map(x => x.join())).size).toBe(1); expect(tutte[0]).toEqual(['22px', '92px', '14px', '21px']); // 54: nome 14, cifra 21
       // A4: frecce del Riepilogo con l'etichetta

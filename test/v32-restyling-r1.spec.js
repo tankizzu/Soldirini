@@ -114,7 +114,7 @@ test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
 
   test('tema scuro: barra col fondo delle schede (--card) e il bordo --line; testata col fondo scuro della pagina', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { colorScheme: 'dark' });
-    expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(26, 27, 30)');
+    expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(31, 32, 35)'); // 62 (tela R9): barra #1f2023 nel tema scuro
     expect(await stile(page, 'nav.tabs', 'boxShadow')).toContain('0px 0px 0px 1px');
     expect(await stile(page, 'header.top', 'backgroundColor')).toBe('rgba(0, 0, 0, 0)'); // 60: la testata sta dentro la scena o la stagione
     await page.evaluate(() => { DB.meta.drivePausa = true; renderSync(); });

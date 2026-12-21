@@ -23,6 +23,15 @@ const P={
   cu:'<path class="f" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'};
 const svg=k=>`<svg class="qi" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[k]}</svg>`;
 window.IconaQ=svg; // 34: le stesse icone per i riquadri di «Nuova attività» (nuova.js)
+// 62 (N2, scelta di Ste del 21/12): nei titoli delle sezioni interne le emoji diventano icone a tratto, due toni, tratto 1,5, 20 px, senza tondo
+const T={carta:P.fx,carrello:P.sp,palazzo:P.tas,salv:P.ris,pen:P.pen,
+  bersaglio:'<circle class="f" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  colonne:'<rect class="f" x="4.5" y="12" width="3.5" height="7" rx="1"/><rect class="f" x="10.25" y="5" width="3.5" height="14" rx="1"/><rect class="f" x="16" y="9" width="3.5" height="10" rx="1"/><path d="M3 21h18"/>',
+  quaderno:'<path class="f" d="M6 3h12v18H6z"/><path d="M9 3v18M12 8h4M12 11.5h4"/>',
+  moneta:'<circle class="f" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.5"/>',
+  etichetta:'<path class="f" d="M3 12V4h8l10 10-8 7z"/><circle cx="7.5" cy="8" r="1.2"/>',
+  foto:'<path class="f" d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3l1.5-2h6l1.5 2h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/>'};
+window.IconaT=k=>`<svg class="icT" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${T[k]||''}</svg>`;
 // pagina della casella → icona e colore (S4 approvato da 02: bianco su ogni colore ≥ 4,5:1)
 // 54 (02 §6): un colore per voce; Rimborsi e Ritenuta hanno il colore dei Progetti, «Entrate extra» e «Entrate da confermare» quello di Extra
 const PAG={ext:['ext','ext'],dlav:['lav','lav'],pen:['pen','pen'],dinc:['pro','pro'],drim:['rim','pro'],drit:['rit','pro'],dsp:['sp','sp'],dfx:['fx','sp'],ris:['ris','ris']};

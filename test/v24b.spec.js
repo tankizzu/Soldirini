@@ -390,11 +390,13 @@ test.describe('v24b · Impostazioni → Account: protezione dalla pulizia automa
     Object.defineProperty(navigator, 'storage', { value: s, configurable: true }); };
   const vai = page => page.evaluate(() => { tab = 'pro'; render(); const d = $('accBox').closest('details'); if (d) d.open = true; });
   const box = page => page.locator('#protBox');
+  const apri = page => page.evaluate(() => { const b = $('protBox'); if (b) b.open = true; }); // 62 giro 2 (02 C2): la riga si apre toccandola
 
   test('"No" con spiegazione e "Chiedi protezione"; concessa → "Sì" e messaggio', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { prima: finto, arg: [false, true] });
     await vai(page);
     await expect(box(page).locator('.kv')).toHaveText('Protezione dalla pulizia automaticaNo');
+    await apri(page);
     await expect(box(page).locator('p')).toHaveText('Se lo spazio sul telefono finisce, il telefono può cancellare i dati di Soldirini per fare posto. Su iPhone, se Soldirini non è installata sulla schermata Home, i dati possono sparire anche dopo qualche giorno senza aprirla.'); // D-093 punto 2
     const b = box(page).locator('#protChiedi'); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await b.click();
@@ -407,7 +409,7 @@ test.describe('v24b · Impostazioni → Account: protezione dalla pulizia automa
 
   test('non concessa → resta "No", il pulsante resta e la spiegazione cambia', async ({ browser }) => {
     const { page } = await telefono(browser, { prima: finto, arg: [false, false] });
-    await vai(page); await box(page).locator('#protChiedi').click();
+    await vai(page); await expect(box(page).locator('.pst')).toHaveText('No'); await apri(page); await box(page).locator('#protChiedi').click();
     await expect(box(page).locator('.pst')).toHaveText('No');
     await expect(box(page).locator('p')).toHaveText('Il telefono per ora non l’ha concessa. Di solito la concede quando Soldirini è installata sulla schermata Home e la usi spesso. Su alcuni navigatori te lo chiede con una finestra. Puoi riprovare più avanti.');
     await expect(box(page).locator('#protChiedi')).toBeVisible();

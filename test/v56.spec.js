@@ -21,18 +21,20 @@ const fascia = async page => { await page.waitForFunction(() => !document.getEle
 test.describe('56 · stile Scena S3', () => {
   for (const tema of ['light', 'dark']) test(`Calendario (${tema}): fascia della stagione da bordo a bordo, testo scuro, caselle bianche al 55 %`, async ({ browser }) => {
     const { page, errori } = await telefono(browser, { colorScheme: tema });
+    // 62 (tela R9): nel tema scuro ogni colore della stagione è × 0,8
+    const K = c => tema === 'dark' ? 'rgb(' + c.map(v => Math.round(v * 0.8)).join(', ') + ')' : 'rgb(' + c.join(', ') + ')';
     let f = await fascia(page);
-    expect(f).toMatchObject({ fondo: 'rgb(207, 224, 238)', img: 'none', nome: 'Inverno', titolo: 'rgb(27, 28, 30)', casella: 'rgba(255, 255, 255, 0.55)', sx: 0, sotto: true });
+    expect(f).toMatchObject({ fondo: K([207, 224, 238]), img: 'none', nome: 'Inverno', titolo: 'rgb(27, 28, 30)', casella: 'rgba(255, 255, 255, 0.55)', sx: 0, sotto: true });
     expect(f.larga).toBe(f.vw);
     await page.evaluate(() => { cur = '2026-08'; render(); });
-    f = await fascia(page); expect(f).toMatchObject({ fondo: 'rgb(246, 215, 122)', nome: 'Estate' });
+    f = await fascia(page); expect(f).toMatchObject({ fondo: K([246, 215, 122]), nome: 'Estate' });
     await page.evaluate(() => { cur = '2026-10'; render(); });
-    f = await fascia(page); expect(f).toMatchObject({ fondo: 'rgb(230, 211, 187)', nome: 'Autunno' });
+    f = await fascia(page); expect(f).toMatchObject({ fondo: K([230, 211, 187]), nome: 'Autunno' });
     // marzo e giugno: mesi di passaggio, sfumatura a 160° con il primo colore pieno fino al 30 %
     await page.evaluate(() => { cur = '2026-03'; render(); });
-    f = await fascia(page); expect(f.nome).toBe('Inverno → Primavera'); expect(f.img).toBe('linear-gradient(160deg, rgb(207, 224, 238) 0%, rgb(207, 224, 238) 30%, rgb(205, 231, 192) 100%)');
+    f = await fascia(page); expect(f.nome).toBe('Inverno → Primavera'); expect(f.img).toBe(`linear-gradient(160deg, ${K([207, 224, 238])} 0%, ${K([207, 224, 238])} 30%, ${K([205, 231, 192])} 100%)`);
     // con le frecce del mese cambia anche la fascia
-    await page.click('#next'); f = await fascia(page); expect(f).toMatchObject({ fondo: 'rgb(205, 231, 192)', img: 'none', nome: 'Primavera' });
+    await page.click('#next'); f = await fascia(page); expect(f).toMatchObject({ fondo: K([205, 231, 192]), img: 'none', nome: 'Primavera' });
     expect(errori).toEqual([]);
   });
 
@@ -73,9 +75,11 @@ test.describe('56 · stile Scena S3', () => {
   test('Nuova attività: i quadratini hanno i colori dei pulsantoni del Riepilogo, con l’icona scura', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => openEv(['2026-12-04']));
-    const q = await page.evaluate(() => [...document.querySelectorAll('.cosaq')].map(b => [b.dataset.cosa, b.style.getPropertyValue('--c'), getComputedStyle(b.querySelector('.qq')).color]));
-    expect(q).toEqual([['secSpese', '#f6a47c', 'rgb(27, 28, 30)'], ['secLav', '#b7a2e6', 'rgb(27, 28, 30)'], ['secProg', '#7fc4ec', 'rgb(27, 28, 30)'],
-      ['secExtra', '#f3a5c8', 'rgb(27, 28, 30)'], ['secFix', '#d3dae6', 'rgb(27, 28, 30)']].filter(([id]) => q.some(x => x[0] === id)));
+    // 62 (tela, scelte di 02): quattro quadrati come i pulsantoni (Spesa, Turno, Entrata, Progetti), icona scura; Uscita fissa è una riga
+    const q = await page.evaluate(() => [...document.querySelectorAll('.cosaq')].map(b => [b.dataset.cosa, b.style.getPropertyValue('--c'), getComputedStyle(b.querySelector('svg.qi')).color]));
+    expect(q).toEqual([['secSpese', '#f6a47c', 'rgb(27, 28, 30)'], ['secLav', '#b7a2e6', 'rgb(27, 28, 30)'], ['secExtra', '#f3a5c8', 'rgb(27, 28, 30)'],
+      ['secProg', '#7fc4ec', 'rgb(27, 28, 30)']].filter(([id]) => q.some(x => x[0] === id)));
+    await expect(page.locator('#evCosa .cosar[data-cosa=secFix]')).toHaveCount(1);
     expect(q.length).toBeGreaterThan(2);
     expect(errori).toEqual([]);
   });

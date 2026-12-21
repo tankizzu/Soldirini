@@ -44,7 +44,7 @@ test.describe('54 · stile Scena S1', () => {
       await expect(r.locator('.nome')).not.toHaveText('');
       await expect(r.locator('.spieg')).not.toHaveText('');
       await expect(r.locator('.freccia')).toHaveCount(1);
-      expect(await r.evaluate(s => Math.round(s.getBoundingClientRect().height))).toBeGreaterThanOrEqual(72);
+      expect(await r.evaluate(s => Math.round(s.getBoundingClientRect().height))).toBeGreaterThanOrEqual(64); // 62 (tela I1): righe da 64
     }
     // la sezione Aspetto: foglio fisso dal basso, titolo senza emoji, la × lo chiude
     const asp = page.locator('#v-pro details.fold', { has: page.locator('summary .nome', { hasText: /^Aspetto$/ }) });
@@ -55,10 +55,10 @@ test.describe('54 · stile Scena S1', () => {
     await expect(asp.locator('.fbody')).toHaveAttribute('role', 'dialog');
     await asp.locator('.fpTesta .x').click();
     await expect(asp).not.toHaveAttribute('open', '');
-    // uno alla volta: aperto Lavoro, il velo copre il resto; toccando il velo si chiude
+    // 62 (tela I1/R7): Lavoro è una pagina, non un foglio: si chiude col tondo Indietro sopra «Impostazioni»
     await page.click('#foldLav > summary');
     await expect(page.locator('#foldLav')).toHaveAttribute('open', '');
-    await page.mouse.click(180, 60);
+    await page.click('#tondoImp');
     await expect(page.locator('#foldLav')).not.toHaveAttribute('open', '');
     expect(errori).toEqual([]);
   });
@@ -131,7 +131,7 @@ test.describe('54 · stile Scena S1', () => {
     await P.nth(2).click();
     await expect(P.nth(2)).toHaveAttribute('aria-checked', 'true'); await expect(P.nth(0)).toHaveAttribute('aria-checked', 'false');
     expect(await page.evaluate(() => [impost().tema, document.documentElement.dataset.theme || ''])).toEqual(['dark', expect.any(String)]);
-    await expect(asp.locator('summary .sum')).toHaveText('Scuro');
+    await expect(asp.locator('summary .spieg')).toHaveText('Tema scuro · barra a sinistra'); await expect(asp.locator('summary .sum')).toHaveText(''); // 62 (tela Foglio Aspetto): tema e lato della barra sotto il nome
     await P.nth(0).click(); expect(await page.evaluate(() => impost().tema)).toBe('auto');
     // feste: una leva da 52×32 (stessa casella di sempre)
     const leva = asp.locator('#festeCal');

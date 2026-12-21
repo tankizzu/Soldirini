@@ -30,14 +30,15 @@ test.describe('24c.20 · D-182 Impostazioni più leggere', () => {
     expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details')].filter(d => d.open).length)).toBe(0);
     // Account: i tuoi dati, firma, poi Google Calendar e Promemoria (sorelle, non una dentro l'altra)
     const acc = page.locator('#v-pro details.fold', { has: page.locator('summary', { hasText: 'Account' }) });
-    expect((await acc.locator('details.subfold > summary').allTextContents()).map(t => t.trim())).toEqual(['🪪 I tuoi dati (per le ricevute)', '✍️ La tua firma', '📅 Google Calendar', '🔔 Promemoria', '🏦 Spese dalla banca']); // 38: Spese dalla banca (solo nell'app, nascosta nel browser)
+    expect((await acc.locator('details.subfold > summary').allTextContents()).map(t => t.trim())).toEqual(['I tuoi dati', 'La tua firma', 'Google Calendar', 'Promemoria', 'Spese dalla banca']); // 62 giro 2 (02 C2): icone a tratto al posto delle emoji; // 38: Spese dalla banca (solo nell'app, nascosta nel browser)
     await expect(page.locator('#accCal #gcalBody')).toHaveCount(1);
     await expect(page.locator('#accCal #accProm')).toHaveCount(0);
     await expect(page.locator('#accProm #promem')).toHaveCount(1);
     await expect(page.locator('#accProm > p').first()).toHaveText('I promemoria funzionano anche con Google Calendar spento.');
     const dati = page.locator('#v-pro details.fold', { has: page.locator('summary', { hasText: 'Dati e copie di sicurezza' }) });
-    await expect(dati.locator('.fbody > p').first()).toHaveText('Copie di sicurezza, cestino e storico delle modifiche.');
-    expect((await dati.locator('details.subfold > summary').allTextContents()).map(t => t.trim())).toEqual(['🛟 Copia di sicurezza', '🗑️ Cestino', '🕘 Storico modifiche']);
+    await expect(dati.locator('.fbody > p')).toHaveCount(0); // 62 giro 2 (02 C1): niente frase sotto il titolo
+    expect((await dati.locator('details.subfold > summary').allTextContents()).map(t => t.trim())).toEqual(['Copia di sicurezza', 'Cestino', 'Storico modifiche']);
+    await expect(dati.locator('details.subfold > summary .irico svg')).toHaveCount(3);
     await expect(page.locator('#datCopia #cpBox')).toHaveCount(1);
     await expect(page.locator('#datCopia #emApri')).toHaveCount(1);
     await expect(page.locator('#datCest #cestBox')).toHaveCount(1);
@@ -256,7 +257,7 @@ test.describe('24c.20 · residui della tornata 60', () => {
     expect(st).toEqual({ spentoBordo: 'dashed', spentoIcona: '0.6', accesoBordo: 'solid', gap: '8px', w: '44px', h: '44px' });
     expect(await page.locator('#sync').getAttribute('aria-label')).toMatch(/^Google Drive: /);
     await page.evaluate(() => { D().risparmi = {}; changed(); vaiA('ris'); });
-    expect(await page.locator('#risBody > details.fold > summary .st').allTextContents()).toEqual(['🐷 Metti da parte o preleva', '🎯 Obiettivi', '📊 Andamento 2026', '📒 Movimenti']);
+    expect(await page.locator('#risBody > details.fold > summary .st').allTextContents()).toEqual(['Metti da parte o preleva', 'Obiettivi', 'Andamento 2026', 'Movimenti']); // 62 (N2, Ste 21/12): icona a tratto al posto dell'emoji
     expect(errori).toEqual([]);
   });
 

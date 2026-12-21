@@ -66,7 +66,7 @@ const oggiISO=()=>typeof today==='function'?today():new Date().toISOString().sli
 const $s=id=>document.getElementById(id);
 const FRASE='Soldirini usa la foto solo per leggere i numeri, sul telefono, e non la salva.';
 // pulsante in cima alla sezione «Spese giornaliere» (Nuova attività e pagina Spese)
-const bottone=()=>`<div class="scobox"><label class="btn ghost filebtn scofoto">📷 Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">${FRASE}</p></div>`;
+const bottone=()=>`<div class="scobox"><label class="btn ghost filebtn scofoto"><svg class="icT" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="f" d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3l1.5-2h6l1.5 2h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">${FRASE}</p></div>`;
 let corrente=null; // lettura in corso: {annullata}
 let proposta=false,tocchi={tot:false,data:false},stati={tot:'',data:''};
 function apriModale(){$s('scoModal').hidden=false;$s('scoModal').querySelector('.sheet').scrollTop=0;document.body.classList.add('noscroll');}

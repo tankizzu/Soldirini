@@ -550,7 +550,10 @@ function renderFirma(){const f=D().profilo.firma;$('firmaPrev').innerHTML=f?`<im
 function applyTema(){const t=impost().tema,r=document.documentElement;
   if(t==='auto'&&SAMSUNG_INTERNET)r.dataset.theme='dark';else if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;
   // apertura senza lampi: tema.js lo rimette prima del primo disegno (solo «light» o «dark», nessun dato)
-  try{if(r.dataset.theme)localStorage.setItem('soldirini-tema',r.dataset.theme);else localStorage.removeItem('soldirini-tema');}catch(e){}}
+  try{if(r.dataset.theme)localStorage.setItem('soldirini-tema',r.dataset.theme);else localStorage.removeItem('soldirini-tema');}catch(e){}
+  // 62 (§6 B1): barra in basso a sinistra (di base) o a destra; il + e la nuvola seguono (scena.css, :root[data-barra="dx"])
+  if(impost().barra==='dx')r.dataset.barra='dx';else delete r.dataset.barra;
+  try{if(r.dataset.barra)localStorage.setItem('soldirini-barra','dx');else localStorage.removeItem('soldirini-barra');}catch(e){}}
 // 24c.49 (02 A7): le soglie di partenza (tasse.js) si mostrano con un'etichetta corta, su una riga; una soglia rinominata resta com'è
 const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · franchigia contributiva INPS'};
 const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: franchigia contributiva INPS'};

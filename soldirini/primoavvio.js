@@ -41,7 +41,9 @@
 
   // ---------- disegno ----------
   const INDIETRO = '<button type="button" class="back indietro" data-pa="indietro" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>';
-  const testa = (n, tit, indietro = true) => `${indietro ? INDIETRO : ''}<p class="muted sm papasso">Passo ${n} di 4</p><h2 tabindex="-1">${tit}</h2>`;
+  // 62 (tela R8): i puntini dei passi (benvenuto + 4, quello di adesso è una lineetta); «Passo n di 4» resta per il lettore di schermo
+  const punti = n => `<div class="padots" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i${i === n ? ' class="on"' : ''}></i>`).join('')}</div>`;
+  const testa = (n, tit, indietro = true) => `${indietro ? INDIETRO : ''}${punti(n)}<p class="muted sm papasso">Passo ${n} di 4</p><h2 tabindex="-1">${tit}</h2>`;
   const errRiga = () => `<p class="err sm paerr" id="paErr" role="alert"${S.err ? '' : ' hidden'}>${esc(S.err)}</p>`;
   const iphone = () => { const u = navigator.userAgent || ''; const ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
     const casa = navigator.standalone === true || (g.matchMedia && matchMedia('(display-mode: standalone)').matches); return ios && !casa; };

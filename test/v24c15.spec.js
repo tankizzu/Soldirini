@@ -269,12 +269,12 @@ test.describe('D-171 · Nuova attività con le attività già segnate', () => {
     await expect(page.locator('#xeModal')).toBeVisible(); await expect(page.locator('#xeTit')).toHaveText('Entrata extra');
     await page.locator('#xeClose').click();
     // del testo nelle spese → domanda; "Resta qui" non tocca niente
-    await page.locator('[data-cosa="secSpese"]').click(); await page.locator('#spPImp').fill('3');
+    await page.locator('#spPImp').fill('3'); // 62: Spesa è già accesa
     await righe(page).nth(1).getByRole('button').click();
     await expect(page.locator('#dlgMsg')).toContainText('Aprire l’attività?');
     await expect(page.locator('#dlgMsg')).toContainText('In questa finestra hai scritto qualcosa (Spese giornaliere). Se apri l’attività, quello che hai scritto non viene salvato.');
     await page.getByRole('button', { name: 'Resta qui' }).click();
-    await expect(page.locator('#evTitle')).toHaveText('Nuova attività');
+    await expect(page.locator('#evTitle')).toHaveText(/^Nuovo per /); // 62 (tela): il giorno è il titolo
     await expect(page.locator('#spPImp')).toHaveValue('3');
     await righe(page).nth(1).getByRole('button').click();
     await page.getByRole('button', { name: 'Apri senza salvare' }).click();

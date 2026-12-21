@@ -18,7 +18,7 @@ const dati = page => page.evaluate(() => {
   changed(); vaiA('ris'); });
 const sezioni = page => page.locator('#risBody > details.fold');
 const sezione = (page, t) => page.locator('#risBody > details.fold', { has: page.locator('summary', { hasText: t }) });
-const TITOLI = ['🐷 Metti da parte o preleva', '🎯 Obiettivi', '📊 Andamento 2026', '📒 Movimenti']; // 24c.20: icone di 02 (tornata 62 §4)
+const TITOLI = ['Metti da parte o preleva', 'Obiettivi', 'Andamento 2026', 'Movimenti']; // 24c.20: icone di 02 (tornata 62 §4); 62 (N2): icone a tratto
 
 test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () => {
   test('aprendo la pagina: quattro sezioni chiuse, nell\'ordine di sempre; il riquadro in alto resta visibile; "Andamento" ha il totale dell\'anno nel titolo', async ({ browser }) => {

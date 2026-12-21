@@ -54,11 +54,11 @@ function righeExtra(L){return L.map(x=>{const t=tipoDi(x.tipo);
     `<b class="imp">${eur(x.importo)}</b><button type="button" class="btn sm ghost" data-xe="${esc(x.id)}" aria-label="Modifica l’entrata extra di ${eur(x.importo)} del ${gmA(x.data)}">Modifica</button></div>`;}).join('');}
 function renderPagina(){const bc=$('rieConf'),bx=$('rieExtra');if(!bc||!bx)return;
   const C=daConf();
-  bc.innerHTML=C.length?`<section class="card inarr" id="dcCard" aria-labelledby="dcT"><h3 id="dcT"><span aria-hidden="true">🏦</span> Entrate da confermare</h3>`+
+  bc.innerHTML=C.length?`<section class="card inarr" id="dcCard" aria-labelledby="dcT"><h3 id="dcT">${(window.IconaT?IconaT('palazzo'):'')}Entrate da confermare</h3>`+
     `<p class="muted sm" style="margin:0 0 4px">Soldi arrivati sul conto che Soldirini non sa riconoscere. Non contano nei soldi rimanenti finché non scegli cosa sono.</p>${righeConf(C)}</section>`:'';
   const anno=rieMode==='anno',y=cur.slice(0,4);const X=extra().filter(e=>anno?e.mese.startsWith(y+'-'):e.mese===cur);
   const tot=r2(X.reduce((a,e)=>a+e.importo,0));
-  bx.innerHTML=X.length?`<section class="card inarr" aria-labelledby="xeT"><h3 id="xeT"><span aria-hidden="true">${ICONA}</span> Entrate extra ${anno?'del '+y:'di '+esc(monthName(cur))}</h3>`+
+  bx.innerHTML=X.length?`<section class="card inarr" aria-labelledby="xeT"><h3 id="xeT">${(window.IconaT?IconaT('moneta'):'')}Entrate extra ${anno?'del '+y:'di '+esc(monthName(cur))}</h3>`+
     `${righeExtra(X)}${X.length>1?`<div class="kv big"><span>Totale</span><b>${eur(tot)}</b></div>`:''}<p class="muted sm" style="margin:6px 0 0">Non contano per le tasse.</p></section>`:'';
   aggiornaRiquadro();}
 const _rr=renderRiepilogo;renderRiepilogo=function(){_rr.apply(this,arguments);renderPagina();};

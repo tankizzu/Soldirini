@@ -155,7 +155,7 @@ renderRiepilogo=function(){_renderRiePen();const p=profilo();let box=$('riePen')
   if(anno){let tot=0,stima=false;const righe=[];
     for(let m=1;m<=12;m++){const ym=ymDi(y,m);const x=pensioneMese(ym);if(!x.v)continue;tot+=x.v;stima=stima||x.stima;
       righe.push(kv(Mc(m),`${eu(x.v)}${x.stima?' <span class="stima">stima</span>':''}`));}
-    box.innerHTML=`<div class="card pencard" data-fid="pen" data-sum="${eu(tot)}"><h3>🏛️ Pensione ${y}</h3>${righe.join('')||'<p class="muted">Niente in questo anno.</p>'}${kv('Totale'+(stima?' (con stime)':''),eu(tot),'big')}</div>`;}
+    box.innerHTML=`<div class="card pencard" data-fid="pen" data-sum="${eu(tot)}"><h3>${(window.IconaT?IconaT('pen'):'')}Pensione ${y}</h3>${righe.join('')||'<p class="muted">Niente in questo anno.</p>'}${kv('Totale'+(stima?' (con stime)':''),eu(tot),'big')}</div>`;}
   else{const x=pensioneMese(cur);const m=+cur.slice(5);if(!x.v&&!x.ced){box.innerHTML='';return;}
     const c=x.ced;let corpo;
     if(c)corpo=`${kv('Lordo del pagamento',eu(n(c.lordoPagamento)??P.lordoPagamento(c)))}${P.trattenuteTot(c)?kv('Trattenute','− '+eu(P.trattenuteTot(c))):''}${kv('Netto accreditato',eu(c.netto),'big')}`;
@@ -163,7 +163,7 @@ renderRiepilogo=function(){_renderRiePen();const p=profilo();let box=$('riePen')
     let extra='';if(p){const S=P.stimaAnno(p,+y);const q=P.quattordicesima({anno:+y,annoNascita:p.annoNascita,anniContributi:p.anniContributi,tipo:p.prima,reddito:S.reddito,dal:p.dal});
       if(m===12)extra+='<p class="muted sm">A dicembre arriva anche la tredicesima.</p>';
       if(q.importo>0&&q.mese===m)extra+=`<p class="muted sm">Quattordicesima probabile: ${eu(q.importo)}. La decide l’INPS.</p>`;}
-    box.innerHTML=`<div class="card pencard" data-fid="pen" data-sum="${eu(x.v)}${x.stima?' · stima':''}"><h3>🏛️ Pensione · ${MESI[m-1]}${x.stima?' <span class="stima">stima</span>':''}</h3>${corpo}${extra}
+    box.innerHTML=`<div class="card pencard" data-fid="pen" data-sum="${eu(x.v)}${x.stima?' · stima':''}"><h3>${(window.IconaT?IconaT('pen'):'')}Pensione · ${MESI[m-1]}${x.stima?' <span class="stima">stima</span>':''}</h3>${corpo}${extra}
       ${(window.Entrate?Entrate.rigaStato(`pen|${cur}`):'')}<div class="acts">${c?`<button class="btn ghost sm" data-cdm="${cur}">Apri il cedolino</button>`:`<button class="btn sm" data-cdm="${cur}">Carica il cedolino</button>`}</div></div>`;}
   foldify(box,'pen');
 };

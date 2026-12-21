@@ -22,8 +22,9 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     await page.click('nav [data-tab=pro]');
     expect(await aperte(page, '#v-pro')).toBe(0);
     await tocca(page.locator('#foldLav > summary'));
+    // 62 (tela R7): ogni sezione è una pagina; si torna all'elenco col tondo sopra «Impostazioni» (o con Indietro)
+    await page.click('#tondoImp'); await expect(page.locator('#foldLav')).not.toHaveAttribute('open', '');
     await tocca(page.locator('#foldFix > summary'));
-    // 54 (stile Scena S1): ogni sezione è un foglio dal basso, uno alla volta: aprendo «Uscite fisse» si chiude «Lavoro»
     expect(await aperte(page, '#v-pro')).toBe(1);
     await expect(page.locator('#foldFix')).toHaveAttribute('open', '');
     await page.evaluate(() => render()); // un aggiornamento mentre resto nella pagina non la richiude
@@ -62,10 +63,10 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     const { page } = await nuovoDispositivo(browser, { ora: ORA, drive: new DriveFinto() });
     await accedi(page); await conLavoro(page);
     await page.evaluate(d => openEv([d]), oggi());
-    expect(await aperte(page, '#evModal')).toBe(0);
+    expect(await aperte(page, '#evModal')).toBe(1); // 62 (02): all'apertura è accesa solo Spesa
     await page.locator('[data-cosa="secLav"]').click(); await page.click('#evClose');
     await page.evaluate(d => openEv([d]), oggi());
-    expect(await aperte(page, '#evModal')).toBe(0); // non ricorda la volta prima
+    expect(await aperte(page, '#evModal')).toBe(1); // non ricorda la volta prima
   });
 
   test('Nuova attività: si salva ciò che è compilato nei riquadri accesi (34: spegnerne uno scritto chiede prima); la sezione con un errore resta aperta', async ({ browser }) => {
@@ -77,10 +78,9 @@ test.describe('A · sezioni chiuse a ogni apertura', () => {
     // senza avviso (lo scopo di D-017 n. 10); un solo «Salva» salva tutti i riquadri accesi
     await page.locator('[data-cosa="secLav"]').click();
     await page.click('#evLav [data-lt]:not([data-lt=""])');
+    await page.fill('#spPImp', '4,50'); // 62: Spesa è già accesa
     await page.locator('[data-cosa="secSpese"]').click();
-    await page.fill('#spPImp', '4,50');
-    await page.locator('[data-cosa="secSpese"]').click();
-    await expect(page.locator('#dlgMsg')).toHaveText('Togliere quello che hai scritto in Spese giornaliere?');
+    await expect(page.locator('#dlgMsg')).toHaveText('Togliere quello che hai scritto in Spesa?');
     await page.click('#dlgBtns button:has-text("Annulla")');
     await expect(page.locator('[data-cosa="secSpese"]')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#spPImp')).toHaveValue('4,50');
     await page.click('#evSave');

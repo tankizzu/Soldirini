@@ -54,7 +54,7 @@ test.describe('24c.14', () => {
     for (const [id, , , h] of V) expect(id).toBe('dc' + h.slice(0, 24));
     expect(V.map(v => [v[1], v[2]])).toEqual([['RESTITUZIONE ESEMPIO', 'bonifico'], ['', 'bonifico'], ['', 'accredito']]);
     await page.evaluate(() => vaiA('dinc')); // (con "Controlla" il riquadro si chiude: qui si va all'elenco senza toccarlo)
-    await expect(page.locator('#dcCard h3')).toHaveText('🏦 Entrate da confermare');
+    await expect(page.locator('#dcCard h3')).toHaveText('Entrate da confermare'); // 62 (N2, Ste 21/12): icona a tratto al posto dell'emoji
     await expect(page.locator('#dcCard .dcchi')).toHaveText(['Da RESTITUZIONE ESEMPIO', 'Bonifico ricevuto', 'Accredito']);
     await expect(page.locator('#dcCard [data-dc]').first()).toHaveAttribute('aria-label', 'Scegli cos’è l’entrata di 50,00 € del 05/11/2026');
     // due scelte → il riquadro dice "c'è 1"
@@ -131,7 +131,7 @@ test.describe('24c.14', () => {
     expect(await page.locator('#grid .ev.ex').first().evaluate(e => e.classList.contains('sp'))).toBe(true);
     // scheda nella pagina "Ancora da incassare": testo nella seconda riga, totale con 2 o più voci
     await page.evaluate(() => { document.querySelectorAll('.modal:not([hidden])').forEach(m => m.hidden = true); vaiA('ext'); }); // 61: pagina Extra
-    await expect(page.locator('#xeT')).toHaveText('🪙 Entrate extra di novembre 2026');
+    await expect(page.locator('#xeT')).toHaveText('Entrate extra di novembre 2026'); // 62 (N2, Ste 21/12): icona a tratto al posto dell'emoji
     await expect(page.locator('#rieExtra .ir .tx small').first()).toHaveText('03/11/2026 · <b>x</b>');
     await expect(page.locator('#rieExtra .kv.big')).toHaveText(/Totale\s*105,50 €/);
     await page.locator('#rieExtra [data-xe]').first().click();
@@ -160,9 +160,11 @@ test.describe('24c.14', () => {
     await expect(page.locator('#v-dsp h2')).toHaveText('Spese');
     await expect(page.locator('#v-dsp .testa small')).toHaveText('Spese di novembre');
     await expect(page.locator('#v-dsp .testa b')).toHaveText(/^502,99|^537,49/);
-    await expect(page.locator('#rieFix summary .st')).toHaveText('💳 Uscite fisse');
-    await expect(page.locator('#rieFix summary .sum')).toHaveText('− 502,99 €');
-    await expect(page.locator('#rieSpese')).toContainText('🛒 Spese giornaliere');
+    // 62 (N1, Ste 21/12): niente riga doppia «Uscite fisse»; la riga della scena porta la cifra e apre la sezione
+    await expect(page.locator('[data-srsez=fx]')).toContainText('502,99');
+    await page.locator('[data-srsez=fx]').click();
+    await expect(page.locator('#rieFix details')).toHaveAttribute('open', '');
+    await expect(page.locator('#rieSpese')).toContainText('Spese giornaliere');
     expect(await page.evaluate(() => { const v = document.getElementById('v-dsp'), p = [...v.children].map(e => e.id); return p.indexOf('rieFix') < p.indexOf('rieSpese'); })).toBe(true);
     await expect(page.locator('#rieFix')).toContainText('Affitto');
     await expect(page.locator('#rieSpese')).toContainText('34,50 €');

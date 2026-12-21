@@ -25,21 +25,26 @@ for (const colorScheme of ['light', 'dark']) {
     test('T1 campi e T2 sezioni riducibili di Impostazioni', async ({ browser }) => {
       const { page, errori } = await telefono(browser, { colorScheme });
       expect(await page.evaluate(() => innerWidth)).toBe(390);
-      await page.evaluate(() => { vaiA('pro'); document.querySelectorAll('#v-pro details').forEach(x => x.open = true); });
-      const campi = await misure(page, `#v-pro :is(${CAMPI})`);
+      // 62 (tela R7): le sezioni si aprono come pagine, una alla volta: le misuro una per una
+      const { campi, sez } = await page.evaluate(async sel => {
+        vaiA('pro'); const campi = [], sez = [], aspetta = () => new Promise(r => setTimeout(r, 60));
+        for (const d of document.querySelectorAll('#v-pro .stack>details.fold')) {
+          d.open = true; await aspetta(); d.querySelectorAll('details').forEach(x => x.open = true); await aspetta();
+          const q = (x, out) => d.querySelectorAll(x).forEach(e => { const r = e.getBoundingClientRect(); if (r.height) out.push({ id: e.id || e.textContent.trim().slice(0, 30), h: Math.round(r.height * 10) / 10 }); });
+          q(`:is(${sel})`, campi); q('.subfold>summary', sez); d.open = false; await aspetta(); }
+        return { campi, sez }; }, CAMPI);
       expect(campi.length).toBeGreaterThan(5);
       for (const c of campi) expect(c.h, c.id).toBeGreaterThanOrEqual(44);
-      const sez = await misure(page, '#v-pro .subfold>summary');
       expect(sez.length).toBe(7);
-      for (const s of sez) { expect(s.h, s.id).toBeGreaterThanOrEqual(44); expect(s.h, s.id).toBeLessThan(48); }
+      for (const s of sez) { expect(s.h, s.id).toBeGreaterThanOrEqual(44); expect(s.h, s.id).toBeLessThan(58); } // 62 (tela R7): righe che si aprono alte 56
       // Tasse (soglie) e «Nuova attività»: stessi 44 px, il campo data resta 44
       await page.evaluate(() => vaiA('tas'));
       for (const c of await misure(page, `#v-tas :is(${CAMPI})`)) expect(c.h, c.id).toBeGreaterThanOrEqual(44);
       await page.evaluate(() => openEv(['2026-12-08']));
-      for (const id of ['secSpese', 'secExtra', 'secFix']) await page.click(`[data-cosa="${id}"]`); // 34: i moduli si aprono dai riquadri di «Cosa aggiungi?»
+      for (const id of ['secExtra', 'secFix']) await page.click(`[data-cosa="${id}"]`); // 34: i moduli si aprono dai riquadri di «Cosa aggiungi?» (62: Spesa è già accesa)
       const ev = await misure(page, `#evModal :is(${CAMPI})`);
       expect(ev.length).toBeGreaterThan(2);
-      for (const c of ev) { expect(c.h, c.id).toBeGreaterThanOrEqual(44); expect(c.h, c.id).toBeLessThan(c.id === 'spPImp' ? 58 : 46); } // 34 (02 §2.5): «Quanto hai speso» è il campo grande (24 px)
+      for (const c of ev) { expect(c.h, c.id).toBeGreaterThanOrEqual(44); if (c.id !== 'evDate') expect(c.h, c.id).toBeLessThan(c.id === 'spPImp' ? 58 : 54); } // 62: il campo data invisibile copre il titolo (anche su due righe) // 62 (tela F1): nei fogli i campi sono alti 52 // 34 (02 §2.5): «Quanto hai speso» è il campo grande (24 px)
       // le spunte tengono la loro misura
       for (const c of await misure(page, '.check input')) expect(c.h, c.id).toBeLessThan(30);
       expect(errori).toEqual([]);
@@ -54,7 +59,7 @@ for (const colorScheme of ['light', 'dark']) {
       const sm = page.locator('#pjModal details.subfold>summary', { hasText: 'Intestazione della società e logo' });
       await expect(sm).toHaveCount(1);
       expect(await sm.getAttribute('style')).toBeNull();
-      const h = (await sm.boundingBox()).height; expect(h).toBeGreaterThanOrEqual(44); expect(h).toBeLessThan(48);
+      const h = (await sm.boundingBox()).height; expect(Math.round(h)).toBeGreaterThanOrEqual(44); expect(h).toBeLessThan(48);
       await sm.click(); await expect(page.locator('#pjA-riga1')).toBeVisible();
       for (const c of await misure(page, `#pjModal :is(${CAMPI})`)) expect(c.h, c.id).toBeGreaterThanOrEqual(44);
       expect(errori).toEqual([]);

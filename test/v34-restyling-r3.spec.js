@@ -50,9 +50,9 @@ test.describe('34 · Calendario (§2.4, D3)', () => {
   test('due tocchi sullo stesso giorno aprono «Nuova attività» su quel giorno, con nessun riquadro acceso', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await giorno(page, '2026-12-09').dblclick();
-    await expect(page.locator('#evModal')).toBeVisible(); await expect(page.locator('#evTitle')).toHaveText('Nuova attività');
-    await expect(page.locator('#evGiornoT')).toHaveText('Mercoledì 9 dicembre'); await expect(page.locator('#evDate')).toHaveValue('2026-12-09');
-    expect(await accesi(page)).toEqual([]); expect(await visibili(page)).toEqual([]);
+    await expect(page.locator('#evModal')).toBeVisible(); await expect(page.locator('#evTitle')).toHaveText('Nuovo per mercoledì 9 dicembre'); // 62 (tela): il giorno è il titolo
+    await expect(page.locator('#evGiornoT')).toHaveText('Nuovo per mercoledì 9 dicembre'); await expect(page.locator('#evDate')).toHaveValue('2026-12-09');
+    expect(await accesi(page)).toEqual(['secSpese']); expect(await visibili(page)).toEqual(['secSpese']); // 62 (02): accesa solo Spesa
     await expect(page.locator('#dayModal')).toBeHidden();
     expect(errori).toEqual([]);
   });
@@ -87,7 +87,7 @@ test.describe('34 · Calendario (§2.4, D3)', () => {
     await expect(page.locator('#calGiorno')).toHaveAttribute('aria-labelledby', 'calGiornoT');
     await agg.click();
     await expect(page.locator('#evModal')).toBeVisible(); await expect(page.locator('#evDate')).toHaveValue('2026-12-09');
-    expect(await accesi(page)).toEqual([]);
+    expect(await accesi(page)).toEqual(['secSpese']); // 62 (02): accesa solo Spesa
     expect(errori).toEqual([]);
   });
 
@@ -147,19 +147,19 @@ test.describe('34 · Nuova attività (§2.5)', () => {
   test('giorno «‹ Oggi, sabato 12 dicembre ›»: le frecce spostano il giorno, il campo data resta', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => openEv(['2026-12-12']));
-    await expect(page.locator('#evGiornoT')).toHaveText('Oggi, sabato 12 dicembre');
+    await expect(page.locator('#evGiornoT')).toHaveText('Nuovo per sabato 12 dicembre'); await expect(page.locator('#evTitle')).toHaveText('Nuovo per sabato 12 dicembre'); // 62 (tela): il giorno è il titolo
     const avanti = page.getByRole('button', { name: 'Giorno dopo' }), indietro = page.getByRole('button', { name: 'Giorno prima' });
     for (const b of [avanti, indietro]) { const r = await b.boundingBox(); expect(r.height).toBeGreaterThanOrEqual(44); expect(r.width).toBeGreaterThanOrEqual(44); }
-    await avanti.click(); await expect(page.locator('#evGiornoT')).toHaveText('Domenica 13 dicembre'); await expect(page.locator('#evDate')).toHaveValue('2026-12-13');
+    await avanti.click(); await expect(page.locator('#evGiornoT')).toHaveText('Nuovo per domenica 13 dicembre'); await expect(page.locator('#evDate')).toHaveValue('2026-12-13');
     expect(await page.evaluate(() => md.dates)).toEqual(['2026-12-13']);
     await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click(); await indietro.click();
-    await expect(page.locator('#evGiornoT')).toHaveText('Mercoledì 2 dicembre');
+    await expect(page.locator('#evGiornoT')).toHaveText('Nuovo per mercoledì 2 dicembre');
     // «Già segnato» segue il giorno
     await expect(page.locator('#evGiaT')).toHaveText('Già segnato:2 voci');
     // il campo data si apre toccando il testo: è sopra il testo, grande quanto lui
     const t = await box(page, '#evGiorno .gtx'), i = await box(page, '#evDate');
     expect(Math.abs(t.w - i.w) + Math.abs(t.h - i.h)).toBeLessThan(2);
-    await page.locator('#evDate').fill('2027-01-05'); await expect(page.locator('#evGiornoT')).toHaveText('Martedì 5 gennaio 2027');
+    await page.locator('#evDate').fill('2027-01-05'); await expect(page.locator('#evGiornoT')).toHaveText('Nuovo per martedì 5 gennaio 2027');
     // più giorni: niente frecce, la riga di sempre
     await page.evaluate(() => { closeEv(); openEv(['2026-12-14', '2026-12-15', '2026-12-16']); });
     await expect(page.locator('#evGiorno')).toBeHidden(); await expect(page.locator('#evSub')).toHaveText('14, 15, 16 dicembre');
@@ -183,29 +183,32 @@ test.describe('34 · Nuova attività (§2.5)', () => {
   test('«Cosa aggiungi?»: i riquadri si accendono e si spengono, i moduli si aprono nell’ordine della griglia', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => openEv(['2026-12-12']));
-    await expect(page.locator('#evCosaT')).toHaveText('Cosa aggiungi?'); await expect(page.locator('#evCosa .cosasub')).toHaveText('Puoi sceglierne più di uno.');
-    expect(await page.locator('#evCosa [data-cosa]').evaluateAll(b => b.map(x => x.textContent.trim()))).toEqual(['Spese giornaliere', 'Lavoro dipendente', 'Progetti', 'Entrata extra', 'Uscita fissa']);
-    for (const b of await page.locator('#evCosa [data-cosa]').all()) { const r = await b.boundingBox(); expect(r.height).toBeGreaterThanOrEqual(60); }
+    // 62 (tela, scelte di 02): «Cosa aggiungi», quattro quadrati da 92 come i pulsantoni e la riga «Uscita fissa» sotto
+    await expect(page.locator('#evCosaT')).toHaveText('Cosa aggiungi'); await expect(page.locator('#evCosa .cosasub')).toHaveCount(0);
+    expect(await page.locator('#evCosa [data-cosa]').evaluateAll(b => b.map(x => x.textContent.trim()))).toEqual(['Spesa', 'Turno', 'Entrata', 'Progetti', 'Uscita fissa']);
+    for (const b of await page.locator('#evCosa .cosaq').all()) { const r = await b.boundingBox(); expect(r.height).toBeGreaterThanOrEqual(92); }
+    expect((await page.locator('#evCosa .cosar[data-cosa=secFix]').boundingBox()).height).toBeGreaterThanOrEqual(56);
     // due colonne
     const [a, b] = await Promise.all([box(page, '[data-cosa="secSpese"]'), box(page, '[data-cosa="secLav"]')]); expect(Math.abs(a.t - b.t)).toBeLessThan(1); expect(b.l).toBeGreaterThan(a.r);
     await expect(page.locator('#evAggiungi + p.muted')).toBeHidden();
     // accendo Entrata extra e poi Spese: i moduli sono nell'ordine della griglia, non in quello dei tocchi
-    await riquadro(page, 'secExtra').click(); await riquadro(page, 'secSpese').click();
-    expect(await accesi(page)).toEqual(['secSpese', 'secExtra']); expect(await visibili(page)).toEqual(['secSpese', 'secExtra']);
+    await riquadro(page, 'secExtra').click(); // Spesa è già accesa
+    expect(await accesi(page)).toEqual(['secSpese', 'secExtra']); await expect(page.locator('#evSave')).toHaveText('Salva tutto'); expect(await visibili(page)).toEqual(['secSpese', 'secExtra']);
     await expect(riquadro(page, 'secSpese')).toHaveAttribute('aria-pressed', 'true');
-    // acceso: bordo di 2 px del suo colore (56: il colore del pulsantone Spese scurito, 55 % con l'inchiostro), fondo tenue; gli spenti non sono sbiaditi
-    await expect.poll(() => riquadro(page, 'secSpese').evaluate(e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderTopColor, s.opacity]; })).toEqual(['2px', 'color(srgb 0.578235 0.403137 0.320392)', '1']);
+    // acceso: bordo scuro di 2 px e la spunta (62, tela); gli spenti non sono sbiaditi
+    await expect.poll(() => riquadro(page, 'secSpese').evaluate(e => { const s = getComputedStyle(e); return [s.borderTopWidth, s.borderTopColor, s.opacity]; })).toEqual(['2px', 'rgb(27, 28, 30)', '1']);
+    await expect(riquadro(page, 'secSpese').locator('.qv')).toBeVisible(); await expect(riquadro(page, 'secLav').locator('.qv')).toBeHidden();
     expect(await riquadro(page, 'secLav').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
     // ogni modulo ha il suo titolo, che non apre e non chiude
     await expect(page.locator('#secSpese > summary .st')).toBeVisible(); await page.locator('#secSpese > summary').click();
     expect(await visibili(page)).toEqual(['secSpese', 'secExtra']);
     // spengo Entrata extra: il modulo si chiude
     await riquadro(page, 'secExtra').click(); expect(await visibili(page)).toEqual(['secSpese']);
-    await expect(riquadro(page, 'secExtra')).toHaveAttribute('aria-pressed', 'false');
+    await expect(riquadro(page, 'secExtra')).toHaveAttribute('aria-pressed', 'false'); await expect(page.locator('#evSave')).toHaveText('Salva la spesa');
     // più giorni: niente Entrata extra né Uscita fissa (come oggi)
     await page.evaluate(() => { closeEv(); openEv(['2026-12-14', '2026-12-15']); });
     expect(await page.locator('#evCosa [data-cosa]:visible').evaluateAll(b => b.map(x => x.dataset.cosa))).toEqual(['secSpese', 'secLav', 'secProg']);
-    expect(await accesi(page)).toEqual([]);
+    expect(await accesi(page)).toEqual(['secSpese']);
     expect(errori).toEqual([]);
   });
 
@@ -214,12 +217,12 @@ test.describe('34 · Nuova attività (§2.5)', () => {
     await page.evaluate(() => openEv(['2026-12-12']));
     // vuoto: si spegne senza domande
     await riquadro(page, 'secLav').click(); await riquadro(page, 'secLav').click();
-    await expect(page.locator('#dlg')).toBeHidden(); expect(await accesi(page)).toEqual([]);
-    await riquadro(page, 'secSpese').click(); await page.locator('#spPImp').fill('12,30');
+    await expect(page.locator('#dlg')).toBeHidden(); expect(await accesi(page)).toEqual(['secSpese']);
+    await page.locator('#spPImp').fill('12,30');
     await riquadro(page, 'secExtra').click(); await page.locator('#evExImp').fill('40'); await page.locator('#evExNota').fill('Regalo inventato');
     // scritto: «Annulla» lo lascia acceso con quello che c'è scritto
     await riquadro(page, 'secSpese').click();
-    await expect(page.locator('#dlgMsg')).toHaveText('Togliere quello che hai scritto in Spese giornaliere?');
+    await expect(page.locator('#dlgMsg')).toHaveText('Togliere quello che hai scritto in Spesa?');
     await expect(page.locator('#dlgBtns button:has-text("Togli")')).toHaveClass(/danger/);
     await page.click('#dlgBtns button:has-text("Annulla")');
     await expect(riquadro(page, 'secSpese')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#spPImp')).toHaveValue('12,30');
@@ -236,7 +239,7 @@ test.describe('34 · Nuova attività (§2.5)', () => {
     expect(dopo).toEqual({ sp: 0, ex: [40] });
     // spesa ed entrata accese insieme: un Salva le salva tutte e due
     await page.evaluate(() => openEv(['2026-12-11']));
-    await riquadro(page, 'secSpese').click(); await page.locator('#spPImp').fill('7');
+    await page.locator('#spPImp').fill('7');
     await riquadro(page, 'secExtra').click(); await page.locator('#evExImp').fill('15');
     await page.locator('#evSave').click(); await expect(page.locator('#evModal')).toBeHidden();
     expect(await page.evaluate(() => [Object.values(D().spesePers).filter(x => x.data === '2026-12-11' && !x.deleted).map(x => x.importo), (EntrateExtra.delGiorno('2026-12-11') || []).map(x => x.importo)])).toEqual([[7], [15]]);
@@ -246,6 +249,7 @@ test.describe('34 · Nuova attività (§2.5)', () => {
   test('errori: Spese accesa e vuota porta al campo con «Scrivi quanto hai speso.»; senza riquadri non c’è niente da salvare', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => openEv(['2026-12-12']));
+    await riquadro(page, 'secSpese').click(); await expect(page.locator('#evSave')).toHaveText('Salva l’attività'); // 62: spengo Spesa, accesa di partenza
     await page.locator('#evSave').click();
     await expect(page.locator('#toast')).toHaveText('Non c’è niente da salvare: scegli cosa aggiungi e compilalo.');
     await riquadro(page, 'secSpese').click(); await page.evaluate(() => { $('toast').className = 'toast'; }); await page.locator('#evSave').click();
@@ -264,7 +268,7 @@ test.describe('34 · Nuova attività (§2.5)', () => {
 
   test('spesa: «Quanto hai speso» grande con €, «Che spesa è?» a pastiglie senza emoji; da [+ Aggiungi spesa] è accesa solo Spese', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    await page.evaluate(() => openEv(['2026-12-12'])); await riquadro(page, 'secSpese').click();
+    await page.evaluate(() => openEv(['2026-12-12'])); // 62: Spesa è accesa di partenza
     const imp = page.locator('#spPImp');
     await expect(imp).toHaveAttribute('inputmode', 'decimal'); expect(await imp.evaluate(e => getComputedStyle(e).fontSize)).toBe('24px');
     await expect(page.getByLabel('Quanto hai speso')).toHaveCount(1);
@@ -315,10 +319,10 @@ test.describe('34 · regole del §7', () => {
   test('«Riduci movimento» spegne le animazioni del resoconto e dei moduli; senza, si vedono', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await giorno(page, '2026-12-09').click(); await expect(page.locator('#calGiornoCorpo')).not.toHaveClass(/apri34/);
-    await page.evaluate(() => openEv(['2026-12-12'])); await riquadro(page, 'secSpese').click(); await expect(page.locator('#secSpese')).not.toHaveClass(/apri34/);
+    await page.evaluate(() => openEv(['2026-12-12'])); await riquadro(page, 'secSpese').click(); await riquadro(page, 'secSpese').click(); await expect(page.locator('#secSpese')).not.toHaveClass(/apri34/); // 62: spenta e riaccesa
     const d = await telefono(browser, MUOVE);
     await giorno(d.page, '2026-12-09').click(); await expect(d.page.locator('#calGiornoCorpo')).toHaveClass(/apri34/);
-    await d.page.evaluate(() => openEv(['2026-12-12'])); await riquadro(d.page, 'secSpese').click(); await expect(d.page.locator('#secSpese')).toHaveClass(/apri34/);
+    await d.page.evaluate(() => openEv(['2026-12-12'])); await riquadro(d.page, 'secSpese').click(); await riquadro(d.page, 'secSpese').click(); await expect(d.page.locator('#secSpese')).toHaveClass(/apri34/);
     expect(errori).toEqual([]); expect(d.errori).toEqual([]);
   });
 });

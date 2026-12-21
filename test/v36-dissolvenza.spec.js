@@ -129,9 +129,11 @@ test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante 
   test('Impostazioni: le righe sono cornici, il loro contenuto (e la freccia ›) entra dall’alto in basso; poi i link e i puntini in fondo', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { ...MUOVE, viewport: { width: 390, height: 1400 } });
     const r = await apri(page, 'pro');
-    const righe = r.L.filter(a => /\bcard fold\b/.test(a.c)); expect(righe.length).toBeGreaterThanOrEqual(8); expect(righe.every(a => !a.op)).toBe(true);
-    // 54 (Scena S1): la freccia è un'icona dentro la riga; entrano dall'alto nome e spiegazione di ogni riga, e i titoli dei gruppi
-    expect(r.L.filter(a => a.c === 'nome').length).toBeGreaterThanOrEqual(8); expect(r.L.filter(a => a.c === 'spieg').length).toBeGreaterThanOrEqual(8); expect(r.L.filter(a => a.c === 'sezt').length).toBe(3);
+    // 62 (tela I1): le righe non sono più schede; la cornice è il tondo grigio dell'icona, che entra senza dissolvenza
+    const righe = r.L.filter(a => a.c === 'ic'); expect(righe.length).toBeGreaterThanOrEqual(8); expect(righe.every(a => !a.op)).toBe(true);
+    // entrano dall'alto il titolo, nome e stato di ogni riga (la spiegazione è nella riga sotto, al posto dello stato quando non c'è), e i titoli dei gruppi
+    expect(r.L.filter(a => a.c === 'impTit').length).toBe(1);
+    expect(r.L.filter(a => a.c === 'nome').length).toBeGreaterThanOrEqual(8); expect(r.L.filter(a => a.c === 'stato').length).toBeGreaterThanOrEqual(8); expect(r.L.filter(a => a.c === 'sezt').length).toBe(3);
     dallAlto(r.L); tempi(r.L);
     const link = r.L.map(a => a.el).filter(e => e.startsWith('A:')); expect(link).toEqual(['A:Privacy', 'A:Termini', 'A:Licenze']);
     await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 60; } });

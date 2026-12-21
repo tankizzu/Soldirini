@@ -111,11 +111,11 @@ test.describe('59 · soldi in entrata nella pagina', () => {
     const { page, errori } = await telefono(browser);
     const prima = await page.evaluate(() => (Entrate.indice()['2026-12'] || {}).ext || 0);
     await coda(page, [{ k: K(0), c: 5000, n: NOME, t: '2026-12-13T18:30', nu: 1, e: true }, { k: K(1), c: 1250, n: 'Bar di Prova', t: '2026-12-14T08:15' }]);
-    // l'elenco si apre da solo (voce nuova): la spesa come prima, l'entrata con 🪙, «+», Ignora e Scegli
+    // l'elenco si apre da solo (voce nuova): la spesa come prima, l'entrata con il + nel tondo rosa (62), «+», Ignora e Scegli
     await expect(page.locator('#sbModal')).toBeVisible();
     const r = page.locator('#sbLista li.sbentrata');
     await expect(r).toHaveCount(1);
-    await expect(r.locator('.sbico')).toHaveText('🪙');
+    await expect(r.locator('.sbico svg')).toHaveCount(1); // 62 (tela R5): il + al posto di 🪙
     await expect(r.locator('b')).toHaveText('ANNA PROVA'); // EB-1: senza IBAN anche se l'app l'avesse lasciato
     await expect(r.locator('.sbimp')).toHaveText('+ 50,00 €');
     await expect(r.locator('button')).toHaveText(['Ignora', 'Scegli']);

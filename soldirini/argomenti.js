@@ -51,7 +51,8 @@ box.innerHTML=`<div class="fissa" data-senza-cascata><div class="scelta" role="g
 const eu=document.createElement('div');eu.className='srEU';eu.id='srEU';eu.hidden=true;eu.innerHTML='<h2>Entrate e uscite</h2><div class="barre" id="srBarreEU" hidden></div>';
 const dg=document.createElement('h2');dg.className='srDove';dg.id='srDove';dg.textContent='Dove guardare';
 const canvas=box.querySelector('canvas'),pill=box.querySelector('.scelta'),pi=pill.querySelector('i'),btn=[...pill.querySelectorAll('button')];
-const A={};for(const a of [...ARG,...INT])for(let m=0;m<12;m++)A[a.forma+'-'+m]={forma:a.forma,...R.tinteMese(m)};
+// 62 (R9): le tinte si leggono a ogni disegno, così seguono il tema (chiaro o scuro ×0,8) anche se cambia con l'app aperta
+const A={};for(const a of [...ARG,...INT])for(let m=0;m<12;m++){const k=a.forma+'-'+m;A[k]={forma:a.forma};for(const p of ['tinte','grad','gA','gB','med'])Object.defineProperty(A[k],p,{enumerable:true,get:()=>R.tinteMese(m)[p]});}
 let scena=null,attuale=null;
 const chiave=a=>a.forma+'-'+meseScena;
 function posa(){const b=btn.find(x=>x.dataset.arg===attuale);if(!b||!b.offsetWidth)return;pi.style.width=b.offsetWidth+'px';pi.style.transform=`translateX(${b.offsetLeft-4}px)`;}
@@ -133,13 +134,14 @@ const IC={
 const ico=(k,c)=>`<span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" style="--f:${c}">${IC[k]}</svg></span>`;
 const E=v=>eur(v).replace(/\s/g,'\u00a0');
 // righe: [icona, colore, nome, valore, muto]
-const righe=L=>`<div class="srBlocco srIco">${L.map(([k,c,n,v,mu])=>`<div class="srR">${ico(k,c)}<span class="n">${n}</span><b class="${mu?'mu':''}">${v}</b></div>`).join('')}</div>`;
+// 62 (N1): con vai la riga si tocca e porta alla sua sezione (data-srsez)
+const righe=L=>`<div class="srBlocco srIco">${L.map(([k,c,n,v,mu,vai])=>vai?`<button type="button" class="srR srVai" data-srsez="${vai}"${vai==='fx'?' aria-expanded="false"':''}>${ico(k,c)}<span class="n">${n}</span><b class="${mu?'mu':''}">${v}</b></button>`:`<div class="srR">${ico(k,c)}<span class="n">${n}</span><b class="${mu?'mu':''}">${v}</b></div>`).join('')}</div>`;
 // barre: [nome, valore, colore]; la più lunga arriva dove c'è ancora posto per la cifra
 const barre2=(tit,L,cls='')=>{const mx=Math.max(...L.map(b=>Math.abs(b[1])))||1;
   return `<div class="srBlocco ${cls}">${tit?`<h2>${tit}</h2>`:''}<div class="barre sfum">${L.map(([n,x,c],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i};--c:${c}"><span class="pista"><i data-senza-cascata></i><span class="n">${esc(n)}</span></span><b>${E(x)}</b></div>`).join('')}</div></div>`;};
 const nomeM=m=>MESI[m];
 function blocchi(a,C,y,m){const anno=rieMode==='anno';
-  if(a.t==='dsp'&&C)return righe([['fissi','var(--k2)','Uscite fisse',E(C.fTot)],['giorn','#f6a47c','Spese giornaliere',E(C.spContate)]]);
+  if(a.t==='dsp'&&C)return righe([['fissi','var(--k2)','Uscite fisse',E(C.fTot),false,'fx'],['giorn','#f6a47c','Spese giornaliere',E(C.spContate),false,'giorn']]);
   if(a.t==='dlav')return lavoro(y,m,anno,C);
   if(a.t==='dinc'&&C)return progetti(C,y,anno);
   if(a.t==='tas')return tasseB(y);
@@ -205,6 +207,10 @@ function tasseB(y){let h='';
     if(S.accontoNovembre>0)R2.push(['Secondo acconto',`A novembre ${y1} · ${E(S.accontoNovembre)}`]);
     if(R2.length)h+=`<div class="srBlocco srScad"><h2>Scadenze</h2>${R2.map(([t,d])=>`<div class="srT">${ico('cal','rgba(236,143,134,.45)')}<span class="tx"><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>`;}catch(e){/* niente scadenze */}
   return h;}
+// 62 (N1, scelta di Ste del 21/12): «Uscite fisse» apre la sua sezione (la riga doppia sotto è tolta), «Spese giornaliere» scorre all'elenco
+document.addEventListener('click',e=>{const b=e.target.closest('[data-srsez]');if(!b)return;const dove=R.fermo.matches?'instant':'smooth';
+  if(b.dataset.srsez==='fx'){const d=document.querySelector('#rieFix details');if(!d){$('rieFixVuoto')?.scrollIntoView({behavior:dove,block:'center'});return;}d.open=!d.open;b.setAttribute('aria-expanded',String(d.open));if(d.open)d.scrollIntoView({behavior:dove,block:'start'});}
+  else document.getElementById('spGiorn')?.scrollIntoView({behavior:dove,block:'start'});});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-srvai]');if(b){const x=$(b.dataset.srvai);if(x)x.click();}});
 document.addEventListener('click',e=>{if(!e.target.closest('#extNuovo')||typeof openEv!=='function')return;openEv([today().startsWith(cur)?today():cur+'-01']);
   requestAnimationFrame(()=>{const q=document.querySelector('#evCosa [data-cosa="secExtra"]');if(q&&q.getAttribute('aria-pressed')!=='true')q.click();});});

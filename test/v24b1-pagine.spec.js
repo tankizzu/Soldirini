@@ -87,7 +87,7 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     await page.evaluate(DATI); await vaiRie(page, '2026-11');
     await cella(page, /^Spese/).click(); // 24c.14 (D-168): parte "Spese giornaliere" della pagina "Spese"
     const p = page.locator('#v-dsp');
-    await expect(p.locator('#rieSpese h3')).toHaveText('🛒 Spese giornaliere');
+    await expect(p.locator('#rieSpese h3')).toHaveText('Spese giornaliere'); // 62 (N2, Ste 21/12): icona a tratto al posto dell'emoji
     await expect(p.locator('#rieSpese .kv.big b')).toHaveText('80,00 €');
     await page.click('#srPrima'); // 55 (S2): le frecce della scena
     await expect(p.locator('.pgper')).toHaveText('ottobre 2026');

@@ -13,14 +13,18 @@ async function telefono(browser) {
 }
 
 test.describe('24c.62 · benvenuto, pagine vuote e soglie', () => {
-  test('M7: nel benvenuto le due righe piccole e i loro link hanno lo stesso bianco al 72% in tema chiaro e scuro', async ({ browser }) => {
+  test('M7 (62: tela R8): nel benvenuto la riga «Privacy · ©» è grigia senza trasparenza e il link ha il colore del testo, in tema chiaro e scuro', async ({ browser }) => {
     for (const scheme of ['light', 'dark']) {
       const { page, ctx } = await nuovoDispositivo(browser, { ora: OGGI, primo: true }); // v25: il benvenuto è il primo passo del primo avvio
       await page.emulateMedia({ colorScheme: scheme });
       await expect(page.locator('#welcome')).toBeVisible();
-      const c = await page.locator('#welcome p.muted').evaluateAll(P => P.map(p => [getComputedStyle(p).color, getComputedStyle(p).opacity, ...[...p.querySelectorAll('a')].map(a => getComputedStyle(a).color)]));
-      // v25: la frase dei Termini è bianca (p.sm, non grigia); resta grigia solo la riga «Privacy · ©»
-      expect(c).toEqual([['rgba(255, 255, 255, 0.72)', '1', 'rgba(255, 255, 255, 0.72)']]);
+      // 62 (tela R8): il benvenuto non è più un riquadro scuro: la riga «Privacy · ©» è grigia (--mut) senza trasparenza, il link nel colore del testo.
+      // Con poll: dopo il cambio di tema i colori arrivano con la transizione
+      await expect.poll(() => page.evaluate(() => {
+        const v = k => { const t = document.createElement('i'); t.setAttribute('style', `color:var(${k}) !important;transition:none`); document.getElementById('welcome').append(t); const r = getComputedStyle(t).color; t.remove(); return r; };
+        const c = [...document.querySelectorAll('#welcome p.muted')].map(p => [getComputedStyle(p).color, getComputedStyle(p).opacity, ...[...p.querySelectorAll('a')].map(a => getComputedStyle(a).color)]);
+        return JSON.stringify(c) === JSON.stringify([[v('--mut'), '1', v('--ink')]]);
+      })).toBe(true);
       await ctx.close();
     }
   });

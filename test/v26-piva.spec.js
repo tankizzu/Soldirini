@@ -115,7 +115,7 @@ test.describe('v26 · chi non accende la partita IVA', () => {
     await expect(page.locator('#foldPivaSum')).toHaveText('Spenta');
     // 54 (Scena S1): al posto dell'emoji 🧮 l'icona disegnata della riga, nascosta al lettore dello schermo
     await expect(page.locator('#foldPiva > summary .ic svg')).toHaveCount(1); await expect(page.locator('#foldPiva > summary .ic')).toHaveAttribute('aria-hidden', 'true');
-    expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details.fold')].map(d => d.getBoundingClientRect().height).every(h => h >= 72))).toBe(true); // 54: righe di almeno 72 px (la spiegazione può andare su due righe)
+    expect(await page.evaluate(() => [...document.querySelectorAll('#v-pro details.fold')].map(d => d.getBoundingClientRect().height).every(h => h >= 64))).toBe(true); /* 62 (tela I1): righe da 64 */ // 54: righe di almeno 72 px (la spiegazione può andare su due righe)
     await page.locator('#foldPiva summary').click();
     await expect(page.locator('#pivaBox')).toContainText('Hai la partita IVA con il regime forfettario? Soldirini stima imposta e contributi dai compensi che segni nei progetti.');
     await expect(page.locator('#pvAccendi')).toHaveText('Accendi la partita IVA');

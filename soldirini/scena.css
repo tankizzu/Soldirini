@@ -412,3 +412,296 @@ body.conTondo header.top{color:#1b1c1e}
 /* tema scuro: il colore dentro le icone a due toni si attenua, così il tratto chiaro resta visibile */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .srTondo svg .f{fill-opacity:.4}}
 :root[data-theme="dark"] .srTondo svg .f{fill-opacity:.4}
+
+/* 62 (N2, scelta di Ste del 21/12): icone a tratto nei titoli delle sezioni, due toni, 20 px, interno bianco al 60% */
+.icT{width:20px;height:20px;flex:none;vertical-align:-4px;margin-right:8px;opacity:.9}
+.icT .f{fill:#fff;fill-opacity:.6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .icT .f{fill-opacity:.12}}
+:root[data-theme="dark"] .icT .f{fill-opacity:.12}
+summary .st .icT{margin-right:8px}
+/* 62 (N1): le righe di Spese si toccano; la riga doppia «Uscite fisse» sotto non c'è più, la sezione si apre dalla riga in alto */
+.srR.srVai{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;border-radius:12px}
+.srR.srVai:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+#v-dsp #rieFix>details>summary{display:none}
+#v-dsp #rieFix>details:not([open]){display:none}
+#v-dsp #rieFix>details[open]{margin-top:0}
+
+/* 62 (§6 B1-B3, riquadro 27; per i mancini): barra in basso a destra. Tutto è a specchio: la barra parte dal bordo destro,
+   il + resta sopra la pillola «Calendario», il tondo Indietro sopra «Riepilogo», la nuvola va a sinistra (R12: 32 px) */
+:root[data-barra="dx"] nav.tabs,:root[data-barra="dx"] nav.tabs:is(*){left:auto;right:max(14px,env(safe-area-inset-right))}
+:root[data-barra="dx"] header.top #sync,:root[data-barra="dx"] header.top #sync.pausa{right:auto;left:max(32px,env(safe-area-inset-left))}
+:root[data-barra="dx"] .fab{left:auto;right:calc(14px + 5px + 50px + 50px + 74px - 28px)}
+:root[data-barra="dx"] body.barStretta .fab{left:auto;right:calc(14px + 5px + 22px - 28px)}
+:root[data-barra="dx"] #tondoInd{left:auto;right:113px}
+:root[data-barra="dx"] body.barStretta #tondoInd{left:auto;right:11px}
+/* la scelta in Impostazioni → Aspetto: due riquadri 165×132 con il disegno (scena azzurra, barra nera, + giallo) */
+.barraScelta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 14px}
+.barraScelta>button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:132px;padding:12px;border:1.5px solid #d4d4d8;border-radius:18px;
+  background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.barraScelta>button.on{border:2px solid var(--ink);padding:11.5px}
+.barraScelta>button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
+.barraScelta b{font-size:15px;font-weight:700;margin-top:10px}
+.barraScelta small{font-size:12.5px;color:var(--mut)}
+.bsDis{position:relative;display:block;width:100%;height:58px;border-radius:10px;background:#e4eef6}
+.bsDis .bsBar{position:absolute;top:32px;left:8px;width:61%;height:18px;border-radius:9px;background:#1b1b1f}
+/* 62 giro 2 (02 D2): il tondo giallo sta sopra la pillola scura, dalla stessa parte (come il + sopra la pillola Calendario) */
+.bsDis .bsPiu{position:absolute;top:6px;left:calc(8px + 30%);width:22px;height:22px;border-radius:50%;background:#f2b632}
+[data-barra="dx"]>.bsDis .bsBar{left:auto;right:8px}
+[data-barra="dx"]>.bsDis .bsPiu{left:auto;right:calc(8px + 30%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bsDis{background:#2a3644}:root:not([data-theme="light"]) .bsDis .bsBar{background:#f3f2ee}}
+:root[data-theme="dark"] .bsDis{background:#2a3644}:root[data-theme="dark"] .bsDis .bsBar{background:#f3f2ee}
+
+/* 62 (tela «Impostazioni», I1): titolo da 34, righe da 64 con l'icona a due toni nel tondo grigio da 40, nome 17 e stato 14 grigio
+   sotto (al posto della cifra a destra), freccia grigia. I titoli dei gruppi restano, maiuscoli piccoli e grigi come nelle pagine. */
+#v-pro>.impTit{margin:6px 4px 14px;font:700 34px/1.15 var(--font-t);letter-spacing:-.01em}
+#v-pro .stack>details.fold>summary{grid-template-columns:40px minmax(0,1fr) 20px;column-gap:12px;min-height:64px;padding-top:8px;padding-bottom:8px;border-bottom:0}
+#v-pro .stack>details.fold{border-bottom:0}
+#v-pro .stack>details.fold>summary .st>.ic{width:40px;height:40px;border-radius:20px;background:color-mix(in srgb,var(--ink) 7%,transparent);box-shadow:none}
+#v-pro .stack>details.fold>summary .st>.ic svg{width:22px;height:22px}
+#v-pro .stack>details.fold>summary .st>.nome{font-size:17px;font-weight:600}
+#v-pro .stack>details.fold>summary .spieg,#v-pro .stack>details.fold>summary .sum{display:none}
+#v-pro .stack>details.fold>summary .stato{grid-column:2;grid-row:2;align-self:start;font-size:14px;font-weight:400;color:var(--mut);line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-pro .stack>details.fold>summary .stato.ok{color:var(--ok)}
+#v-pro .stack>details.fold>summary .stato.warn{color:var(--warn,#b45309)}
+#v-pro .stack>details.fold>summary .freccia{grid-column:3;color:color-mix(in srgb,var(--ink) 50%,transparent)}
+/* 62 (tela R7, 02): le sezioni aperte (tranne Aspetto) sono pagine: si vede solo la sezione, col titolo da 34; la barra resta */
+body.impPagina #v-pro>.impTit,body.impPagina #v-pro .sezt,body.impPagina #v-pro .stack>:not(details.pagina[open]),body.impPagina #v-pro>:not(.two):not(.impTit),
+body.impPagina #v-pro .stack>details.pagina[open]>summary{display:none!important}
+body.impPagina #v-pro .two{display:block}
+body.impPagina #v-pro .stack:not(:has(>details.pagina[open])){display:none}
+#v-pro .stack>details.pagina[open]>summary::before{content:none}
+#v-pro .stack>details.pagina[open]>.fbody{position:static;max-height:none;max-width:none;overflow:visible;background:transparent;border-radius:0;box-shadow:none;
+  padding:0 4px 120px;animation:impEntra .32s var(--molla) both}
+@keyframes impEntra{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+#v-pro .stack>details.pagina[open]>.fbody>.maniglia,#v-pro .stack>details.pagina[open]>.fbody .fpTesta .x{display:none}
+#v-pro .stack>details.pagina[open]>.fbody .fpTesta{position:static;background:transparent;padding:6px 0 14px}
+#v-pro .stack>details.pagina[open]>.fbody .fpTesta h2{font:700 34px/1.15 var(--font-t);letter-spacing:-.01em}
+#tondoImp{display:none;position:fixed;z-index:16;left:163px;bottom:calc(77px + env(safe-area-inset-bottom));width:60px;height:60px;padding:0;border:0;border-radius:50%;
+  background:#1b1b1f;color:#fff;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/.18)}
+body.impPagina[data-tab="pro"] #tondoImp{display:flex}
+body.barStretta #tondoImp{left:11px;bottom:calc(65px + env(safe-area-inset-bottom))}
+:root[data-barra="dx"] #tondoImp{left:auto;right:63px}
+:root[data-barra="dx"] body.barStretta #tondoImp{left:auto;right:11px}
+body.primo-on #tondoImp,body:has(.modal:not([hidden])) #tondoImp{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #tondoImp{background:#f3f2ee;color:#1b1b1f}}
+:root[data-theme="dark"] #tondoImp{background:#f3f2ee;color:#1b1b1f}
+/* 62 (tela R7): dentro le pagine i gruppi hanno l'etichetta maiuscola piccola e grigia, le righe che si aprono sono alte 56 (nome 17)
+   con la freccia grigia; gli interruttori sono neri, 52×32, ovunque (anche nei fogli, F1) */
+#v-pro details.pagina[open]>.fbody h3{margin:22px 0 6px;font:700 13px/1.3 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+#v-pro details.pagina[open]>.fbody details.subfold>summary{min-height:56px;font-size:17px;font-weight:600}
+.check.leva>input:checked{background:var(--ink)}
+.check.leva>input:checked::before{background:var(--card)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #v-pro .stack>details.fold>summary .st>.ic svg [fill^="#"]{fill-opacity:.5}}
+:root[data-theme="dark"] #v-pro .stack>details.fold>summary .st>.ic svg [fill^="#"]{fill-opacity:.5}
+/* 62 (tela F1, modello «Aspetto»): tutti i fogli dal basso hanno il fondo delle pagine, titolo Bricolage 24, la ✕ da 44 su un tondo
+   grigio al 7%, campi bianchi da 52 con il bordo chiaro e il pulsante principale scuro da 52 (la ✕ a goccia arriva nella 65).
+   Le finestre di conferma (.dlg) restano come sono. */
+.modal:not([hidden])>.sheet:not(.dlg),#v-pro .stack>details.fold:not(.pagina)[open]>.fbody{background:var(--bg)}
+.modal>.sheet:not(.dlg) .sheethead,#v-pro .stack>details.fold:not(.pagina)[open]>.fbody .fpTesta{background:var(--bg)}
+.modal>.sheet:not(.dlg) .sheethead h2,.fpTesta h2{font:700 24px/1.2 var(--font-t);letter-spacing:-.01em}
+.modal>.sheet:not(.dlg) .sheethead .x,.fpTesta .x{width:44px;height:44px;min-height:44px;border-radius:22px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);font-size:20px}
+.modal>.sheet:not(.dlg) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select){min-height:52px;border-radius:14px;background:var(--card);border-color:color-mix(in srgb,var(--ink) 14%,transparent)}
+.modal>.sheet:not(.dlg) .foot>.btn:not(.ghost):not(.danger):not(.sec){min-height:52px;border-radius:26px;background:var(--ink);color:var(--bg);font-size:16px}
+.modal>.sheet:not(.dlg) :is(label,.lab)>small,.modal>.sheet:not(.dlg) .lab{color:var(--mut)}
+.modal>.sheet:not(.dlg) .foot{background:var(--bg)}
+
+/* 62 (tela R9, tema scuro): pulsantoni ×0,85 col testo scuro, barra #1f2023, fogli #17181a, campi #1f2023; la scena ×0,8 sta in scenarie.js */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button{color:#1b1c1e}
+:root:not([data-theme="light"]) nav.tabs,:root:not([data-theme="light"]) nav.tabs:is(*){background:#1f2023}
+:root:not([data-theme="light"]) .modal:not([hidden])>.sheet:not(.dlg),:root:not([data-theme="light"]) #v-pro .stack>details.fold:not(.pagina)[open]>.fbody,:root:not([data-theme="light"]) .modal>.sheet:not(.dlg) :is(.sheethead,.foot),:root:not([data-theme="light"]) #v-pro .stack>details.fold:not(.pagina)[open]>.fbody .fpTesta{background:#17181a}
+:root:not([data-theme="light"]) .modal>.sheet:not(.dlg) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){background:#1f2023;border-color:rgba(235,234,231,.12)}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-lav{background:#9c8ac4}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-pen{background:#6cb193}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-pro{background:#6ca7c9}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-ext{background:#cf8caa}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-sp{background:#d18b69}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-ris{background:#90b85c}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-fat{background:#cfae50}
+:root:not([data-theme="light"]) :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-tas{background:#c97a72}
+}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button{color:#1b1c1e}
+:root[data-theme="dark"] nav.tabs,:root[data-theme="dark"] nav.tabs:is(*){background:#1f2023}
+:root[data-theme="dark"] .modal:not([hidden])>.sheet:not(.dlg),:root[data-theme="dark"] #v-pro .stack>details.fold:not(.pagina)[open]>.fbody,:root[data-theme="dark"] .modal>.sheet:not(.dlg) :is(.sheethead,.foot),:root[data-theme="dark"] #v-pro .stack>details.fold:not(.pagina)[open]>.fbody .fpTesta{background:#17181a}
+:root[data-theme="dark"] .modal>.sheet:not(.dlg) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){background:#1f2023;border-color:rgba(235,234,231,.12)}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-lav{background:#9c8ac4}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-pen{background:#6cb193}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-pro{background:#6ca7c9}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-ext{background:#cf8caa}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-sp{background:#d18b69}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-ris{background:#90b85c}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-fat{background:#cfae50}
+:root[data-theme="dark"] :is(#rieQuad .heroDet,#v-rie .subnav)>button.q-tas{background:#c97a72}
+
+/* 62 (nota di 02 per il tema scuro): la sfumatura in fondo alla scena e alla stagione del Calendario con una curva morbida, senza la
+   banda grigia (stessi punti dell'app: 0,10 · 0,35 · 0,65 · 0,90 ai quinti dei 64 px) */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .scenarie .eroe canvas{-webkit-mask:linear-gradient(#000 calc(100% - 64px),rgb(0 0 0/.9) calc(100% - 51px),rgb(0 0 0/.65) calc(100% - 38px),rgb(0 0 0/.35) calc(100% - 26px),rgb(0 0 0/.1) calc(100% - 13px),transparent);mask:linear-gradient(#000 calc(100% - 64px),rgb(0 0 0/.9) calc(100% - 51px),rgb(0 0 0/.65) calc(100% - 38px),rgb(0 0 0/.35) calc(100% - 26px),rgb(0 0 0/.1) calc(100% - 13px),transparent)}
+:root:not([data-theme="light"]) .calStag::after{background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 10%,transparent) 20%,color-mix(in srgb,var(--bg) 35%,transparent) 40%,color-mix(in srgb,var(--bg) 65%,transparent) 60%,color-mix(in srgb,var(--bg) 90%,transparent) 80%,var(--bg))}
+}
+:root[data-theme="dark"] .scenarie .eroe canvas{-webkit-mask:linear-gradient(#000 calc(100% - 64px),rgb(0 0 0/.9) calc(100% - 51px),rgb(0 0 0/.65) calc(100% - 38px),rgb(0 0 0/.35) calc(100% - 26px),rgb(0 0 0/.1) calc(100% - 13px),transparent);mask:linear-gradient(#000 calc(100% - 64px),rgb(0 0 0/.9) calc(100% - 51px),rgb(0 0 0/.65) calc(100% - 38px),rgb(0 0 0/.35) calc(100% - 26px),rgb(0 0 0/.1) calc(100% - 13px),transparent)}
+:root[data-theme="dark"] .calStag::after{background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 10%,transparent) 20%,color-mix(in srgb,var(--bg) 35%,transparent) 40%,color-mix(in srgb,var(--bg) 65%,transparent) 60%,color-mix(in srgb,var(--bg) 90%,transparent) 80%,var(--bg))}
+
+/* ===== 62 · Nuova attività della tela (N1 §7c, R2; scelte di 02): il giorno è il titolo, quattro quadrati come i pulsantoni che si
+   accendono da soli (bordo scuro e spunta), righe sotto per Uscita fissa e Turni da foto, Turno con le pastiglie ===== */
+.sr62{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#evModal .sheethead>.giorno34.titolo62{flex:1;min-width:0;margin:0;gap:6px;order:0}
+#evModal .giorno34.titolo62 .gtx{order:0;flex:1;justify-content:flex-start;min-height:44px}
+#evModal .giorno34.titolo62 .gtx span{font:700 24px/1.2 var(--font-t);letter-spacing:-.01em;white-space:normal;text-align:left;padding:0}
+#evModal .giorno34.titolo62 .gfr{order:1;width:44px;height:44px;border:0;border-radius:22px;background:color-mix(in srgb,var(--ink) 7%,transparent);align-self:center}
+#evModal .giorno34 .gfr svg{display:block}
+#evModal .sheethead>.x{order:2}
+#evCosa{margin:4px 0 16px}
+#evCosa #evCosaT{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 8px;font-family:inherit;letter-spacing:0}
+#evCosa .cosagrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#evCosa .cosaq{position:relative;overflow:hidden;isolation:isolate;min-height:92px;border-radius:22px;padding:14px 16px;border:2px solid transparent;
+  background:var(--c);color:#1b1c1e;display:flex;align-items:center;justify-content:flex-start;font-size:14px;font-weight:600;
+  transition:transform .35s var(--rimbalzo),border-color .2s}
+#evCosa .cosaq .qt{position:relative;z-index:1;max-width:calc(100% - 44px)}
+#evCosa .cosaq>svg.qi{position:absolute;right:-10px;top:50%;width:78px;height:78px;stroke-width:1.5;color:#1b1c1e;opacity:.75;
+  transform:translateY(-50%) rotate(-10deg);transition:transform .35s var(--rimbalzo);z-index:0;pointer-events:none}
+#evCosa svg.qi .f{fill:#fff;fill-opacity:.6}
+#evCosa .cosaq .qv{position:absolute;top:12px;left:14px;width:22px;height:22px;border-radius:11px;background:#1b1c1e;color:#fff;display:none;place-items:center;z-index:1}
+#evCosa .cosaq.on{border-color:#1b1c1e;background:var(--c)}
+#evCosa .cosaq.on .qv{display:grid}
+#evCosa .cosaq:active{transform:scale(.95)}
+#evCosa .cosaq:active>svg.qi{transform:translateY(-50%) rotate(-18deg) scale(.92)}
+#evCosa .cosaq:focus-visible,#evCosa .cosar:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#evCosa .cosarighe{display:flex;flex-direction:column;margin-top:8px}
+#evCosa .cosarighe>.acts{margin:0!important;display:block}
+#evCosa .cosar{width:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;
+  color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-align:left;cursor:pointer;border-radius:0}
+#evCosa .cosar .qq{flex:none;width:40px;height:40px;border-radius:20px;background:color-mix(in srgb,var(--ink) 7%,transparent);display:grid;place-items:center;color:var(--ink)}
+#evCosa .cosar .qq svg{width:22px;height:22px;stroke-width:1.5}
+#evCosa .cosar .qq svg .f{fill:var(--c,#d3dae6);fill-opacity:1}
+#evCosa .cosar .qt{flex:1;min-width:0}
+#evCosa .cosar .qs{flex:none;width:22px;height:22px;border-radius:11px;border:2px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+#evCosa .cosar.on .qs{border-color:var(--ink);background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
+:root[data-theme="dark"] #evCosa .cosar.on .qs{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317181a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+:root[data-theme="dark"] #evCosa .cosaq{background:color-mix(in srgb,var(--c) 85%,#000)}
+:root[data-theme="dark"] #evCosa .cosaq.on{border-color:#ebeae7}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) #evCosa .cosaq{background:color-mix(in srgb,var(--c) 85%,#000)}
+:root:not([data-theme="light"]) #evCosa .cosaq.on{border-color:#ebeae7}
+:root:not([data-theme="light"]) #evCosa .cosar.on .qs{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317181a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+}
+/* Turno: «Che turno» con le pastiglie (scelta scura), Dalle e Alle affiancati, la pausa con le ore di lavoro accanto */
+#evLav .tuLab{font-size:13px;font-weight:600;color:var(--mut);margin:8px 0 8px}
+#evLav .tuchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:0}
+#evLav .tuchips .chip{min-height:44px;border-radius:22px;padding:0 16px;background:var(--card);color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);font-size:15px;font-weight:600;max-width:none}
+#evLav .tuchips .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#evLav .tuOre{align-self:end;margin:0 0 15px;font-size:14px;color:var(--mut)}
+/* con i quadrati, le sezioni accese non sono più schede: il nome come titolo piccolo e i campi sul fondo del foglio, come la tela */
+#evModal.griglia34 details.sez{background:none;border:0;box-shadow:none;border-radius:0;margin:0 0 8px}
+#evModal.griglia34 details.sez>summary{padding:4px 0 8px;font:700 17px/1.3 var(--font-t);cursor:default}
+#evModal.griglia34 details.sez>summary::after{content:none}
+#evModal.griglia34 details.sez>.fbody{padding:0 0 8px}
+/* 62: la testata del foglio resta tutta sotto la maniglia (alta 26) quando il foglio scorre; prima ne finivano sotto 16 px */
+.modal:not([hidden])>.sheet:not(.dlg)>.sheethead{top:26px}
+#evModal #evGiorno .gtx input{min-height:0;border:0} /* il campo data invisibile resta grande quanto il titolo (non 52 come i campi dei fogli) */
+
+/* ===== 62 · Spese dalla banca della tela (R5): righe su schede bianche con l'icona nel tondo colorato (spese arancio, entrate rosa
+   col +), cifra a destra (entrata verde), Ignora a contorno e Aggiungi/Scegli scuri a pastiglia; «Aggiungi le 2 spese» come i fogli ===== */
+#sbModal .sbriga{background:var(--card);border-radius:20px;padding:14px 16px;margin:0 0 12px;grid-template-columns:40px 1fr auto;gap:4px 12px;border-left:0}
+#sbModal .sbriga.doppia{box-shadow:inset 4px 0 0 var(--warn)}
+#sbModal .sbico{width:40px;height:40px;border-radius:20px;background:#f6a47c;font-size:18px;color:#1b1c1e}
+#sbModal .sbentrata .sbico{background:#f3a5c8}
+#sbModal .sbico svg{width:22px;height:22px;stroke-width:1.5}
+#sbModal .sbmez b{font-size:16px;font-weight:700}
+#sbModal .sbimp{font:700 19px/1.2 var(--font-t);letter-spacing:-.01em}
+#sbModal .sbentrata .sbimp{color:var(--ok)}
+#sbModal .sbaz{margin-top:6px}
+#sbModal .sbaz .btn{min-height:44px;border-radius:22px;padding:0 22px;font-size:15px}
+#sbModal .sbaz .btn.ghost{background:none;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);color:var(--ink)}
+#sbModal .sbaz .btn:not(.ghost){background:var(--ink);color:var(--bg);border:0}
+#sbModal #sbPiede{background:var(--bg);border-top:0}
+#sbModal #sbTutte{min-height:52px;border-radius:26px;background:var(--ink);color:var(--bg);font-size:16px}
+:root[data-theme="dark"] #sbModal .sbriga{background:#1f2023}
+:root[data-theme="dark"] #sbModal #sbPiede{background:#17181a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #sbModal .sbriga{background:#1f2023}:root:not([data-theme="light"]) #sbModal #sbPiede{background:#17181a}}
+/* ---------- 62 (tela R8): primo avvio con l'aspetto della tela ----------
+   Benvenuto: fascia d'inverno in alto (#cfe0ee che sfuma nel fondo; scuro ×0,8 #a6b3be) con l'icona dell'app da 89 px al centro,
+   titolo Bricolage 40 e i puntini (lineetta = adesso). Passi: puntini sopra il titolo, «Passo n di 4» solo per il lettore di schermo,
+   scelte a righe con tondo o casella da 24 (pieni e scuri quando scelti), pulsante principale scuro a pillola da 52, il secondo è
+   solo testo. Testi, passi e ordine restano come prima (il riordino in 3 pagine aspetta 03 per l'ordine dell'accettazione). */
+body.primo-on header.top{display:none}
+body.primo-on main{padding-top:0}
+#welcome.welcome{--paf:#cfe0ee;background:none;color:var(--ink);border:0;border-radius:0;box-shadow:none;margin:0 -16px;padding:0 0 20px;min-height:100dvh}
+#welcome .pafascia{position:relative;background:var(--paf);padding:32px 20px 8px;margin-bottom:64px}
+#welcome .pafascia::after{content:"";position:absolute;left:0;right:0;top:100%;height:64px;background:linear-gradient(var(--paf),color-mix(in srgb,var(--bg) 10%,var(--paf)) 20%,color-mix(in srgb,var(--bg) 35%,var(--paf)) 40%,color-mix(in srgb,var(--bg) 65%,var(--paf)) 60%,color-mix(in srgb,var(--bg) 90%,var(--paf)) 80%,var(--bg));pointer-events:none}
+#welcome.welcome>.paacc{padding-left:20px;padding-right:20px}
+#welcome.welcome .paicona{display:block;width:89px;height:89px;margin:0 auto 34px;border-radius:50%}
+#welcome.welcome h2{font-family:var(--font-t);font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.8px;margin:0 0 14px;color:#1b1c1e}
+#welcome .pafascia>p{font-size:17px;line-height:1.45;opacity:1;color:#1b1c1e;margin:0 0 10px}
+#welcome .pafascia>p+p{color:#3d4247}
+#welcome.welcome .paacc>p.sm,#welcome.welcome .paacc>p.muted,#welcome.welcome .muted{color:var(--mut);opacity:1}
+#welcome.welcome .lnkw{color:var(--ink)}
+#welcome.welcome .btn.chiaro{background:var(--ink);color:var(--bg)}
+#welcome.welcome .btn.ghost,#primo .pabtn .btn.ghost{background:none;border:0;color:var(--ink);font-weight:700;min-height:44px}
+.padots{display:flex;gap:6px;align-items:center;margin:18px 0 10px}
+.padots i{width:8px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 22%,transparent);transition:width .45s cubic-bezier(.2,.8,.2,1),background .45s}
+.padots i.on{width:22px;background:var(--ink)}
+#welcome .padots i{background:rgba(27,28,30,.22)}#welcome .padots i.on{background:#1b1c1e}
+#primo .papasso{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#primo{padding-top:16px}
+#primo h2{font-family:var(--font-t);font-size:24px;line-height:1.2;font-weight:700;margin:6px 0 12px}
+#primo .pagruppo{gap:0;margin:8px 0 12px}
+#primo .paopt{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 0;gap:16px;align-items:flex-start}
+#primo .paopt:last-child{border-bottom:0}
+#primo .paopt b{font-size:17px}
+#primo .paopt input{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin:0;flex:none;border:2px solid color-mix(in srgb,var(--ink) 40%,transparent);background:none;display:grid;place-content:center;cursor:pointer}
+#primo .paopt input[type=radio]{border-radius:50%}
+#primo .paopt input[type=checkbox]{border-radius:7px}
+#primo .paopt input:checked{border-color:var(--ink);background:var(--ink)}
+#primo .paopt input[type=radio]:checked{background:radial-gradient(circle,var(--bg) 0 4px,var(--ink) 4.5px)}
+#primo .paopt input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+#primo .paopt input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#primo .pabtn .btn:not(.ghost),#welcome .pabtn .btn:not(.ghost){min-height:52px;border-radius:26px;font-weight:700}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #welcome.welcome{--paf:#a6b3be}}
+:root[data-theme="dark"] #welcome.welcome{--paf:#a6b3be}
+@media (prefers-reduced-motion:reduce){.padots i{transition:none}}
+/* ---------- 62 giro 2 (revisione 02 C2, tela 16): Account a gruppi ----------
+   Righe da 56: nome a sinistra (17, 600), valore grigio a destra; la protezione è una riga che si apre; pulsante scuro da 52,
+   «Usa solo questo telefono» e «Scollega l'account» (rosso) come testo; le sezioni sotto hanno l'icona a tratto nel tondo da 40. */
+#accBox>p:first-child{margin-top:0}
+#accBox h3:first-child{margin-top:4px}
+#accBox .irighe{display:flex;flex-direction:column}
+#accBox .irr,#accBox .prot>summary.kv{display:flex;align-items:center;gap:12px;min-height:56px;margin:0;padding:0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:17px}
+#accBox .irighe>:last-child,#accBox .irighe>:last-child>summary.kv{border-bottom:0}
+#accBox .irn,#accBox .prot>summary.kv>span{flex:1;min-width:0;font-weight:600}
+#accBox .irv{color:var(--mut);font-size:15px;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#accBox .prot{background:none;border:0;padding:0;margin:0;border-radius:0}
+#accBox .prot>summary{list-style:none;cursor:pointer}#accBox .prot>summary::-webkit-details-marker{display:none}
+#accBox .prot>summary.kv>span{font-size:17px;color:var(--ink)}
+#accBox .prot>summary .pst{background:none;border:0;padding:0;font-style:normal;font-size:15px;font-weight:400;color:var(--mut)}
+#accBox .prot>summary .pst.no{color:var(--warn)}
+#accBox .prot>summary::after{content:"";width:8px;height:8px;margin:0 4px 0 2px;border:solid color-mix(in srgb,var(--ink) 50%,transparent);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .2s}
+#accBox .prot[open]>summary::after{transform:rotate(45deg)}
+#accBox .prot>p{margin:0 0 10px}
+#accBox .inota{margin:12px 0 0}
+#accBox .iazioni{display:flex;flex-direction:column;gap:4px;margin-top:24px}
+#accBox .iazioni .btn{width:100%;min-height:52px;border-radius:26px;font-weight:700}
+#accBox .iazioni .btn.ghost{background:none;border:0;color:var(--ink);min-height:48px}
+#accBox .iazioni .btn.rosso{color:var(--err)}
+#accBox .drpausa{margin:12px 0}
+.accGr{margin-top:28px}
+#v-pro :is(#accCard,#datiCard) details.subfold{margin-top:0;padding-top:0;border-top:0;border-bottom:1px solid var(--line)}
+#v-pro :is(#accCard,#datiCard) details.subfold>summary{display:flex;align-items:center;gap:16px;min-height:56px;padding:6px 0;font-size:17px;font-weight:600}
+#v-pro :is(#accCard,#datiCard) .irico{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;border-radius:20px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#v-pro :is(#accCard,#datiCard) .irico svg .f{fill:#fff;fill-opacity:.6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #v-pro :is(#accCard,#datiCard) .irico svg .f{fill-opacity:.12}}
+:root[data-theme="dark"] #v-pro :is(#accCard,#datiCard) .irico svg .f{fill-opacity:.12}
+#v-pro :is(#accCard,#datiCard) details.subfold>summary::after{margin-left:auto}
+#v-pro #accCard>#bkNota{margin:14px 0 6px}
+/* ---------- 62 giro 2 (revisione 02 C3): elenco dei lavori a righe da 56 ----------
+   pallino del colore del lavoro, nome, tipo e paga in grigio, freccia; sotto la riga «Aggiungi un lavoro» con il + nel tondo */
+#lavList .prow{background:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;min-height:56px;padding:8px 0;gap:14px}
+#lavList .prow>i{width:12px;height:12px;margin:0 6px 0 4px}
+#lavList .prow b{font-size:17px;font-weight:600}
+#lavList .prow small{font-size:14px}
+#lavList .prow .chev{color:color-mix(in srgb,var(--ink) 50%,transparent)}
+.irAgg{display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:8px 0;border:0;background:none;color:var(--ink);font:600 17px/1.3 var(--font);text-align:left;cursor:pointer}
+.irPiu{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;border-radius:20px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+/* 62 giro 2 (02 C1): la nota grigia in fondo al gruppo (Aspetto, Uscite fisse) */
+.inota{margin-top:16px}.inota>p{margin:0 0 6px}

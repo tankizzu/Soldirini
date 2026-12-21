@@ -53,12 +53,12 @@ test.describe('24c.52 · punto 5 (al posto della 24c.49 · S3): sezioni di «Nuo
   test('sempre Spese, Lavoro, Progetti, Entrata extra, Uscita fissa, tutte chiuse, anche dopo aver salvato una spesa; la scelta vecchia sul telefono si cancella', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await nuova(page);
-    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
-    await page.locator('[data-cosa="secSpese"]').click(); await page.fill('#spPImp', '4,50'); await page.click('#evSave');
+    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: ['secSpese'] }); // 62 (02): accesa solo Spesa
+    await page.fill('#spPImp', '4,50'); await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden();
     await nuova(page, '2026-12-09');
     await expect(page.locator('#evModal')).toBeVisible();
-    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
+    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: ['secSpese'] }); // 62 (02): accesa solo Spesa
     expect(await page.evaluate(() => localStorage.getItem('soldirini-sezione'))).toBeNull();
     expect(errori).toEqual([]);
   });
@@ -70,8 +70,8 @@ test.describe('24c.52 · punto 5 (al posto della 24c.49 · S3): sezioni di «Nuo
     await nuova(page); await page.locator('[data-cosa="secProg"]').click(); await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden(); expect(await eventi()).toBe(1);
     await nuova(page, '2026-12-11');
-    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: [] });
-    await page.locator('[data-cosa="secSpese"]').click(); await page.fill('#spPImp', '3'); await page.click('#evSave');
+    expect(await stato(page)).toEqual({ ordine: SEZ, aperte: ['secSpese'] }); // 62 (02): accesa solo Spesa
+    await page.fill('#spPImp', '3'); await page.click('#evSave');
     await expect(page.locator('#evModal')).toBeHidden();
     expect(await eventi()).toBe(1); // nessuna attività vuota
     expect(await page.evaluate(() => Object.values(D().spesePers || {}).filter(s => s.data === '2026-12-11').length)).toBe(1);

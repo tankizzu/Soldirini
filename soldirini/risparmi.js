@@ -24,17 +24,17 @@ function renderRisparmi(){
   const O=obiettivi();
   // 24c.20: testi definitivi di 02 (tornata 59 §2.1-§2.4); prelevato più di quanto messo → «Presi dai risparmi in tutto», importo senza segno; un obiettivo che andrebbe sotto zero si mostra a 0,00 € (§2.2)
   $('risBody').innerHTML=`<div class="hero"><div class="rim"><small>${tot<0?'Presi dai risparmi in tutto':'Messi da parte in tutto'}</small><b>${eur(Math.abs(tot))}</b><small class="det">Questo mese ${eur(meseTot)}</small></div></div>
-  <div class="card"><h3>🐷 Metti da parte o preleva</h3>
+  <div class="card"><h3>${(window.IconaT?IconaT('salv'):'')}Metti da parte o preleva</h3>
     <div class="acts rsdue"><button class="btn" id="rsMv">+ Ho messo da parte</button><button class="btn ghost" id="rsPrel">Ho prelevato</button></div>
     <p class="muted sm" style="margin-top:10px">Quello che metti da parte si toglie dai soldi rimanenti del mese di quel giorno, e quello che prelevi ci torna. Esempio: il 2 dicembre metti da parte 100 €, e i soldi rimanenti di dicembre scendono di 100 €; il 15 prelevi 30 €, e risalgono di 30 €. Le tasse non cambiano.</p></div>
-  <div class="card"><h3>🎯 Obiettivi</h3>${O.map(o=>{const s=Math.max(0,totale(m=>m.ob===o.id));const t=num(o.target);const p=t?Math.min(100,Math.round(s/t*100)):0;
+  <div class="card"><h3>${(window.IconaT?IconaT('bersaglio'):'')}Obiettivi</h3>${O.map(o=>{const s=Math.max(0,totale(m=>m.ob===o.id));const t=num(o.target);const p=t?Math.min(100,Math.round(s/t*100)):0;
       const n=o.entro?Math.max(1,mesiTra(ym,o.entro)+1):0;const serve=t>s&&n?r2((t-s)/n):0;
       return `<div class="obp"><div class="kv"><span><b>${esc(o.nome)}</b>${o.entro?` <small class="muted">entro ${esc(monthName(o.entro))}</small>`:''}</span><b>${eur(s)} / ${eur(t)}</b></div><div class="bar"><span style="width:${p}%"></span></div>
         <small class="muted">${p>=100?'🎉 Obiettivo raggiunto!':serve?`Servono ${eur(serve)} al mese`:''}</small> <button class="btn ghost sm" data-obed="${esc(o.id)}">Modifica</button></div>`;}).join('')||'<p class="muted sm">Nessun obiettivo per ora. Un obiettivo ti fa vedere quanto manca a qualcosa che vuoi comprare.</p>'}
     <div class="acts"><button class="btn ghost sm" id="rsOb">+ Nuovo obiettivo</button></div></div>
-  <div class="card"><h3>📊 Andamento ${y}</h3><div class="rbars">${mesi.map((v,i)=>`<div class="rbar" title="${esc(MESI[i])}: ${eur(v)}"><span class="${v<0?'neg':''}" style="height:${Math.round(Math.abs(v)/mx*100)}%"></span><small>${MESI[i].slice(0,1).toUpperCase()}</small></div>`).join('')}</div>
+  <div class="card"><h3>${(window.IconaT?IconaT('colonne'):'')}Andamento ${y}</h3><div class="rbars">${mesi.map((v,i)=>`<div class="rbar" title="${esc(MESI[i])}: ${eur(v)}"><span class="${v<0?'neg':''}" style="height:${Math.round(Math.abs(v)/mx*100)}%"></span><small>${MESI[i].slice(0,1).toUpperCase()}</small></div>`).join('')}</div>
     <div class="kv big"><span>Messi da parte nel ${y}</span><b>${eur(r2(mesi.reduce((a,v)=>a+v,0)))}</b></div></div>
-  <div class="card"><h3>📒 Movimenti</h3>${movimenti().slice(0,15).map(m=>{const o=m.ob&&RS()['ob:'+m.ob];const v=num(m.importo),fuori=v<0,gm=giornoMese(m.data),ob=o&&!o.deleted?o.nome:'';
+  <div class="card"><h3>${(window.IconaT?IconaT('quaderno'):'')}Movimenti</h3>${movimenti().slice(0,15).map(m=>{const o=m.ob&&RS()['ob:'+m.ob];const v=num(m.importo),fuori=v<0,gm=giornoMese(m.data),ob=o&&!o.deleted?o.nome:'';
       const cosa=fuori?'Prelevato':'Messo da parte',euro=eurParole(Math.abs(v));
       return `<div class="fxr" role="group" aria-label="${esc(`${cosa}, ${euro}, ${gm}${ob?', obiettivo '+ob:''}`)}"><span aria-hidden="true">${fuori?'↘':'↗'}</span><span class="tx"><b>${esc(gm)} · ${cosa}</b><small>${[ob,m.nota].filter(Boolean).map(esc).join(' · ')}</small></span><b class="rsimp">${eur(Math.abs(v))}</b><button class="btn ghost sm" data-mved="${esc(m.id)}" aria-label="${esc(`Modifica il movimento del ${gm}, ${euro}`)}">Modifica</button></div>`;}).join('')||'<p class="muted sm">Non hai ancora segnato niente. Quando metti da parte dei soldi, o ne prelevi, tocca i pulsanti qui sopra.</p>'}</div>`;
   // 24c.19 (D-183): ogni sezione si riduce come nel resto dell'app (plus.js foldify): chiuse a ogni apertura della pagina (D-010),

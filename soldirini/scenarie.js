@@ -16,8 +16,11 @@ const STAG={inverno:{nome:'Inverno',t:['#cfe0ee','#adc8de','#e4eef6']},primavera
   estate:{nome:'Estate',t:['#f6d77a','#ecc04f','#fae6a8']},autunno:{nome:'Autunno',t:['#e6d3bb','#d3b591','#f0e4d3']}};
 const MESE_ST=[['inverno'],['inverno'],['inverno','primavera'],['primavera'],['primavera'],['primavera','estate'],['estate'],['estate'],['autunno'],['autunno'],['autunno'],['inverno']];
 const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),mix=(a,b,p=.5)=>'#'+hx(a).map((v,i)=>Math.round(v+(hx(b)[i]-v)*p).toString(16).padStart(2,'0')).join('');
+// 62 (tela R9): nel tema scuro la scena tiene il colore della stagione ×0,8 (inverno #a6b3be), con le scritte scure dentro
+const buio=()=>{const r=document.documentElement;return r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);};
+const x8=c=>'#'+hx(c).map(v=>Math.round(v*.8).toString(16).padStart(2,'0')).join('');
 // m = 0..11
-function tinteMese(m){const [a,b]=MESE_ST[m],A=STAG[a].t;if(!b)return {tinte:A,med:A[0]};const B=STAG[b].t;return {tinte:A.map((c,i)=>i?mix(c,B[i]):A[0]),grad:[A[0],B[0]],gA:A,gB:B,med:mix(A[0],B[0])};}
+function tinteMese(m){const [a,b]=MESE_ST[m],k=buio()?x8:c=>c,A=STAG[a].t.map(k);if(!b)return {tinte:A,med:A[0]};const B=STAG[b].t.map(k);return {tinte:A.map((c,i)=>i?mix(c,B[i]):A[0]),grad:[A[0],B[0]],gA:A,gB:B,med:mix(A[0],B[0])};}
 const nomeStag=m=>MESE_ST[m].map(k=>STAG[k].nome).join(' → ');
 const sfondoMese=m=>{const x=tinteMese(m);return x.grad?`linear-gradient(160deg,${x.grad[0]} 0%,${x.grad[0]} 30%,${x.grad[1]} 100%)`:x.tinte[0];};
 
@@ -57,6 +60,8 @@ function conta(el,a,f){const da=+el.dataset.v||0;if(da===a&&el.dataset.v!=null&&
   const t0=performance.now(),p=n=>{const k=Math.min(1,(n-t0)/520);el.textContent=f(k<1?da+(a-da)*(1-Math.pow(1-k,4)):a);if(k<1)el.giro=requestAnimationFrame(p);};el.giro=requestAnimationFrame(p);}
 
 window.ScenaRie={Scena,FORME,STAG,tinteMese,nomeStag,sfondoMese,conta,fermo};
+// 62 (R9): se il telefono passa al tema scuro (o torna chiaro) con l'app aperta, scena e stagione si ridisegnano con le tinte giuste
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{try{if(typeof render==='function')render();}catch(e){}});}catch(e){}
 
 // 56 · Stile «Scena» S3 (02 §7): nel Calendario la fascia in alto prende il colore della stagione del mese mostrato
 // (stessa tabella della scena; marzo e giugno sfumati) e sotto il titolo c'è il nome della stagione («Inverno → Primavera»)

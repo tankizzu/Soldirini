@@ -190,9 +190,9 @@ renderRiepilogo=function(){_renderRie18();
   const F=anno?[]:fissiDel(cur);
   if(!F.length&&!(anno&&fissi().length)){box.innerHTML='';return;}
   const t=today();
-  box.innerHTML=anno?`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse ${y}</h3>${Array.from({length:12},(_,i)=>{const ym=`${y}-${pad(i+1)}`;const v=SC.fissiMese(D().fissi||{},ym,today()).fTot;
+  box.innerHTML=anno?`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>${(window.IconaT?IconaT('carta'):'')}Uscite fisse ${y}</h3>${Array.from({length:12},(_,i)=>{const ym=`${y}-${pad(i+1)}`;const v=SC.fissiMese(D().fissi||{},ym,today()).fTot;
         return v?`<div class="kv"><span>${esc(monthName(ym))}${i+1>C.mesi?' <small class="muted">· non ancora contato</small>':''}</span><b>${eur(v)}</b></div>`:'';}).join('')}<div class="kv big"><span>${C.mesi===12?'Totale':C.mesi?'Totale fino a '+MESI[C.mesi-1]:'Totale'}</span><b>${eur(C.fTot)}</b></div></div>`
-    :`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>💳 Uscite fisse</h3>${F.map(x=>{const c=fcat(x.f.cat,x.f);const ok=x.data<=t;return `<div class="kv"><span>${c[1]} ${esc(x.f.nome)} <small class="muted">· ${ok?'addebitata':'addebito'} il ${+x.data.slice(8)}</small></span>${importoUscita(x.f.importo)?`<b>${eur(importoUscita(x.f.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}</div>`;}).join('')}<div class="kv big"><span>Totale del mese</span><b>${eur(C.fTot)}</b></div></div>`;
+    :`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>${(window.IconaT?IconaT('carta'):'')}Uscite fisse</h3>${F.map(x=>{const c=fcat(x.f.cat,x.f);const ok=x.data<=t;return `<div class="kv"><span>${c[1]} ${esc(x.f.nome)} <small class="muted">· ${ok?'addebitata':'addebito'} il ${+x.data.slice(8)}</small></span>${importoUscita(x.f.importo)?`<b>${eur(importoUscita(x.f.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}</div>`;}).join('')}<div class="kv big"><span>Totale del mese</span><b>${eur(C.fTot)}</b></div></div>`;
   foldify(box,'fissi');
 };
 
@@ -294,6 +294,7 @@ processQueue=async function(){const r=await _processQueue18();await codaPasso('b
 const _renderProg18=renderProgetti;
 renderProgetti=function(){_renderProg18();renderFissi();
   const n=$('bkNota')||(()=>{const b=$('accBox');if(!b)return null;b.insertAdjacentHTML('afterend','<p class="muted sm" id="bkNota"></p>');return $('bkNota');})();
+  if(n)n.hidden=!DB.meta.account; // 62 giro 2 (C2): la copia automatica è su Drive, senza account la riga non dice niente
   if(n)n.textContent=DB.meta.backupUltimo?`Copia di sicurezza automatica su Drive: ultima il ${new Date(DB.meta.backupUltimo).toLocaleDateString('it-IT')} (una al mese, cartella “Copie di sicurezza”).`:'Copia di sicurezza automatica: una volta al mese su Drive, nella cartella “Copie di sicurezza”.';
   const st=document.querySelector('#foldFix>summary>.st');if(st&&!st.querySelector('.ic'))st.insertAdjacentHTML('afterbegin','<span class="ic" style="--ic:#495057" aria-hidden="true">💳</span>');
 };

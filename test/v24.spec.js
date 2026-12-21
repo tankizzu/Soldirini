@@ -45,7 +45,12 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
     await expect(page.locator('#heroDet > *').nth(-1)).toHaveText('Spese650,00 €'); // 24c.17 (02, tornata 55 §1.1): il lettore di schermo legge l'aria-label
     await expect(page.locator('#heroDet > *').nth(-1)).toHaveAttribute('aria-label', 'Spese a novembre: 650,00 €. Uscite fisse 570,00 €, spese giornaliere 80,00 €. Apri le spese.');
     await expect(page.locator('#rieTot .hero')).not.toContainText('Pagamenti fissi');
-    await expect(page.locator('#rieFix summary .st')).toHaveText('💳 Uscite fisse');
+    // 62 (N1, Ste 21/12): in Spese niente riga doppia; «Uscite fisse» della scena apre la sezione
+    await page.evaluate(() => vaiA('dsp'));
+    await expect(page.locator('#rieFix details')).not.toHaveAttribute('open', '');
+    await page.locator('[data-srsez=fx]').click();
+    await expect(page.locator('#rieFix details')).toHaveAttribute('open', '');
+    await expect(page.locator('[data-srsez=fx]')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('#rieFix .kv span').filter({ hasText: 'Affitto' })).toContainText('addebitata il 3');
     await expect(page.locator('#rieFix .kv span').filter({ hasText: 'Netflix' })).toContainText('addebito il 27');
     await expect(page.locator('#rieFix .kv span').filter({ hasText: 'Assicurazione' })).toContainText('addebito il 30');

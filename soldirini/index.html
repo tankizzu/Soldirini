@@ -1179,9 +1179,12 @@ details.cambia34>.tuchips{margin-top:4px}
   <div id="ponte" class="ponte" hidden></div>
   <!-- v25 (D-057, 02 t88 §1, 03 V1-V3 V7 V22): benvenuto, primo passo del primo avvio; gli altri passi in #primo (primoavvio.js) -->
   <div id="welcome" class="card welcome" hidden>
-    <h2 tabindex="-1">Benvenuto in Soldirini</h2>
+    <!-- 62 (tela R8): in alto l'icona vera dell'app, il titolo grande della tela e i puntini dei passi (il primo è una lineetta) -->
+    <div class="pafascia"><img class="paicona" src="soldirini-tonda-192.png" alt="" width="89" height="89">
+    <h2 tabindex="-1">Ciao, questo è Soldirini</h2>
     <p>Soldirini ti aiuta a sapere quanti soldi ti restano nel mese: stipendio, turni, pensione, compensi e spese, con le stime delle tasse.</p>
     <p>I tuoi dati restano tuoi: sul telefono e, se vuoi, nel tuo Google Drive.</p>
+    <div class="padots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
     <div class="paacc">
       <p class="sm">Toccando «Accetta e inizia» accetti i <a href="termini.html" class="lnkw frase" aria-label="Apri i Termini di Soldirini">Termini</a> e dichiari di aver letto l’<a href="privacy.html" class="lnkw frase" aria-label="Apri l’informativa sulla privacy">informativa</a>. Hai almeno 14 anni, oppure un genitore è d’accordo.</p>
       <div class="pabtn"><button type="button" class="btn chiaro" data-pa="accetta">Accetta e inizia</button><button type="button" class="btn ghost" data-pa="ho">Ho già Soldirini</button></div>
@@ -1244,14 +1247,14 @@ details.cambia34>.tuchips{margin-top:4px}
     <p class="muted sm spvuoto" id="rieFixVuoto" hidden>Nessuna uscita fissa in questo periodo. Le aggiungi da Nuova attività o da Impostazioni → Uscite fisse.</p>
     <div class="spparte" id="spGiorn"></div>
     <!-- 24c.24 (D-181, 02 §19 C1): «📷 Fotografa lo scontrino» in cima alle spese giornaliere; scontrino.js -->
-    <div class="scobox"><label class="btn ghost filebtn scofoto">📷 Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">Soldirini usa la foto solo per leggere i numeri, sul telefono, e non la salva.</p></div>
+    <div class="scobox"><label class="btn ghost filebtn scofoto"><svg class="icT" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="f" d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3l1.5-2h6l1.5 2h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotografa lo scontrino<input type="file" accept="image/*" capture="environment" hidden data-scofile></label><p class="muted sm">Soldirini usa la foto solo per leggere i numeri, sul telefono, e non la salva.</p></div>
     <div class="cards" id="rieSpese"></div>
     <p class="muted sm spvuoto" id="rieSpeseVuoto" hidden>Nessuna spesa giornaliera in questo periodo.</p>
     <!-- 24c.62 (M8, 02): pulsante sotto la frase, apre Nuova attività con le Spese giornaliere aperte -->
     <div class="acts spvuoto" id="rieSpeseAgg" hidden><button type="button" class="btn" id="rieSpeseAddBtn">+ Aggiungi spesa</button></div>
     <!-- 24c.43 (02 t85 §2.2): mese senza spese e senza stima, l'invito a scrivere una stima (stime.js) -->
     <div class="cards" id="stInvito"></div>
-    <div class="card bcimp"><h3><span aria-hidden="true">🏦</span> Movimenti della banca</h3><p class="muted sm">Scegli la lista movimenti della tua banca in CSV o Excel (per ora solo ING). Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».</p><button type="button" class="btn ghost" data-bcimp>🏦 Importa movimenti della banca</button><p class="muted sm">La lista si scarica dall'app o dal sito della banca, tra i movimenti del conto.</p><p class="sm bcerr" id="bcErr" role="alert" hidden></p></div>
+    <div class="card bcimp"><h3><svg class="icT" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="f" d="M3 9.5L12 4l9 5.5z"/><path d="M5 10.5v7.5M9.7 10.5v7.5M14.3 10.5v7.5M19 10.5v7.5M3 20.5h18"/></svg>Movimenti della banca</h3><p class="muted sm">Scegli la lista movimenti della tua banca in CSV o Excel (per ora solo ING). Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».</p><button type="button" class="btn ghost" data-bcimp>🏦 Importa movimenti della banca</button><p class="muted sm">La lista si scarica dall'app o dal sito della banca, tra i movimenti del conto.</p><p class="sm bcerr" id="bcErr" role="alert" hidden></p></div>
   </section>
 
   <section id="v-dlav" class="pagrie" hidden>
@@ -1343,19 +1346,20 @@ details.cambia34>.tuchips{margin-top:4px}
     <div class="two">
       <div class="stack">
         <details class="card fold" id="foldLav"><summary><span class="st">Lavoro dipendente</span><span class="sum" id="foldLavSum"></span></summary><div class="fbody">
-          <div id="lavList"></div><div class="acts"><button class="btn sm" id="lavNew">+ Nuovo lavoro</button></div></div></details>
+          <div id="lavList"></div><button type="button" class="irAgg" id="lavNew"><span class="irPiu" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><path d="M12 5v14M5 12h14"/></svg></span>Aggiungi un lavoro</button></div></details>
         <details class="card fold" id="foldPen"><summary><span class="st">Pensione</span><span class="sum" id="foldPenSum"></span></summary><div class="fbody"><div id="penImp"></div></div></details>
         <details class="card fold" id="foldProj"><summary><span class="st">Progetti</span><span class="sum" id="foldProjSum"></span></summary><div class="fbody">
           <div id="projList"></div><div class="acts"><button class="btn sm" id="projNew">+ Nuovo progetto</button></div></div></details>
         <!-- v26 · P1 Partita IVA (02 t91 §1-§2): riquadro chiuso a ogni apertura; contenuto in piva.js -->
         <details class="card fold" id="foldPiva"><summary><span class="st">Partita IVA</span><span class="sum" id="foldPivaSum"></span></summary><div class="fbody" id="pivaBox"></div></details>
         <details class="card fold" id="foldFix"><summary><span class="st">Uscite fisse</span><span class="sum" id="foldFixSum"></span></summary><div class="fbody">
-          <p class="muted sm" style="margin-top:0">Mutuo, rate, abbonamenti, bollette: contano nei soldi rimanenti di ogni mese, già dal primo giorno del mese.</p>
-          <div id="fixList"></div><div class="acts"><button class="btn sm" id="fixNew">+ Nuova uscita fissa</button></div></div></details>
+          <div id="fixList"></div><div class="acts"><button class="btn sm" id="fixNew">+ Nuova uscita fissa</button></div>
+          <p class="muted sm inota">Mutuo, rate, abbonamenti, bollette: contano nei soldi rimanenti di ogni mese, già dal primo giorno del mese.</p></div></details>
       </div>
       <div class="stack">
-        <div class="card"><h3>Account</h3><div id="accBox"></div>
-        <details class="subfold" id="accDati"><summary>🪪 I tuoi dati (per le ricevute)</summary>
+        <div class="card" id="accCard"><h3>Account</h3><div id="accBox"></div>
+        <h3 class="accGr">Ricevute e avvisi</h3>
+        <details class="subfold" id="accDati"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle class="f" cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>I tuoi dati</summary>
           <div class="g2">
             <label>Cognome<input id="pf-cognome" autocomplete="family-name"></label><label>Nome<input id="pf-nome" autocomplete="given-name"></label>
             <label>Nato/a a<input id="pf-natoA"></label><label>Il<input type="date" id="pf-dataNascita"></label>
@@ -1365,18 +1369,18 @@ details.cambia34>.tuchips{margin-top:4px}
           </div>
           <div class="acts"><button class="btn" id="pfSave">Salva dati</button></div>
         </details>
-        <details class="subfold" id="accFirma"><summary>✍️ La tua firma</summary><p class="muted sm">Firma qui con il dito: la metto sulle ricevute PDF.</p><canvas id="firmaCanvas" class="firma"></canvas>
+        <details class="subfold" id="accFirma"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="f" d="M15 4l5 5L10 19H5v-5z"/><path d="M3 22h18"/></svg></span>La tua firma</summary><p class="muted sm">Firma qui con il dito: la metto sulle ricevute PDF.</p><canvas id="firmaCanvas" class="firma"></canvas>
           <div class="acts"><button class="btn ghost sm" id="firmaClr">Cancella</button><button class="btn sm" id="firmaSave">Salva firma</button><button class="btn ghost sm" id="firmaRm">Togli firma salvata</button></div><div id="firmaPrev" class="firmaprev"></div></details>
         <!-- 24c.20 (D-182, D-190 punto 2): Google Calendar e Promemoria dentro Account, due sezioni separate (02, tornata 63 A2) -->
-        <details class="subfold" id="accCal"><summary>📅 Google Calendar</summary><div id="gcalBody"></div></details>
-        <details class="subfold" id="accProm"><summary>🔔 Promemoria</summary><p class="muted sm" style="margin-top:0">I promemoria funzionano anche con Google Calendar spento.</p>
+        <details class="subfold" id="accCal"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="f" x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Google Calendar</summary><div id="gcalBody"></div></details>
+        <details class="subfold" id="accProm"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="f" d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg></span>Promemoria</summary><p class="muted sm" style="margin-top:0">I promemoria funzionano anche con Google Calendar spento.</p>
           <div class="stack">
             <label class="check"><input type="checkbox" id="promem"> Avvisami delle attività da confermare</label>
             <div class="g2"><label>Alle ore<select id="oraProm"><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select></label><div style="align-self:end"><button class="btn ghost sm" id="icsBtn">Aggiungi al calendario del telefono</button></div></div>
             <p class="muted sm" style="margin:0">Questo avviso arriva solo se apri Soldirini dopo l’orario scelto (o, ad app installata, quando Chrome decide di controllare: di solito una volta al giorno, non a un’ora precisa). Per avvisi puntuali ad app chiusa attiva <b>Google Calendar</b> qui sopra e scegli “Avvisami prima di ogni attività”.</p></div>
         </details>
         <!-- 38: solo nell'app per Android (androide.js; testi di 02 consegne/02-notifiche-da-soldirini.md §2) -->
-        <details class="subfold" id="accLettura" hidden><summary>🏦 Spese dalla banca<span class="tag" id="lbTag" hidden></span></summary>
+        <details class="subfold" id="accLettura" hidden><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="f" d="M3 10h18L12 4z"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg></span>Spese dalla banca<span class="tag" id="lbTag" hidden></span></summary>
           <p class="sm" id="lbTesto" style="margin-top:0"></p>
           <div class="acts"><button type="button" class="btn sm" id="lbApri">Apri</button></div>
           <p class="muted lbnota">Si apre una pagina dell’app. Per tornare, tocca Torna a Soldirini.</p></details>
@@ -1385,23 +1389,26 @@ details.cambia34>.tuchips{margin-top:4px}
              «Inizia i conti da» con «Dal primo mese con dati» e «Scegli un mese» al posto del campo vuoto (scena.js, aspettoVista) -->
         <div class="card"><h3>Aspetto</h3><span class="lab" id="temaLab">Tema</span>
           <div class="pastiglie" id="temaPast" role="radiogroup" aria-labelledby="temaLab"><button type="button" role="radio" data-tema="auto">Come il telefono</button><button type="button" role="radio" data-tema="light">Chiaro</button><button type="button" role="radio" data-tema="dark">Scuro</button></div>
+          <!-- 62 (§6 B1-B3, per i mancini): il lato della barra in basso, due scelte grandi con il disegno; di base a sinistra -->
+          <span class="lab" id="barraLab">Barra in basso</span>
+          <div class="barraScelta" id="barraPast" role="radiogroup" aria-labelledby="barraLab"><button type="button" role="radio" data-barra="sx"><span class="bsDis" aria-hidden="true"><i class="bsBar"></i><i class="bsPiu"></i></span><b>A sinistra</b><small>per la mano sinistra</small></button><button type="button" role="radio" data-barra="dx"><span class="bsDis" aria-hidden="true"><i class="bsBar"></i><i class="bsPiu"></i></span><b>A destra</b><small>per la mano destra</small></button></div>
           <select id="tema" hidden aria-hidden="true" tabindex="-1"><option value="auto">Come il telefono</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select>
           <label class="check leva"><input type="checkbox" role="switch" id="festeCal" aria-describedby="festeCalNota"> Mostra le feste nel calendario</label>
-          <p class="muted sm" id="festeCalNota">Le feste nazionali italiane, con 🎉. Il santo patrono si aggiunge nel lavoro, in “Feste locali”.</p>
           <!-- 24c.12 (D-157): mese da cui parte "Rimasti dai mesi prima" -->
           <span class="lab" id="contiDaLab">Inizia i conti da</span>
           <div class="contiRiga"><span id="contiDaPrimo">Dal primo mese con dati</span><input type="month" id="contiDa" aria-labelledby="contiDaLab" aria-describedby="contiDaNota"></div>
           <button type="button" class="btn ghost" id="contiDaScegli">Scegli un mese</button>
-          <p class="muted sm" id="contiDaNota">Vale solo per “Rimasti dai mesi prima” nel Riepilogo: somma i mesi da qui in poi. I dati dei mesi prima restano nell’app. Vuoto: dal primo mese con dati.</p></div>
+          <!-- 62 giro 2 (02 C1): niente frasi sotto le voci: le due spiegazioni stanno insieme in una nota grigia in fondo -->
+          <div class="inota"><p class="muted sm" id="festeCalNota">Le feste nazionali italiane, con 🎉. Il santo patrono si aggiunge nel lavoro, in “Feste locali”.</p><p class="muted sm" id="contiDaNota">Vale solo per “Rimasti dai mesi prima” nel Riepilogo: somma i mesi da qui in poi. I dati dei mesi prima restano nell’app. Vuoto: dal primo mese con dati.</p></div></div>
         <div class="card"><h3>Blocco dell’app</h3><div id="sicBox"></div></div>
         <!-- 24c.20 (D-182, D-190 punto 1): Copia di sicurezza, Cestino e Storico in una sezione sola (02, tornate 62-63 A3) -->
-        <div class="card" id="datiCard"><h3>Dati e copie di sicurezza</h3><p class="muted sm" style="margin-top:0">Copie di sicurezza, cestino e storico delle modifiche.</p>
-          <details class="subfold" id="datCopia"><summary>🛟 Copia di sicurezza</summary><div id="cpBox"></div>
+        <div class="card" id="datiCard"><h3>Dati e copie di sicurezza</h3><!-- 62 giro 2 (02 C1): niente frase sotto il titolo; righe da 56 con l'icona a tratto -->
+          <details class="subfold" id="datCopia"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="f" x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v5h8V4M8 20v-6h8v6"/></svg></span>Copia di sicurezza</summary><div id="cpBox"></div>
             <!-- 24c.17 (D-156): in fondo alla copia, dopo la riga tratteggiata (02, tornata 52 schermo A1); eliminamese.js -->
             <div class="emsep"><button type="button" class="btn danger" id="emApri">Elimina i dati di un mese…</button>
               <p class="muted sm">Per togliere tutto quello che hai segnato in un mese, per esempio un mese importato per errore. Le uscite fisse restano.</p></div></details>
-          <details class="subfold" id="datCest"><summary>🗑️ Cestino</summary><p class="muted sm" style="margin-top:0">Le attività, i progetti, i lavori (con i loro turni e le buste), le spese, le entrate extra e le uscite fisse eliminati restano qui 30 giorni.</p><div id="cestBox"></div></details>
-          <details class="subfold" id="datStor"><summary>🕘 Storico modifiche</summary><div id="storBox" class="storbox"></div></details></div>
+          <details class="subfold" id="datCest"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="f" d="M6 7h12l-1 13H7z"/><path d="M4 7h16M9 7V4h6v3M10 11v6M14 11v6"/></svg></span>Cestino</summary><p class="muted sm" style="margin-top:0">Le attività, i progetti, i lavori (con i loro turni e le buste), le spese, le entrate extra e le uscite fisse eliminati restano qui 30 giorni.</p><div id="cestBox"></div></details>
+          <details class="subfold" id="datStor"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>Storico modifiche</summary><div id="storBox" class="storbox"></div></details></div>
       </div>
     </div>
   </section>
@@ -1845,7 +1852,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <div id="scoForm" hidden>
     <p class="muted sm" id="scoFrase" style="margin-top:0">Soldirini ha letto questi dati dallo scontrino. Controllali prima di salvare.</p>
     <div class="vcavv" id="scoAvv" hidden><b>Lo scontrino non si è letto bene.</b><br>Scrivi i dati qui sotto, oppure riprova con un'altra foto: scontrino dritto, ben illuminato e tutto dentro l'immagine.</div>
-    <label class="btn ghost filebtn scofoto" id="scoRiprova" hidden>📷 Riprova con un'altra foto<input type="file" accept="image/*" capture="environment" hidden data-scofile></label>
+    <label class="btn ghost filebtn scofoto" id="scoRiprova" hidden><svg class="icT" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="f" d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3l1.5-2h6l1.5 2h3A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="13" r="3.5"/></svg>Riprova con un'altra foto<input type="file" accept="image/*" capture="environment" hidden data-scofile></label>
     <label>Totale €<input id="scoTot" inputmode="decimal" placeholder="es. 12,50" autocomplete="off"></label>
     <p class="sm warn scow" id="scoTotW" hidden></p><p class="sm err" id="scoTotE" role="alert" hidden></p>
     <label>Data<input id="scoData" type="date"></label>

@@ -35,7 +35,7 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => vaiA('dsp'));
     const b = page.locator('#v-dsp .scobox');
-    await expect(b.locator('label.scofoto')).toHaveText('📷 Fotografa lo scontrino'); await expect(b.locator('.sm')).toHaveText(FRASE);
+    await expect(b.locator('label.scofoto')).toHaveText('Fotografa lo scontrino'); await expect(b.locator('.sm')).toHaveText(FRASE);
     expect(await b.locator('input[data-scofile]').evaluate(i => [i.type, i.accept, i.getAttribute('capture')])).toEqual(['file', 'image/*', 'environment']);
     // prima delle schede delle spese giornaliere, dopo le uscite fisse
     expect(await page.evaluate(() => { const s = document.querySelector('#v-dsp .scobox'); return !!(document.getElementById('spGiorn').compareDocumentPosition(s) & 4) && !!(s.compareDocumentPosition(document.getElementById('rieSpese')) & 4); })).toBe(true);
@@ -105,7 +105,7 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
     await foto(page);
     await expect(page.locator('#scoTit')).toHaveText('Controlla la spesa');
     await expect(page.locator('#scoAvv')).toHaveText("Lo scontrino non si è letto bene.Scrivi i dati qui sotto, oppure riprova con un'altra foto: scontrino dritto, ben illuminato e tutto dentro l'immagine.");
-    await expect(page.locator('#scoRiprova')).toHaveText("📷 Riprova con un'altra foto"); await expect(page.locator('#scoFrase')).toBeHidden();
+    await expect(page.locator('#scoRiprova')).toHaveText("Riprova con un'altra foto"); await expect(page.locator('#scoFrase')).toBeHidden();
     for (const id of ['#scoTot', '#scoData', '#scoNome']) await expect(page.locator(id)).toHaveValue('');
     expect(await page.locator('#scoForm .sm.warn:not([hidden]), #scoForm .sm.err:not([hidden])').count()).toBe(0);
     await page.focus('#scoData'); await page.focus('#scoNome');
@@ -154,9 +154,9 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
     expect(t).toContain('<li><b>Scontrini delle spese giornaliere</b>, se usi «📷 Fotografa lo scontrino»: Soldirini legge la foto solo sul tuo dispositivo e ti propone il totale, la data, il nome del negozio e una categoria, che puoi cambiare. Salva solo questi quattro dati, e solo quando tocchi «Segna la spesa».');
     expect(t).toContain('foto e scansioni dei turni (lette sul dispositivo e non conservate), foto degli scontrini delle spese giornaliere (lette sul dispositivo e non conservate, vedi sotto) e foto degli scontrini delle <b>spese di un progetto</b>');
     expect(t).not.toContain('foto e scansioni (turni, scontrini)');
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('61');
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('62');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text()));
-    expect(sw).toContain("const VERSIONE = 'soldirini-61';"); expect(sw).toContain("'scontrino.js'");
+    expect(sw).toContain("const VERSIONE = 'soldirini-62';"); expect(sw).toContain("'scontrino.js'");
   });
 });
 

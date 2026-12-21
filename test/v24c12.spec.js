@@ -192,7 +192,7 @@ test.describe('24c.12', () => {
     const { page, errori } = await telefono(browser);
     await base(page);
     await page.evaluate(() => vaiA('dsp'));
-    await expect(page.locator('#v-dsp .bcimp h3')).toHaveText('🏦 Movimenti della banca');
+    await expect(page.locator('#v-dsp .bcimp h3')).toHaveText('Movimenti della banca'); // 62 (N2, Ste 21/12): icona a tratto al posto dell'emoji
     await expect(page.locator('#v-dsp .bcimp')).toContainText('Scegli la lista movimenti della tua banca in CSV o Excel (per ora solo ING). Soldirini legge il file solo sul telefono. Ne tiene una copia solo se, alla fine, scegli «Archivia su Drive».'); // 24c.17 (D-160), testo provvisorio per 02
     // errore sotto il pulsante della pagina
     const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#v-dsp [data-bcimp]')]);

@@ -66,7 +66,7 @@ function icona(k){if(g.Scelte){const c=Scelte.cat(k);if(c)return c[1];}const c=(
 const simile=v=>!v.e&&g.Veloce&&Veloce.simile?Veloce.simile(v.imp,v.data,v.dove):null;
 // 59: la riga di un'entrata: 🪙, chi manda (solo in memoria), «+ importo», Ignora e Scegli
 function rigaEntrata(v){const li=document.createElement('li');li.className='sbriga sbentrata';li.dataset.k=v.k;
-  const ico=document.createElement('span');ico.className='sbico';ico.setAttribute('aria-hidden','true');ico.textContent='🪙';
+  const ico=document.createElement('span');ico.className='sbico';ico.setAttribute('aria-hidden','true');if(g.IconaQ)ico.innerHTML=IconaQ('ext');else ico.textContent='🪙'; // 62 (tela R5): il + nel tondo rosa
   const mez=document.createElement('div');mez.className='sbmez';
   const n=document.createElement('b');n.textContent=v.chi||'Soldi in entrata';
   const q=document.createElement('span');q.className='muted sm';q.textContent=quandoTesto(v);mez.append(n,q);
