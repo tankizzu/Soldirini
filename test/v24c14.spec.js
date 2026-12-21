@@ -130,7 +130,7 @@ test.describe('24c.14', () => {
     // l'occhio nasconde anche questi importi (classe .ev.sp e .sprow b)
     expect(await page.locator('#grid .ev.ex').first().evaluate(e => e.classList.contains('sp'))).toBe(true);
     // scheda nella pagina "Ancora da incassare": testo nella seconda riga, totale con 2 o più voci
-    await page.evaluate(() => { document.querySelectorAll('.modal:not([hidden])').forEach(m => m.hidden = true); vaiA('dinc'); });
+    await page.evaluate(() => { document.querySelectorAll('.modal:not([hidden])').forEach(m => m.hidden = true); vaiA('ext'); }); // 61: pagina Extra
     await expect(page.locator('#xeT')).toHaveText('🪙 Entrate extra di novembre 2026');
     await expect(page.locator('#rieExtra .ir .tx small').first()).toHaveText('03/11/2026 · <b>x</b>');
     await expect(page.locator('#rieExtra .kv.big')).toHaveText(/Totale\s*105,50 €/);

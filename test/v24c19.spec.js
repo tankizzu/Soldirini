@@ -27,8 +27,9 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     await expect(sezioni(page)).toHaveCount(4);
     expect(await page.locator('#risBody > details.fold > summary .st').allTextContents()).toEqual(TITOLI);
     expect(await page.evaluate(() => [...document.querySelectorAll('#risBody details')].filter(d => d.open).length)).toBe(0);
-    await expect(page.locator('#risBody .hero')).toBeVisible();
-    await expect(page.locator('#risBody .hero b')).toHaveText('150,00 €');
+    // 61 (tela 10): la cifra del mese sta nella scena, il riquadro in alto è nascosto (resta nel codice per il sito senza scena)
+    await expect(page.locator('#risBody .hero')).toBeHidden();
+    await expect(page.locator('#srDici')).toHaveText('Risparmi');
     await expect(sezione(page, 'Andamento').locator('summary .sum')).toHaveText('150,00 €');
     for (const s of ['#rsMv', '#rsPrel', '#rsOb', '[data-obed="o1"]', '[data-mved="m1"]']) await expect(page.locator(s)).toBeHidden();
     // il contenuto c'è tutto, solo nascosto

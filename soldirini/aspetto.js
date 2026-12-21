@@ -25,7 +25,7 @@ const svg=k=>`<svg class="qi" viewBox="0 0 24 24" width="24" height="24" fill="n
 window.IconaQ=svg; // 34: le stesse icone per i riquadri di «Nuova attività» (nuova.js)
 // pagina della casella → icona e colore (S4 approvato da 02: bianco su ogni colore ≥ 4,5:1)
 // 54 (02 §6): un colore per voce; Rimborsi e Ritenuta hanno il colore dei Progetti, «Entrate extra» e «Entrate da confermare» quello di Extra
-const PAG={dlav:['lav','lav'],pen:['pen','pen'],dinc:['pro','pro'],drim:['rim','pro'],drit:['rit','pro'],dsp:['sp','sp'],dfx:['fx','sp'],ris:['ris','ris']};
+const PAG={ext:['ext','ext'],dlav:['lav','lav'],pen:['pen','pen'],dinc:['pro','pro'],drim:['rim','pro'],drit:['rit','pro'],dsp:['sp','sp'],dfx:['fx','sp'],ris:['ris','ris']};
 
 function quadrati(){
   const tot=$('rieTot'),q=$('rieQuad');if(!tot||!q)return;

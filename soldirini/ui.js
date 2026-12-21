@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='60';
+const APP_VERSIONE='61';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -56,7 +56,7 @@ render=function(){
   if(tab==='dfx'){tab='dsp';requestAnimationFrame(()=>$('spFissi')?.scrollIntoView({block:'start'}));} // 24c.14 (D-168): pagina vecchia "Uscite fisse" (anche dal posto salvato, D-130)
   _render8();
   if(tab!=='dinc')window.testaInc=false; // la testata di "Incassato dai progetti" vale solo finché si resta in quella pagina
-  if(PAG_RIE[tab]||tab==='pen'){
+  if(PAG_RIE[tab]||tab==='pen'||tab==='ext'){ // 61: anche la pagina Extra (le sue righe sono di extra.js renderPagina)
     renderRiepilogo(); // stessi conti e stesse sezioni del Riepilogo
     if(tab==='drim'||tab==='drit'){spostaDoc();renderDoc();docPerPagina();}mesiDoc();
     const anno=rieMode==='anno',y=cur.slice(0,4),m=MESI[+cur.slice(5)-1],per=anno?y:monthName(cur);

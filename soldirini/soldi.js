@@ -155,7 +155,7 @@ renderRiepilogo=function(){_renderRie18();
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
     anno&&r2(tot.netto+tot.rimb)?cella('Compensi dei progetti',eur(r2(tot.netto+tot.rimb)),'','entrati e previsti','dinc'):null, /* 53 (prova di Ste): prima «Incassato dai progetti», ma comprende anche i previsti */ // 02 (Decisione 3): "Mese per mese (incassi)"
     // 24c.13 (D-074): entrate extra del periodo
-    C.ext?cella('Entrate extra',eur(C.ext),'','','dinc'):null,
+    C.ext?cella('Entrate extra',eur(C.ext),'','','ext'):null, // 61 (tela 11): la pagina Extra
     // 24c.58 (Ste, 10/12/2026): «Ancora da incassare» non c'è più nel riquadro (la pagina resta). Restano le entrate della lista
     // movimenti da riconoscere (D-165), solo se ce ne sono: non contano finché l'utente non sceglie cosa sono, non devono perdersi
     nConf?cella('Entrate da confermare',eur(r2(EntrateExtra.daConf().reduce((a,x)=>a+(leggiNumero(x.importo)??0),0))),'',nConf===1?'1 entrata, non conta ancora':`${nConf} entrate, non contano ancora`,'dinc'):null, /* T58-5 di 02 */

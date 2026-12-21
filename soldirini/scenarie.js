@@ -46,11 +46,12 @@ class Scena{
     if(a.grad){const sf=i=>{const g=x.createLinearGradient(0,0,this.w,this.h);g.addColorStop(0,a.gA[i]);g.addColorStop(.3,a.gA[i]);g.addColorStop(1,a.gB[i]);return g;};C=[0,1,2].map(sf);}
     x.fillStyle=C[0];x.fillRect(0,0,this.w,this.h);
     // 60 (tela di Ste 21/12, «spostala qui in basso»): la forma si muove nella parte bassa della scena, sotto la cifra e il confronto
-    const y0=Math.round(this.h*BANDA),hb=this.h-y0;x.save();x.beginPath();x.rect(0,y0,this.w,hb);x.clip();x.translate(0,y0);
+    const y0=Math.round(this.h*BANDA),hb=Math.round(this.h*FINE)-y0; // 61 (revisione 02, C3): le forme finiscono alla linea, non scendono sotto le righe
+    x.save();x.beginPath();x.rect(0,y0,this.w,hb);x.clip();x.translate(0,y0);
     FORME[a.forma](x,this.w,hb,this.t,Math.max(0,l),C,Math.min(1,Math.abs(this.v)*1.2));x.restore();}}
 
 // 60: da dove parte la fascia delle forme (scena alta 408: circa 290 px, sotto il confronto)
-const BANDA=.82;
+const BANDA=.79,FINE=366/408; // 61 (02, C3): la fascia va da circa 322 alla linea a 366 e lì si ferma; sotto, la scena sfuma senza forme
 // la cifra scorre fino al valore nuovo in 520 ms (curva 1 − (1 − k)⁴); con «riduci animazioni» compare subito
 function conta(el,a,f){const da=+el.dataset.v||0;if(da===a&&el.dataset.v!=null&&el.textContent)return; /* stesso valore: lascia finire la corsa in atto */el.dataset.v=a;cancelAnimationFrame(el.giro);if(fermo.matches||da===a){el.textContent=f(a);return;}
   const t0=performance.now(),p=n=>{const k=Math.min(1,(n-t0)/520);el.textContent=f(k<1?da+(a-da)*(1-Math.pow(1-k,4)):a);if(k<1)el.giro=requestAnimationFrame(p);};el.giro=requestAnimationFrame(p);}

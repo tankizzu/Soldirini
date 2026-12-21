@@ -1291,7 +1291,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <!-- 24c.13 (D-165, D-074): Entrate da confermare ed Entrate extra (extra.js) -->
     <div class="cards" id="rieConf"></div>
     <div class="cards" id="rieInc"></div>
-    <div class="cards" id="rieExtra"></div>
+    <!-- 61 (tela 11): le entrate extra hanno una pagina loro, «Extra» (v-ext) -->
     <div class="cards" id="rieAnno"></div>
     <div class="cards" id="rieCards" hidden></div>
   </section>
@@ -1308,6 +1308,13 @@ details.cambia34>.tuchips{margin-top:4px}
     <div id="comBody"></div>
   </section>
 
+  <!-- 61 (tela 11, 02 21/12): Extra, aperta dal pulsantone Extra; la scena, le righe e le barre sono di argomenti.js -->
+  <section id="v-ext" hidden>
+    <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
+    <div class="monthbar"><h2>Extra</h2></div>
+    <div class="cards" id="rieExtra"></div>
+    <button type="button" class="srConf" id="extNuovo">Aggiungi un extra</button>
+  </section>
   <section id="v-ris" hidden>
     <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
     <div class="monthbar"><h2>Risparmi</h2></div>

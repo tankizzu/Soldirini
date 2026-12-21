@@ -343,3 +343,72 @@ main>:is(#ponte,#welcome,#primo,#setup):not([hidden])~section :is(.calStag,.scen
    della barra; la nuvola c'è anche qui, accanto alla barra (sopra: niente più eccezione per il Calendario; la goccia arriva nella 65) */
 .fab,body.barStretta .fab{width:56px;height:56px;right:auto;left:calc(14px + 5px + 74px - 28px);bottom:calc(12px + 66px - 2px + env(safe-area-inset-bottom))}
 body.barStretta .fab{left:calc(14px + 5px + 22px - 28px);bottom:calc(12px + 54px - 2px + env(safe-area-inset-bottom))}
+
+/* ===== 61 · righe con icona e barre sfumate (tela di Ste: Spese P1-P2, Lavoro L1-L4, Tasse T1-T2, Progetti) ===== */
+.scenarie .frase.vh{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scenarie .srBlocchi:empty{display:none}
+.scenarie .srBlocco+.srBlocco{margin:28px -20px 0;padding:20px 20px 0;border-top:1px solid var(--line)}
+.scenarie .srBlocco h2{margin:0 0 20px;font:600 22px/1.2 var(--font-t);color:var(--ink)}
+.srTondo{flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:rgb(27 27 31/.07);display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.srTondo svg{width:24px;height:24px;opacity:.85}.srTondo svg .f{fill:var(--f)}
+.srTondo.emo{font-size:20px;line-height:1}
+.scenarie .srR{display:flex;align-items:center;gap:12px;min-height:40px}
+.scenarie .srR+.srR{margin-top:16px}
+.scenarie .srR .n{flex:1;min-width:0;font-size:20px;line-height:1.2}
+.scenarie .srR>b{font-size:20px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scenarie .srR>b.mu{font-weight:400;color:var(--mut)}
+/* barre sfumate dal colore del fondo al loro colore, alte 30 px, il nome sopra il colore e la cifra subito dopo */
+:is(.scenarie,#srEU) .barre.sfum{display:grid;gap:10px;margin:0}
+:is(.scenarie,#srEU) .sfum .barra{position:relative;display:flex;align-items:center;gap:8px;height:30px}
+:is(.scenarie,#srEU) .sfum .pista{position:static;flex:0 0 auto;width:calc(var(--w)*(100% - 130px));min-width:max-content;height:30px;overflow:visible;background:none;border-radius:0}
+:is(.scenarie,#srEU) .sfum .pista i{position:absolute;left:0;top:0;height:30px;width:calc(var(--w)*(100% - 130px));min-width:4px;border-radius:0 8px 8px 0;background:linear-gradient(90deg,var(--bg),var(--c))}
+:is(.scenarie,#srEU) .sfum .pista .n{position:relative;z-index:1;display:block;line-height:30px;font-size:15px;font-weight:400;color:var(--ink);white-space:nowrap;padding-right:2px}
+:is(.scenarie,#srEU) .sfum .barra>b{font-size:15px;font-weight:650}
+#v-rie .srEU .barre.sfum{margin:0 0 6px}
+body.nascondi .scenarie .srR>b{filter:blur(7px)}
+/* Tasse: nella riga del periodo solo l'anno (T1) */
+.scenarie .quando .qb.soloAnno{font:600 24px/1.1 var(--font-t)}
+/* «Turni di …» (L3): chiusi di base col riassunto; la freccia gira verso il basso quando si aprono */
+.scenarie .srTurni details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;list-style:none;cursor:pointer}
+.scenarie .srTurni details>summary::-webkit-details-marker{display:none}
+.scenarie .srTurni summary .tt{display:flex;flex-direction:column;gap:4px}
+.scenarie .srTurni summary h2{margin:0}
+.scenarie .srTurni summary small{font-size:15px;color:var(--mut)}
+.scenarie .srTurni .fr{flex:0 0 22px;transition:transform .45s var(--molla)}
+.scenarie .srTurni details[open] .fr{transform:rotate(90deg)}
+.scenarie .srTL{margin-top:16px}
+.scenarie .srT{display:flex;align-items:center;gap:12px;min-height:40px}
+.scenarie .srT+.srT{margin-top:16px}
+.scenarie .srT .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.scenarie .srT .tx b{font-size:18px;font-weight:600}
+.scenarie .srT .tx small{font-size:14px;color:var(--mut)}
+.scenarie .srScad .srT .tx b{font-size:17px;font-weight:500}
+.scenarie .srConf{display:block;width:100%;min-height:52px;margin-top:24px;border:1.5px solid rgb(27 27 31/.25);border-radius:26px;background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .srTondo{background:rgb(255 255 255/.08)}:root:not([data-theme="light"]) .scenarie .srConf{border-color:rgb(255 255 255/.28)}}
+:root[data-theme="dark"] .srTondo{background:rgb(255 255 255/.08)}:root[data-theme="dark"] .scenarie .srConf{border-color:rgb(255 255 255/.28)}
+@media (prefers-reduced-motion:reduce){.scenarie .srTurni .fr{transition:none}}
+/* ===== 61 · pagine interne con la scena (tela 9-11: Pensione, Risparmi, Extra): niente pillole, tutto sale di 62 px, scena alta 346 ===== */
+.scenarie.interna .fissa{display:none}
+.scenarie.interna .eroe{height:346px;margin-top:0;padding-top:53px}
+.scenarie.interna .eroe::after{top:304px}
+#tondoInd{display:none;position:fixed;z-index:16;left:113px;bottom:calc(77px + env(safe-area-inset-bottom));width:60px;height:60px;padding:0;border:0;border-radius:50%;
+  background:#1b1b1f;color:#fff;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/.18);transition:left .42s var(--molla),bottom .42s var(--molla)}
+body.conTondo #tondoInd{display:flex}
+body.barStretta #tondoInd{left:11px;bottom:calc(65px + env(safe-area-inset-bottom))}
+body.foglioAperto #tondoInd,body.primo-on #tondoInd,body:has(.modal:not([hidden])) #tondoInd{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #tondoInd{background:#f3f2ee;color:#1b1b1f}}
+:root[data-theme="dark"] #tondoInd{background:#f3f2ee;color:#1b1b1f}
+@media (prefers-reduced-motion:reduce){#tondoInd{transition:none}}
+#v-ext.conScena>#extNuovo{margin:24px 0 0}
+#v-ext:not(.conScena)>#extNuovo{margin:16px 0}
+/* Risparmi con la scena: il riquadro scuro ripeteva la cifra; le sezioni senza riquadri come nelle altre pagine della scena */
+#v-ris.conScena #risBody>.hero{display:none}
+#v-ris.conScena #risBody>.card,#v-pen.conScena #penBody>.card{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;margin:0;padding:0 4px}
+#v-ris.conScena #risBody>.card.fold>summary,#v-pen.conScena #penBody>.card.fold>summary{min-height:72px;box-sizing:border-box;padding:14px 0}
+#v-ris.conScena #risBody>.card.fold[open],#v-pen.conScena #penBody>.card.fold[open]{padding-bottom:24px}
+#v-ris.conScena #risBody{margin-top:28px}
+/* la testata sopra la scena delle pagine interne è scura come nelle altre pagine con la scena (anche col tema scuro) */
+body.conTondo header.top{color:#1b1c1e}
+/* tema scuro: il colore dentro le icone a due toni si attenua, così il tratto chiaro resta visibile */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .srTondo svg .f{fill-opacity:.4}}
+:root[data-theme="dark"] .srTondo svg .f{fill-opacity:.4}

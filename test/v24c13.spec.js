@@ -107,10 +107,11 @@ test.describe('24c.13', () => {
     expect(ex[0]).toMatchObject({ data: '2026-11-05', importo: 50, tipo: 'restituzione', nota: 'Parte della cena', meseConto: '2026-11', origine: 'banca' });
     // pagina "Ancora da incassare": niente da confermare, l'entrata extra del mese; nel riquadro la casella "Entrate extra"
     await expect(page.locator('#dcCard')).toHaveCount(0);
+    await page.evaluate(() => vaiA('ext')); // 61 (02): gli extra hanno la loro pagina
     await expect(page.locator('#rieExtra .ir .tx b')).toHaveText('↩️ Restituzione');
     await expect(page.locator('#rieExtra .ir .tx small')).toHaveText('05/11/2026 · Parte della cena');
     await page.evaluate(() => { tab = 'rie'; render(); });
-    await expect(page.locator('#heroDet [data-vai="dinc"]').first()).toContainText('Entrate extra50,00 €');
+    await expect(page.locator('#heroDet [data-vai="ext"]').first()).toContainText('Entrate extra50,00 €'); // 61: il pulsantone apre la pagina Extra
     // meseConto (D-152): un'entrata del 05/12 con lo stipendio di novembre arrivato il 10/12 conta in novembre
     const m = await page.evaluate(() => { const id = uid(); D().entrateExtra[id] = { id, data: '2026-11-03', meseConto: '2026-10', importo: 20, tipo: 'regalo', nota: '', created: 1, updatedAt: 1 }; changed(); return [contiMese('2026-10').ext, contiMese('2026-11').ext]; });
     expect(m).toEqual([20, 50]);
@@ -185,7 +186,7 @@ test.describe('24c.13', () => {
     await page.evaluate(() => closeEv());
     expect(await page.evaluate(() => Object.keys(D().entrateExtra).length)).toBe(1);
     // modifica e poi elimina dalla pagina "Ancora da incassare"
-    await page.evaluate(() => { vaiA('dinc'); cur = '2026-11'; render(); });
+    await page.evaluate(() => { vaiA('ext'); cur = '2026-11'; render(); }); // 61: pagina Extra
     await page.locator('#rieExtra [data-xe]').click();
     await expect(page.locator('#xeScelte')).toBeHidden();
     await page.locator('#xeImp').fill('75,50');

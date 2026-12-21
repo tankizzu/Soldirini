@@ -160,7 +160,7 @@ test('pagina Pensione: stato vuoto, poi per il pensionato le sezioni, chiuse a o
   await expect(page.locator('[data-sez=mia]')).toHaveAttribute('open', '');
   await expect(page.locator('[data-sez=mia] .yr.manca').first()).toContainText('Manca il cedolino');
   await expect(page.locator('[data-sez=mia]')).toContainText('Quattordicesima probabile: 504,00 €, a luglio. La decide l’INPS.');
-  await page.click('#v-pen .back');
+  await page.click('#tondoInd'); // 61: Indietro = tondo nero sopra la barra
   // 24b.1 (02, Decisione 2): con il profilo il pulsante Pensione sotto il riquadro non c'è più; si entra dalla casella "Pensione"
   await expect(page.locator('#v-rie .subnav [data-goto=pen]')).toBeHidden();
   await page.evaluate(() => vaiA('pen'));
@@ -263,7 +263,7 @@ test('L\'anno in breve: 12 barre con la linea della stima; confronto solo con 12
   await page.evaluate(() => { D().cedolini = {}; for (let m = 1; m <= 12; m++) { const k = `2025-${String(m).padStart(2, '0')}`;
     D().cedolini[k] = { mese: k, pensioneLorda: '1000', netto: m === 12 ? '1800' : '890', crediti: m === 12 ? [{ tipo: '13', importo: '1000' }] : [], updatedAt: 1 }; } changed(); });
   await page.evaluate(() => { rieMode = 'anno'; tab = 'pen'; render(); });
-  await page.click('#v-pen .pgPrev');
+  await page.click('#srPrima'); // 61: Pensione con la scena, le frecce sono quelle della scena
   await page.locator('[data-sez=anno] summary').click();
   await expect(page.locator('[data-sez=anno] .pb span')).toHaveCount(12);
   await expect(page.locator('[data-sez=anno] svg polyline')).toHaveCount(1);

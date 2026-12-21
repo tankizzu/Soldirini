@@ -56,7 +56,7 @@ test.describe('55 · stile Scena S2', () => {
   test('Tasse: solo l’anno, niente colonne; le frecce cambiano anno; il nome dell’anno non si tocca', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.click('#scenaRie [data-arg=tas]');
-    await expect(page.locator('#srQTesto')).toHaveText('Anno 2026');
+    await expect(page.locator('#srQTesto')).toHaveText('2026'); // 61 (T1): in Tasse solo l'anno
     await expect(page.locator('#srDici')).toHaveText(/^(Da mettere da parte|Probabile rimborso|In pari) nel 2026$/);
     await expect(cifra(page)).toHaveText(await attesa(page, 'tas'));
     await expect(cifra(page)).not.toHaveText(/[−-]/);
@@ -64,9 +64,9 @@ test.describe('55 · stile Scena S2', () => {
     await expect(page.locator('#srQuando')).toBeDisabled();
     await page.click('#srPrima');
     expect(await page.evaluate(() => cur)).toBe('2025-12');
-    await expect(page.locator('#srQTesto')).toHaveText('Anno 2025');
+    await expect(page.locator('#srQTesto')).toHaveText('2025');
     await page.click('#srDopo');
-    await expect(page.locator('#srQTesto')).toHaveText('Anno 2026');
+    await expect(page.locator('#srQTesto')).toHaveText('2026');
     expect(errori).toEqual([]);
   });
 
