@@ -11,7 +11,7 @@ const R=ScenaRie;let box=null;const $=id=>document.getElementById(id)||(box&&box
 const ARG=[
   {t:'rie',nome:'Tutto',forma:'onde',dici:v=>v<0?'Sei sotto di':'Restano',val:C=>C.rimanenti},
   {t:'dlav',nome:'Lavoro',forma:'anelli',dici:()=>'Stipendio netto',val:C=>typeof C.lav==='number'?C.lav:C.lav.v},
-  {t:'dsp',nome:'Spese',forma:'fiamme',dici:()=>'Uscite',val:C=>C.fTot+C.spContate},
+  {t:'dsp',nome:'Spese',forma:'fiamme',dici:()=>'Spese',val:C=>C.fTot+C.spContate},
   {t:'dinc',nome:'Progetti',forma:'monete',dici:()=>'Incassato',val:C=>C.prog+C.ext},
   {t:'tas',nome:'Tasse',forma:'sole',dici:()=>'',val:null}];
 const ARGT=Object.fromEntries(ARG.map(a=>[a.t,a]));
@@ -26,18 +26,23 @@ let meseScena=+cur.slice(5)-1;
 box=document.createElement('div');box.id='scenaRie';box.className='scenarie';
 box.innerHTML=`<div class="fissa" data-senza-cascata><div class="scelta" role="group" aria-label="Argomento"><i aria-hidden="true"></i>${ARG.map(a=>`<button type="button" data-arg="${a.t}" aria-pressed="false">${a.nome}</button>`).join('')}</div></div>
 <div class="eroe" data-senza-cascata><canvas aria-hidden="true"></canvas>
- <div class="quando"><button type="button" class="ib" id="srPrima" aria-label="Periodo prima">‹</button><button type="button" class="qb" id="srQuando" aria-label=""><span id="srQTesto"></span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></button><button type="button" class="ib" id="srDopo" aria-label="Periodo dopo">›</button></div>
- <div class="dici" id="srDici"></div>
+ <div class="quando"><button type="button" class="ib" id="srPrima" aria-label="Periodo prima">‹</button><button type="button" class="qb" id="srQuando" aria-label=""><span id="srQTesto"></span></button><button type="button" class="ib" id="srDopo" aria-label="Periodo dopo">›</button></div>
+ <div class="etich"><div class="dici" id="srDici"></div><span class="srOcchio"></span><button type="button" class="ib cambio" id="srCambio" aria-label=""><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></button></div>
  <div class="cifra" id="srCifraBox"><span id="srCifra">0</span><span>€</span></div>
  <div class="scarto" id="srScarto"></div>
 </div>
 <div class="sotto"><p class="frase" id="srFrase"></p><div class="righe" id="srRighe" hidden></div><div class="barre" id="srBarre" hidden></div></div>`;
+// 60 (tela di Ste, T1 e S1): l'occhio esce dalla testata e va sulla riga dell'etichetta, prima di ⇄ (stesso pulsante, stesso id)
+{const o=document.getElementById('occhio');if(o)box.querySelector('.srOcchio').append(o);}
+// 60 (S5): in Tutto, sotto la scena, «Dove guardare» (i pulsantoni di sempre) e poi «Entrate e uscite» con le due barre
+const eu=document.createElement('div');eu.className='srEU';eu.id='srEU';eu.hidden=true;eu.innerHTML='<h2>Entrate e uscite</h2><div class="barre" id="srBarreEU" hidden></div>';
+const dg=document.createElement('h2');dg.className='srDove';dg.id='srDove';dg.textContent='Dove guardare';
 const canvas=box.querySelector('canvas'),pill=box.querySelector('.scelta'),pi=pill.querySelector('i'),btn=[...pill.querySelectorAll('button')];
 const A={};for(const a of ARG)for(let m=0;m<12;m++)A[a.forma+'-'+m]={forma:a.forma,...R.tinteMese(m)};
 let scena=null,attuale=null;
 const chiave=a=>a.forma+'-'+meseScena;
 function posa(){const b=btn.find(x=>x.dataset.arg===attuale);if(!b||!b.offsetWidth)return;pi.style.width=b.offsetWidth+'px';pi.style.transform=`translateX(${b.offsetLeft-4}px)`;}
-function tingi(){const x=R.tinteMese(meseScena);box.style.setProperty('--k',x.med);box.style.setProperty('--k2',x.tinte[1]);}
+function tingi(){const x=R.tinteMese(meseScena);box.style.setProperty('--k',x.med);box.style.setProperty('--k2',x.tinte[1]);if(eu)eu.style.setProperty('--k2',x.tinte[1]);} // 60: anche le barre di «Entrate e uscite», fuori dalla scena
 
 // ---------- valori ----------
 function serie(a,y){return Array.from({length:12},(_,i)=>{try{return r2(a.val(contiMese(`${y}-${pad(i+1)}`)));}catch(e){return 0;}});}
@@ -64,6 +69,7 @@ function aggiorna(da){
   $('srQTesto').textContent=anno?'Anno '+y:nomeMese(m)+' '+y;
   $('srQuando').setAttribute('aria-label',a.t==='tas'?'Anno '+y:anno?`Anno ${y}, tocca per vedere un mese`:`${nomeMese(m)} ${y}, tocca per vedere tutto l’anno`);
   $('srQuando').disabled=a.t==='tas';
+  $('srCambio').hidden=a.t==='tas';$('srCambio').setAttribute('aria-label',anno?'Vedi il mese':'Vedi tutto l’anno');
   $('srPrima').setAttribute('aria-label',anno?'Anno prima':'Mese prima');$('srDopo').setAttribute('aria-label',anno?'Anno dopo':'Mese dopo');
   $('srDici').textContent=dici;
   R.conta($('srCifra'),v,x=>numero(x));adattaPoi(numero(v));
@@ -92,8 +98,12 @@ function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:
       :`${quando} sono usciti ${B(x+g)}: ${B(x)} di uscite fisse e ${B(g)} di spese giornaliere.`;barre=[['Uscite fisse',C.fTot],['Spese giornaliere',C.spContate]];}
   else if(a.t==='dinc'&&C){const V=window.VALORI_RIE||{};const pr=C.prog,ex=C.ext;f=(!pr&&!ex?`${quando} non ci sono ancora entrate dai progetti.`:`${quando} sono entrati ${B(pr+ex)} ${!ex?'dai progetti':!pr?'dalle entrate extra':'dai progetti e dalle entrate extra'}.`)+(V.dinc?` Ancora da incassare: ${B(V.dinc)}.`:'');if(C.ext)barre=[['Progetti',C.prog],['Entrate extra',C.ext]];}
   else if(a.t==='tas')f=v>0?`${quando} metti da parte ${B(v)} per le tasse.`:v<0?`${quando} avrai probabilmente un rimborso di ${B(v)}.`:`${quando} sei in pari con le tasse.`;
+  // 60 (S5): in Tutto niente frase né barre sotto la scena: le barre vanno in «Entrate e uscite», dopo i pulsantoni
+  const tutto=a.t==='rie';if(tutto)f='';box.querySelector('.sotto').hidden=tutto;
   if($('srFrase')._h!==f){$('srFrase')._h=f;$('srFrase').innerHTML=f;} // uguale: non si tocca (la cascata in corso resta)
-  const g=$('srBarre');if(!barre||!(barre[0][1]||barre[1][1])){g.hidden=true;g.innerHTML='';g._h='';return;}
+  if(tutto){barreIn($('srBarre'),null);barreIn($('srBarreEU'),barre);eu.hidden=$('srBarreEU').hidden;return;}
+  barreIn($('srBarre'),barre);}
+function barreIn(g,barre){if(!barre||!(barre[0][1]||barre[1][1])){g.hidden=true;g.innerHTML='';g._h='';return;}
   const mx=Math.max(...barre.map(b=>Math.abs(b[1])))||1;g.hidden=false;
   const h=barre.map(([n,x],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i}"><span class="n">${n}</span><span class="pista"><i data-senza-cascata class="${i?'grigia':''}"></i></span><b>${eur(x).replace(/\s/g,'\u00a0')}</b></div>`).join('');
   if(g._h===h)return;g._h=h;g.innerHTML=h;
@@ -120,6 +130,7 @@ const rifai=()=>{cifraPrima='';const v=+cifraN.dataset.v;if(isFinite(v))adatta(n
 function posta(){const a=ARGT[tab],sec=a&&$('v-'+tab);
   document.querySelectorAll('.conScena').forEach(s=>{if(s!==sec)s.classList.remove('conScena');});
   if(!sec)return false;sec.classList.add('conScena');if(box.parentElement!==sec||sec.firstElementChild!==box)sec.prepend(box);
+  const gr=$('rieGriglia');if(gr){if(dg.nextElementSibling!==gr)gr.before(dg);if(gr.nextElementSibling!==eu)gr.after(eu);}
   // con la P.IVA le fatture stanno in fondo a Progetti (02)
   const fb=$('fatBody'),fv=$('faVai');if(fb){const piva=fv&&!fv.hidden;const posto=tab==='dinc'&&piva?$('v-dinc'):$('v-fat');if(posto&&fb.parentElement!==posto)posto.append(fb);}
   return true;}
@@ -151,6 +162,7 @@ pill.addEventListener('keydown',e=>{if(!/^Arrow(Left|Right)$/.test(e.key))return
 $('srPrima').onclick=()=>shift(tab==='tas'||rieMode==='anno'?-12:-1);
 $('srDopo').onclick=()=>shift(tab==='tas'||rieMode==='anno'?12:1);
 $('srQuando').onclick=()=>{if(tab==='tas')return;rieMode=rieMode==='anno'?'mese':'anno';render();};
+$('srCambio').onclick=$('srQuando').onclick; // 60 (S2): ⇄ sulla riga dell'etichetta, al bordo destro
 // ---------- dito a destra e sinistra: oltre 80 px, o 30 px se veloce; il contenuto segue al 45% ----------
 (()=>{let x0=null,y0=0,t0=0,dx=0,on=false,sec=null;const corpi=()=>sec?[$('srCifraBox'),$('srDici'),$('srScarto'),...[...sec.children].filter(e=>e!==box&&!e.hidden)]:[];
   const vicino=d=>{const i=ARG.findIndex(a=>a.t===tab);return ARG[i+(d<0?1:-1)];};

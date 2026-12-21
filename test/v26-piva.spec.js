@@ -459,6 +459,7 @@ test.describe('v26 · dati: unione, copia di sicurezza, versioni prima', () => {
     await expect(B.page.locator('#sync')).toHaveText('Non sincronizza'); await sincronizza(B.page).catch(() => {});
     expect(f.corpo).toBe(corpo); expect(JSON.parse(f.corpo).fissi?.f9).toBeUndefined(); expect(JSON.parse(f.corpo).piva.conf.anno).toBe('2019');
     expect(await B.page.evaluate(() => !!(D().piva && D().piva.conf))).toBe(false); // nemmeno unisce
+    await B.page.evaluate(() => { tab = 'rie'; render(); }); // 60 (N3): nel Calendario la nuvola non c'è
     await B.page.click('#sync'); await expect(B.page.locator('#dlgMsg, #toast').filter({ hasText: 'versione più nuova di Soldirini' })).toHaveCount(1); // 25: finestra [Ho capito]; 24c.44: riga in basso
     if (await B.page.locator('#dlg:not([hidden])').count()) await B.page.click('#dlgBtns [data-i="0"]');
     if (sito) return;

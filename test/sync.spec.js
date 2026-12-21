@@ -140,7 +140,7 @@ test('scritta in alto prima della prima sincronizzazione: "Scegli la cartella" e
   expect(await testoSync(page)).toBe('Scegli la cartella');
   expect(await page.getAttribute('#sync', 'class')).toContain('warn');
   // toccandola si torna alla scelta della cartella
-  await page.evaluate(() => { showSetup = false; render(); });
+  await page.evaluate(() => { showSetup = false; tab = 'rie'; render(); }); // 60 (N3): nel Calendario la nuvola non c'è
   await page.click('#sync');
   await page.waitForSelector('#setup:not([hidden])');
   // cartella scelta ma Drive non raggiungibile: "Non ancora su Drive", in bianco

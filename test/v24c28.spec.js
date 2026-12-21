@@ -53,11 +53,12 @@ test.describe('24c.28 · barra delle sezioni in basso (D-214)', () => {
     expect(await sopra('#grid')).toBe(true);
   });
 
-  test('«+» sulla riga della barra senza toccarla, messaggi sopra; una finestra copre la barra con «Salva» visibile e toccabile', async ({ browser }) => {
+  test('«+» sopra la pillola «Calendario» senza coprire la barra (60), messaggi sopra; una finestra copre la barra con «Salva» visibile e toccabile', async ({ browser }) => {
     const { page } = await telefono(browser, 360);
     const n = await box(page, 'nav.tabs'), f = await box(page, '#fab');
-    // 54 (barra D): il «+» tondo da 66 sta a destra sulla stessa riga della barra, con spazio tra i due anche a 360 px
-    expect([Math.round(f.width), Math.round(f.y + f.height)]).toEqual([66, Math.round(n.y + n.height)]); expect(f.x).toBeGreaterThanOrEqual(n.x + n.width + 8);
+    // 60 (tela R11, revisione 02 C1): il «+» tondo da 56 sta SOPRA la pillola «Calendario» della barra, centrato su di lei
+    const pc = await box(page, 'nav.tabs [data-tab="cal"]');
+    expect(Math.round(f.width)).toBe(56); expect(f.y + f.height).toBeLessThanOrEqual(pc.y + 4); expect(Math.abs((f.x + f.width / 2) - (pc.x + pc.width / 2))).toBeLessThanOrEqual(2);
     await page.evaluate(() => toast('Messaggio di prova'));
     await expect(page.locator('#toast')).toHaveClass(/show/); await page.waitForTimeout(400);
     const t = await box(page, '#toast'); expect(t.y + t.height).toBeLessThanOrEqual(f.y);

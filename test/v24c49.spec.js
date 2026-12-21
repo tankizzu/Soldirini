@@ -37,7 +37,7 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
   test('A1: 12 px tra le schede, 24 px prima del gruppo Tasse/Risparmi e di «Per la pensione»; in Tasse le schede non si toccano più', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     // 33 (R2): nel Riepilogo i blocchi (riquadro, in arrivo, quadrati, quadrati delle pagine, mesi prima) sono a 12 px l'uno dall'altro, anche fra i quadrati
-    const S = await page.evaluate(() => { const q = x => x.getBoundingClientRect(); const L = [...document.querySelectorAll('#v-rie > *')].filter(e => q(e).height > 0 && !e.matches('.monthbar, .mbact'));
+    const S = await page.evaluate(() => { const q = x => x.getBoundingClientRect(); const L = [...document.querySelectorAll('#v-rie > *')].filter(e => q(e).height > 0 && !e.matches('.monthbar, .mbact, .srEU')); // 60 (tela S5): «Entrate e uscite» è una sezione con la sua linea, non una scheda
       return { blocchi: L.slice(1).map((e, i) => Math.round(q(e).top - q(L[i]).bottom)), quadrati: ['#rieQuad .heroDet', '#v-rie .subnav'].map(x => getComputedStyle(document.querySelector(x)).rowGap) }; });
     expect(S.blocchi.length).toBeGreaterThanOrEqual(2); expect(new Set(S.blocchi)).toEqual(new Set([12])); expect(S.quadrati).toEqual(['8px', '8px']); // 54 (Scena S1): pulsantoni a 8 px come nel prototipo di 02
     await vai(page, 'tas');

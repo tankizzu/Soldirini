@@ -349,7 +349,10 @@ apriGiorno=function(d){_apriGiorno16(d);renderSpeseGiorno(d);};
 function renderSpeseGiorno(d){
   let box=$('daySpese');if(!box){box=document.createElement('div');box.id='daySpese';$('dayBox').appendChild(box);}
   const L=speseDel(s=>s.data===d);const tot=L.reduce((a,s)=>a+importoUscita(s.importo),0);
-  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><button type="button" class="spapri" data-spapri="${esc(s.id)}" aria-label="Modifica la spesa ${esc(c[2])}"><span>${c[1]}</span><span class="tx"><b>${esc(c[2])}${P730(s)}</b>${s.nota?`<small>${esc(s.nota)}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<span class="chev" aria-hidden="true">›</span></button><button type="button" class="x" data-spdel="${esc(s.id)}" aria-label="Elimina spesa">×</button></div>`;}).join('')}</div>`:'';
+  // 60 (tela «Scena» R6): righe col tondo arancio, il nome (la nota, se c'è) e sotto la categoria; il totale è sotto il titolo del giorno;
+  // niente × (si elimina dal foglio della spesa)
+  const ic=window.IconaQ?IconaQ('sp'):'';
+  box.innerHTML=L.length?`<div class="tubox"><div class="tuh"><b>🛒 Spese giornaliere</b><small class="muted">${eur(tot)}</small></div>${L.map(s=>{const c=catDi(s.cat,s);return `<div class="sprow"><button type="button" class="spapri" data-spapri="${esc(s.id)}" aria-label="Modifica la spesa ${esc(s.nota||c[2])}"><span class="spic" aria-hidden="true">${ic||c[1]}</span><span class="tx"><b>${esc(s.nota||c[2])}${P730(s)}</b>${s.nota?`<small>${esc(c[2])}${s.ora?' · '+esc(s.ora):''}</small>`:''}</span>${importoUscita(s.importo)?`<b>${eur(importoUscita(s.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}<span class="chev" aria-hidden="true">›</span></button></div>`;}).join('')}</div>`:'';
   // 24c.52 · punto 4: con delle spese nel giorno non si scrive più «Nessuna attività.» (le attività dei progetti restano sopra)
   const na=$('dayList')&&$('dayList').querySelector(':scope>p.muted');if(na)na.hidden=!!L.length;
   if(tot){const ds=$('daySum');if(ds&&!ds.querySelector('[data-sptot]'))ds.insertAdjacentHTML('beforeend',`<span data-sptot><b>${eur(r2(tot))}</b> spesi</span>`);}
@@ -443,8 +446,7 @@ function bind16(){
   $('spModal').addEventListener('click',e=>{if(e.target.id==='spModal')chiudiSpesa();});
   // 24c.52 · punto 4: una spesa si apre col tocco, dal giorno e dalla pagina Spese
   document.addEventListener('click',e=>{const b=e.target.closest('[data-spapri]');if(b)apriSpesa(b.dataset.spapri);});
-  $('dayBox').addEventListener('click',async e=>{const b=e.target.closest('[data-spdel]');if(!b)return;const s=SP()[b.dataset.spdel];if(!s)return;
-    if(!await conferma(`Eliminare la spesa di ${eur(num(s.importo))}?`,'Elimina','danger'))return;const now=Date.now();s.deleted=true;s.deletedAt=now;s.updatedAt=now;changed();render();apriGiorno(selDay);toast('✓ Spesa eliminata: è nel cestino per 30 giorni.');});
+  // 60: la × del giorno è tolta (tela «Scena»): si elimina dal foglio della spesa (#spmDel)
   // v23: compilare qualcosa nella sezione Progetti vale come "da salvare" anche se poi la sezione si richiude
   for(const ev of ['input','change','click'])$('secProg').addEventListener(ev,e=>{if(md&&!e.target.closest('summary')&&(ev!=='click'||e.target.closest('button')))md.progToccato=true;});
 }

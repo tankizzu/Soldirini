@@ -188,7 +188,7 @@ test.describe('24.2b · id delle altre voci con HTML (D-091 punto 3)', () => {
       expect(r.sbagliati, f.toString()).toEqual([]);
       r.attr.forEach(a => visti.add(a));
     }
-    for (const a of ['data-lav', 'data-fx', 'data-rip', 'data-cuedit', 'data-fold', 'data-bpnew', 'data-bparch', 'data-obed', 'data-mved', 'data-cv', 'data-tued', 'data-spdel', 'data-ev', 'data-cok', 'data-cno', 'data-fa'])
+    for (const a of ['data-lav', 'data-fx', 'data-rip', 'data-cuedit', 'data-fold', 'data-bpnew', 'data-bparch', 'data-obed', 'data-mved', 'data-cv', 'data-tued', 'data-ev', 'data-cok', 'data-cno', 'data-fa'])
       expect([...visti], a).toContain(a);
     expect(errori).toEqual([]);
   });

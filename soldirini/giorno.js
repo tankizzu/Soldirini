@@ -44,8 +44,9 @@ function aggiorna(anima){
   const corpo=$('calGiornoCorpo'),f=$('dayFesta');if(f&&f.parentElement!==corpo)corpo.prepend(f);else if(f&&corpo.firstElementChild!==f)corpo.prepend(f);
   const d=parseYmd(selDay),nome=`${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
   $('calGiornoT').textContent=selDay===today()?'Oggi, '+nome:nome.charAt(0).toUpperCase()+nome.slice(1);
-  const sp=Object.values(D().spesePers||{}).filter(x=>x&&!x.deleted&&x.data===selDay).reduce((a,x)=>a+importoUscita(x.importo),0);
-  const S=$('calSpesi');S.hidden=!sp;S.innerHTML=sp?`<small>Spesi</small><b>${eur(r2(sp))}</b>`:'';
+  const lsp=Object.values(D().spesePers||{}).filter(x=>x&&!x.deleted&&x.data===selDay),sp=lsp.reduce((a,x)=>a+importoUscita(x.importo),0);
+  // R6 (60): sotto il titolo «2 spese, in tutto 45,00 €»
+  const S=$('calSpesi');S.hidden=!sp;S.textContent=sp?`${lsp.length===1?'1 spesa':lsp.length+' spese'}, in tutto ${eur(r2(sp))}`:'';
   // vuoto: nessun turno, nessuna attività, nessuna spesa, nessuna entrata (le scelte veloci dei lavori restano)
   const box=$('dayBox'),pieno=box&&box.querySelector('.tuv,.evrow,.sprow');
   $('calVuoto').hidden=!!pieno;corpo.classList.toggle('vuoto34',!pieno); // il «Niente in questo giorno.» del lavoro non si ripete

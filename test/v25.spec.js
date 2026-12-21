@@ -370,6 +370,7 @@ test.describe('v25 · dopo il primo avvio', () => {
     // un'attività nuova solo sul telefono, e una nuova su Drive scritta da un altro telefono
     await page.evaluate(() => { D().eventi.e2 = { ...D().eventi.ez, id: 'e2', data: '2026-12-02', updatedAt: Date.now() }; changed(); });
     const dj = drive.datiJson(); dj.eventi.e3 = { ...dj.eventi.ez, id: 'e3', data: '2026-12-03', updatedAt: Date.now() }; drive.fileDati()[0].corpo = JSON.stringify(dj);
+    await page.evaluate(() => document.querySelectorAll('#v-pro details[open]').forEach(d => { d.open = false; })); // 60: la nuvola sta accanto alla barra, sotto il foglio aperto
     await page.click('#sync'); await expect(page.locator('#loginBtn2')).toBeFocused(); await expect(page.locator('#loginBtn2')).toHaveText('Collega Google Drive');
     await page.click('#loginBtn2'); await aspettaSync(page);
     expect(await page.evaluate(() => Object.keys(D().eventi).sort())).toEqual(['e2', 'e3', 'ez']);

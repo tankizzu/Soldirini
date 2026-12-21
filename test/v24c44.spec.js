@@ -69,6 +69,7 @@ test.describe('R-T1 · formato dei dati', () => {
     await expect(page.locator('#sync')).toHaveText('Non sincronizza');
     await expect(page.locator('#ponte h2')).toHaveText('🚚Soldirini si usa dal nuovo indirizzo');
     expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Google Drive: non sincronizza da qui'); // col ponte: niente finestra (02 t92 D1)
+    await page.evaluate(() => { tab = 'rie'; render(); }); // 60 (N3): nel Calendario la nuvola non c'è
     await page.click('#sync'); await expect(page.locator('#toast')).toHaveText('Su Drive ci sono dati di una versione più nuova di Soldirini. Apri Soldirini dal nuovo indirizzo.'); // 02 t87 (7)
     await expect(page.locator('#dlg')).toBeHidden();
     await expect(page.locator('#ponte [data-ponteb="I1"]')).toContainText('Alcune modifiche fatte qui non sono su Google Drive');
@@ -89,6 +90,7 @@ test.describe('R-T1 · formato dei dati', () => {
     await fisso(page); await sincronizza(page);
     expect(f.corpo).toBe(corpo); await expect(page.locator('#sync')).toHaveText('Non sincronizza');
     expect(await page.locator('#sync').getAttribute('aria-label')).toBe('Non sincronizza: apri la spiegazione'); // 25: 02 t92 D1
+    await page.evaluate(() => { tab = 'rie'; render(); });
     await page.click('#sync'); await expect(page.locator('#dlg')).toBeVisible();
     await expect(page.locator('#dlgMsg')).toHaveText('Su Google Drive ci sono dati salvati da una versione più nuova di Soldirini, quindi qui la sincronizzazione è ferma. Chiudi e riapri l’app con internet per aggiornarla: le modifiche fatte su questo telefono restano e si uniscono dopo.');
     await expect(page.locator('#dlgBtns button')).toHaveText(['Ho capito']); await page.click('#dlgBtns [data-i="0"]'); await expect(page.locator('#dlg')).toBeHidden();
@@ -140,7 +142,7 @@ test.describe('Avviso del ponte con Google Drive (A, B, H; R-T2)', () => {
     await expect(why.locator('b')).toHaveText('2 buste paga o cedolini non sono ancora su Google Drive');
     // B4 prima di B3: Drive in pausa (con il gesto vero)
     await page.evaluate(() => { DB.meta.drivePausa = { gen: 2, il: '2026-12-01' }; renderSync(); });
-    await expect(why).toHaveText('Google Drive non riceve i datiSoldirini non riesce a inviare le ultime modifiche. Tocca la nuvola in alto e rispondi alla domanda.');
+    await expect(why).toHaveText('Google Drive non riceve i datiSoldirini non riesce a inviare le ultime modifiche. Tocca la nuvola in basso e rispondi alla domanda.');
     // B2 prima di tutto il resto: senza rete
     await ctx.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect(why).toHaveText('Sei senza connessioneLe ultime modifiche partono appena torna internet. Poi puoi passare.');

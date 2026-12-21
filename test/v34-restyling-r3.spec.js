@@ -74,14 +74,15 @@ test.describe('34 · Calendario (§2.4, D3)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('lettore di schermo: il doppio tocco è il tocco normale, per aggiungere c’è «+ Aggiungi a questo giorno»', async ({ browser }) => {
+  test('lettore di schermo: il doppio tocco è il tocco normale; per aggiungere c’è il + (60, R6: «Aggiungi a questo giorno» tolto)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const etichetta = await giorno(page, '2026-12-09').getAttribute('aria-label');
     await giorno(page, '2026-12-09').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#calGiornoT')).toHaveText('Mercoledì 9 dicembre'); await page.waitForTimeout(350);
     await expect(page.locator('#evModal')).toBeHidden();
     expect(await giorno(page, '2026-12-09').getAttribute('aria-label')).toBe(etichetta); // l'aria-label del giorno resta quello di sempre
-    const agg = page.getByRole('button', { name: 'Aggiungi a questo giorno', exact: true });
+    await expect(page.getByRole('button', { name: 'Aggiungi a questo giorno', exact: true })).toBeHidden();
+    const agg = page.locator('.fab');
     await expect(agg).toBeVisible(); expect((await agg.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#calGiorno')).toHaveAttribute('aria-labelledby', 'calGiornoT');
     await agg.click();
@@ -90,12 +91,12 @@ test.describe('34 · Calendario (§2.4, D3)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('resoconto: titolo, «Spesi», righe, festa prima della riga delle attività, vuoto', async ({ browser }) => {
+  test('resoconto: titolo, «2 spese, in tutto …» (60, R6), righe, festa prima della riga delle attività, vuoto', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     // giorno con due spese: «Spesi» con il totale e le righe di sempre
     await giorno(page, '2026-12-02').click();
     await expect(page.locator('#calGiornoT')).toHaveText('Mercoledì 2 dicembre');
-    await expect(page.locator('#calSpesi')).toBeVisible(); await expect(page.locator('#calSpesi')).toHaveText('Spesi50,50 €');
+    await expect(page.locator('#calSpesi')).toBeVisible(); await expect(page.locator('#calSpesi')).toHaveText('2 spese, in tutto 50,50 €');
     await expect(page.locator('#calGiorno .sprow')).toHaveCount(2); await expect(page.locator('#calVuoto')).toBeHidden();
     // giorno con un'attività: la riga «… attività · … ore» resta, sotto il titolo, in --mut 13 px
     await giorno(page, '2026-12-04').click(); await expect(page.locator('#calGiornoT')).toHaveText('Venerdì 4 dicembre');

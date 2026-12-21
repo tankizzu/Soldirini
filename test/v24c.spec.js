@@ -334,7 +334,7 @@ test.describe('v24c · Sostituisci tutto con Google Drive (C8, V11-V14)', () => 
     await expect(B.page.locator('#cpTit')).toHaveText('I dati sono stati sostituiti su un altro dispositivo');
     await expect(B.page.locator('#cpBody')).toContainText('Il 18/11/2026, su un altro telefono o tablet');
     await B.page.click('[data-cp=annulla]');
-    await expect(B.page.locator('#toast')).toHaveText('Drive in pausa: le modifiche restano su questo telefono finché non rispondi. Quando vuoi, tocca la nuvola in alto.');
+    await expect(B.page.locator('#toast')).toHaveText('Drive in pausa: le modifiche restano su questo telefono finché non rispondi. Quando vuoi, tocca la nuvola in basso.');
     await expect(B.page.locator('#sync')).toHaveText('Drive in pausa');
     await expect(B.page.locator('#sync')).toHaveClass(/pausa/);
     await expect(B.page.locator('#sync')).toHaveAttribute('aria-label', 'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti');
@@ -349,7 +349,8 @@ test.describe('v24c · Sostituisci tutto con Google Drive (C8, V11-V14)', () => 
     await sincronizza(B.page);
     expect(drive.registro.filter(v => v.startsWith('PATCH /upload')).length).toBe(scritture0);
     expect(drive.datiJson().eventi.b2).toBeUndefined();
-    // tocco su "Drive in pausa" → di nuovo la domanda → Prendi i dati di Drive
+    // tocco su "Drive in pausa" → di nuovo la domanda → Prendi i dati di Drive (60: la nuvola sta accanto alla barra, coperta dal foglio aperto: lo chiudo)
+    await B.page.evaluate(() => { const d = $('accBox').closest('details'); if (d) d.open = false; });
     await B.page.click('#sync');
     await B.page.click('[data-cp=prendi]');
     await expect(B.page.locator('#toast')).toHaveText('✓ Dati presi da Google Drive. Quelli di prima sono in Impostazioni → Dati e copie di sicurezza → Copia di sicurezza.'); // 24c.20 (D-182)

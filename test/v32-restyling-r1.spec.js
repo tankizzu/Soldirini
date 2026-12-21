@@ -19,13 +19,16 @@ const stile = (page, sel, p, ps) => page.locator(sel).first().evaluate((e, [p, p
 const nuvola = page => page.locator('#sync').evaluate(e => ({ n: e.dataset.nuvola, testo: e.textContent, svg: !!e.querySelector('svg[aria-hidden="true"]'), pallino: !!e.querySelector('.pallino') }));
 
 test.describe('32 · testata (§2.1)', () => {
-  test('fondo della pagina, icona tonda di 32 px, niente nome in alto; la nuvola è un pulsante di 44 px con il testo di oggi per il lettore di schermo', async ({ browser }) => {
+  test('60 (tela «Scena» T1-T2, N1): testata trasparente con solo «Soldirini» centrato, senza logo; la nuvola è un pulsante di 44 px accanto alla barra con il testo di oggi per il lettore di schermo', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    expect(await stile(page, 'header.top', 'backgroundColor')).toBe(await stile(page, 'body', 'backgroundColor'));
-    const img = await box(page, 'header.top img'); expect([Math.round(img.w), Math.round(img.h)]).toEqual([32, 32]);
-    expect(await page.locator('header.top img').getAttribute('src')).toBe('soldirini-tonda-192.png');
+    await page.evaluate(() => { tab = 'rie'; render(); });
+    expect(await stile(page, 'header.top', 'backgroundColor')).toBe('rgba(0, 0, 0, 0)');
+    await expect(page.locator('header.top img')).toBeHidden();
+    await expect(page.locator('header.top h1')).toHaveText('Soldirini');
+    const h = await box(page, 'header.top h1'); expect(Math.abs((h.l + h.r) / 2 - 195)).toBeLessThanOrEqual(1);
     await expect(page.locator('#acc')).toHaveCount(0);
     const s = await box(page, '#sync'); expect([Math.round(s.w), Math.round(s.h)]).toEqual([44, 44]);
+    const b = await box(page, 'nav.tabs'); expect(Math.abs((s.t + s.b) / 2 - (b.t + b.b) / 2)).toBeLessThanOrEqual(1); expect(s.l).toBeGreaterThan(b.r);
     const o = await box(page, '#occhio'); expect(o.w).toBeGreaterThanOrEqual(44); expect(o.h).toBeGreaterThanOrEqual(44);
     expect(await nuvola(page)).toEqual({ n: 'ok', testo: 'Sincronizzato', svg: true, pallino: false });
     await expect(page.locator('#sync')).toHaveAttribute('aria-label', 'Google Drive: Sincronizzato');
@@ -41,6 +44,7 @@ test.describe('32 · testata (§2.1)', () => {
     expect(await stile(page, '#sync .pallino', 'backgroundColor')).toBe('rgb(224, 169, 58)');
     // mentre sincronizza: classe busy, frecce che girano
     await page.evaluate(() => { window.__stati = []; new MutationObserver(() => window.__stati.push($('sync').dataset.nuvola)).observe($('sync'), { attributes: true, attributeFilter: ['data-nuvola'] }); });
+    await page.evaluate(() => { tab = 'rie'; render(); }); // 60 (N3): nel Calendario la nuvola non c'è
     await page.click('#sync');
     await expect(page.locator('#toast')).toHaveText('Sincronizzato');
     expect(await page.evaluate(() => window.__stati)).toContain('gira');
@@ -59,6 +63,7 @@ test.describe('32 · testata (§2.1)', () => {
     expect(await nuvola(page)).toMatchObject({ n: 'err', testo: 'Errore · riprova' });
     await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(163, 58, 40)');
     await page.evaluate(() => { window.__toast = []; const t = toast; toast = (m, k) => { window.__toast.push(m); return t(m, k); }; });
+    await page.evaluate(() => { tab = 'rie'; render(); });
     await page.click('#sync');
     await expect.poll(() => page.evaluate(() => window.__toast[0])).toBe('Errore · riprova');
     await page.context().setOffline(true); await page.evaluate(() => dispatchEvent(new Event('offline')));
@@ -111,7 +116,7 @@ test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
     const { page, errori } = await telefono(browser, { colorScheme: 'dark' });
     expect(await stile(page, 'nav.tabs', 'backgroundColor')).toBe('rgb(26, 27, 30)');
     expect(await stile(page, 'nav.tabs', 'boxShadow')).toContain('0px 0px 0px 1px');
-    expect(await stile(page, 'header.top', 'backgroundColor')).toBe('rgb(15, 16, 17)');
+    expect(await stile(page, 'header.top', 'backgroundColor')).toBe('rgba(0, 0, 0, 0)'); // 60: la testata sta dentro la scena o la stagione
     await page.evaluate(() => { DB.meta.drivePausa = true; renderSync(); });
     await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(212, 154, 18)'); // nello scuro la nuvola gialla resta --gold-scuro
     expect(errori).toEqual([]);

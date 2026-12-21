@@ -33,7 +33,7 @@ test.describe('24c.53 · cestino per spese, entrate extra e uscite fisse', () =>
     const { page, errori } = await telefono(browser); await conDati(page);
     const prima = await rimasti(page);
     await page.click('nav.tabs button:has-text("Calendario")'); await page.evaluate(() => { selDay = '2026-12-09'; render(); }) /* 34: il giorno è sotto la griglia */;
-    await page.click('#calGiorno [data-spdel]'); await expect(page.locator('#dlgMsg')).toHaveText('Eliminare la spesa di 30,00 €?');
+    await page.click('#calGiorno [data-spapri]'); await page.click('#spmDel') /* 60: niente × nella riga */; await expect(page.locator('#dlgMsg')).toHaveText('Eliminare la spesa di 30,00 €?');
     await page.click('#dlgBtns button:has-text("Elimina")');
     await expect(page.locator('#toast')).toHaveText('✓ Spesa eliminata: è nel cestino per 30 giorni.');
     expect(await vive(page, 'spesePers')).toEqual([]);

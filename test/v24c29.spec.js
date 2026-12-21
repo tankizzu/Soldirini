@@ -223,12 +223,13 @@ test.describe('24c.29 · barra in basso (02 t74, §24)', () => {
     expect(Math.round((await page.locator('nav.tabs button.on').boundingBox()).width)).toBe(148);
     expect(errori).toEqual([]);
   });
-  test('a 390 px le tre icone hanno lo stesso ingombro (3–21 nel viewBox) e la barra con il «+» sta nella larghezza', async ({ browser }) => {
+  test('a 390 px le tre icone hanno lo stesso ingombro (3–21 nel viewBox) e la barra con il «+» sopra sta nella larghezza', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { w: 390 });
     const ing = await page.locator('nav.tabs svg').evaluateAll(L => L.map(s => { const g = s.getBBox(); return [g.x, g.x + g.width, g.y + g.height].map(v => Math.round(v * 10) / 10); }));
     expect(ing).toEqual([[3, 21, 21], [3, 21, 21], [3, 21, 21]]);
     const n = await page.locator('nav.tabs').boundingBox(), f = await page.locator('#fab').boundingBox();
-    expect(n.x + n.width + 8).toBeLessThanOrEqual(f.x); expect(f.x + f.width).toBeLessThanOrEqual(390 - 14 + 0.5);
+    // 60 (tela R11): il «+» sta sopra la pillola «Calendario», dentro la larghezza
+    expect(f.y + f.height).toBeLessThanOrEqual(n.y + 8); expect(f.x).toBeGreaterThanOrEqual(0); expect(f.x + f.width).toBeLessThanOrEqual(390 - 14 + 0.5);
     expect(errori).toEqual([]);
   });
 });

@@ -190,16 +190,16 @@ section>#scenaRie{flex:0 0 calc(100% + 32px);width:calc(100% + 32px);margin:-14p
 .scenarie .sotto{padding:22px 20px 8px;color:var(--ink)}
 .scenarie .frase{font:500 23px/1.36 var(--font-t);letter-spacing:-.01em;margin:0;text-wrap:pretty}
 .scenarie .frase b{font-weight:700;white-space:nowrap}
-.scenarie .barre{display:grid;gap:10px;margin:18px 0 6px}.scenarie .barre[hidden]{display:none}
-.scenarie .barra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
-.scenarie .barra .n{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--mut)}
-.scenarie .barra .pista{height:14px;border-radius:7px;background:none;overflow:hidden}
-.scenarie .barra .pista i{display:block;height:100%;width:calc(var(--w)*100%);min-width:4px;border-radius:7px;background:var(--k2);transform-origin:left;transform:scaleX(0)}
-.scenarie .barra .pista i.grigia{background:var(--field)}
-.scenarie .barre.visto .pista i{transform:none;transition:transform .9s var(--molla);transition-delay:calc(var(--n)*90ms)}
-.scenarie .barra>b{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-body.nascondi .scenarie :is(.frase b,.barra>b){filter:blur(7px)}
-@media (prefers-reduced-motion:reduce){.scenarie .barra .pista i{transform:none;transition:none}}
+:is(.scenarie,#srEU) .barre{display:grid;gap:10px;margin:18px 0 6px}:is(.scenarie,#srEU) .barre[hidden]{display:none}
+:is(.scenarie,#srEU) .barra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+:is(.scenarie,#srEU) .barra .n{grid-column:1/-1;font-size:14px;font-weight:600;color:var(--mut)}
+:is(.scenarie,#srEU) .barra .pista{height:14px;border-radius:7px;background:none;overflow:hidden}
+:is(.scenarie,#srEU) .barra .pista i{display:block;height:100%;width:calc(var(--w)*100%);min-width:4px;border-radius:7px;background:var(--k2);transform-origin:left;transform:scaleX(0)}
+:is(.scenarie,#srEU) .barra .pista i.grigia{background:var(--field)}
+:is(.scenarie,#srEU) .barre.visto .pista i{transform:none;transition:transform .9s var(--molla);transition-delay:calc(var(--n)*90ms)}
+:is(.scenarie,#srEU) .barra>b{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.nascondi :is(.scenarie,#srEU) :is(.frase b,.barra>b){filter:blur(7px)}
+@media (prefers-reduced-motion:reduce){:is(.scenarie,#srEU) .barra .pista i{transform:none;transition:none}}
 
 /* revisione 02 di S2 (C4): Tasse senza riquadro scuro sotto la scena; percentuale, acconto e INPS come righe normali */
 #v-tas.conScena #tasBox{display:none}
@@ -261,3 +261,85 @@ body.nascondi .scenarie .srRiga b{filter:blur(7px)}
 @media(max-width:699px){.dlg{border-radius:28px 28px 0 0}}
 .dlg .dlgt{font-family:var(--font-t);font-size:19px;letter-spacing:-.01em}
 .dlg .btn.ghost{background:none;border-color:transparent;box-shadow:none}
+
+/* ===== 60 · tela «Scena» di Ste (consegne/02-tela-scena-modifiche-2026-12-21.md §1-§5, R6, R11-R13; misure a 390 px) ===== */
+/* T1-T2: testata senza logo, solo «Soldirini» centrato, dentro lo sfondo colorato (che parte dal bordo alto dello schermo) */
+header.top{position:absolute;top:0;left:0;right:0;z-index:8;justify-content:center;background:transparent;pointer-events:none;color:var(--ink);
+  min-height:0;padding:calc(env(safe-area-inset-top) + 20px) 16px 0}
+header.top img{display:none}
+header.top h1{flex:none;font:700 20px/1.2 var(--font-t);letter-spacing:-.01em;text-align:center}
+body:is([data-tab="cal"],[data-tab="rie"],[data-tab="dlav"],[data-tab="dsp"],[data-tab="dinc"],[data-tab="tas"]) header.top{color:#1b1c1e}
+main{padding-top:59px}
+/* N1-N3, R12: la nuvola esce dalla testata e va accanto alla barra in basso, dalla parte libera (44×44, centrata sulla barra) */
+header.top #sync,header.top #sync.pausa{position:fixed;pointer-events:auto;z-index:15;right:max(32px,env(safe-area-inset-right));
+  bottom:calc(12px + (66px - 44px)/2 + env(safe-area-inset-bottom));color:var(--ink)}
+body.barStretta header.top #sync{bottom:calc(12px + (54px - 44px)/2 + env(safe-area-inset-bottom))}
+header.top #sync .pallino{border-color:var(--bg)}
+body.foglioAperto header.top #sync,body.primo-on header.top #sync{display:none}
+/* la pagina con la scena parte dal bordo alto: la scena copre anche la testata */
+.scenarie,section>#scenaRie{margin-top:-59px}
+.scenarie .fissa{top:env(safe-area-inset-top);margin-top:59px;padding-top:8px}
+.scenarie .eroe{height:408px;margin-top:-119px;padding-top:115px}
+/* la linea a 366 px è dentro la scena; quello che segue sale sulla sfumatura */
+.scenarie .eroe::after{content:"";position:absolute;left:0;right:0;top:366px;border-top:1px solid var(--line);z-index:2}
+.conScena>.scenarie:has(>.sotto[hidden]),.conScena>.scenarie:not(:has(>.sotto)){margin-bottom:-42px}
+.conScena>.scenarie~:not(.fab,[hidden]){position:relative}
+/* S4: sfumatura di 64 px in fondo alla scena, verso il fondo della pagina */
+.scenarie .eroe canvas{-webkit-mask:linear-gradient(#000 calc(100% - 64px),transparent);mask:linear-gradient(#000 calc(100% - 64px),transparent)}
+.scenarie .quando{justify-content:space-between;margin:14px 16px 0;min-height:58px}
+.scenarie .quando .qb{font-size:18px}
+/* S1-S2: riga dell'etichetta con l'occhio e ⇄ a destra */
+.scenarie .etich{display:flex;align-items:center;gap:4px;margin:10px 16px 0;min-height:44px}
+.scenarie .etich .dici{flex:1;min-width:0;margin:0}
+.scenarie .etich .eye,.scenarie .etich .cambio{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:none;color:inherit;display:grid;place-items:center;cursor:pointer;margin:0}
+.scenarie .etich .cambio svg{width:24px;height:24px}.scenarie .etich .cambio[hidden]{display:none}
+/* S3: cifra 68 px con margini fissi di 16 px (adatta() la rimpicciolisce se non ci sta) */
+.scenarie .cifra{margin:-7px 16px 0;max-width:calc(100% - 32px)}
+.scenarie .cifra span:first-child{font-size:68px}
+.scenarie .scarto{margin:0 16px}
+/* contenuto sotto: la linea a 366 px, dentro la sfumatura */
+.conScena>.scenarie+*{margin-top:0}
+.scenarie .sotto{margin-top:-42px;position:relative;z-index:3}
+.scenarie .sotto[hidden]{display:none}
+/* S5: Tutto = «Dove guardare» (pulsantoni) poi «Entrate e uscite» */
+#v-rie .srDove{margin:0 0 12px;padding:20px 4px 0;font:600 24px/1.2 var(--font-t)}
+#v-rie:not(.conScena) .srDove{display:none}
+#v-rie .srEU{margin:24px -16px 0;padding:22px 16px 0;border-top:1px solid var(--line)}
+#v-rie .srEU h2{margin:0 0 14px;font:600 24px/1.2 var(--font-t)}
+#v-rie .srEU[hidden]{display:none}
+/* D4: 4 px fra le colonne dei pulsantoni */
+#rieGriglia{column-gap:4px}
+/* C1, R6: Calendario. La stagione parte dal bordo alto e sfuma in basso (64 px); niente nome della stagione;
+   il giorno scelto ha il bordo nero da 2 px e il fondo bianco; il resoconto del giorno senza riquadro e senza «Aggiungi a questo giorno» */
+.calStag{margin-top:-59px;padding-top:62px;padding-bottom:64px;position:relative}
+.calStag::after{content:"";position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.calStag+*{margin-top:0}
+#v-cal>#calGiorno .cgagg{display:none}
+/* R11 e D5: ombra leggera sulle caselle e sulle frecce; il + è un tondo giallo #f2b632 con il segno scuro */
+.calStag .grid .day:not(.empty),.calStag .monthbar>.ib{box-shadow:0 2px 6px rgb(0 0 0/.18)}
+.fab,:root[data-theme] .fab{background:#f2b632;color:#1b1c1e}
+.calStag .stNome{display:none}
+/* R6: il giorno scelto ha il bordo nero da 2 px e il fondo bianco; oggi ha il bordo giallo, senza tondo sul numero */
+#v-cal .calStag .grid .day.today{box-shadow:inset 0 0 0 2px #f2b632,0 2px 6px rgb(0 0 0/.18)}
+#v-cal .calStag .grid .day.today:not(.festa) .n{background:none;color:inherit}
+#v-cal .calStag .grid .day.sel{outline:0;box-shadow:inset 0 0 0 2px #1b1c1e,0 2px 6px rgb(0 0 0/.18);background:#fff;color:#1b1c1e}
+#v-cal .calStag .grid .day.today.sel{box-shadow:inset 0 0 0 2px #f2b632,0 2px 6px rgb(0 0 0/.18)}
+/* R6: resoconto del giorno senza riquadro: titolo e sotto «2 spese, in tutto 45,00 €» */
+#v-cal>#calGiorno .cgtesta{flex-direction:column;gap:6px}
+#v-cal>#calGiorno .cgspesi{display:block;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
+#v-cal>#calGiorno .cgspesi[hidden]{display:none}
+/* con un avviso sopra le pagine (#setup, #ponte…) la scena e la stagione non salgono sopra l'avviso */
+main>:is(#ponte,#welcome,#primo,#setup):not([hidden])~section :is(.calStag,.scenarie),main>:is(#ponte,#welcome,#primo,#setup):not([hidden])~section>#scenaRie{margin-top:0}
+/* 60 · revisione 02 C5 (R6): le spese del giorno sono righe col tondo arancio da 40 px, nome in grassetto, categoria sotto, cifra e › */
+#calGiorno #daySpese .tubox{background:none;border:0;padding:0;margin:0;box-shadow:none}
+#calGiorno #daySpese .tuh{display:none}
+#calGiorno #daySpese .sprow{border:0;padding:0}
+#calGiorno #daySpese .spapri{gap:16px;min-height:64px}
+#calGiorno #daySpese .spic{width:40px;height:40px;flex:none;border-radius:50%;background:#f6a47c;color:#1b1c1e;display:grid;place-items:center}
+#calGiorno #daySpese .spic svg{width:22px;height:22px;stroke-width:1.5}#calGiorno #daySpese .spic svg .f{fill:rgb(255 255 255/.6)}
+#calGiorno #daySpese .tx b{font-size:16px;font-weight:700}#calGiorno #daySpese .tx small{font-size:14px}
+#calGiorno #daySpese .spapri>b{font:700 18px var(--font-t);white-space:nowrap}
+/* 60 · revisione 02 C1 (R11 e richiesta di Ste delle 13:17): nel Calendario il + giallo da 56 px sta SOPRA la pillola «Calendario»
+   della barra; la nuvola c'è anche qui, accanto alla barra (sopra: niente più eccezione per il Calendario; la goccia arriva nella 65) */
+.fab,body.barStretta .fab{width:56px;height:56px;right:auto;left:calc(14px + 5px + 74px - 28px);bottom:calc(12px + 66px - 2px + env(safe-area-inset-bottom))}
+body.barStretta .fab{left:calc(14px + 5px + 22px - 28px);bottom:calc(12px + 54px - 2px + env(safe-area-inset-bottom))}

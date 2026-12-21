@@ -35,7 +35,7 @@ test.describe('55 · stile Scena S2', () => {
     const sc = page.locator('#scenaRie');
     await expect(sc).toBeVisible();
     expect(await page.evaluate(() => document.getElementById('v-rie').firstElementChild.id)).toBe('scenaRie');
-    for (const [t, dici] of [['rie', /^(Restano|Sei sotto di)$/], ['dlav', /^Stipendio netto$/], ['dsp', /^Uscite$/], ['dinc', /^Incassato$/]]) {
+    for (const [t, dici] of [['rie', /^(Restano|Sei sotto di)$/], ['dlav', /^Stipendio netto$/], ['dsp', /^Spese$/], ['dinc', /^Incassato$/]]) {
       await page.click(`#scenaRie [data-arg=${t}]`);
       expect(await page.evaluate(() => tab)).toBe(t);
       expect(await page.evaluate(t => document.getElementById('scenaRie').parentElement.id, t)).toBe('v-' + t);
@@ -46,7 +46,7 @@ test.describe('55 · stile Scena S2', () => {
       // revisione 02 (C3): il confronto solo se novembre ha un movimento di questo argomento (Tutto e Spese sì, Lavoro e Progetti no)
       if (t === 'rie' || t === 'dsp') await expect(page.locator('#srScarto')).toContainText('rispetto a novembre'); else await expect(page.locator('#srScarto')).toHaveText('');
       await expect(page.locator('#srCol')).toHaveCount(0); // 57 (Ste): niente mesi sotto la cifra
-      await expect(page.locator('#srFrase')).toContainText('A dicembre');
+      if (t === 'rie') await expect(page.locator('#srFrase')).toBeHidden(); else await expect(page.locator('#srFrase')).toContainText('A dicembre'); // 60 (S5): in Tutto niente frase sotto la scena
       // la pagina di prima resta sotto, senza Indietro e senza la sua riga del mese
       if (t !== 'rie') { await expect(page.locator(`#v-${t} > .back`)).toBeHidden(); await expect(page.locator(`#v-${t} > .monthbar`)).toBeHidden(); }
     }
@@ -119,6 +119,7 @@ test.describe('55 · stile Scena S2', () => {
   test('l’occhio nasconde la cifra, il confronto e le cifre della frase', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => document.body.classList.add('nascondi'));
+    await page.click('#scenaRie [data-arg=dsp]'); // 60 (S5): in Tutto non c'è la frase
     for (const s of ['#srCifra', '#srScarto', '#srFrase b']) expect(await page.locator(s).first().evaluate(e => getComputedStyle(e).filter)).toMatch(/blur/);
     expect(errori).toEqual([]);
   });
@@ -160,7 +161,7 @@ test.describe('55 · stile Scena S2', () => {
     const { page, errori } = await telefono(browser);
     // mese vuoto (luglio): nessuna entrata né uscita, niente confronto
     await page.evaluate(() => { cur = '2026-07'; render(); });
-    await expect(page.locator('#srFrase')).toHaveText('A luglio non ci sono ancora entrate né uscite.');
+    await expect(page.locator('#srFrase')).toBeHidden(); // 60 (S5): in Tutto niente frase sotto la scena
     await expect(page.locator('#srScarto')).toHaveText('');
     await page.click('#scenaRie [data-arg=dsp]');
     await expect(page.locator('#srFrase')).toHaveText('A luglio non ci sono ancora uscite.');

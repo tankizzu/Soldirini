@@ -258,7 +258,7 @@ test.describe('24c.1 · ordine delle caselle del riquadro', () => {
     expect(await page.evaluate(() => [...document.querySelectorAll('#heroDet > *')].map(e => e.classList.contains('nient') ? 'frase' : e.querySelector('small').textContent))).toEqual(['frase', 'Spese']);
     // 54 (revisione S1 di 02, punto 1): la frase resta a tutta riga; «Spese» sta nella griglia unica con i quadrati delle pagine, due per riga
     w = await larg(); const g = await page.evaluate(() => [Math.round(document.getElementById('rieGriglia').getBoundingClientRect().width), [...document.querySelectorAll('#v-rie .subnav > button')].filter(b => !b.hidden).length + 1]);
-    expect(w[0]).toBe(g[0]); expect(Math.abs(w[1] - (g[1] % 2 ? g[0] : (g[0] - 8) / 2))).toBeLessThanOrEqual(1);
+    expect(w[0]).toBe(g[0]); expect(Math.abs(w[1] - (g[1] % 2 ? g[0] : (g[0] - 4) / 2))).toBeLessThanOrEqual(1);
     expect(errori).toEqual([]);
   });
 });

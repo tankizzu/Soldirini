@@ -57,8 +57,8 @@ test.describe('24c.52 · 4: una spesa si modifica con un tocco', () => {
     await page.fill('#spmImp', '30'); await page.click('#spModal button:has-text("Salva")'); await expect(page.locator('#spModal')).toBeHidden();
     expect(await spese(page)).toEqual([['2026-12-08', 30, 'spesa', 'spesa prova']]);
     await expect(page.locator('#daySpese')).toContainText('30,00 €');
-    // la × resta per eliminare, con la domanda
-    await page.click('#daySpese [data-spdel]'); await expect(page.locator('#dlg')).toBeVisible(); await page.click('#dlgBtns button:has-text("Elimina")');
+    // 60: niente × nella riga; si elimina dal foglio della spesa, con la domanda
+    await riga.click(); await page.click('#spmDel'); await expect(page.locator('#dlg')).toBeVisible(); await page.click('#dlgBtns button:has-text("Elimina")');
     expect(await spese(page)).toEqual([]); await expect(page.locator('#calVuoto')).toBeVisible(); await expect(page.locator('#calVuoto')).toHaveText('Niente di segnato in questo giorno.'); // 34: testo di 02 per il giorno vuoto
     expect(errori).toEqual([]);
   });

@@ -115,14 +115,14 @@ test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante 
     const r = await apri(page, 'rie');
     expect(r.L.filter(a => a.cont)).toEqual([]); dallAlto(r.L); tempi(r.L);
     // 55 (S2): il riquadro scuro è nascosto, in cima c'è la scena: ha la sua entrata e resta fuori dalla cascata; la frase sotto entra, poi i quadrati
-    expect(r.L.filter(x => /^#sr(?!Frase)|scelta|eroe/.test(x.el))).toEqual([]);
+    expect(r.L.filter(x => /^#sr(?!Frase|Dove|EU|BarreEU)|scelta|eroe/.test(x.el))).toEqual([]); // 60 (S5): in Tutto sotto la scena entrano «Dove guardare» e «Entrate e uscite»
     const pos = n => r.L.findIndex(a => a.el.startsWith(n));
-    expect(pos('#srFrase')).toBeGreaterThanOrEqual(0);
-    const q = r.L.map((a, i) => [a.el, i]).filter(([e]) => e.startsWith('.hcel')); q.forEach(([, i]) => expect(i).toBeGreaterThan(pos('#srFrase')));
+    expect(pos('#srDove')).toBeGreaterThanOrEqual(0);
+    const q = r.L.map((a, i) => [a.el, i]).filter(([e]) => e.startsWith('.hcel')); q.forEach(([, i]) => expect(i).toBeGreaterThan(pos('#srDove')));
     await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 60; } });
     expect(await subito(page, 'rie')).toEqual([]);
     await page.evaluate(() => { for (const a of document.getAnimations()) a.play(); });
-    await page.waitForTimeout(1900); expect(await fermo(page)).toBe(0); expect(await page.locator('#srFrase').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
+    await page.waitForTimeout(1900); expect(await fermo(page)).toBe(0); expect(await page.locator('#srDove').evaluate(e => getComputedStyle(e).opacity)).toBe('1');
     expect(errori).toEqual([]);
   });
 

@@ -69,8 +69,8 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     await expect(page.locator('#rieTot .rim small.tit')).toHaveText('Ti restano');
     await expect(page.locator('#rieTot .rim b')).toHaveText('1.020,00 €');
     const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i'); void b; void i; // 55 (S2): il riquadro è nascosto
-    // 55 (S2, 02 §4): il grafico sotto la frase, Entrate (colore della stagione) e Uscite (grigio), con il valore accanto
-    const w = await page.locator('#srBarre .barra').evaluateAll(L => L.map(e => [e.querySelector('.n').textContent, +e.style.getPropertyValue('--w'), e.querySelector('b').textContent]));
+    // 55 (S2, 02 §4); 60 (tela S5): in Tutto il grafico sta in «Entrate e uscite», Entrate (colore della stagione) e Uscite (grigio), con il valore accanto
+    const w = await page.locator('#srBarreEU .barra').evaluateAll(L => L.map(e => [e.querySelector('.n').textContent, +e.style.getPropertyValue('--w'), e.querySelector('b').textContent]));
     expect(w).toEqual([['Entrate', 1, '1.500,00\u00a0€'], ['Uscite', 0.32, '480,00\u00a0€']]);
     await page.evaluate(() => { cur = '2027-03'; render(); });
     await expect(page.locator('#rieTot .rim .barra')).toHaveClass(/vuota/);
@@ -99,9 +99,9 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     expect(Q.map(q => q[2])).toEqual(['rgb(183, 162, 230)', 'rgb(127, 196, 236)', 'rgb(246, 164, 124)']); // 54: lilla Lavoro, azzurro Progetti (la ritenuta), arancio Spese
     // 54 (revisione S1 di 02, punto 1): una griglia sola con i quadrati delle pagine, due per riga; solo se sono dispari l'ultimo prende la riga
     const g = await page.evaluate(() => { const L = [...document.querySelectorAll('#rieQuad .heroDet > button.hcel:not(.qriga), #v-rie .subnav > button')].filter(b => !b.hidden), W = document.getElementById('rieGriglia').getBoundingClientRect().width;
-      return [L.length, ...L.map((b, i) => Math.abs(b.getBoundingClientRect().width - (i === L.length - 1 && L.length % 2 ? W : (W - 8) / 2)) <= 1)]; });
+      return [L.length, ...L.map((b, i) => Math.abs(b.getBoundingClientRect().width - (i === L.length - 1 && L.length % 2 ? W : (W - 4) / 2)) <= 1)]; });
     expect(g.slice(1).every(Boolean)).toBe(true); expect(g[0]).toBeGreaterThanOrEqual(4);
-    const sp = await box(page, '#rieQuad [data-vai="dsp"]'), q = await box(page, '#rieGriglia'); expect(Math.abs(sp.w - (q.w - 8) / 2)).toBeLessThanOrEqual(1); // Spese accanto a Tasse
+    const sp = await box(page, '#rieQuad [data-vai="dsp"]'), q = await box(page, '#rieGriglia'); expect(Math.abs(sp.w - (q.w - 4) / 2)).toBeLessThanOrEqual(1); // Spese accanto a Tasse (60, D4: 4 px fra le colonne)
     // nota corta su una riga, intera nell'aria-label
     const nota = page.locator('#rieQuad [data-vai="dlav"] small.nota');
     expect(await nota.evaluate(e => getComputedStyle(e).whiteSpace)).toBe('nowrap');

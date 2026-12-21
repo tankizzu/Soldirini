@@ -87,7 +87,7 @@ test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale 
       // 55 (S2): le frecce sono quelle della scena; la scena resta ferma (non riparte), la cascata è quella sotto
       expect(r.L.length).toBe(r.n); expect(r.n).toBeGreaterThan(5); expect(Math.abs(r.n - a.n)).toBeLessThanOrEqual(Math.max(6, a.n / 2)); // 55: sotto la scena entrano meno pezzi, cambiano di più da un mese all'altro
       tempi(r.L); dallAlto(r.L); expect(r.L.filter(x => x.cont)).toEqual([]);
-      expect(r.L.filter(x => /^#sr(?!Frase)|scelta|eroe/.test(x.el))).toEqual([]); expect(r.L.some(x => x.el.startsWith('#srFrase'))).toBe(true);
+      expect(r.L.filter(x => /^#sr(?!Frase|Dove|EU|BarreEU)|scelta|eroe/.test(x.el))).toEqual([]); expect(r.L.some(x => x.el.startsWith('#srDove'))).toBe(true); // 60 (S5): in Tutto niente frase, entra «Dove guardare»
       expect(await scorrimento(page)).toEqual([]);
       await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 60; } });
       expect(await subito(page, 'rie')).toEqual([]);
