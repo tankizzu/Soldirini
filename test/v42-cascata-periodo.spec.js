@@ -115,7 +115,8 @@ test.describe('42 · nel Riepilogo la cascata riparte cambiando periodo, uguale 
     await apri(page, 'rie'); await page.waitForTimeout(2000);
     for (let i = 0; i < 6; i++) { await page.locator('#srDopo').click({ force: true }); await page.waitForTimeout(70); }
     await page.locator('#srPrima').click({ force: true });
-    const r = await page.evaluate(() => { const A = document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition));
+    // 63 (riquadro 12): il nome del mese ha la sua uscita verso la freccia, fuori dalla cascata
+    const r = await page.evaluate(() => { const A = document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && a.effect?.target?.id !== 'srQTesto');
       return { attive: A.length, pezzi: +document.getElementById('v-rie').dataset.pezzi, cur }; });
     expect(r.cur).toBe('2027-05'); expect(r.attive).toBe(r.pezzi); // solo l'ultima cascata, nessuna rimasta a metà
     await page.waitForTimeout(1900); expect(await fermo(page)).toBe(0); expect(await tuttoVisibile(page)).toEqual([]);

@@ -302,7 +302,7 @@ renderProgetti=function(){_renderProg18();renderFissi();
 function bind18(){
   $('occhio').onclick=()=>occhio(!document.body.classList.contains('nascondi'));
   try{occhio(localStorage.getItem('soldirini-occhio')==='1');}catch(e){}
-  swipe($('v-cal'),()=>$('next').click(),()=>$('prev').click());
+  // 63: nel Calendario il dito cambia il mese solo sulla scena (gesti.js, zona G1)
   // 24c.49 · S4 (02 §3, D-257): tutto il Riepilogo (prima solo i totali) e le pagine dei blocchi cambiano periodo con il dito, come il Calendario
   // 24c.52 (segnalazione di Ste dell'08/12): su tutta la pagina il dito cambiava mese per sbaglio mentre si scorreva in giù; ora solo
   // la barra del mese e i totali, come prima della 24c.49

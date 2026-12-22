@@ -283,19 +283,7 @@ $('srPrima').onclick=()=>shift(tab==='tas'||rieMode==='anno'?-12:-1);
 $('srDopo').onclick=()=>shift(tab==='tas'||rieMode==='anno'?12:1);
 $('srQuando').onclick=()=>{if(tab==='tas')return;rieMode=rieMode==='anno'?'mese':'anno';render();};
 $('srCambio').onclick=$('srQuando').onclick; // 60 (S2): ⇄ sulla riga dell'etichetta, al bordo destro
-// ---------- dito a destra e sinistra: oltre 80 px, o 30 px se veloce; il contenuto segue al 45% ----------
-(()=>{let x0=null,y0=0,t0=0,dx=0,on=false,sec=null;const corpi=()=>sec?[$('srCifraBox'),$('srDici'),$('srScarto'),...[...sec.children].filter(e=>e!==box&&!e.hidden)]:[];
-  const vicino=d=>{const i=ARG.findIndex(a=>a.t===tab);return ARG[i+(d<0?1:-1)];};
-  const sp=v=>{for(const e of corpi())e.style.transform=v?`translateX(${v}px)`:'';};
-  document.addEventListener('touchstart',e=>{on=false;dx=0;sec=ARG.some(a=>a.t===tab)?$('v-'+tab):null;
-    x0=sec&&e.touches.length===1&&sec.contains(e.target)&&!e.target.closest('.fissa,input,textarea,select,.modal,details.fold[open],[data-noswipe]')?e.touches[0].clientX:null;y0=e.touches[0].clientY;t0=e.timeStamp;},{passive:true});
-  document.addEventListener('touchmove',e=>{if(x0==null)return;const d=e.touches[0].clientX-x0,y=e.touches[0].clientY-y0;
-    if(!on){if(Math.abs(y)>10&&Math.abs(y)>Math.abs(d)){x0=null;return;}if(Math.abs(d)<14||Math.abs(d)<Math.abs(y)*1.4)return;on=true;}
-    if(e.cancelable)e.preventDefault();dx=d;sp(d*(vicino(d)?.45:.12));},{passive:false});
-  const fine=e=>{x0=null;if(!on)return;on=false;const t=vicino(dx),da=dx*(t?.45:.12),el=corpi();sp(0);
-    if(e.type==='touchend'&&t&&(Math.abs(dx)>80||Math.abs(dx)>30&&Math.abs(dx)/(e.timeStamp-t0)>.45))vaiArg(t.t);
-    else if(!R.fermo.matches)for(const x of el)x.animate([{transform:`translateX(${da}px)`},{transform:'none'}],{duration:360,easing:'cubic-bezier(.22,1,.36,1)'});};
-  document.addEventListener('touchend',fine);document.addEventListener('touchcancel',fine);})();
+// 63: il dito a destra e sinistra è in gesti.js (zone di §7: scena = mese, centro = argomento, ultima sezione = pagina)
 
 // scorrendo, la pillola prende il colore della stagione
 addEventListener('scroll',()=>{box.querySelector('.fissa').classList.toggle('su',box.isConnected&&box.querySelector('.eroe').getBoundingClientRect().top<56);},{passive:true});
