@@ -14,7 +14,7 @@
    le larghezze cambiano in 500 ms con la curva molla. Scorrendo in giù resta solo l'icona della voce scelta (44 px). */
 nav.tabs,nav.tabs:is(*),:root[data-theme] nav.tabs{left:max(14px,env(safe-area-inset-left));right:auto;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;
   width:auto;height:66px;display:flex;gap:0;padding:5px;border:0;border-radius:33px;background:var(--card);
-  box-shadow:0 8px 28px rgb(10 14 34/.22),0 0 0 1px var(--line);transition:height .42s var(--molla)}
+  box-shadow:0 8px 28px rgb(10 14 34/min(.6,calc(.22*var(--om)))),0 0 0 1px var(--line);transition:height .42s var(--molla)}
 nav.tabs::before{content:none!important}
 nav.tabs button,nav.tabs button.on{flex:none;width:50px;height:100%;min-height:44px;flex-direction:row;justify-content:flex-start;gap:7px;padding:0 13px;
   border-radius:28px;background:transparent;color:var(--mut);font-size:13.5px;font-weight:650;overflow:hidden;
@@ -24,9 +24,9 @@ nav.tabs button span{display:block;max-width:0;max-height:none;opacity:0;overflo
 nav.tabs button.on,:root[data-theme] nav.tabs button.on{width:148px;background:var(--ink);color:var(--card);font-weight:750}
 nav.tabs button.on span{max-width:120px;opacity:1}
 @media (hover:hover){nav.tabs button:not(.on):hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs{background:var(--card);border:0;box-shadow:0 8px 28px rgb(0 0 0/.45),0 0 0 1px var(--line)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav.tabs{background:var(--card);border:0;box-shadow:0 8px 28px rgb(0 0 0/.6),0 0 0 1px var(--line)}
   :root:not([data-theme="light"]) nav.tabs button.on{color:var(--card)}}
-:root[data-theme="dark"] nav.tabs{background:var(--card);border:0;box-shadow:0 8px 28px rgb(0 0 0/.45),0 0 0 1px var(--line)}
+:root[data-theme="dark"] nav.tabs{background:var(--card);border:0;box-shadow:0 8px 28px rgb(0 0 0/.6),0 0 0 1px var(--line)}
 :root[data-theme="dark"] nav.tabs button.on{color:var(--card)}
 nav.tabs button:focus-visible{outline:2px solid var(--gold-scuro);outline-offset:2px}
 body.barStretta nav.tabs{width:auto;height:54px}
@@ -35,7 +35,7 @@ body.barStretta nav.tabs button.on{width:44px;padding:0 10px}
 body.barStretta nav.tabs button.on span{max-width:0;opacity:0}
 /* il + giallo, tondo, sulla stessa riga della barra a destra (solo nel Calendario, come oggi): a 360 px non si toccano */
 .fab{right:max(14px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;
-  display:grid;place-items:center;box-shadow:0 8px 28px rgb(10 14 34/.22);transition:width .42s var(--molla),height .42s var(--molla),transform .2s var(--molla)}
+  display:grid;place-items:center;box-shadow:0 8px 28px rgb(10 14 34/min(.6,calc(.22*var(--om))));transition:width .42s var(--molla),height .42s var(--molla),transform .2s var(--molla)}
 body.barStretta .fab{width:54px;height:54px}
 
 /* §6 · pulsantoni «Dove guardare» variante C: due per riga, scritta a sinistra centrata in altezza, icona grande a destra;
@@ -112,7 +112,7 @@ body.nascondi #rieQuad .heroDet>button.hcel>b{filter:blur(7px)}
 #v-pro .stack>details.fold[open]>summary::before{content:"";position:fixed;inset:0;z-index:40;background:rgb(10 14 34/.55);animation:scVelo .25s both;cursor:default}
 #v-pro .stack>details.fold[open]>.fbody{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:640px;max-height:88vh;margin:0 auto;box-sizing:border-box;overflow:auto;
   overscroll-behavior:contain;background:var(--card);color:var(--ink);border-radius:28px 28px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom));
-  box-shadow:0 -8px 30px rgb(0 0 0/.18);animation:scSale .48s var(--molla) both}
+  box-shadow:0 -8px 30px rgb(0 0 0/calc(.18*var(--om)));animation:scSale .48s var(--molla) both}
 #v-pro .stack>details.fold[open]>.fbody.trascina{animation:none;transition:none}
 #v-pro .stack>details.fold[open]>.fbody>:not(.maniglia):not(.fpTesta){animation:scCasc .5s var(--molla) both;animation-delay:.14s}
 #v-pro .stack>details.fold[open]>.fbody>:nth-child(n+4):not(.maniglia){animation-delay:.2s}
@@ -316,14 +316,14 @@ body.foglioAperto header.top #sync,body.primo-on header.top #sync{display:none}
 .calStag+*{margin-top:0}
 #v-cal>#calGiorno .cgagg{display:none}
 /* R11 e D5: ombra leggera sulle caselle e sulle frecce; il + è un tondo giallo #f2b632 con il segno scuro */
-.calStag .grid .day:not(.empty),.calStag .monthbar>.ib{box-shadow:0 2px 6px rgb(0 0 0/.18)}
+.calStag .grid .day:not(.empty),.calStag .monthbar>.ib{box-shadow:0 2px 6px rgb(0 0 0/calc(.18*var(--om)))}
 .fab,:root[data-theme] .fab{background:#f2b632;color:#1b1c1e}
 .calStag .stNome{display:none}
 /* R6: il giorno scelto ha il bordo nero da 2 px e il fondo bianco; oggi ha il bordo giallo, senza tondo sul numero */
-#v-cal .calStag .grid .day.today{box-shadow:inset 0 0 0 2px #f2b632,0 2px 6px rgb(0 0 0/.18)}
+#v-cal .calStag .grid .day.today{box-shadow:inset 0 0 0 2px #f2b632,0 2px 6px rgb(0 0 0/calc(.18*var(--om)))}
 #v-cal .calStag .grid .day.today:not(.festa) .n{background:none;color:inherit}
-#v-cal .calStag .grid .day.sel{outline:0;box-shadow:inset 0 0 0 2px #1b1c1e,0 2px 6px rgb(0 0 0/.18);background:#fff;color:#1b1c1e}
-#v-cal .calStag .grid .day.today.sel{box-shadow:inset 0 0 0 2px #f2b632,0 2px 6px rgb(0 0 0/.18)}
+#v-cal .calStag .grid .day.sel{outline:0;box-shadow:inset 0 0 0 2px #1b1c1e,0 2px 6px rgb(0 0 0/calc(.18*var(--om)));background:#fff;color:#1b1c1e}
+#v-cal .calStag .grid .day.today.sel{box-shadow:inset 0 0 0 2px #f2b632,0 2px 6px rgb(0 0 0/calc(.18*var(--om)))}
 /* R6: resoconto del giorno senza riquadro: titolo e sotto «2 spese, in tutto 45,00 €» */
 #v-cal>#calGiorno .cgtesta{flex-direction:column;gap:6px}
 #v-cal>#calGiorno .cgspesi{display:block;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
@@ -392,7 +392,7 @@ body.nascondi .scenarie .srR>b{filter:blur(7px)}
 .scenarie.interna .eroe{height:346px;margin-top:0;padding-top:53px}
 .scenarie.interna .eroe::after{top:304px}
 #tondoInd{display:none;position:fixed;z-index:16;left:113px;bottom:calc(77px + env(safe-area-inset-bottom));width:60px;height:60px;padding:0;border:0;border-radius:50%;
-  background:#1b1b1f;color:#fff;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/.18);transition:left .42s var(--molla),bottom .42s var(--molla)}
+  background:#1b1b1f;color:#fff;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/calc(.18*var(--om)));transition:left .42s var(--molla),bottom .42s var(--molla)}
 body.conTondo #tondoInd{display:flex}
 body.barStretta #tondoInd{left:11px;bottom:calc(65px + env(safe-area-inset-bottom))}
 body.foglioAperto #tondoInd,body.primo-on #tondoInd,body:has(.modal:not([hidden])) #tondoInd{display:none}
@@ -478,7 +478,7 @@ body.impPagina #v-pro .stack:not(:has(>details.pagina[open])){display:none}
 #v-pro .stack>details.pagina[open]>.fbody .fpTesta{position:static;background:transparent;padding:6px 0 14px}
 #v-pro .stack>details.pagina[open]>.fbody .fpTesta h2{font:700 34px/1.15 var(--font-t);letter-spacing:-.01em}
 #tondoImp{display:none;position:fixed;z-index:16;left:163px;bottom:calc(77px + env(safe-area-inset-bottom));width:60px;height:60px;padding:0;border:0;border-radius:50%;
-  background:#1b1b1f;color:#fff;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/.18)}
+  background:#1b1b1f;color:#fff;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/calc(.18*var(--om)))}
 body.impPagina[data-tab="pro"] #tondoImp{display:flex}
 body.barStretta #tondoImp{left:11px;bottom:calc(65px + env(safe-area-inset-bottom))}
 :root[data-barra="dx"] #tondoImp{left:auto;right:63px}
@@ -738,3 +738,17 @@ body.primo-on main{padding-top:0}
 @media (prefers-reduced-motion:reduce){.calgiorno>.scelta>i{transition:none}}
 /* 63 (riquadro 12): il nome del mese si sposta da solo (col dito e con le frecce), quindi non può essere in linea */
 #srQTesto{display:inline-block}
+
+/* 63.1 · tema scuro come il chiaro (consegne/02-tema-scuro-differenze-2026-12-22.md)
+   T1 le ombre usano --om (1 nel chiaro, 3 nello scuro, tetto 0,6); T2 il + giallo pieno fino a 22 px e poi verso la pillola #ebeae7;
+   T3 la pillola scelta della scena chiara col testo scuro, come nella barra; T4 la scena sfuma nel fondo in 112 px (prima 64); nel Calendario resta 64 px, altrimenti l'ultima riga dei giorni si scurisce */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .fab{background:linear-gradient(#f2b632 22px,#ebeae7 60px)}
+:root:not([data-theme="light"]) .scenarie .scelta>i{background:#ebeae7}
+:root:not([data-theme="light"]) .scenarie .scelta button[aria-pressed=true]{color:#0f1011}
+:root:not([data-theme="light"]) .scenarie .eroe canvas{-webkit-mask:linear-gradient(#000 calc(100% - 112px),rgb(0 0 0/.9) calc(100% - 90px),rgb(0 0 0/.65) calc(100% - 67px),rgb(0 0 0/.35) calc(100% - 45px),rgb(0 0 0/.1) calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 112px),rgb(0 0 0/.9) calc(100% - 90px),rgb(0 0 0/.65) calc(100% - 67px),rgb(0 0 0/.35) calc(100% - 45px),rgb(0 0 0/.1) calc(100% - 22px),transparent)}
+}
+:root[data-theme="dark"] .fab{background:linear-gradient(#f2b632 22px,#ebeae7 60px)}
+:root[data-theme="dark"] .scenarie .scelta>i{background:#ebeae7}
+:root[data-theme="dark"] .scenarie .scelta button[aria-pressed=true]{color:#0f1011}
+:root[data-theme="dark"] .scenarie .eroe canvas{-webkit-mask:linear-gradient(#000 calc(100% - 112px),rgb(0 0 0/.9) calc(100% - 90px),rgb(0 0 0/.65) calc(100% - 67px),rgb(0 0 0/.35) calc(100% - 45px),rgb(0 0 0/.1) calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 112px),rgb(0 0 0/.9) calc(100% - 90px),rgb(0 0 0/.65) calc(100% - 67px),rgb(0 0 0/.35) calc(100% - 45px),rgb(0 0 0/.1) calc(100% - 22px),transparent)}

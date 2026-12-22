@@ -99,10 +99,10 @@
 </style>
 <link rel="stylesheet" href="fonts.css">
 <style>
-:root{color-scheme:light;--gold-chiaro:#f3c969;--gold-scuro:#d49a12;--bg:#f1f0ee;--card:#fff;--ink:#1b1c1e;--mut:#6b6a68;--line:#e2e0dc;--pri:#2a2c30;--pri2:#3d4046;--pri-ink:#fff;--top:#17191c;--gold:#e0a93a;--err:#a33a28;--festa:#b3261e;--ok:#356d47;--warn:#a8460d;--field:#8d8983;--tabmix:85%;--sezink:80%;--sez:#5b6475;--shadow:0 1px 2px rgba(20,20,20,.05),0 4px 14px rgba(20,20,20,.05);--r:14px;--font:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{color-scheme:light;--gold-chiaro:#f3c969;--gold-scuro:#d49a12;--bg:#f1f0ee;--card:#fff;--ink:#1b1c1e;--mut:#6b6a68;--line:#e2e0dc;--pri:#2a2c30;--pri2:#3d4046;--pri-ink:#fff;--top:#17191c;--gold:#e0a93a;--err:#a33a28;--festa:#b3261e;--ok:#356d47;--warn:#a8460d;--field:#8d8983;--tabmix:85%;--sezink:80%;--sez:#5b6475;--shadow:0 1px 2px rgba(20,20,20,.05),0 4px 14px rgba(20,20,20,.05);--om:1;--r:14px;--font:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :root[data-theme="light"]{color-scheme:only light} /* 24c.4 (D-128): tema Chiaro scelto in Impostazioni: il browser non scurisce la pagina da solo */
-:root[data-theme="dark"]{--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:none;color-scheme:dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:0 1px 2px rgba(0,0,0,.15),0 4px 14px rgba(0,0,0,.15);--om:3;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1011;--card:#1a1b1e;--ink:#ebeae7;--mut:#a09e9a;--line:#2c2d31;--pri:#e6e4df;--pri2:#c9c7c2;--pri-ink:#16171a;--top:#0b0c0d;--err:#f2857a;--festa:#ff8a80;--ok:#74c08c;--warn:#f5a066;--field:#76757a;--tabmix:60%;--sezink:55%;--shadow:0 1px 2px rgba(0,0,0,.15),0 4px 14px rgba(0,0,0,.15);--om:3;color-scheme:dark}}
 /* 24c.26 (02 t71 §1.1): nel tema scuro il viola di «Lavoro chiuso», quando fa da linea o da barretta, è #9775fa (5,12:1 sul fondo scuro); le sigle restano in --ink */
 :root[data-theme="dark"] [style*="--c:#6741d9"]{--c:#9775fa}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) [style*="--c:#6741d9"]{--c:#9775fa}}
@@ -139,7 +139,7 @@ h2{font-size:17px;margin:0}h3{font-size:15.5px;margin:0 0 8px;display:flex;align
 .ib{border:1px solid var(--line);background:var(--card);border-radius:10px;width:38px;height:38px;cursor:pointer;font-size:18px;display:grid;place-items:center}
 .seg{display:inline-flex;background:color-mix(in srgb,var(--mut) 14%,transparent);border-radius:10px;padding:3px}
 .seg button{border:0;background:none;padding:6px 11px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--mut);font-size:13.5px}
-.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/calc(.12*var(--om)))}
 /* calendario */
 .calwrap{display:grid;gap:14px}
 @media(min-width:900px){.calwrap{grid-template-columns:1fr 360px;align-items:start}.side{position:sticky;top:120px}}
@@ -183,7 +183,7 @@ h2{font-size:17px;margin:0}h3{font-size:15.5px;margin:0 0 8px;display:flex;align
 .sechead h2{flex:1}.sechead .badge{background:color-mix(in srgb,var(--pri) 14%,transparent);color:var(--pri);border-radius:999px;padding:1px 9px;font-weight:700;font-size:13px}
 .sechead::after{content:'▾';color:var(--mut);transition:.2s}
 .sec.closed .sechead::after{transform:rotate(-90deg)}.sec.closed #lista,.sec.closed #cerca{display:none}
-.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:18px;border:0;background:var(--gold);color:#3b2a00;font-size:30px;box-shadow:0 6px 18px rgba(0,0,0,.22);cursor:pointer;z-index:15}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:18px;border:0;background:var(--gold);color:#3b2a00;font-size:30px;box-shadow:0 6px 18px rgb(0 0 0/min(.6,calc(.22*var(--om))));cursor:pointer;z-index:15}
 /* riepilogo e doc */
 .hero{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--sez) 70%,#16181b),#1f2125);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:14px}
 .hero div{display:flex;flex-direction:column}.hero small{opacity:.8;font-size:12.5px}.hero b{font-size:19px}
@@ -359,7 +359,7 @@ body[data-tab="cal"] main{padding-bottom:12px}
 .day.lp{transform:scale(.94);transition:transform .15s}
 .confbanner{display:flex;align-items:center;gap:8px;width:100%;border:1.5px solid color-mix(in srgb,var(--gold) 60%,transparent);background:color-mix(in srgb,var(--gold) 16%,var(--card));color:var(--ink);border-radius:12px;padding:9px 12px;margin-bottom:8px;font-weight:650;cursor:pointer;text-align:left}
 .confbanner::after{content:'›';margin-left:auto;font-size:20px;color:var(--mut)}
-.multibar{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:16;margin:0;box-shadow:0 6px 20px rgba(0,0,0,.18);background:var(--card);border:1.5px solid color-mix(in srgb,var(--gold) 60%,transparent)}
+.multibar{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:16;margin:0;box-shadow:0 6px 20px rgb(0 0 0/calc(.18*var(--om)));background:var(--card);border:1.5px solid color-mix(in srgb,var(--gold) 60%,transparent)}
 .multibar:not([hidden])~.fab{display:none}
 .daysum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--mut);margin:-4px 0 6px}.daysum b{color:var(--ink)}
 #listModal .sheethead .badge{background:color-mix(in srgb,var(--sez) 16%,transparent);border-radius:999px;padding:1px 9px;font-weight:700;font-size:13px}
@@ -751,12 +751,12 @@ body.ponte-solo nav.tabs,body.ponte-solo main>section,body.ponte-solo #welcome,b
 .seg{position:relative;isolation:isolate;padding:0;border-radius:11px}
 .seg button,.cprow .seg button{position:relative;min-height:44px;padding:0 14px;border-radius:10px}
 .seg button.on{background:none;box-shadow:none}
-.seg button.on::before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button.on::before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgb(0 0 0/calc(.12*var(--om)))}
 /* M4 · Mese/Anno: il bianco scivola sotto la scelta nuova (solo dove il navigatore conosce :has(); altrimenti resta il bianco che salta) */
 #rieSeg{display:inline-grid;grid-template-columns:1fr 1fr}
 @supports selector(:has(a)){
 #rieSeg button.on::before{display:none}
-#rieSeg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+#rieSeg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgb(0 0 0/calc(.12*var(--om)));transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
 #rieSeg:has(>button:nth-child(2).on)::before{transform:translateX(100%)}
 #rieSeg:not(:has(>button.on))::before{opacity:0}
 }
@@ -910,7 +910,7 @@ nav.tabs:has(>button:nth-child(3).on)::before{transform:translateX(calc(200% + 1
 /* M5 · Mese | Anno del Riepilogo: la pastiglia bianca scivola (200 ms) */
 #rieSeg{display:inline-grid;grid-template-columns:1fr 1fr}
 #rieSeg button.on::before{content:none}
-#rieSeg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
+#rieSeg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:10px;background:var(--card);box-shadow:0 1px 3px rgb(0 0 0/calc(.12*var(--om)));transition:transform calc(200ms*var(--t)) cubic-bezier(.2,.8,.2,1)}
 #rieSeg:has(>button:nth-child(2).on)::before{transform:translateX(100%)}
 }
 /* il «+» giallo, 60 px, sopra la barra a destra (solo nel Calendario, come oggi) */
