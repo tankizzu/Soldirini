@@ -79,7 +79,8 @@ test.describe('62 · §6 barra in basso a sinistra o a destra (per i mancini)', 
     await dx.click();
     await expect(dx).toHaveAttribute('aria-checked', 'true');
     expect(await page.evaluate(() => [document.documentElement.dataset.barra, impost().barra, localStorage.getItem('soldirini-barra')])).toEqual(['dx', 'dx', 'dx']);
-    await page.evaluate(() => { vaiA('cal'); render(); scrollTo(0, 0); });
+    // 64: la nuvola si vede solo con qualcosa da sincronizzare
+    await page.evaluate(() => { clearTimeout(syncTimer); DB.meta.seq++; vaiA('cal'); render(); scrollTo(0, 0); });
     await page.waitForTimeout(600);
     const n = await page.locator('nav.tabs').boundingBox(), cal = await page.locator('nav.tabs [data-tab=cal]').boundingBox(), fab = await page.locator('.fab').boundingBox(), sy = await page.locator('#sync').boundingBox();
     expect(Math.round(n.x + n.width)).toBe(376);

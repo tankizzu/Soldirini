@@ -27,8 +27,17 @@ test.describe('32 · testata (§2.1)', () => {
     await expect(page.locator('header.top h1')).toHaveText('Soldirini');
     const h = await box(page, 'header.top h1'); expect(Math.abs((h.l + h.r) / 2 - 195)).toBeLessThanOrEqual(1);
     await expect(page.locator('#acc')).toHaveCount(0);
+    // 64 (riquadro 54): con tutto su Drive la nuvola non c'è; compare quando c'è da sincronizzare, ferma, col suo tondo, 8 px sotto
+    // il bordo alto della barra, a 314 su 390
+    await expect(page.locator('#sync')).toHaveClass(/ via$/);
+    await page.evaluate(() => { clearTimeout(syncTimer); DB.meta.seq++; renderSync(); }); await page.waitForTimeout(600);
     const s = await box(page, '#sync'); expect([Math.round(s.w), Math.round(s.h)]).toEqual([44, 44]);
-    const b = await box(page, 'nav.tabs'); expect(Math.abs((s.t + s.b) / 2 - (b.t + b.b) / 2)).toBeLessThanOrEqual(1); expect(s.l).toBeGreaterThan(b.r);
+    const b = await box(page, 'nav.tabs'); expect(Math.round(s.t - b.t)).toBe(8); expect(Math.round(s.l)).toBe(314); expect(s.l).toBeGreaterThan(b.r);
+    expect(await stile(page, '#sync', 'borderRadius')).toBe('50%'); expect(await stile(page, '#sync', 'backgroundColor')).toBe('rgb(255, 255, 255)');
+    // inviato tutto: spunta verde per 1,3 s, poi la nuvola sparisce
+    await page.evaluate(() => { DB.meta.seq--; renderSync(); });
+    await expect(page.locator('#sync')).toHaveAttribute('data-nuvola', 'fatto');
+    await expect(page.locator('#sync')).toHaveClass(/ via$/);
     const o = await box(page, '#occhio'); expect(o.w).toBeGreaterThanOrEqual(44); expect(o.h).toBeGreaterThanOrEqual(44);
     expect(await nuvola(page)).toEqual({ n: 'ok', testo: 'Sincronizzato', svg: true, pallino: false });
     await expect(page.locator('#sync')).toHaveAttribute('aria-label', 'Google Drive: Sincronizzato');
@@ -51,6 +60,8 @@ test.describe('32 · testata (§2.1)', () => {
     expect(await nuvola(page)).toMatchObject({ n: 'fatto', testo: 'Sincronizzato', pallino: false });
     await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(53, 109, 71)');
     await expect.poll(() => page.locator('#sync').evaluate(e => e.dataset.nuvola), { timeout: 3000 }).toBe('ok');
+    // 64 (riquadro 54): finita la spunta, con tutto su Drive la nuvola sparisce
+    await expect(page.locator('#sync')).toHaveClass(/ via$/); await expect.poll(() => stile(page, '#sync', 'opacity')).toBe('0');
     expect(errori).toEqual([]);
   });
 
@@ -88,7 +99,7 @@ test.describe('32 · testata (§2.1)', () => {
 
 test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
   // 54 (stile Scena S1): la barra D di 02 prende il posto di quella scura e centrata della 32
-  for (const w of [390, 375]) test(`a ${w} px: pillola in basso a sinistra (14 px dal bordo, 12 dal fondo, alta 66, raggio 33); scorrendo in giù si stringe a 54 con la sola voce scelta (44); in cima torna com'era`, async ({ browser }) => {
+  for (const w of [390, 375]) test(`a ${w} px: pillola in basso a sinistra (14 px dal bordo, 12 dal fondo, alta 66, raggio 33); scorrendo in giù si stringe a un tondo da 58 con la sola voce scelta (48); in cima torna com'era`, async ({ browser }) => {
     const { page, errori } = await telefono(browser, Object.assign({ viewport: { width: w, height: 812 } }, MUOVE));
     await page.evaluate(() => { vaiA('pro'); scrollTo(0, 0); });
     await page.waitForTimeout(600);
@@ -98,8 +109,10 @@ test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
     await expect(page.locator('nav.tabs button.on span')).toBeVisible();
     await page.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 200); });
     await expect(page.locator('body')).toHaveClass(/barStretta/);
-    await expect.poll(async () => Math.round((await box(page, 'nav.tabs')).h)).toBe(54);
-    await expect.poll(() => page.locator('nav.tabs button.on').evaluate(b => Math.round(b.getBoundingClientRect().width))).toBe(44);
+    // 64 (riquadro 54 A): stretta è un tondo da 58 con la pillola da 48
+    await expect.poll(async () => Math.round((await box(page, 'nav.tabs')).h)).toBe(58);
+    await expect.poll(() => page.locator('nav.tabs button.on').evaluate(b => Math.round(b.getBoundingClientRect().width))).toBe(48);
+    expect(Math.round((await box(page, 'nav.tabs')).w)).toBe(58);
     expect(await page.locator('nav.tabs button:not(.on)').evaluateAll(L => L.map(b => Math.round(b.getBoundingClientRect().width)))).toEqual([0, 0]);
     // niente scorrimento orizzontale con la barra stretta
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);

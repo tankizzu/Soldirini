@@ -624,6 +624,7 @@ function toastAzione(msg,etichetta,fn,ms){const t=$('toast');t.setAttribute('rol
 function busy(on,msg){$('busy').hidden=!on;if(msg)$('busyMsg').textContent=msg;}
 // accesso fatto ma nessuna cartella Soldirini ancora scelta (né file dati conosciuto)
 const cartellaMancante=()=>!!DB.meta.account&&!DB.meta.dataId&&!D().root?.id;
+function nuvFatto(){clearTimeout(renderSync.tf);renderSync.tf=setTimeout(()=>{renderSync.fatto=false;renderSync();},1300);}
 function renderSync(){
   const c=$('sync');if(!c)return;
   let txt,cls;
@@ -644,10 +645,15 @@ function renderSync(){
   else if(pendingCount()){txt=pendingCount()+' da inviare';cls='warn';}
   else {txt='Sincronizzato';cls='ok';}
   // 32 (restyling R1, §2.1 di 02): nella testata resta solo la nuvola; la scritta di sempre è per il lettore di schermo e per le prove
+  if(cls==='ok'&&renderSync.vista&&renderSync.ult!=='ok'&&!renderSync.fatto){renderSync.fatto=true;nuvFatto();}
   const nuv=cls==='busy'?'gira':cls==='ok'?(renderSync.fatto?'fatto':'ok'):cls==='err'?'err':(cls==='pausa'||(cls==='warn'&&!pendingCount()&&!inAttesa()))?'giallo':cls==='tel'||cls==='off'?'spento':'ok';
   const seg=nuv==='gira'?'<g class="frecce"><path d="M9.5 13a2.5 2.5 0 0 1 4.3-1.7"/><path d="M14.5 13a2.5 2.5 0 0 1-4.3 1.7"/></g>':nuv==='fatto'?'<path d="M9.5 13l1.8 1.8 3.4-3.6"/>':nuv==='spento'?'<path d="M4 4l16 16"/>':nuv==='err'||nuv==='giallo'?'<path d="M12 10.5v2.6"/><path d="M12 15.6v.01"/>':'';
   c.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>${seg}</svg>${pendingCount()||inAttesa()?'<i class="pallino" aria-hidden="true"></i>':''}<span class="vh">${esc(txt)}</span>`;
-  c.dataset.nuvola=nuv;c.className='chip sync '+cls;
+  // 64 (riquadro 54, Ste 22/12): la nuvola c'è solo quando c'è da sincronizzare. Sparisce quando è tutto su Drive (dopo 1,3 s di
+  // spunta verde, se si vedeva), coi dati solo sul telefono e offline senza niente da inviare
+  const via=cls==='ok'&&!renderSync.fatto||cls==='tel'||cls==='off'&&!pendingCount();
+  renderSync.ult=cls;renderSync.vista=!via;
+  c.dataset.nuvola=nuv;c.className='chip sync '+cls+(via?' via':'');c.toggleAttribute('aria-hidden',via);c.tabIndex=via?-1:0;
   // 24c.20 (03, 5a del 26/11): il lettore di schermo sente sempre lo stato, anche prima del primo disegno (nel file c'è solo «…»)
   c.setAttribute('aria-label',cls==='tel'?'Dati solo su questo telefono: tocca per collegare Google Drive da Impostazioni':txt==='Accedi di nuovo'?'Google: accesso scaduto. I dati restano sul telefono; tocca per accedere di nuovo':txt==='Non sincronizza'?(DB.meta.formatoNuovo&&!(window.Ponte&&Ponte.attivo)?'Non sincronizza: apri la spiegazione':'Google Drive: non sincronizza da qui'):cls==='pausa'?'Drive in pausa: tocca per rispondere alla domanda sui dati sostituiti':'Google Drive: '+txt);c.title=lastErr||(inAttesa()?'Riprovo da solo tra qualche minuto: '+Object.values(codaAttesa).map(a=>a.err).join(' · '):'')||(DB.meta.lastSync?'Ultima sincronizzazione: '+new Date(DB.meta.lastSync).toLocaleString('it-IT'):'');
 }
@@ -887,7 +893,7 @@ function saveProfilo(){
 // (anche se un file successivo la ridefinisce), qualunque sia l'ordine in cui i file si caricano.
 function bind(){
   document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){tab=b.dataset.tab;render();window.scrollTo(0,0);}});
-  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte){if(Ponte.attivo)toast(Ponte.spiegaFormato(),'err');else ask(Ponte.spiegaFormato(),[{t:'Ho capito',v:true}]);}/* 25: 02 t92 D1, finestra con un solo pulsante (col ponte resta la riga del ponte) */else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else{const cl=$('sync').className;if(/ (err|warn|off)$/.test(cl)&&!syncing)toast($('sync').textContent);sync(true).then(()=>{if($('sync').classList.contains('ok')){renderSync.fatto=true;renderSync();toast('Sincronizzato');clearTimeout(renderSync.tf);renderSync.tf=setTimeout(()=>{renderSync.fatto=false;renderSync();},1400);}});}});
+  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte){if(Ponte.attivo)toast(Ponte.spiegaFormato(),'err');else ask(Ponte.spiegaFormato(),[{t:'Ho capito',v:true}]);}/* 25: 02 t92 D1, finestra con un solo pulsante (col ponte resta la riga del ponte) */else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else{const cl=$('sync').className;if(/ (err|warn|off)( via)?$/.test(cl)&&!syncing)toast($('sync').textContent);sync(true).then(()=>{if($('sync').classList.contains('ok')){renderSync.fatto=true;renderSync();toast('Sincronizzato');clearTimeout(renderSync.tf);renderSync.tf=setTimeout(()=>{renderSync.fatto=false;renderSync();},1400);}});}});
     $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('oggi').onclick=()=>{cur=today().slice(0,7);selDay=today();render();};
   $('rPrev').onclick=()=>shift(rieMode==='anno'?-12:-1);$('rNext').onclick=()=>shift(rieMode==='anno'?12:1);
   // 24b.1 (D-098): le pagine di dettaglio del Riepilogo scorrono come il Riepilogo (mese o anno); Documenti non ha più una pagina sua

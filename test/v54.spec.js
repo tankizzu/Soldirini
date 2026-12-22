@@ -26,8 +26,9 @@ test.describe('54 · stile Scena S1', () => {
     await expect(page.locator('nav [data-tab=rie]')).toHaveClass(/on/);
     await page.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 400); });
     await expect(page.locator('body')).toHaveClass(/barStretta/);
-    await expect.poll(() => nav.evaluate(n => Math.round(n.getBoundingClientRect().height))).toBe(54);
-    await expect.poll(() => larghezza(page, 'nav.tabs button.on')).toBe(44);
+    // 64 (riquadro 54 A): un tondo da 58 con la pillola da 48
+    await expect.poll(() => nav.evaluate(n => Math.round(n.getBoundingClientRect().height))).toBe(58);
+    await expect.poll(() => larghezza(page, 'nav.tabs button.on')).toBe(48);
     await page.evaluate(() => scrollTo(0, 0));
     await expect(page.locator('body')).not.toHaveClass(/barStretta/);
     expect(errori).toEqual([]);

@@ -118,3 +118,52 @@ render();
   addEventListener('scroll',()=>{const y=window.scrollY;if(y<=24)set(false);else if(y>y0+1)set(true);else if(y<y0-1)set(false);y0=y;},{passive:true});
   set(window.scrollY>24);
   const n=document.querySelector('nav.tabs');if(n)n.addEventListener('click',e=>{if(st){set(false);e.preventDefault();e.stopImmediatePropagation();}},true);})();
+// 64 · riquadro 54 variante A (consegne/02-riquadro-54-barra-stretta.md, §3): nel Calendario il + giallo è unito alla pillola scelta a
+// goccia d'acqua anche mentre la barra si stringe o cambia voce. La forma è l'unione morbida (smooth-min cubico) del tondo del + e
+// della pillola misurata, disegnata a ogni fotogramma in un canvas dentro la barra (sopra il fondo, sotto le icone). Da barra larga a
+// stretta: k 26 → 32, raggio 28 → 24,1, distanza dei centri dal bordo alto della pillola 33,1 → 28,2, con t = (148 − larghezza) / 100.
+// Il colore va dal giallo #f2b632 (pieno fino a 22 px dall'alto del tondo) al colore della pillola; dentro la pillola è il suo colore.
+(function(){const nav=document.querySelector('nav.tabs'),fab=$('fab');if(!nav||!fab)return;
+  const cv=document.createElement('canvas');cv.id='goccia';cv.setAttribute('aria-hidden','true');nav.prepend(cv);const cx=cv.getContext('2d');
+  const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*h*k/6;};
+  const rgb=s=>{s=String(s).trim();if(/^#[0-9a-f]{6}$/i.test(s))return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const m=s.match(/[\d.]+/g)||[0,0,0];return [+m[0],+m[1],+m[2]];};
+  const G=[242,182,50];let fino=0,giro=false,sel=[27,28,30];
+  function spegni(){if(document.body.classList.contains('goccia')){document.body.classList.remove('goccia');fab.style.left=fab.style.bottom=fab.style.transform='';}cx.clearRect(0,0,cv.width,cv.height);}
+  function disegna(){
+    const on=nav.querySelector('button.on');
+    const vis={visibilityProperty:true};if(!on||fab.hidden||!fab.checkVisibility?.(vis)||!nav.checkVisibility?.(vis)){spegni();return;}
+    sel=rgb(getComputedStyle(on).getPropertyValue('--ink')); // la pillola scelta ha il fondo var(--ink) (chiaro #1b1c1e, scuro #ebeae7)
+    if(!document.body.classList.contains('goccia'))document.body.classList.add('goccia');
+    const d=Math.min(3,devicePixelRatio||1),C=cv.getBoundingClientRect(),P=on.getBoundingClientRect();if(P.width<2||C.width<2)return;
+    const W=Math.round(C.width*d),H=Math.round(C.height*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+    cx.clearRect(0,0,W,H);
+    const t=Math.min(1,Math.max(0,(148-P.width)/(148-48)));
+    const r=28-3.92*t,dist=33.09-4.85*t,k=26+6*t;
+    const px=P.left-C.left+P.width/2,ptop=P.top-C.top,ph=P.height,hx=P.width/2,hy=ph/2,rr=Math.min(hx,hy),cy=ptop-dist;
+    // il segno + sta al centro del tondo e si rimpicciolisce con lui
+    fab.style.left=(P.left+P.width/2-28)+'px';fab.style.bottom=(innerHeight-(P.top-dist)-28)+'px';fab.style.transform=`scale(${(r/28).toFixed(4)})`;
+    const y0=cy-r+22*(r/28),y1=cy-r+64*(r/28),xw=Math.max(r+k,hx+4);
+    const x0=Math.max(0,Math.floor((px-xw)*d)),x1=Math.min(W,Math.ceil((px+xw)*d)),ya=Math.max(0,Math.floor((cy-r-4)*d)),yb=Math.min(H,Math.ceil((ptop+ph+1)*d));
+    if(x1<=x0||yb<=ya)return;
+    const img=cx.createImageData(x1-x0,yb-ya),D=img.data;
+    for(let Y=ya;Y<yb;Y++){const y=(Y+.5)/d,tt=Math.min(1,Math.max(0,(y-y0)/(y1-y0)));
+      const cr=G[0]+(sel[0]-G[0])*tt,cg=G[1]+(sel[1]-G[1])*tt,cb=G[2]+(sel[2]-G[2])*tt,qy=Math.abs(y-(ptop+hy))-hy+rr;
+      for(let X=x0;X<x1;X++){const x=(X+.5)/d;
+        const a=Math.hypot(x-px,y-cy)-r,qx=Math.abs(x-px)-hx+rr;
+        const b=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-rr;
+        const al=Math.min(1,Math.max(0,.5-smin(a,b,k)*d));if(!al)continue;
+        const o=((Y-ya)*(x1-x0)+(X-x0))*4,inP=b<0;
+        D[o]=inP?sel[0]:cr;D[o+1]=inP?sel[1]:cg;D[o+2]=inP?sel[2]:cb;D[o+3]=al*255;}}
+    cx.putImageData(img,x0,ya);}
+  // ridisegna a ogni fotogramma solo mentre qualcosa si muove (barra che si stringe, voce che cambia, tema, lato), poi si ferma
+  function anima(ms){fino=Math.max(fino,performance.now()+ms);if(giro)return;giro=true;
+    const f=()=>{disegna();if(performance.now()<fino)requestAnimationFrame(f);else giro=false;};requestAnimationFrame(f);}
+  window.Goccia={anima,disegna};
+  const tutto=()=>anima(900);
+  // la classe «goccia» la mette questo disegno: se cambia solo lei non si riparte (altrimenti non si fermerebbe mai)
+  const senza=v=>String(v||'').split(/\s+/).filter(c=>c&&c!=='goccia').sort().join(' ');
+  new MutationObserver(l=>{if(l.some(m=>m.attributeName!=='class'||senza(m.oldValue)!==senza(document.body.className)))tutto();}).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['class','data-tab']});
+  new MutationObserver(tutto).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-barra']});
+  new MutationObserver(()=>anima(900)).observe(nav,{attributes:true,subtree:true,attributeFilter:['class']});
+  matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',tutto);
+  addEventListener('resize',()=>anima(80));anima(300);})();

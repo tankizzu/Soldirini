@@ -196,7 +196,15 @@ test.describe('24c.29 · trattenute nella pagina del lavoro (02 t72 §1)', () =>
 
 // contrasto WCAG tra due colori calcolati dal navigatore (anche color-mix): si leggono disegnandoli su una tela
 const colori = (loc) => loc.evaluate(e => { const x = document.createElement('canvas').getContext('2d'), rgb = c => { x.clearRect(0, 0, 1, 1); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-  const s = getComputedStyle(e); return { fg: rgb(s.color), bg: rgb(s.backgroundColor), peso: s.fontWeight }; });
+  const s = getComputedStyle(e);
+  // 64 (riquadro 54): nel Calendario la pillola scelta è disegnata nel canvas della goccia (fondo del pulsante trasparente): si legge lì
+  const cv = e.closest('nav.tabs')?.querySelector('#goccia');
+  if (e.matches('nav.tabs button.on') && document.body.classList.contains('goccia') && cv) {
+    const C = cv.getBoundingClientRect(), P = e.getBoundingClientRect(), k = cv.width / C.width;
+    const px = [...cv.getContext('2d').getImageData(Math.round((P.left + 6 - C.left) * k), Math.round((P.top + P.height / 2 - C.top) * k), 1, 1).data];
+    return { fg: rgb(s.color), bg: px.slice(0, 3), peso: s.fontWeight, piena: px[3] === 255 };
+  }
+  return { fg: rgb(s.color), bg: rgb(s.backgroundColor), peso: s.fontWeight }; });
 const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrasto = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
