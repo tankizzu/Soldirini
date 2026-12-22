@@ -505,8 +505,9 @@
   // non contano (logistica SP-U2, metalmeccanici SP-U5, pulizie); 'ogni' = ogni pezzo di mese conta (credito, SP-U4).
   // 24c.22: «Credito» separato da «Gomma, grafica, calzature» (04 tornate 66-67; nomi del menu provvisori per 02).
   // Tornata 65: Studi professionali a giugno e Farmacie a luglio (prima erano invertiti).
+  // 67 (04, correzioni della prova del 22/12): Commercio e terziario a luglio (con lo stipendio di luglio), non a giugno.
   const CONTRATTI=[
-    {id:'commercio',nome:'Commercio e terziario',m14:6,pezzi:'ge15',parole:/commercio|terziario/i},
+    {id:'commercio',nome:'Commercio e terziario',m14:7,pezzi:'ge15',parole:/commercio|terziario/i},
     {id:'turismo',nome:'Turismo e ristorazione',m14:7,pezzi:'ge15',parole:/turismo|pubblici\s+esercizi/i},
     {id:'pulizie',nome:'Pulizie e multiservizi',m14:7,pezzi:'gt15',parole:/multiservizi|pulizi/i},
     {id:'logistica',nome:'Trasporto merci e logistica',m14:7,pezzi:'gt15',parole:/logistica|trasporto\s+merci/i},

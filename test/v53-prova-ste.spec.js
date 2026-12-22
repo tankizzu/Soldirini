@@ -58,14 +58,15 @@ test.describe('53 · acconto di luglio (04, ok di Ste 17/12)', () => {
     const r = await page.evaluate(() => { const S = stimaTasse('2026'), B = StipCalc.stima730(raccolta730('2026').dati); return { saldo: S.saldo, acc: S.accontoLuglio, nov: S.accontoNovembre, primo: B.acconto && B.acconto.primo, secondo: B.acconto && B.acconto.secondo, unico: S.unico }; });
     expect(r.unico).toBe(true); expect(r.saldo).toBeGreaterThan(51.65); expect(r.acc).toBeGreaterThan(0); expect(r.acc).toBe(r.primo); expect(r.nov).toBe(r.secondo); expect([r.acc, r.nov]).toEqual([1331.31, 1996.96]);
     await page.evaluate(() => vaiA('tas'));
-    await expect(page.locator('#tasBox > b')).toHaveText(await page.evaluate(s => eur(s), r.saldo)); // la cifra principale non cambia
-    await expect(page.locator('#tasAcc')).toHaveText('In più, l’acconto per il 2027: 1.331,31 € a luglio e 1.996,96 € a novembre');
+    // 67 (punto 1, D1): la cifra principale è il totale unico, con gli acconti dentro (prima: solo il saldo, acconti a parte)
+    await expect(page.locator('#tasBox > b')).toHaveText(await page.evaluate(([a, b, c]) => eur(r2(a + b + c)), [r.saldo, r.acc, r.nov]));
+    await expect(page.locator('#tasAcc')).toHaveText('Acconti IRPEF per il 2027: 1.331,31 € a luglio e 1.996,96 € a novembre');
     // base sotto 257,52 €: solo la rata di novembre (04)
     await progetto(page, { '2026-03': 34000 }, { '2026-03': 27200 });
     await page.evaluate(() => { const I = impost(); I.tasse = { 2026: { altri: '', sanMano: '200' } }; changed(); render(); vaiA('tas'); });
     const n = await page.evaluate(() => { const S = stimaTasse('2026'); return [S.saldo > 0, S.accontoLuglio, S.accontoNovembre, eur(S.accontoNovembre)]; });
     expect(n.slice(0, 2)).toEqual([true, 0]); expect(n[2]).toBeGreaterThan(51.65); expect(n[2]).toBeLessThanOrEqual(257.52);
-    await expect(page.locator('#tasAcc')).toHaveText(`In più, l’acconto per il 2027: ${n[3]} a novembre`);
+    await expect(page.locator('#tasAcc')).toHaveText(`Acconti IRPEF per il 2027: ${n[3]} a novembre`);
     // a credito (spese sanitarie alte su pochi compensi): niente acconto
     await progetto(page, { '2026-03': 12000 }, { '2026-03': 9600 });
     await page.evaluate(() => { const I = impost(); I.tasse = { 2026: { altri: '', add: '2,5', sanMano: '1000' } }; changed(); render(); vaiA('tas'); });
@@ -82,9 +83,13 @@ test('53 · acconto anche con il saldo a credito (04, 00): lavoro 8.000 € + 3.
   const r = await page.evaluate(x => { const r = TasseCalc.stimaTasse(x); return [r.saldo, r.unico, r.accontoLuglio, r.accontoNovembre]; }, x);
   expect(r).toEqual([-625, true, 230, 345]);
   // nella pagina: «Probabile rimborso» e sotto la riga dell'acconto
-  await page.evaluate(x => { const vera = window.stimaTasse; window.stimaTasse = y => Object.assign(vera(y), { saldo: -625, accontoLuglio: 230, accontoNovembre: 345 }); vaiA('tas'); }, x);
-  await expect(page.locator('#tasBox .tit')).toHaveText('Probabile rimborso');
-  await expect(page.locator('#tasAcc')).toHaveText('In più, l’acconto per il 2027: 230,00 € a luglio e 345,00 € a novembre');
+  await page.evaluate(x => { const vera = window.stimaTasse; window.stimaTasse = y => { const S = Object.assign(vera(y), { saldo: -625, accontoLuglio: 230, accontoNovembre: 345 }); S.daParte = TasseCalc.totaleDaParte(S, S.P); return S; }; vaiA('tas'); }, x);
+  // il totale si rifà sui valori finti (prima la prova li cambiava dopo il conto: «In pari»); il conto vero: 625 − 575 = 50
+  expect(await page.evaluate(() => TasseCalc.totaleDaParte({ saldo: -625, accontoLuglio: 230, accontoNovembre: 345 }, null).rimborso)).toBe(50);
+  // 67 (04 §1): il rimborso si toglie dal totale: 625 − 575 di acconti = 50,00 € di rimborso probabile
+  await expect(page.locator('#tasBox .tit')).toHaveText('Probabile rimborso'); await expect(page.locator('#tasBox > b')).toHaveText('50,00 €');
+  await expect(page.locator('#tasDi0')).toHaveText('rimborso del 2026: 625,00 € · acconti per il 2027: 575,00 €');
+  await expect(page.locator('#tasAcc')).toHaveText('Acconti IRPEF per il 2027: 230,00 € a luglio e 345,00 € a novembre');
   expect(errori).toEqual([]);
 });
 

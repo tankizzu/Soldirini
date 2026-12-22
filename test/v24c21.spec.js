@@ -34,7 +34,7 @@ test.describe('24c.21 · «Tredicesima e quattordicesima» nel lavoro', () => {
     await expect(page.locator('#lvMensNota')).toHaveText('La stima di dicembre non comprende la tredicesima. Scegli il contratto, oppure carica il contratto in «Compila dai documenti».');
     expect((await page.locator('#lvMens').boundingBox()).height).toBeGreaterThanOrEqual(44);
     const frase = async v => { await page.selectOption('#lvMens', v); return page.locator('#lvMensNota').textContent(); };
-    expect(await frase('commercio')).toBe('Tredicesima a dicembre; quattordicesima a giugno.');
+    expect(await frase('commercio')).toBe('Tredicesima a dicembre; quattordicesima a luglio.'); // 67 (04)
     expect(await frase('studi')).toBe('Tredicesima a dicembre; quattordicesima a giugno.');
     expect(await frase('farmacie')).toBe('Tredicesima a dicembre; quattordicesima a luglio.');
     expect(await frase('logistica')).toBe('Tredicesima a dicembre; quattordicesima a luglio.');
@@ -141,11 +141,11 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
 
   test('quattordicesima: «previsto + mensilità» e «Comprende la quattordicesima»; cooperative sociali «metà mensilità»; senza buste «previsto · senza buste» e la frase di 02', async ({ browser }) => {
     const { page, errori } = await telefono(browser); await LAVORO(page, { buste: true, mens: { c: 'commercio' } });
-    await riep(page, '2027-06');
+    await riep(page, '2027-07'); // 67: Commercio a luglio (04)
     const cas = page.locator('#heroDet [data-vai="dlav"]');
     await expect(cas.locator('.nota')).toHaveText('previsto + mensilità');
     await expect(cas).toHaveAttribute('aria-label', /stipendio previsto, con la quattordicesima\. Apri il lavoro\.$/);
-    const st = await page.evaluate(() => stimaLavoro(D().lavori.lf, '2027-06'));
+    const st = await page.evaluate(() => stimaLavoro(D().lavori.lf, '2027-07'));
     expect(st.mensilita.map(m => [m.tipo, m.lordo])).toEqual([['14', 1600]]);
     await page.evaluate(() => { vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
     await expect(page.locator('#rieLav details.lavcard')).toContainText(`Comprende la quattordicesima (${await page.evaluate(v => eur(v), st.mensilita[0].netto)}).`);
@@ -250,8 +250,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-66';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('66');
+    expect(sw).toContain("const VERSIONE = 'soldirini-67';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('67');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

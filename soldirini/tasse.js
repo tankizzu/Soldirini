@@ -1,7 +1,7 @@
 'use strict';
 // ================= Soldirini v5 · tasse, CU, cestino, storico, blocco, promemoria =================
 const CAT_NOMI={occasionale:'Prestazione occasionale',sportivo:'Compenso sportivo',altro:'Altro',piva:'Partita IVA'}; // v26: «Partita IVA» fuori dalla stima IRPEF (04 t91 §1.1)
-const CAT_INFO={occasionale:'Ritenuta del 20% (puoi cambiarla qui sopra).',sportivo:'Nessuna ritenuta finché il totale dell’anno di tutte le società sportive resta sotto i 15.000 €; sulla parte oltre si applica la percentuale qui sopra.',altro:'Usa la percentuale che scrivi qui sopra.',piva:'Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF.'};
+const CAT_INFO={occasionale:'Ritenuta del 20% (puoi cambiarla nel campo Ritenuta %, più sotto).',sportivo:'Nessuna ritenuta finché il totale dell’anno di tutte le società sportive resta sotto i 15.000 €; sulla parte oltre si applica la percentuale nel campo Ritenuta %, più sotto.',altro:'Usa la percentuale che scrivi nel campo Ritenuta %, più sotto.',piva:'Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF. Conta nella stima del forfettario quando lo segni come entrato.'};
 const catOf=p=>p?.ore?.categoria||'occasionale';
 const itNumParse=s=>{s=String(s??'').trim().replace(/[€\s]/g,'');if(!s)return 0;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return +s||0;};
 const dIt=s=>s?parseYmd(s).toLocaleDateString('it-IT'):'';
@@ -173,7 +173,10 @@ function stimaTasse(y){
   const t=new Date(),oggi=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
   const per=Object.values(A.per).map(t=>({cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport);
-  return Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15'),dedInps:occAnno(y).tua}));
+  const S=Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15'),dedInps:occAnno(y).tua}));
+  // 67 (punto 1): il totale unico, con il forfettario e gli acconti
+  let P=null;try{P=window.Piva?Piva.stimaDi(y):null;}catch(e){P=null;}
+  S.P=P;S.daParte=TC.totaleDaParte(S,P);return S;
 }
 
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
@@ -232,7 +235,7 @@ function card730(y){
   if(S.familiari.tot>0){const n=S.familiari.n;h+=kv2('Familiari a carico',`${n===1?'1 familiare':n+' familiari'}${(D7.dati.familiari&&D7.dati.familiari.lista||[]).length>n?' su '+D7.dati.familiari.lista.length:''}${D7.dati.familiari&&D7.dati.familiari.busta?` · già in busta: ${D7.dati.familiari.busta==='no'?'no':D7.dati.familiari.busta==='si'?'sì':'non lo so'}`:''}`,`− ${eur(S.familiari.tot)}`);}
   if(S.sanitarie.detr>0)h+=kv2('Spese sanitarie (19%)',`su ${eur(S.sanitarie.base)}`,`− ${eur(S.sanitarie.detr)}`);
   h+=kv('IRPEF sulla somma',eur(S.netta));
-  if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`);
+  if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`)+(S.pensione&&S.pensione.irpef>0?`<p class="muted sm" id="tasPenCred">Di cui ${eur(S.pensione.irpef)} trattenuti dall’INPS sulla pensione.</p>`:''); // 67 (punto 4)
   if(S.ritProgetti)h+=kv('Ritenute già trattenute',`− ${eur(S.ritProgetti)}`);
   if(diffTi)h+=kv(diffTi>0?'Trattamento integrativo da restituire':'Trattamento integrativo in più',diffTi>0?`+ ${eur(diffTi)}`:`− ${eur(-diffTi)}`);
   // 50 · N1 di 04: sopra i 20.000 € il cuneo si restituisce ma al suo posto c'è l'ulteriore detrazione (già dentro «IRPEF sulla somma»)
@@ -460,10 +463,17 @@ function renderTasse(){
   const y=cur.slice(0,4);$('tasTitle').textContent='Tasse '+y;
   const S=stimaTasse(y);let h='';
   // 33 (restyling R2 §2.6, S8-S9 con i testi di 02): riquadro scuro con il risultato; la scheda di sempre diventa «Come è calcolato», chiusa
-  const pct=S.saldo>0&&S.A.tot.netto?Math.round(S.saldo/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
-  h+=`<div class="tasBox" id="tasBox"><small class="tit">${S.saldo>0?'Da mettere da parte':S.saldo<0?'Probabile rimborso':'In pari'}</small><b>${eur(Math.abs(S.saldo))}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${S.accontoNovembre>0?`<small class="det" id="tasAcc">In più, l’acconto per il ${+y+1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">In più, a parte, circa <b>${eur(S.ded)}</b> di contributi INPS: la tua quota sulle prestazioni occasionali oltre la franchigia di ${eur(soglia('occ5'))}.</small>`:''}</div>`; // 52 (Ste, 17/12/2026): la quota INPS come stima separata
+  const pct=S.daParte.tot>0&&S.A.tot.netto?Math.round(S.daParte.tot/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
+  // 67 (punto 1, scelta D1 di Ste del 22/12): il numero grande è il totale unico da mettere da parte (saldo, forfettario, acconti);
+  // sotto quanto è per quest'anno e quanto di acconti; la quota INPS occasionale è già trattenuta dal committente e non si somma
+  const DP=S.daParte,anno1=+y+1,tit=DP.tot>0?'Da mettere da parte':DP.rimborso>0?'Probabile rimborso':'In pari';
+  const dett=[];if(DP.tot>0&&DP.acconti>0&&DP.anno>=0)dett.push(`di cui per il ${y}: <b>${eur(DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`);
+  if(DP.anno<0&&DP.acconti>0)dett.push(`rimborso del ${y}: <b>${eur(-DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`); // 04 §1: il rimborso si toglie dal totale
+  if(DP.tot>0&&DP.piva>0)dett.push(`comprende il forfettario: <b>${eur(DP.piva)}</b> di imposta e contributi${DP.versati>0?` (tolti ${eur(DP.versati)} già pagati)`:''}`);
+  const accIrp=S.accontoNovembre>0?`<small class="det" id="tasAcc">Acconti IRPEF per il ${anno1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:'';
+  h+=`<div class="tasBox" id="tasBox"><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
   h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
-    ${S.saldo>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.saldo/S.mesiRest))}</b></div>`:''}
+    ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
     ${S.by.sportivo?`<div class="kv"><span>Compensi sportivi (esenti fino a ${eur(soglia('sport15'))})</span><b>${eur(S.by.sportivo)}</b></div>`:''}
     ${S.by.altro?`<div class="kv"><span>Altri compensi</span><b>${eur(S.by.altro)}</b></div>`:''}
@@ -477,7 +487,7 @@ function renderTasse(){
     ${S.conguaglio?`<div class="kv" id="tasCong"><span>Conguaglio stimato di lavoro e pensione<small class="muted" style="display:block;font-weight:400">come nella dichiarazione qui sotto</small></span><b>${S.conguaglio>0?'+ ':'− '}${eur(Math.abs(S.conguaglio))}</b></div>`:''}
     ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese sanitarie, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile rimborso'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
-    ${S.ded>0?`<div class="kv"><span>A parte: contributi INPS stimati, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
+    ${S.ded>0?`<div class="kv"><span>Contributi INPS, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}: già trattenuta dal committente, non è nel totale</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}
     <div class="g2" style="margin-top:8px">${S.daApp?'':`<label>Lavoro o pensione che non segni in Soldirini, ${y} (€)<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>`}
       <label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div>
@@ -491,7 +501,11 @@ function renderTasse(){
   h+=cardPer730(y); // 50: sempre, subito dopo la dichiarazione (02 §2)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
   const esiti=aut.map(c=>{const t=perCU(c);return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
-  h+=`<div class="card" data-fid="cu" data-sum="${cus.length?`${cus.length} CU${aut.length?` · ${esiti.filter(Boolean).length}/${aut.length} ok`:''}`:'Nessuna'}"><h3>Certificazioni Uniche</h3>
+  // 67 (punto 8): il conto è sulle CU ATTESE (committenti con compensi pagati nell'anno), non solo su quelle caricate
+  const CA=PC().cuAttese(ctxProg(),y,cus,cuPids),manca=CA.attese.filter(c=>!c.ha),scad=today()>CA.entro,dataIt=CA.entro.split('-').reverse().join('/');
+  const sumCU=CA.m?`CU arrivate: ${CA.n} su ${CA.m}${manca.length&&scad?' · ne manca '+(manca.length===1?'una':manca.length):''}`:cus.length?`${cus.length} CU${aut.length?` · ${esiti.filter(Boolean).length}/${aut.length} ok`:''}`:'Nessuna';
+  const righeAttese=manca.map(c=>`<p class="muted sm cuattesa${scad?' manca':''}" data-cuattesa="${esc(c.pid)}">${scad?`⚠ Manca la CU di <b>${esc(c.nome)}</b>: chiedila.`:`CU di <b>${esc(c.nome)}</b>: attesa entro il ${dataIt}.`}</p>`).join('');
+  h+=`<div class="card" data-fid="cu" data-sum="${esc(sumCU)}"><h3>Certificazioni Uniche</h3>${righeAttese}
     <p class="muted sm" style="margin-top:0">Carica il PDF di ogni CU che ricevi: leggo gli importi e li confronto con i pagamenti segnati qui. Le CU del lavoro dipendente servono solo per la stima delle tasse.</p>
     <div class="acts"><label class="btn filebtn">Carica CU (PDF)<input type="file" id="cuFile" accept="application/pdf" hidden></label><button class="btn ghost" id="cuMan">Inserisci a mano</button></div>
     ${cus.map(c=>{const P=cuPids(c).map(prog),p=P.length?{nome:P.map(x=>x.nome).join(', ')}:null;return `<div class="cuitem"><div class="cuh"><b>${esc(c.comm||p?.nome||'CU')}</b><span class="muted sm">${c.tipo==='dipendente'?(c.sport?'compensi sportivi':'lavoro dipendente'):'lavoro autonomo'}${c.causale?' · causale '+esc(c.causale):''}${p?' · '+esc(p.nome):''}</span><button class="btn ghost sm" data-cuedit="${esc(c.id)}">Modifica</button>${c.fileLink?`<a class="btn ghost sm" href="${esc(c.fileLink)}" target="_blank" rel="noopener">PDF ↗</a>`:''}</div>

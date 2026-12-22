@@ -208,7 +208,7 @@ test.describe('v26 · «La mia partita IVA» in Impostazioni', () => {
     await expect(page.locator('[name=pvAltra][value=si]')).toBeChecked();
     await expect(page.locator('#pvProposta')).toHaveText('Proposto perché in Soldirini hai anche lo stipendio.');
     await page.fill('#pvAnno', '2026'); await page.locator('#pvAteco').focus();
-    await expect(page.locator('#pvDati')).toHaveText('Primo anno: quest’anno non ci sono acconti da pagare.');
+    await expect(page.locator('#pvDati')).toHaveText('Primo anno: quest’anno non ci sono acconti da pagare. I contributi non si tolgono dal reddito: li paghi l’anno dopo e li togli allora.'); // 67 (D3)
     await page.click('#pvSalva'); await expect(page.locator('#toast')).toHaveText('✓ Partita IVA salvata.');
     expect(await page.evaluate(() => [D().piva.conf.altraPrev, D().piva.y2026])).toEqual([true, undefined]);
   });
@@ -297,7 +297,9 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     st = await apriFold(page, 'piva');
     expect((await st.locator('.kv', { hasText: 'Contributi commercianti' }).locator('b').textContent()).trim()).toBe('4.903,44 €');
     await expect(st).toContainText('Fisso 4.611,64 € in 4 rate, più 291,80 € sul reddito oltre 18.808 €.');
-    expect((await st.locator('.kv', { hasText: 'Imposta sostitutiva (5%)' }).locator('b').textContent()).trim()).toBe('1.000,00 €');
+    // 67 (D3): secondo anno senza i contributi pagati scritti: si tolgono quelli stimati (prima 1.000,00 €, senza togliere niente)
+    expect((await st.locator('.kv', { hasText: 'Imposta sostitutiva (5%)' }).locator('b').textContent()).trim()).toBe('754,83 €');
+    await expect(st).toContainText('di contributi pagati nell’anno (stima: come quelli di un anno; scrivi la cifra degli F24 nelle Impostazioni della Partita IVA).');
     await expect(st.locator('[data-pvavv=r50]')).toHaveText('Se ti sei iscritto all’INPS nel 2025 puoi avere la riduzione del 50% dei contributi: non è in questa stima, chiedi al commercialista.');
     const acc = await apriFold(page, 'pivaacc');
     await expect(acc.locator('.pvsc')).toHaveCount(4); // solo le rate fisse: imposta e reddito del 2025 non scritti
@@ -381,7 +383,7 @@ test.describe('v26 · progetti e primo avvio', () => {
     await expect(page.locator('#pjCat option[value=piva]')).toHaveText('Partita IVA');
     await page.check('#pjOre').catch(() => {});
     await page.selectOption('#pjCat', 'piva');
-    await expect(page.locator('#pjCatInfo')).toHaveText('Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF.');
+    await expect(page.locator('#pjCatInfo')).toHaveText('Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF. Conta nella stima del forfettario quando lo segni come entrato.'); // 67 (punto 9)
     await expect(page.locator('#pjPivaRit')).toHaveCount(0);
     await page.fill('#pjO-ritenuta', '20');
     await expect(page.locator('#pjPivaRit')).toHaveText('⚠ Controlla: con il forfettario di solito il cliente non trattiene la ritenuta.');

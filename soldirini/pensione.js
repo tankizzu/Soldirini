@@ -55,7 +55,9 @@ function secMia(p,y){const S=P.stimaAnno(p,y);const mesi=mesiPensione(p,y).rever
   const ric=r2(cedolini().filter(c=>c.mese.startsWith(y+'-')).reduce((a,c)=>a+z(c.netto),0));
   const q=P.quattordicesima({anno:y,annoNascita:p.annoNascita,anniContributi:p.anniContributi,tipo:p.prima,reddito:S.reddito,dal:p.dal});
   const q14=q.importo>0?`Quattordicesima probabile: ${eu(q.importo)}, a ${q.mese===12?'dicembre':'luglio'}. La decide l’INPS.`:q.importo===null?'Quattordicesima probabile, ridotta in dodicesimi dal mese del tuo compleanno, a dicembre. La decide l’INPS.':'';
-  const corpo=`${kv('Pensione lorda al mese',eu(p.lordoMese))}${kv(`Netto stimato al mese <span class="stima">stima</span>`,eu(S.nettoMese))}
+  // 67 (prova di Ste del 22/12, punto 4): l'annuo dice le 13 mensilità (la 13ª a dicembre, con la rata) e l'IRPEF che l'INPS trattiene
+  const tred=S.mesi>=12?`<p class="pnota" id="pen13">All’anno: 13 mensilità (la 13ª arriva a dicembre, con la rata), cioè <b>${eu(S.pensione)}</b> lordi. L’INPS trattiene già l’IRPEF, circa <b>${eu(S.irpef&&S.irpef.netta||0)}</b>: nella dichiarazione conta come già pagata.</p>`:'';
+  const corpo=`${kv('Pensione lorda al mese',eu(p.lordoMese))}${kv(`Netto stimato al mese <span class="stima">stima</span>`,eu(S.nettoMese))}${tred}
     <p class="pnota">${S.add.esenti?'Con IRPEF zero le addizionali non sono dovute.':S.add.indicate?'Con le addizionali che hai indicato (trattenute a rate da gennaio e da marzo).':'Senza addizionali.'}${S.prudente?' Per l’anno del pensionamento la stima è prudente.':''}</p>
     ${S.acconto.importo>0?`<p class="pnota pacc">Acconto dell’addizionale comunale: ${eu(S.acconto.importo)} in 9 rate da marzo <span class="stima">stima</span><br>È il 30% dell’addizionale dell’anno prima, calcolato con le aliquote che hai scritto: il Comune usa quelle deliberate per l’anno prima.</p>`:''}
     ${righe||`<p class="muted sm">${S.mesi?'Nessun mese da mostrare in questo anno.':'In questo anno non eri ancora in pensione.'}</p>`}
@@ -207,7 +209,8 @@ function salvaProfilo(){const o=leggiProfilo();const anno=+today().slice(0,4);
   if(e1||e2)return;
   PEN().profilo=Object.assign({},o,{deleted:false,updatedAt:Date.now()});changed();chiudi('penModal');render();toast('Dati della pensione salvati.');}
 async function togliProfilo(){if(!await conferma('Togliere i dati della pensione? I cedolini già salvati restano.','Togli','danger'))return;
-  PEN().profilo={deleted:true,updatedAt:Date.now()};changed();chiudi('penModal');render();}
+  PEN().profilo={deleted:true,updatedAt:Date.now()};changed();chiudi('penModal');render();
+  toast('Dati della pensione tolti. I cedolini già salvati restano.');} // 67 (prova di Ste, punto 10): senza un suo messaggio restava quello di prima («Progetto salvato»)
 
 // ---------- finestra "Fondo pensione · anno" ----------
 let fpAnno=null;const FPX={fpNome:'nome',fpPropri:'propri',fpDatore:'datore',fpTfr:'tfr',fpReddito:'reddito'};

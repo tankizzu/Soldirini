@@ -363,6 +363,50 @@
   HO().addEventListener('click', e => { if (e.target === HO()) chiudiHo(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !HO().hidden) chiudiHo(); });
 
-  g.Primo = { attivo, disegna, dopoCopia, salva, TERMINI, PRIVACY };
+  // 67 (prova di Ste, punto 9): «Rivedi introduzione» dalle Impostazioni. Le tre pagine si leggono soltanto: niente si sceglie,
+  // niente si salva e niente va in rete (nessun persist, nessun accesso). Le scelte di adesso si vedono segnate.
+  let rv = 0;
+  function rivediHtml() {
+    const sv = salva(), G = M().guadagni || {}, tua = '<small class="prtua">La tua scelta</small>';
+    const voce = (t, s, si) => `<div class="paopt"><span><b${si ? ' class="prsi"' : ''}>${t}</b><small>${s}</small>${si ? tua : ''}</span></div>`;
+    const riga = (k, t, s) => `<div class="pariga">${ico(k)}<span><b>${t}</b><small>${s}</small></span></div>`;
+    const pag = [
+      () => fascia(0, 'Dove sono i tuoi dati', 'Così hai scelto all’inizio.') + '<div class="paacc"><div class="pagruppo">'
+        + voce('Solo su questo telefono', 'Niente esce dal telefono. Non serve un account.', sv === 'telefono')
+        + voce('Telefono e il tuo Drive', 'Una copia in una cartella del tuo Google Drive, solo tua.', sv === 'drive') + '</div>',
+      () => fascia(1, 'Che lavoro fai?', 'Puoi cambiarlo quando vuoi nelle Impostazioni.') + '<div class="paacc"><div class="pagruppo">'
+        + voce('Lavoro dipendente', 'Busta paga e turni', !!G.dip) + voce('Pensione', 'Cedolino INPS', !!G.pen)
+        + voce('Partita IVA', 'Fatture e tasse', !!G.piva) + voce('Lavoro occasionale', 'Ricevute, senza Partita IVA', !!G.col) + '</div>',
+      () => fascia(2, 'I tuoi dati restano tuoi', 'Tre cose da sapere.') + '<div class="paacc"><div class="parighe">'
+        + (sv === 'drive' ? riga('tel', 'Stanno sul telefono e nel tuo Drive', 'In una cartella Soldirini del tuo Google Drive, con il tuo account')
+          + riga('luc', 'Soldirini non li vede', 'Non ha un suo server. Su Drive li conserva Google, secondo le sue regole')
+          : riga('tel', 'Stanno sul telefono', 'Solo qui: non escono dal telefono') + riga('luc', 'Nessuno li vede', 'Soldirini non ha un suo server'))
+        + riga('doc', 'Buste e banca si leggono qui', 'Il telefono le legge, non le manda fuori')
+        + `<a class="pariga palink" href="privacy.html" target="_blank" rel="noopener"><span><b>Leggi l’informativa completa</b></span>${FRECCIA}</a></div>`,
+    ];
+    const btn = (a, t, cls) => `<button type="button" class="btn${cls ? ' ' + cls : ''}" data-pr="${a}">${t}</button>`;
+    return pag[rv]() + '<div class="pabtn">' + (rv < 2 ? btn('avanti', 'Avanti') : btn('chiudi', 'Chiudi'))
+      + (rv > 0 ? btn('indietro', 'Indietro', 'ghost') : '') + (rv < 2 ? btn('chiudi', 'Chiudi', 'ghost') : '') + '</div></div>';
+  }
+  function rivedi() {
+    let m = $('paRivedi');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal'; m.id = 'paRivedi'; m.hidden = true;
+      m.innerHTML = '<div class="sheet welcome parivedi" role="dialog" aria-modal="true" aria-label="Introduzione"></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', e => {
+        const b = e.target.closest('[data-pr]'); if (e.target === m) { chiudi(); return; } if (!b) return;
+        if (b.dataset.pr === 'chiudi') { chiudi(); return; }
+        rv = Math.max(0, Math.min(2, rv + (b.dataset.pr === 'avanti' ? 1 : -1))); disegnaR();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) chiudi(); });
+    }
+    const chiudi = () => { m.hidden = true; document.body.classList.remove('noscroll'); const b = $('impRivedi'); if (b) b.focus(); };
+    const disegnaR = () => { const sh = m.querySelector('.sheet'); sh.innerHTML = rivediHtml(); sh.scrollTop = 0; const h = sh.querySelector('h2'); if (h) h.focus(); };
+    rv = 0; m.hidden = false; document.body.classList.add('noscroll'); disegnaR();
+  }
+  document.addEventListener('click', e => { if (e.target.closest('#impRivedi')) rivedi(); });
+
+  g.Primo = { attivo, disegna, dopoCopia, salva, rivedi, TERMINI, PRIVACY };
   render();
 })(window);

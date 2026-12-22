@@ -132,7 +132,7 @@
   $('clModal').addEventListener('change', e => { if (e.target.name === 'clTipo') { leggi(); S.err = {}; disegna(); $('clBody').querySelector('input[name=clTipo]:checked')?.focus(); } });
   $('clModal').addEventListener('focusout', e => { const id = e.target.id; if (!S || !id || !id.startsWith('cl') || e.target.name === 'clTipo') return; leggi(); if (String(e.target.value || '').trim() || S.err[id]) mostra(id); });
   document.addEventListener('click', e => {
-    const b = e.target.closest('#v-fat [data-clmod], #v-fat [data-clnuovo]'); if (!b) return;
+    const b = e.target.closest(':is(#v-fat, #fatBody) :is([data-clmod], [data-clnuovo])'); if (!b) return;
     apri(b.dataset.clmod ? { id: b.dataset.clmod } : {});
   });
   g.Clienti = { htmlElenco, apri, chiudi, datiProgetto, TIPO_CORTO, ident };

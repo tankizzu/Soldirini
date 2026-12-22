@@ -265,7 +265,7 @@
     if (f && f.classList.contains('danger')) f = f.parentElement.querySelector('.btn.ghost') || f; // 24c.34 (02 t77 §4): con il pulsante rosso, il focus va su «Annulla»
     if (f) try { f.focus(); } catch (e) { }
   }
-  function chiudi() { if (occupato) return; dalPrimo = false; M().hidden = true; passo = null; aperta = null; primaVolta = false; $('cpBody').innerHTML = ''; if ([...document.querySelectorAll('.modal')].every(m => m.hidden)) document.body.classList.remove('noscroll'); }
+  function chiudi() { if (occupato) return; dalPrimo = false; poi = null; M().hidden = true; passo = null; aperta = null; primaVolta = false; $('cpBody').innerHTML = ''; if ([...document.querySelectorAll('.modal')].every(m => m.hidden)) document.body.classList.remove('noscroll'); }
   const errore = (t) => { const e = $('cpErr'); if (!e) return; e.textContent = t || ''; e.hidden = !t; };
   const attendi = (btn, testo) => { occupato = true; $('cpBody').querySelectorAll('input,button').forEach(x => x.disabled = true); btn.dataset.t = btn.textContent; btn.innerHTML = `<i class="spin" aria-hidden="true"></i>${esc(testo)}`; };
   const fine = (btn) => { occupato = false; if (!$('cpBody').contains(btn)) return; $('cpBody').querySelectorAll('input,button').forEach(x => x.disabled = false); btn.textContent = btn.dataset.t || btn.textContent; };
@@ -302,6 +302,9 @@
     dimensioni();
   }
   function salvaUnaCopia() { if (C().password === undefined) domanda(); else if (C().password) chiediPassword(); else senzaPassword(); }
+  // 67 (D4): salva una copia e poi fa `fn`, solo se la copia è stata salvata (Annulla o un errore: `fn` non parte)
+  let poi = null;
+  function salvaPoi(fn) { poi = fn; salvaUnaCopia(); }
   async function scrivi(pw, btn) {
     if (pw && !cifraOk()) { errore(MSG.cifraNo); return; }
     attendi(btn, pw ? 'Proteggo la copia…' : 'Salvo la copia…');
@@ -313,8 +316,10 @@
     if (primaVolta) c.password = pwScelta; // la scelta della schermata 12 vale da quando la prima copia è salvata
     primaVolta = false; persist();
     if (g.Ponte) Ponte.copiaFatta(); // 24c.44: il ponte misura da qui le modifiche dopo la copia (B6)
+    const dopo = poi; poi = null;
     occupato = false; chiudi(); render();
     toast(`✓ Copia salvata: ${nome}\nDi solito la trovi nella cartella Download.\nRicorda: il telefono può copiare la cartella Download nei suoi backup.`, '', 9000);
+    if (dopo) dopo();
   }
 
   // 21a · scelta del file e password
@@ -509,5 +514,5 @@
   // la domanda 23 torna a ogni avvio finché Drive è in pausa (decisione 1 di 02)
   if (DB.meta.drivePausa) setTimeout(() => domandaPausa(false), 300);
 
-  g.Copia = { crea, apri, pulisci, conCancellate, controllaPassword, domandaPausa, salvaUnaCopia, riprendi, conteggi, MSG };
+  g.Copia = { salvaPoi, crea, apri, pulisci, conCancellate, controllaPassword, domandaPausa, salvaUnaCopia, riprendi, conteggi, MSG };
 })(window);

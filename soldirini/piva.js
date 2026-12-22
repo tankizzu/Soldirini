@@ -66,9 +66,20 @@
   function stimaDi(y) {
     const c = conf(); if (!c.attiva || !completa(c) || c.regime === 'ord') return null;
     const d = datiAnno(y), I = incassi(y), primoAnno = +c.anno >= +y;
+    // 67 (prova di Ste del 22/12, punto 5; 04 §5; scelta D3): il primo anno i contributi non si deducono (si pagano l'anno dopo).
+    // Dal secondo anno, se i contributi pagati nell'anno non sono scritti, si stimano: quelli dell'anno prima (dal reddito dell'anno
+    // prima: incassi segnati, o il reddito scritto), altrimenti come quelli di quest'anno. La cifra scritta vince sempre.
+    const scritti = d.versati != null && d.versati !== '' && isFinite(+d.versati);
+    let versati = primoAnno ? 0 : scritti ? +d.versati : 0, versatiStima = false;
+    if (!primoAnno && !scritti) {
+      const A = PC().attivita(c.att), coef = A ? A.coef : 0, Ip = incassi(y - 1).inc;
+      const red = Ip > 0 ? r2(Ip * coef / 100) : d.redPrec != null && d.redPrec !== '' ? +d.redPrec : r2(I.inc * coef / 100);
+      const C = PC().contributi({ reddito: red, prev: c.prev, altraPrev: !!c.altraPrev, rid35: !!c.rid35, y: y - 1 });
+      versati = C ? C.totale : 0; versatiStima = versati > 0;
+    }
     const S = PC().stima({ y, incassato: I.inc, att: c.att, aliq: +c.aliq === 5 ? 5 : 15, prev: c.prev, altraPrev: !!c.altraPrev, rid35: !!c.rid35,
-      versati: primoAnno ? 0 : +d.versati || 0, impPrec: d.impPrec, redPrec: d.redPrec, primoAnno, spunte: spunte(y), oggi: today(), redDip: redditoDipPrima(y), annoApertura: c.anno });
-    return Object.assign(S, { c, d, I, primoAnno, versati: primoAnno ? 0 : +d.versati || 0 });
+      versati, impPrec: d.impPrec, redPrec: d.redPrec, primoAnno, spunte: spunte(y), oggi: today(), redDip: redditoDipPrima(y), annoApertura: c.anno });
+    return Object.assign(S, { c, d, I, primoAnno, versati, versatiStima });
   }
 
   // ======================= Impostazioni → «Partita IVA» =======================
@@ -120,7 +131,7 @@
     if (c.prev === 'cassa') h += `<p class="sm muted">I contributi della tua cassa non sono in questa stima: la stima mostra solo l’imposta. Scrivi qui sotto i contributi che hai già pagato, perché si tolgono dal reddito.</p>`;
     h += `</section>`;
     // dati dell'anno prima
-    if (annoOk(c.anno) && +c.anno >= y) h += `<section class="pvsch" id="pvDati"><p class="sm" style="margin:0">Primo anno: quest’anno non ci sono acconti da pagare.</p></section>`;
+    if (annoOk(c.anno) && +c.anno >= y) h += `<section class="pvsch" id="pvDati"><p class="sm" style="margin:0">Primo anno: quest’anno non ci sono acconti da pagare. I contributi non si tolgono dal reddito: li paghi l’anno dopo e li togli allora.</p></section>`;
     else {
       const campo = (id, et, sotto, v) => `<label for="${id}">${et}</label><input id="${id}" inputmode="decimal" autocomplete="off" value="${esc(v)}" aria-describedby="${id}Nota ${id}Err">${errP(id)}<p class="sm muted" id="${id}Nota">${sotto}</p>`;
       h += `<section class="pvsch" id="pvDati" aria-labelledby="pvT3"><h4 id="pvT3">Dati del ${yp}</h4>
@@ -303,7 +314,8 @@
       (c.rid35 ? `<p class="muted sm pvsm pvnota" id="pvn-rid35">Con la riduzione del 35% l’importo può cambiare di pochi euro: controlla con il commercialista.</p>` : '') + vecchi;
     else h += kv('Contributi della cassa', '—') + sm('Non sono in questa stima: chiedi alla tua cassa o al commercialista.');
     h += kv(`Imposta sostitutiva (${+c.aliq === 5 ? 5 : 15}%)`, eur(S.imposta));
-    if (S.versati) h += sm(`Imposta su ${eur(S.reddito)} di reddito meno ${eur(S.versati)} di contributi già pagati.`);
+    if (S.versati) h += sm(`Imposta su ${eur(S.reddito)} di reddito meno ${eur(S.versati)} di contributi ${S.versatiStima ? 'pagati nell’anno (stima: come quelli di un anno; scrivi la cifra degli F24 nelle Impostazioni della Partita IVA)' : 'già pagati'}.`);
+    else if (S.primoAnno) h += sm('Il primo anno i contributi non si tolgono dal reddito: li paghi l’anno dopo e li togli allora.');
     if (!S.primoAnno) h += kv(`Acconti del ${y} già pagati`, `− ${eur(S.giaPagati)}`);
     h += kv(`Ancora da pagare per il ${y}`, eur(S.ancora), 'big') + sm(`Comprende gli acconti non ancora pagati e il saldo, che si paga nel ${y + 1}.`);
     const pc = Math.min(100, S.I.inc / 85000 * 100);

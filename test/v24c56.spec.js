@@ -46,7 +46,9 @@ test.describe('24c.56 · «Quanto mettere da parte» con lavori e pensione dell�
     expect(await stima(page)).toEqual({ daApp: true, altri: 30512.16, irp: 1439.55, add: 75, rit: 600, saldo: 914.55, detr: 0 });
     const c = coerenza(page); expect(await c).toEqual({ con: 914.55, senza: 0, saldo: 914.55 });
     const r = riquadro(page);
-    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(914.55)); // 33 (S8): il riquadro scuro in cima a Tasse
+    // 67 (punto 1, D1): il numero grande è il totale unico (saldo 914,55 + acconti IRPEF 839,55); sotto «di cui per il 2026: 914,55»
+    await expect(page.locator('#tasBox')).toContainText('Da mettere da parte' + eurIt(1754.10)); // 33 (S8): il riquadro scuro in cima a Tasse
+    await expect(page.locator('#tasDi0')).toHaveText('di cui per il 2026: ' + eurIt(914.55) + ' · acconti per il 2027: ' + eurIt(839.55));
     await expect(r.locator('.kv', { hasText: 'Redditi di lavoro e pensione presi da Soldirini' })).toContainText(eurIt(30512.16));
     await expect(r.locator('.kv', { hasText: 'IRPEF in più stimata (sopra lavoro e pensione)' })).toContainText(eurIt(1439.55));
     await expect(r.locator('.kv.big')).toContainText('Probabile da pagare'); await expect(r.locator('.kv.big')).toContainText(eurIt(914.55));

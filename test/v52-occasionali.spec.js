@@ -61,12 +61,12 @@ test.describe('casi di test di Ste (17/12, Priorità 1): base = max(0, min(compe
 });
 
 test.describe('calcoli (E1-E6 di 07)', () => {
-  test('E1: con un’altra previdenza 24%: oltre 1.000, quota 80,00, committente 160,00, netto dell’app non ridotto (Ste 17/12): 1.200,00 anche col bollo tuo', async () => {
+  test('E1: con un’altra previdenza 24%: oltre 1.000, quota 80,00, committente 160,00, netto dell’app 1.200,00; col bollo tuo 1.198,00 (D2 di Ste del 22/12, prima 17/12 non ridotto)', async () => {
     const r = await conDati(H => { const { B } = H.e1(); H.altra(true); const q = PC().occPagamento(ctxProg(), B.id, '2026-11');
       const d = dovuti('2026-11').find(x => x.pid === B.id && x.t === 'o');
       B.occBollo = 'mio'; DB.meta.seq++; const d2 = dovuti('2026-11').find(x => x.pid === B.id && x.t === 'o');
       return [q.prima, q.oltre, q.aliq, q.tot, q.tua, q.comm, d.imp, d2.imp]; });
-    expect(r).toEqual([4500, 1000, 24, 240, 80, 160, 1200, 1200]);
+    expect(r).toEqual([4500, 1000, 24, 240, 80, 160, 1200, 1198]); // 67 (scelta D2 di Ste, 22/12): il bollo tuo scende dal netto
   });
   test('E2: senza altra copertura 33,72%: quota 112,40, committente 224,80, netto dell’app 1.200,00; superata il 20/11, 80% il 15/07', async () => {
     const r = await conDati(H => { const { B } = H.e1(); const q = PC().occPagamento(ctxProg(), B.id, '2026-11'); const M = occAnno('2026');
@@ -125,7 +125,7 @@ test.describe('aliquota, privato, CU, bollo (04 Q2, Q3; 07 O6, O8)', () => {
   });
   test('Tasse (Ste 17/12): la quota INPS a parte nel «Da mettere da parte»; nome «franchigia contributiva INPS»', async () => {
     const r = await conDati(H => { H.e1(); cur = '2026-12'; vaiA('tas'); return [$('tasOcc') ? $('tasOcc').textContent : '', soglieAnno('2026').find(s => s.id === 'occ5').nome]; });
-    expect(r[0]).toBe('In più, a parte, circa 112,40 € di contributi INPS: la tua quota sulle prestazioni occasionali oltre la franchigia di 5.000,00 €.');
+    expect(r[0]).toBe('Quota INPS delle prestazioni occasionali: 112,40 €, già trattenuta dal committente. Non devi metterla da parte.'); // 67 (D1 di Ste, 22/12)
     expect(r[1]).toBe('Prestazioni occasionali · franchigia contributiva INPS');
   });
   test('committente privato: ritenuta 0, nessuna quota INPS, il compenso conta nella soglia', async () => {
@@ -145,7 +145,7 @@ test.describe('aliquota, privato, CU, bollo (04 Q2, Q3; 07 O6, O8)', () => {
     const r = await conDati(H => { const A = H.progetto('A', { occBollo: 'mio' }); H.compenso(A, '2026-03-05', 70, '2026-03-10'); H.compenso(A, '2026-04-05', 100, '2026-04-10');
       const X = ctxProg(), a = PC().occPagamento(X, A.id, '2026-03'), b = PC().occPagamento(X, A.id, '2026-04');
       return [a.bollo, b.bollo, b.bolloMio, b.prima, dovuti('2026-04')[0].imp]; });
-    expect(r).toEqual([0, 2, 2, 70, 80]);
+    expect(r).toEqual([0, 2, 2, 70, 78]); // 67 (D2): bollo tuo nel netto
   });
 });
 

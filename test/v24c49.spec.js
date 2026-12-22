@@ -234,8 +234,13 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     const T = { rie: '#v-rie .monthbar button, #v-rie .mbact button, #heroDet button, #v-rie .inarr button, .subnav button', cal: '#v-cal .monthbar button, #v-cal .mbact button, #grid .day', dlav: '#v-dlav .per button, #v-dlav .inarr button, #v-dlav .indietro', tas: '#v-tas .monthbar button, #v-tas summary' };
     for (const [v, sel] of Object.entries(T)) { await vai(page, v); expect(await piccoli(sel), v).toEqual([]); }
     expect(await piccoli('nav.tabs button')).toEqual([]);
-    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await page.locator('#calGiorno details.cambia34 > summary').first().click(); await expect(page.locator('.premuto')).toHaveCount(0); expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button, #calGiorno summary')).toEqual([]); // 34: resoconto sotto la griglia
+    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await page.locator('#calGiorno details.cambia34 > summary').first().click(); await expect(page.locator('.premuto')).toHaveCount(0);
+    // tolta la pressione il pulsante torna da scale .93 a 1 col rimbalzo (A1): si misura a ritorno finito (41 = 44 × .93), non a metà
+    await page.evaluate(() => Promise.all(document.getElementById('calGiorno').getAnimations({ subtree: true }).filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+    expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button, #calGiorno summary')).toEqual([]); // 34: resoconto sotto la griglia
     await page.evaluate(() => { chiudiSheets(); ask('Togliere questa voce?', [{ t: 'Annulla', v: false, cls: 'ghost' }, { t: 'Togli', v: true }]); });
+    // la finestra entra con la molla (riquadro 34, scale .96 → 1 in 350 ms): si misura a entrata finita, non a metà
+    await page.evaluate(() => Promise.all(document.getElementById('dlg').getAnimations({ subtree: true }).filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
     expect(await piccoli('#dlgBtns .btn')).toEqual([]);
     expect(errori).toEqual([]);
   });

@@ -254,7 +254,9 @@
   document.addEventListener('click', e => {
     const t = e.target;
     const a = t.closest('[data-faapri]'); if (a) { e.preventDefault(); g.FattNuova && g.FattNuova.apri(a.dataset.faapri); return; }
-    if (!t.closest('#v-fat')) return;
+    // 67 (prova di Ste del 22/12, punto 9): dalla 61 il blocco #fatBody si sposta anche in Progetti (#v-dinc, argomenti.js): i tocchi
+    // valgono dentro il blocco, ovunque sia (prima solo dentro #v-fat, e in Progetti «Nuova fattura» non faceva niente)
+    if (!t.closest('#v-fat, #fatBody')) return;
     const b = t.closest('button'); if (!b) return;
     if (b.dataset.faanno) { fy = Y() + +b.dataset.faanno; renderPagina(); return; }
     if (b.dataset.fafil) { filtro = b.dataset.fafil; renderPagina(); $('fatBody').querySelector(`[data-fafil="${filtro}"]`)?.focus(); return; }

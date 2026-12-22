@@ -463,14 +463,14 @@ test.describe('v28 · pro-forma pagato → [Allega l’XML] (XI30-XI30d)', () =>
     expect(errori).toEqual([]); expect(B.errori).toEqual([]);
   });
 
-  test('XI-R1: stima P1 sul lordo (20.000 incassati, di cui XI27 con 200 di ritenuta): reddito 15.600, imposta 2.340', async ({ browser }) => {
+  test('XI-R1: stima P1 sul lordo (20.000 incassati, di cui XI27 con 200 di ritenuta): reddito 15.600, imposta 1.729,96 (dalla 67, D3: contributi dell’anno stimati se non scritti; prima 2.340)', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI }); await base(page);
     await conFattura(page, { id: 'g1', numero: 1, righe: [{ desc: 'Lavori', q: 1, prezzo: 19000 }], mesi: [], pid: '', stato: 'pagata', dataIncasso: '2026-06-10', data: '2026-06-10' });
     await page.evaluate(() => { D().fatture.g1.totali = Object.assign({}, D().fatture.g1.totali, { totale: 19000 }); changed(); });
     await allega(page, xml(Object.assign({ numero: '13' }, XI27)));
     await page.click('#fzPagata'); await page.fill('#fzInc', '2026-11-10'); await salvata(page);
     const S = await page.evaluate(() => { const s = Piva.stimaDi(2026); return [s.I.inc, s.reddito, s.imposta]; });
-    expect(S).toEqual([20000, 15600, 2340]);
+    expect(S).toEqual([20000, 15600, 1729.96]);
     expect(errori).toEqual([]);
   });
 });
@@ -584,7 +584,7 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
 test.describe('v28 · cosa non cambia', () => {
   test('chi non ha la partita IVA non vede niente di nuovo; FORMATO_DATI resta 2; CSP uguale; versione 31 (dalla P5 la 30)', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '66', false, true]);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '67', false, true]);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));

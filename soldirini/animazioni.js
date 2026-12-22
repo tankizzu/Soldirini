@@ -292,13 +292,16 @@ render();
     ultimo={m,b,i:tutti.indexOf(b),giri,r:b.getBoundingClientRect(),t:performance.now(),testo:b.textContent,fondo:cs.backgroundColor,colore:cs.color};
     trattieni(150);},true);
   function scende(u){
-    const f=u.m.cloneNode(true);f.hidden=false;f.removeAttribute('id');f.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+    // 67.1: la copia tiene gli id, se no le regole «#evModal …» non valgono e per mezzo secondo si vede lo stile vecchio. La copia va in
+    // fondo al body, quindi getElementById e querySelector trovano sempre prima il foglio vero.
+    const f=u.m.cloneNode(true);f.hidden=false;
     f.classList.add('copia65');f.setAttribute('aria-hidden','true');f.inert=true;
     const o=[...u.m.querySelectorAll('input,textarea,select')],c=[...f.querySelectorAll('input,textarea,select')];
     c.forEach((x,i)=>{if(!o[i])return;if(x.type==='checkbox'||x.type==='radio')x.checked=o[i].checked;else x.value=o[i].value;x.removeAttribute('name');});
     document.body.append(f);
     const tutti=[...f.querySelectorAll('*')];u.giri.forEach(([i,t])=>{if(tutti[i])tutti[i].scrollTop=t;});
-    const bc=tutti[u.i],sh=f.querySelector('.sheet')||f.firstElementChild||f;
+    // 67.1: il pulsante premuto si cerca per id (la posizione cambia quando la spesa entra nella lista); per posizione solo se non ha id
+    const bc=(u.b.id&&f.querySelector('#'+CSS.escape(u.b.id)))||tutti[u.i],sh=f.querySelector('.sheet')||f.firstElementChild||f;
     if(bc)bc.style.visibility='hidden';
     const rs=sh.getBoundingClientRect(),cs=getComputedStyle(sh);if(cs.position==='static')sh.style.position='relative';
     const v=verde({left:u.r.left-rs.left-parseFloat(cs.borderLeftWidth)+sh.scrollLeft,top:u.r.top-rs.top-parseFloat(cs.borderTopWidth)+sh.scrollTop,width:u.r.width,height:u.r.height},{tondo:52,testo:u.testo.replace(/[<&]/g,''),fondo:u.fondo,colore:u.colore,dentro:sh});

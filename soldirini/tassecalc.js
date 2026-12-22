@@ -143,5 +143,22 @@
     if (S.familiari && S.familiari.tot > 0 && !S.familiari.busta) return true;
     return !!(V.naspi && S.separati >= 2);
   }
-  g.TasseCalc = { per730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
+  // 67 (prova di Ste del 22/12, punto 1; regole di 04 §1; scelta D1 di Ste): UN solo totale «da mettere da parte» = saldo della
+  // dichiarazione (un rimborso lo riduce, ma il totale non va mai sotto zero) + imposta e contributi del forfettario meno gli acconti
+  // di quest'anno già pagati + acconti per l'anno dopo (IRPEF del 730, imposta sostitutiva, contributi della P.IVA).
+  // La quota INPS delle prestazioni occasionali NON entra: la trattiene il committente (si mostra «già trattenuta»).
+  // S = stimaTasse, P = PivaCalc.stima dell'anno (o null)
+  function totaleDaParte(S, P) {
+    const saldo = r2(+S.saldo || 0), accIrpef = r2((+S.accontoLuglio || 0) + (+S.accontoNovembre || 0));
+    let piva = 0, accPiva = 0, versati = 0, dovuto = 0;
+    if (P) {
+      dovuto = r2((+P.imposta || 0) + (P.contributi ? +P.contributi.totale || 0 : 0));
+      versati = r2((P.scadenze || []).filter(s => s.pagato && ['imp', 'inps', 'fis'].includes(s.tipo)).reduce((a, s) => a + (+s.importo || 0), 0));
+      piva = r2(Math.max(0, dovuto - versati)); accPiva = r2(+P.totDopo || 0);
+    }
+    const anno = r2(saldo + piva), acconti = r2(accIrpef + accPiva), tot = r2(Math.max(0, anno + acconti));
+    // 04 §1: un rimborso si toglie dal totale, ma il totale non va sotto zero; quello che resta è il rimborso probabile, al netto degli acconti
+    return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accPiva, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
+  }
+  g.TasseCalc = { totaleDaParte, per730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

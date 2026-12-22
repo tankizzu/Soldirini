@@ -149,9 +149,16 @@ renderRiepilogo=function(){_renderRie18();
   const lavAnt=anno?[]:C.lav.ant,lavPrima=anno?[]:C.lav.prima;
   const notaAnt=()=>{const t=r2(lavAnt.reduce((a,x)=>a+x.imp,0));return lavAnt.length===1?`${eur(t)} entrati il ${ggmm(lavAnt[0].data)}, contano a ${nomeM(lavAnt[0].a)}`:`${eur(t)} entrati in anticipo, contano a ${nomeM(lavAnt[0].a)}`;};
   const notaPrima=()=>lavPrima.length===1?`entrato il ${ggmm(lavPrima[0].data)}`:'entrati in anticipo';
-  const entrate=[lavV||lavAnt.length||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',lavAnt.length?notaAnt():lavPrima.length?notaPrima():!lavV&&inArrivo('lav')?notaArrivoLav():'','dlav'):
+  // 67 (prova di Ste del 22/12, punto 3): nella vista Anno, senza mesi segnati «Entrato», 0,00 € sembrava reddito zero: la nota dice la stima
+  const stimaAnnoLav=()=>{if(!anno||lavV||!window.LavoriCalc||!window.ctxLavori)return 0;const y=cur.slice(0,4),o=today().slice(0,7),cx=ctxLavori();let t=0;
+    for(const l of lavori())for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(ym>o)break;try{t+=LavoriCalc.nettoMese(cx,l,ym).v||0;}catch(e){}}return r2(t);};
+  // 67 (punto 4): lo stesso per la pensione, mesi non segnati «Entrato» nella vista Anno
+  const notaStimaPen=()=>{if(!anno||penV||!window.Entrate)return '';const y=cur.slice(0,4),o=today().slice(0,7);let t=0;
+    for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(ym>o)break;try{const v=Entrate.voce('pen|'+ym);if(v&&v.pr&&!v.ent)t+=+v.pr.imp||0;}catch(e){}}t=r2(t);return t>0?`${eur(t)} stimati: mesi non ancora segnati come entrati`:'';};
+  const sAL=stimaAnnoLav(),notaStimaLav=sAL>0?`${eur(sAL)} stimati: mesi non ancora segnati come entrati`:'';
+  const entrate=[lavV||lavAnt.length||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',lavAnt.length?notaAnt():lavPrima.length?notaPrima():!lavV&&inArrivo('lav')?notaArrivoLav():notaStimaLav,'dlav'):
       lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
-    penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):'','pen'):
+    penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):notaStimaPen(),'pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
     anno&&r2(tot.netto+tot.rimb)?cella('Compensi dei progetti',eur(r2(tot.netto+tot.rimb)),'','entrati e previsti','dinc'):null, /* 53 (prova di Ste): prima «Incassato dai progetti», ma comprende anche i previsti */ // 02 (Decisione 3): "Mese per mese (incassi)"
     // 24c.13 (D-074): entrate extra del periodo
@@ -186,16 +193,23 @@ renderRiepilogo=function(){_renderRie18();
   // 24b.1 (D-098, 02 §2): la testata di ogni pagina mostra lo stesso importo della sua casella
   window.VALORI_RIE={dfx:C.fTot,dsp:spT,fx:C.fTot,sp:C.spContate,spStima:C.spDaStima,dlav:lavV,pen:penV,drim:tot.rimb,drit:tot.rit,dinc:daInc,inc:anno?r2(tot.netto+tot.rimb):0,mesi:C.mesi};
   // uscite fisse del mese (D-065: "Uscite fisse" ovunque; righe "addebitata il N" / "addebito il N")
-  const box=$('rieFix'); // 24b.1 (D-098): nella pagina "Uscite fisse"
+  // 67 (prova di Ste del 22/12, punto 6): ogni uscita dice per quanti mesi conta nell'anno e da quando (un affitto segnato a dicembre
+  // conta solo a dicembre: prima sembrava «600 € all'anno»)
+  const perUscitaAnno=y=>{const R=fissi().map(f=>{let n=0,da='';for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(SC.attivoNel(f,ym)){n++;if(!da)da=ym;}}
+      const v=importoUscita(f.importo);return n&&v?`<p class="muted sm fxanno">${esc(f.nome)}: ${eur(v)} al mese × ${n} ${n===1?'mese':'mesi'}${n<12?` (da ${MESI[+da.slice(5)-1].toLowerCase()})`:''} = ${eur(r2(v*n))}</p>`:'';}).join('');return R;};
+  const box=$('rieFix'); // 24b.1 (D-098): nella pagina "Uscite fisse
   const F=anno?[]:fissiDel(cur);
   if(!F.length&&!(anno&&fissi().length)){box.innerHTML='';return;}
   const t=today();
   box.innerHTML=anno?`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>${(window.IconaT?IconaT('carta'):'')}Uscite fisse ${y}</h3>${Array.from({length:12},(_,i)=>{const ym=`${y}-${pad(i+1)}`;const v=SC.fissiMese(D().fissi||{},ym,today()).fTot;
-        return v?`<div class="kv"><span>${esc(monthName(ym))}${i+1>C.mesi?' <small class="muted">· non ancora contato</small>':''}</span><b>${eur(v)}</b></div>`:'';}).join('')}<div class="kv big"><span>${C.mesi===12?'Totale':C.mesi?'Totale fino a '+MESI[C.mesi-1]:'Totale'}</span><b>${eur(C.fTot)}</b></div></div>`
+        return v?`<div class="kv"><span>${esc(monthName(ym))}${i+1>C.mesi?' <small class="muted">· non ancora contato</small>':''}</span><b>${eur(v)}</b></div>`:'';}).join('')}<div class="kv big"><span>${C.mesi===12?'Totale':C.mesi?'Totale fino a '+MESI[C.mesi-1]:'Totale'}</span><b>${eur(C.fTot)}</b></div>${perUscitaAnno(y)}</div>`
     :`<div class="card" data-fid="fissi" data-sum="− ${eur(C.fTot)}"><h3>${(window.IconaT?IconaT('carta'):'')}Uscite fisse</h3>${F.map(x=>{const c=fcat(x.f.cat,x.f);const ok=x.data<=t;return `<div class="kv"><span>${c[1]} ${esc(x.f.nome)} <small class="muted">· ${ok?'addebitata':'addebito'} il ${+x.data.slice(8)}</small></span>${importoUscita(x.f.importo)?`<b>${eur(importoUscita(x.f.importo))}</b>`:'<small class="warn">⚠ Controlla l’importo</small>'}</div>`;}).join('')}<div class="kv big"><span>Totale del mese</span><b>${eur(C.fTot)}</b></div></div>`;
   foldify(box,'fissi');
 };
 
+// 67 (punto 6): «Da quando la paghi?» con le due scelte veloci (gennaio dell'anno, o questo mese)
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dalda]');if(!b)return;e.preventDefault();const i=$(b.dataset.dalda);if(!i)return;
+  const y=(i.value||today()).slice(0,4);i.value=b.dataset.dal==='gen'?`${y}-01`:today().slice(0,7);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));});
 // ---------- pagamenti fissi: impostazioni ----------
 // 24c.42 · D-188 n. 16 (domanda 42 A, R-D10): le uscite con un dato rovinato stanno in cima, nel gruppo «Da controllare»
 const difettoFisso=f=>senzaInizio(f)?'⚠ Controlla: manca il mese di inizio, per ora non conta. Apri l’uscita e scegli il mese.':!importoUscita(f.importo)?'⚠ Controlla l’importo':'';

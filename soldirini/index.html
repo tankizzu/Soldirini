@@ -1407,9 +1407,14 @@ details.cambia34>.tuchips{margin-top:4px}
           <details class="subfold" id="datCopia"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect class="f" x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v5h8V4M8 20v-6h8v6"/></svg></span>Copia di sicurezza</summary><div id="cpBox"></div>
             <!-- 24c.17 (D-156): in fondo alla copia, dopo la riga tratteggiata (02, tornata 52 schermo A1); eliminamese.js -->
             <div class="emsep"><button type="button" class="btn danger" id="emApri">Elimina i dati di un mese…</button>
-              <p class="muted sm">Per togliere tutto quello che hai segnato in un mese, per esempio un mese importato per errore. Le uscite fisse restano.</p></div></details>
+              <p class="muted sm">Per togliere tutto quello che hai segnato in un mese, per esempio un mese importato per errore. Le uscite fisse restano.</p></div>
+            <!-- 67 (scelta D4 di Ste): azzeramento di tutto, con la copia prima e due conferme (app.js azzeraTutto) -->
+            <div class="emsep"><button type="button" class="btn danger" id="azzApri">Azzera tutti i dati…</button>
+              <p class="muted sm">Per ricominciare da zero su questo telefono. Prima Soldirini salva una copia di sicurezza.</p></div></details>
           <details class="subfold" id="datCest"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="f" d="M6 7h12l-1 13H7z"/><path d="M4 7h16M9 7V4h6v3M10 11v6M14 11v6"/></svg></span>Cestino</summary><p class="muted sm" style="margin-top:0">Le attività, i progetti, i lavori (con i loro turni e le buste), le spese, le entrate extra e le uscite fisse eliminati restano qui 30 giorni.</p><div id="cestBox"></div></details>
-          <details class="subfold" id="datStor"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>Storico modifiche</summary><div id="storBox" class="storbox"></div></details></div>
+          <details class="subfold" id="datStor"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>Storico modifiche</summary><div id="storBox" class="storbox"></div></details>
+          <!-- 67 (prova di Ste, punto 9): le pagine dell'introduzione da rileggere, senza cambiare niente (primoavvio.js rivedi) -->
+          <div class="emsep"><button type="button" class="btn ghost" id="impRivedi">Rivedi l’introduzione</button></div></div>
       </div>
     </div>
   </section>
@@ -1486,7 +1491,7 @@ details.cambia34>.tuchips{margin-top:4px}
       <div class="tuchips" id="evFixCats"></div>
       <div class="g2"><label class="s2">Nome<input id="evFixNome" placeholder="es. Bolletta della luce"></label>
         <label>Importo €<input id="evFixImp" inputmode="decimal" placeholder="0,00"></label><label>Giorno di addebito<input id="evFixGiorno" type="number" inputmode="numeric" min="1" max="31" placeholder="1–31"></label>
-        <label>Dal mese<input id="evFixDal" type="month"></label><label>Durata<select id="evFixDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
+        <label>Da quando la paghi?<input id="evFixDal" type="month"><span class="dalScelte" role="group" aria-label="Da quando la paghi"><button type="button" class="btn ghost sm" data-dalda="evFixDal" data-dal="gen">Da gennaio</button><button type="button" class="btn ghost sm" data-dalda="evFixDal" data-dal="ora">Da questo mese</button></span></label><label>Durata<select id="evFixDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
         <label id="evFixRateL" hidden>Rate<input id="evFixRate" type="number" inputmode="numeric" min="1"></label><label id="evFixAlL" hidden>Fino al mese<input id="evFixAl" type="month"></label></div>
       <p class="sm err" id="evFixErr" hidden></p><p class="muted sm" id="evFixCorto" hidden>Nei mesi più corti si paga l’ultimo giorno del mese.</p></div></details>
     <div class="foot"><button class="btn danger" id="evDel">Elimina</button><button class="btn ghost" id="evDup">Copia</button><button class="btn" id="evSave">Salva l’attività</button></div>
@@ -1531,11 +1536,14 @@ details.cambia34>.tuchips{margin-top:4px}
       </div>
     </div>
     <div class="blk">
+      <!-- 67 (prova di Ste, punto 9): il tipo di compenso si vede sempre, non solo con «Ore e ritenuta» acceso -->
+      <label class="pjcat">Tipo di compenso<select id="pjCat"><option value="occasionale">Prestazione occasionale</option><option value="sportivo">Compenso sportivo</option><option value="altro">Altro</option><option value="piva">Partita IVA</option></select></label>
+      <p class="muted sm" id="pjCatInfo" style="margin:0"></p><div id="pjPivaBox"></div><div id="pjOccBox"></div>
       <label class="check"><input type="checkbox" id="pjOre"> Ore e ritenuta d'acconto</label>
       <div class="sub" id="pjOreBox">
         <div class="g2"><label>€ lordi all'ora<input id="pjO-tariffa" inputmode="decimal" placeholder="es. 12,00"></label><label>Ritenuta %<input id="pjO-ritenuta" inputmode="decimal"></label>
-          <label class="s2">Tipo di compenso<select id="pjCat"><option value="occasionale">Prestazione occasionale</option><option value="sportivo">Compenso sportivo</option><option value="altro">Altro</option><option value="piva">Partita IVA</option></select></label></div>
-        <p class="muted sm" id="pjCatInfo" style="margin:0"></p><div id="pjPivaBox"></div><div id="pjOccBox"></div>
+          </div>
+        
         <label>Orari tipici</label><div id="pjFasce" class="stack"></div>
         <div><button type="button" class="btn ghost sm" id="pjFasciaAdd">+ Orario tipico</button></div>
       </div>
@@ -1791,7 +1799,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <div class="tuchips" id="fxCats"></div>
   <div class="g2"><label class="s2">Nome<input id="fxNome" placeholder="es. Bolletta della luce"></label>
     <label>Importo €<input id="fxImp" inputmode="decimal" placeholder="0,00"></label><label>Giorno di addebito<input id="fxGiorno" type="number" inputmode="numeric" min="1" max="31" placeholder="1–31"></label>
-    <label>Dal mese<input id="fxDal" type="month"></label><label>Durata<select id="fxDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
+    <label>Da quando la paghi?<input id="fxDal" type="month"><span class="dalScelte" role="group" aria-label="Da quando la paghi"><button type="button" class="btn ghost sm" data-dalda="fxDal" data-dal="gen">Da gennaio</button><button type="button" class="btn ghost sm" data-dalda="fxDal" data-dal="ora">Da questo mese</button></span></label><label>Durata<select id="fxDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
     <label id="fxRateL" hidden>Rate<input id="fxRate" type="number" inputmode="numeric" min="1"></label><label id="fxAlL" hidden>Fino al mese<input id="fxAl" type="month"></label>
     <label class="s2">Nota<input id="fxNota"></label></div>
   <div class="card" id="fxFineBox" hidden><b id="fxFineTit">Non la paghi più?</b><p class="muted sm" id="fxFineNota">Scegli l’ultimo giorno: i mesi prima restano come sono.</p><button class="btn ghost" id="fxFine">Termina</button></div>

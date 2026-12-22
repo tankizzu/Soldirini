@@ -196,6 +196,18 @@ renderDoc=function(){
     if(dopo)dopo.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('afterbegin',h);}
   foldify(box,'doc');
 };
+// 67 (prova di Ste del 22/12, punto 7): la ricevuta delle prestazioni occasionali si raggiunge anche da Progetti: un riquadro con un
+// pulsante per ogni progetto occasionale porta alla sua scheda in Documenti, già aperta (prima c'era solo in Documenti)
+function ricOccBox(){const sec=$('v-dinc');if(!sec)return;let box=$('ricOcc');
+  const L=progetti().filter(p=>p&&!p.deleted&&p.ore?.attivo&&catOf(p)==='occasionale');
+  if(!L.length){if(box)box.remove();return;}
+  if(!box){box=document.createElement('div');box.id='ricOcc';box.className='card ricocc';const c=$('rieConf');if(c)c.before(box);else sec.append(box);}
+  const h=`<h3>Ricevuta per prestazione occasionale</h3><p class="muted sm" style="margin-top:0">Pronta da firmare: compenso lordo, ritenuta del 20%, quota INPS oltre i ${eur(soglia('occ5'))} e marca da bollo da 2 € sopra 77,47 €.</p><div class="acts">${L.map(p=>`<button type="button" class="btn ghost sm" data-ricocc="${esc(p.id)}">Ricevuta · ${esc(p.nome)}</button>`).join('')}</div>`;
+  if(box.innerHTML!==h)box.innerHTML=h;}
+const _render67=render;render=function(){const r=_render67.apply(this,arguments);try{ricOccBox();}catch(e){/* pagina non pronta */}return r;};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ricocc]');if(!b)return;const pid=b.dataset.ricocc;
+  if(typeof rieMode!=='undefined'&&rieMode==='anno')rieMode='mese';vaiA('drit');
+  const d=document.querySelector(`#docList [data-fold="doc:word-${CSS.escape(pid)}"]`);if(d){d.open=true;d.scrollIntoView({block:'start'});}});
 function pdfRicevutaStd(pid,yms,dataDoc){
   const p=prog(pid),v=valoriWord(pid,yms,dataDoc),n=v._n,pr=D().profilo||{};
   const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});

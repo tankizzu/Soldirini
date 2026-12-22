@@ -60,7 +60,8 @@ function tingi(){const x=R.tinteMese(meseScena);box.style.setProperty('--k',x.me
 
 // ---------- valori ----------
 function serie(a,y){return Array.from({length:12},(_,i)=>{try{return r2(a.val(contiMese(`${y}-${pad(i+1)}`)));}catch(e){return 0;}});}
-function tasse(y){try{const S=stimaTasse(y);return S&&typeof S.saldo==='number'?S.saldo:0;}catch(e){return 0;}}
+// 67 (punto 1): la scena dice il totale unico da mettere da parte (o il rimborso, in negativo)
+function tasse(y){try{const S=stimaTasse(y),D=S&&S.daParte;return D?(D.tot>0?D.tot:-D.rimborso):0;}catch(e){return 0;}}
 
 function aggiorna(da){
   const a=argDi(tab);if(!a)return;box.classList.toggle('interna',interna(a.t));const y=cur.slice(0,4),m=+cur.slice(5)-1,anno=rieMode==='anno'||a.t==='tas';
@@ -171,7 +172,9 @@ function lavoro(y,m,anno,C){const L=window.lavori?lavori():[];const LC=window.La
   for(const l of L){const mesi=anno?Array.from({length:12},(_,i)=>`${y}-${pad(i+1)}`):[window.Entrate?Entrate.meseLavoroIn(l,cur):cur];
     for(const ym of mesi){let dm;try{dm=datiMese(l,ym);}catch(e){continue;}const n=nettoMese(l,ym);
       ore+=(dm.M&&dm.M.T&&dm.M.T.lav)||0;if(!n.v&&!dm.busta&&!((dm.M&&dm.M.T&&dm.M.T.lav)))continue;tot++;if(dm.busta)conB++;
-      const bl=dm.busta?bn(dm.busta.lordo):null,lo=bl!=null?bl:dm.S&&dm.S.lordo!=null?dm.S.lordo:dm.M?dm.M.lordo:null;
+      // 67 (prova di Ste, punto 3): il lordo stimato del mese comprende 13ª e 14ª (e il TFR in busta), come il netto: prima
+      // l'annuo era 12 × il lordo del mese, e le «trattenute» venivano 168 € invece di 3.168 €
+      const bl=dm.busta?bn(dm.busta.lordo):null,lo=bl!=null?bl:dm.S&&dm.S.lordo!=null?r2(dm.S.lordo+(dm.S.mensilita||[]).reduce((a,x)=>a+(+x.lordo||0),0)+(dm.S.tfr&&+dm.S.tfr.lordo||0)):dm.M?dm.M.lordo:null;
       if(lo==null)lordoOk=false;else lordo+=lo;netto+=n.v||0;}}
   lordo=r2(lordo);netto=r2(netto);
   const bu=!tot?'non ancora':conB===tot?(tot===1?'arrivata':(anno?conB+' arrivate':'arrivate')):conB?`${conB} su ${tot}`:'non ancora';

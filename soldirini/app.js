@@ -229,8 +229,40 @@ async function togliDatiVecchi(){
   if(window.Archivio){Archivio.togliVecchia();await Archivio.svuotaFile();if(Archivio.togliParte)await Archivio.togliParte();} // v24c (V9): anche i dati messi da parte
   else await new Promise(ok=>{try{const r=indexedDB.open('soldirini-file',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>{const d=r.result;const t=d.transaction('f','readwrite');t.objectStore('f').clear();t.oncomplete=t.onabort=()=>{d.close();ok();};};r.onerror=()=>ok();}catch(e){ok();}});
 }
+// 67 (scelta D4 di Ste, 22/12): azzeramento di tutti i dati di questo telefono. Due conferme e, in mezzo, la copia di sicurezza
+// (Copia.salvaPoi: si va avanti solo se la copia è stata salvata). Con Google Drive collegato non si cancella niente: prima si esce
+// dall'account (i dati su Drive restano), così un azzeramento qui non svuota anche la copia su Drive.
+async function azzeraTutto(){
+  if(DB.meta.account){await ask('<b class="dlgt">Prima esci dall’account Google</b><span class="dlgp">Sei collegato a Google Drive. Esci dall’account (i dati su Drive restano lì), poi puoi azzerare questo telefono.</span>',[{t:'Ho capito',v:true}],true);return;}
+  if(!await ask('<b class="dlgt">Azzerare tutti i dati?</b><span class="dlgp">Cancelli da questo telefono tutto quello che hai segnato: attività, progetti, lavori, spese, entrate e impostazioni.</span><span class="dlgp">Prima salvo una copia di sicurezza: con quella puoi riprendere tutto.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Salva la copia e continua',v:true,cls:'danger'}],true))return;
+  Copia.salvaPoi(async()=>{
+    if(!await ask('<b class="dlgt">Ultima conferma</b><span class="dlgp">Tutto quello che hai inserito sparisce da questo telefono. Non si può annullare.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Azzera tutto',v:true,cls:'danger'}],true))return;
+    try{sessionStorage.removeItem('soldirini-spesa-attesa');}catch(e){}try{if(window.caches)await caches.delete('condividi-soldirini');}catch(e){}
+    const segno=DB.meta.archivio;if(ARCH)ARCH.blocca();
+    DB={data:emptyData(),meta:{dataId:null,seq:0,synced:0,lastSync:0,queue:{},account:null,archivio:segno}};persist();
+    await togliDatiVecchi();if(ARCH){await ARCH.nuovaEpoca();ARCH.esci();}
+    tab='cal';render();toast('Dati azzerati. Puoi ricominciare da capo.');
+  });
+}
+document.addEventListener('click',e=>{if(e.target.closest('#azzApri'))azzeraTutto();});
 // 24c.31 (U1, D-221): un solo modo di dire un errore all'utente. In italiano, al massimo 2 frasi, senza colpe, con il rimedio.
 // I messaggi scritti dall'app (ErrApp) restano come sono; il testo tecnico del browser va solo nella console (D-137).
+// 67 (scelta D4 di Ste, 22/12): azzeramento di tutti i dati di questo telefono. Due conferme e, in mezzo, la copia di sicurezza
+// (Copia.salvaPoi: si va avanti solo se la copia è stata salvata). Con Google Drive collegato non si cancella niente: prima si esce
+// dall'account (i dati su Drive restano), così un azzeramento qui non svuota anche la copia su Drive.
+async function azzeraTutto(){
+  if(DB.meta.account){await ask('<b class="dlgt">Prima esci dall’account Google</b><span class="dlgp">Sei collegato a Google Drive. Esci dall’account (i dati su Drive restano lì), poi puoi azzerare questo telefono.</span>',[{t:'Ho capito',v:true}],true);return;}
+  if(!await ask('<b class="dlgt">Azzerare tutti i dati?</b><span class="dlgp">Cancelli da questo telefono tutto quello che hai segnato: attività, progetti, lavori, spese, entrate e impostazioni.</span><span class="dlgp">Prima salvo una copia di sicurezza: con quella puoi riprendere tutto.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Salva la copia e continua',v:true,cls:'danger'}],true))return;
+  Copia.salvaPoi(async()=>{
+    if(!await ask('<b class="dlgt">Ultima conferma</b><span class="dlgp">Tutto quello che hai inserito sparisce da questo telefono. Non si può annullare.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Azzera tutto',v:true,cls:'danger'}],true))return;
+    try{sessionStorage.removeItem('soldirini-spesa-attesa');}catch(e){}try{if(window.caches)await caches.delete('condividi-soldirini');}catch(e){}
+    const segno=DB.meta.archivio;if(ARCH)ARCH.blocca();
+    DB={data:emptyData(),meta:{dataId:null,seq:0,synced:0,lastSync:0,queue:{},account:null,archivio:segno}};persist();
+    await togliDatiVecchi();if(ARCH){await ARCH.nuovaEpoca();ARCH.esci();}
+    tab='cal';render();toast('Dati azzerati. Puoi ricominciare da capo.');
+  });
+}
+document.addEventListener('click',e=>{if(e.target.closest('#azzApri'))azzeraTutto();});
 class ErrApp extends Error{}
 const ERR_MSG={
   rete:'Non riesco a collegarmi. Controlla la connessione e riprova.',

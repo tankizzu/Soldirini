@@ -193,10 +193,10 @@ test.describe('33 · Tasse (§2.6)', () => {
 
   test('«Probabile rimborso» e «In pari» senza la frase del %; soglia superata: «1 superata» in --warn sulla riga', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: -50 }); vaiA('tas'); });
+    await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: -50, daParte: TasseCalc.totaleDaParte({ saldo: -50 }, null) }); vaiA('tas'); });
     await expect(page.locator('#tasBox small.tit')).toHaveText('Probabile rimborso'); await expect(page.locator('#tasBox > b')).toHaveText('50,00 €');
     await expect(page.locator('#tasBox small.det')).toHaveCount(0);
-    await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: 0 }); render(); });
+    await page.evaluate(() => { const r = stimaTasse; window.stimaTasse = y => Object.assign(r(y), { saldo: 0, daParte: TasseCalc.totaleDaParte({ saldo: 0 }, null) }); render(); });
     await expect(page.locator('#tasBox small.tit')).toHaveText('In pari');
     await page.evaluate(() => { const I = impost(); I.soglie = I.soglie.map(s => Object.assign({}, s, { limite: 10 }));
       for (const i of elencoPagamenti(String(new Date().getFullYear()))) if (!i.data) pagamenti()[i.pid + '|' + i.ym + '|' + i.tp] = { pagato: true, data: new Date().toISOString().slice(0, 10), updatedAt: Date.now() }; // 51: le soglie contano solo gli entrati

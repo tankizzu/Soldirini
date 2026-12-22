@@ -176,10 +176,10 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     await expect(casella(page, 'dlav').locator('.nota')).toHaveText('previsto · senza buste');
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
-    // anno di oggi: la casella c'era già (novembre) e resta com'era, senza nota
+    // anno di oggi: la casella c'era già (novembre), a 0,00 €; dalla 67 (prova di Ste, punto 3) la nota dice la stima dei mesi non segnati
     await riep(page, '2026-11', 'anno');
     await expect(casella(page, 'dlav').locator('b')).toHaveText('0,00 €');
-    await expect(casella(page, 'dlav').locator('.nota')).toHaveCount(0);
+    await expect(casella(page, 'dlav').locator('.nota')).toHaveText(/^\d[\d.,]* € stimati: mesi non ancora segnati come entrati$/);
     expect(errori).toEqual([]);
   });
 

@@ -129,12 +129,19 @@
   }
 
   // ---------- pagamenti: dovuti e mese d'incasso (plus.js) ----------
+  // bollo a carico del prestatore per il compenso occasionale del mese (stesso conto di occMap: lordo del mese oltre 77,47 €)
+  function bolloMioDi(x, p, ym) {
+    if (!p || catOf(p) !== 'occasionale' || p.occBollo !== 'mio') return 0; const V = occValori(ym.slice(0, 4));
+    const L = contiAttivita(x, eventi(x).filter(e => e.pid === p.id && e.ore && e.data.startsWith(ym))).lordo; return L > V.bolloSopra ? V.bollo : 0;
+  }
   function dovuti(x, prefix) {
     const out = []; const seen = new Set();
     for (const e of eventi(x)) { const p = prog(x, e.pid); if (!p || p.deleted) continue; const ym = e.data.slice(0, 7); if (prefix && !ym.startsWith(prefix)) continue;
       if (e.rimborso || (e.spese || []).length) seen.add(`${e.pid}|${ym}|r`); if (e.ore) seen.add(`${e.pid}|${ym}|o`); }
     for (const k of seen) { const [pid, ym, t] = k.split('|'); const p = prog(x, pid);
       let imp = t === 'r' ? docData(x, pid, ym).tot : contiAttivita(x, eventi(x).filter(e => e.pid === pid && e.ore && e.data.startsWith(ym))).netto;
+      // 67 (prova di Ste del 22/12, punto 7, scelta D2): la marca da bollo da 2 € sopra 77,47 €, se è a tuo carico, scende dal netto
+      if (t === 'o') imp = r2(imp - bolloMioDi(x, p, ym));
       if (imp > 0) out.push({ key: k, pid, ym, t, p, imp, pag: pagOk(x, pagamenti(x)[k]) ? pagamenti(x)[k] : null }); }
     return out.sort((a, b) => a.ym.localeCompare(b.ym) || a.p.nome.localeCompare(b.p.nome));
   }
@@ -178,7 +185,7 @@
       for (const [pid, t] of Object.entries(riepilogo(x, ym).per)) { if (!t.n) continue;
         for (const [tp, val] of [['o', t.lordo], ['r', t.rimb]]) { if (!val) continue; const mi = meseIncasso(x, pid, ym, tp), mf = meseFiscale(x, pid, ym, tp); if (!mf.startsWith(y)) continue;
           const p = pagamenti(x)[`${pid}|${ym}|${tp}`];
-          out.push({ pid, p: t.p, ym, tp, mi, mf, data: pagOk(x, p) ? p.data : null, prev: prevOk(x, p), ore: tp === 'o' ? t.ore : 0, lordo: tp === 'o' ? t.lordo : 0, rit: tp === 'o' ? t.rit : 0, netto: tp === 'o' ? t.netto : 0, rimb: tp === 'r' ? t.rimb : 0, km: tp === 'r' ? t.km : 0 }); } } }
+          out.push({ pid, p: t.p, ym, tp, mi, mf, data: pagOk(x, p) ? p.data : null, prev: prevOk(x, p), ore: tp === 'o' ? t.ore : 0, lordo: tp === 'o' ? t.lordo : 0, rit: tp === 'o' ? t.rit : 0, netto: tp === 'o' ? r2(t.netto - bolloMioDi(x, t.p, ym)) : 0, rimb: tp === 'r' ? t.rimb : 0, km: tp === 'r' ? t.km : 0 }); } } }
     return out.sort((a, b) => (a.data || a.mi + '-99').localeCompare(b.data || b.mi + '-99') || a.p.nome.localeCompare(b.p.nome));
   }
   // 52: i compensi occasionali hanno anche la quota INPS a carico del prestatore (inps) e il bollo se è suo (bollo).
@@ -239,7 +246,21 @@
   const daConfermare = x => eventiDel(x, e => e.stato === 'previsto' && e.data <= x.oggi, true);
   const nomeMese = ym => { const [y, m] = ym.split('-').map(Number); return `${MESI[m - 1]} ${y}`; };
 
-  g.ProgCalc = { progetti, prog, eventiTutti, eventi, eventiDel, catOf, oreFasce, oreOf, isFisso, soldiOreBase, soldiOre, sportProgetti, vociSport, sportMap,
+  // 67 (prova di Ste del 22/12, punto 8; regola di 04 §8): CU attese = una per ogni committente sostituto d'imposta con compensi PAGATI
+  // nell'anno (cassa: la data di «Entrato»). Il committente privato (52) non manda la CU. Conta i compensi con ritenuta e le occasionali.
+  // cu = elenco delle CU dell'anno, pids(c) = progetti collegati a una CU. Arrivano entro il 16 marzo dell'anno dopo.
+  function cuAttese(x, y, cu, pids) {
+    const ha = new Set(); for (const c of cu || []) for (const id of pids(c)) ha.add(id);
+    const per = {};
+    for (const i of elencoPagamentiBase(x, y)) {
+      if (i.tp !== 'o' || !i.lordo || !i.data || !i.data.startsWith(String(y)) || occPrivato(i.p)) continue;
+      if (!(i.rit > 0) && catOf(i.p) !== 'occasionale') continue;
+      per[i.pid] = per[i.pid] || { pid: i.pid, nome: i.p.nome, lordo: 0, ha: ha.has(i.pid) }; per[i.pid].lordo = r2(per[i.pid].lordo + i.lordo);
+    }
+    const L = Object.values(per).sort((a, b) => a.nome.localeCompare(b.nome));
+    return { attese: L, n: L.filter(c => c.ha).length, m: L.length, entro: `${+y + 1}-03-16` };
+  }
+  g.ProgCalc = { cuAttese, bolloMioDi, progetti, prog, eventiTutti, eventi, eventiDel, catOf, oreFasce, oreOf, isFisso, soldiOreBase, soldiOre, sportProgetti, vociSport, sportMap,
     occPrivato, occValori, occCoperto, occAltra, occCU, occMap, occPagamento,
     contiAttivita, kmOf, motivo, etichetta, meseExtra, speseMese, docData, riepilogo, dovuti, meseIncasso, meseFiscale, aggrega, soglieAnno, elencoPagamenti, elencoPagamentiBase,
     daConfermare, pagOk, prevOk, dataOk, addMesi, nomeMese, TIPI };

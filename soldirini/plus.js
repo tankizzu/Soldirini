@@ -87,18 +87,21 @@ function cambiSerie(a,b){const c={};for(const k of new Set([...Object.keys(a),..
   if(!SOLO_SUA.has(k)&&!(vuotoSerie(a[k])&&vuotoSerie(b[k]))&&JSON.stringify(a[k])!==JSON.stringify(b[k]))c[k]=b[k];return c;}
 saveEv=async function(){
   const e=readEv();const p=prog(e.pid);
+  const scontrino=(e.spese||[]).length>0;
   if(e.rimborso){
     if($('evLuogo').value==='__new'){
       const nome=$('evNewLuogoN').value.trim();const km=+String($('evKm').value).replace(',','.');
-      if(!nome){toast('Scrivi il nome del luogo.','err');vaiAlCampo('evNewLuogoN');return;}
+      // 67 (punto 9): con uno scontrino il rimborso è la spesa; luogo e km diventano facoltativi
+      if(scontrino&&!nome&&!km){e.luogoId='';e.luogo='';e.km=0;}
+      else{if(!nome){toast('Scrivi il nome del luogo.','err');vaiAlCampo('evNewLuogoN');return;}
       if(!km){toast('Scrivi i km andata e ritorno, oppure tocca "Calcola km".','err');vaiAlCampo('evKm');return;}
-      const l={id:uid(),nome,km};p.rimborso.luoghi.push(l);p.updatedAt=Date.now();e.luogoId=l.id;e.luogo=nome;e.km=km;
+      const l={id:uid(),nome,km};p.rimborso.luoghi.push(l);p.updatedAt=Date.now();e.luogoId=l.id;e.luogo=nome;e.km=km;}
     } else {const l=p.rimborso.luoghi.find(x=>x.id===$('evLuogo').value);if(l){e.luogoId=l.id;e.luogo=l.nome;}}
-    if(!(+e.km>0)){toast('Mancano i km.','err');vaiAlCampo('evKm');return;}
+    if(!(+e.km>0)&&!scontrino){toast('Mancano i km.','err');vaiAlCampo('evKm');return;}
   }
   if(e.ore&&!isFisso(e)&&!(oreFasce(e.fasce)>0)){toast('Indica almeno un orario (es. 9:45 → 14:00).','err');vaiAlCampo([...document.querySelectorAll('#evFasce input[type=time]')].find(i=>!i.value)||'evFasceAdd');return;}
   if(!e.rimborso&&!e.ore&&!(e.spese||[]).length&&!await conferma('Non hai scelto né rimborsi né ore: la salvo solo come promemoria?','Salva'))return;
-  const now=Date.now();const old=md.ev;let n=0,mod=0;
+  const now=Date.now();const old=md.ev;let n=0,mod=0;const nettiPrima=nettiDovuti();
   if(md.id){
     // 41 (scelta di Ste del 14/12): un’attività che si ripete si modifica «solo questa» o «questa e le successive»,
     // come l'eliminazione. Le successive sono quelle della stessa serie, dopo questa data, ancora «previste»: le fatte restano come sono.
@@ -124,6 +127,7 @@ saveEv=async function(){
     const t=today();
     dates.forEach((d,i)=>{const x=Object.assign(clone(e),{id:uid(),data:d,created:now+i,updatedAt:now});if(serie){x.serie=serie;if(d>t)x.stato='previsto';}D().eventi[x.id]=x;if(x.stato!=='previsto')markExport(exportKeysOf(x));n++;});
   }
+  allineaEntrati(nettiPrima);
   DB.meta.lastPid=e.pid;closeEv();if(multi){multi=false;selected.clear();}
   changed();render();toast(mod?(mod===1?'✓ Modificate 2 attività: questa e quella prevista dopo.':`✓ Modificate ${mod+1} attività: questa e le ${mod} previste dopo.`):n>1?`Aggiunta a ${n} giorni${md.dates.length===1?' (le future restano “previste” finché non le confermi)':''}`:'Salvato');
 };
@@ -132,9 +136,9 @@ delEv=async function(){
   let quali='una';
   if(e.serie){quali=await ask('Questa attività si ripete. Cosa elimino?',[{t:'Annulla',v:null,cls:'ghost'},{t:'Solo questa',v:'una',cls:'ghost'},{t:'Questa e le successive',v:'dopo',cls:'danger'}]);if(!quali)return;}
   else if(!await conferma('Elimino questa attività?','Elimina','danger'))return;
-  const L=quali==='dopo'?eventiTutti().filter(x=>x.serie===e.serie&&x.data>=e.data):[e];
+  const L=quali==='dopo'?eventiTutti().filter(x=>x.serie===e.serie&&x.data>=e.data):[e];const nettiPrima=nettiDovuti();
   for(const x of L){markExport(exportKeysOf(x));D().eventi[x.id]=Object.assign({},x,{deleted:true,deletedAt:now,updatedAt:now});}
-  closeEv();changed();render();toast(L.length>1?`Eliminate ${L.length} attività`:'Eliminata');
+  allineaEntrati(nettiPrima);closeEv();changed();render();toast(L.length>1?`Eliminate ${L.length} attività`:'Eliminata');
 };
 function daConfermare(){return PC().daConfermare(ctxProg());}
 function confermaEv(ids,ok){const now=Date.now();for(const id of ids){const e=D().eventi[id];if(!e)continue;
@@ -523,6 +527,16 @@ const avvisoEntrato=(key,x)=>`<div class="enavv" data-enavv="${esc(key)}"><p cla
 function entratoScelta(key,aggiorna){const g=pagamenti()[key];if(!g)return;const d=dovuti().find(x=>x.key===key);if(!d)return;
   pagamenti()[key]=Object.assign({},g,aggiorna?{importo:r2(d.imp)}:{visto:r2(d.imp)},{updatedAt:Date.now()});changed();render();toast(aggiorna?'✓ Entrati aggiornati.':'Resta la cifra che hai segnato.');}
 window.entratoDiverso=entratoDiverso;
+// 67 (prova di Ste del 22/12, punto 2): «Entrati» segnati con la cifra proposta seguono il compenso quando lo cambi (aggiungi,
+// modifichi o togli un'attività del mese): giorno, elenco, Incassato ed Entrate restano uguali. Se la cifra segnata era diversa da
+// quella proposta (scritta a mano, o arrivata davvero diversa) non cambia da sola: resta l'avviso della 53 con [Aggiorna].
+const nettiDovuti=()=>{const o={};for(const d of dovuti())o[d.key]=r2(d.imp);return o;};
+function allineaEntrati(prima){DB.meta.seq=(DB.meta.seq||0)+1; // i conti dei progetti hanno una cache sul numero delle modifiche
+  const ora=nettiDovuti(),now=Date.now();let n=0;
+  for(const [k,g] of Object.entries(pagamenti())){if(!pagOk(g)||g.importo==null||!(k in prima))continue;const v=prima[k],w=ora[k];
+    if(Math.abs(r2(+g.importo)-v)<0.005&&w>0&&Math.abs(w-v)>=0.005){const x=Object.assign({},g,{importo:w,updatedAt:now});delete x.visto;pagamenti()[k]=x;n++;}}
+  return n;}
+window.allineaEntrati=allineaEntrati;window.nettiDovuti=nettiDovuti;
 function payBtn(key,imp){if(!(imp>0))return '';const pg=pagamenti()[key];return pagOk(pg)?`<button class="btn paid sm" data-unpag="${esc(key)}" title="Tocca per cambiare la data">✓ Entrati il ${parseYmd(pg.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</button>`:`<button class="btn ghost sm" data-pag="${esc(key)}">Segna entrati</button>`;}
 function annoTariffa(r){if(r.tariffaAnno)return r.tariffaAnno;const m=/(\d{2,4})\s*$/.exec(r.tariffaData||'');if(m){const y=+m[1];return y<100?2000+y:y;}return nowY();}
 function acaBanner(p){if(!p.rimborso.attivo)return '';const a=annoTariffa(p.rimborso);if(a>=nowY())return '';

@@ -143,8 +143,8 @@ test.describe('24c.21 · stimaStipendio con le regole R-SP di 04 (libro SP)', ()
     expect(stima(lavoro({ al: '2028-06-30' }), '2028-03')).not.toBeNull();
   });
 
-  test('SP-U e SP-U2: quattordicesima per contratto (Commercio a giugno, cooperative sociali metà; logistica: i 15 giorni esatti non contano, studi professionali sì)', () => {
-    const u = stima(lavoro({ dal: '2026-04-01', mens: { c: 'commercio' } }), '2026-06');
+  test('SP-U e SP-U2: quattordicesima per contratto (Commercio a luglio dalla 67, nota di 04; cooperative sociali metà; logistica: i 15 giorni esatti non contano, studi professionali sì)', () => {
+    const u = stima(lavoro({ dal: '2026-04-01', mens: { c: 'commercio' } }), '2026-07');
     expect(u.mensilita.find(x => x.tipo === '14')).toMatchObject({ lordo: 400, contributi: 36.76, imponibile: 363.24, irpef: 83.55, cuneo: 17.44, netto: 297.13 });
     const coop = stima(lavoro({ dal: '2026-04-01', mens: { c: 'coopsociali' } }), '2026-06');
     expect(coop.mensilita.find(x => x.tipo === '14')).toMatchObject({ lordo: 200, meta: true });
@@ -156,7 +156,7 @@ test.describe('24c.21 · stimaStipendio con le regole R-SP di 04 (libro SP)', ()
     expect(stima(stu, '2026-07').mensilita).toHaveLength(0);
     // correzione della tornata 65: Studi professionali a giugno, Farmacie a luglio
     const mese = id => C.SP.CONTRATTI.find(c => c.id === id).m14;
-    expect([mese('studi'), mese('farmacie'), mese('commercio'), mese('turismo'), mese('pulizie'), mese('logistica'), mese('vigilanza'), mese('coopsociali')]).toEqual([6, 7, 6, 7, 7, 7, 7, 6]);
+    expect([mese('studi'), mese('farmacie'), mese('commercio'), mese('turismo'), mese('pulizie'), mese('logistica'), mese('vigilanza'), mese('coopsociali')]).toEqual([6, 7, 7, 7, 7, 7, 7, 6]); // 67: Commercio a luglio (04)
     expect(['metalmeccanici', 'credito', 'domestico', 'pubblico'].map(mese)).toEqual([null, null, null, null]);
   });
 
@@ -245,8 +245,9 @@ test.describe('24c.22 · pezzi di mese e quattordicesima dalla busta (libro SP �
     expect(stima(lv, '2026-06', [], B).mensilita).toHaveLength(0);
     expect(stima(lv, '2026-07', [], B).mensilita[0]).toMatchObject({ tipo: '14', mesi: 12, lordo: 1600 });
     const Ba = [busta('2025-06', '1600', '1392.18'), busta('2025-07', '3200', '2580.70')];
-    expect(stima(lv, '2026-06', [], Ba).mensilita[0]).toMatchObject({ tipo: '14', lordo: 1600 });
-    expect(stima(lv, '2026-07', [], Ba).mensilita).toHaveLength(0);
+    // 67: per il Commercio il mese del contratto è luglio (04), quindi senza la voce la 14ª resta a luglio
+    expect(stima(lv, '2026-07', [], Ba).mensilita[0]).toMatchObject({ tipo: '14', lordo: 1600 });
+    expect(stima(lv, '2026-06', [], Ba).mensilita).toHaveLength(0);
     expect(stima(lavoro({ dal: '2025-01-01', mens: {} }), '2026-07', [], B).mensilita).toHaveLength(0);
     const fine = lavoro({ dal: '2025-01-01', al: '2026-06-30', mens: { c: 'commercio' } });
     expect(stima(fine, '2026-06', [], B).mensilita.find(x => x.tipo === '14')).toMatchObject({ mesi: 12, lordo: 1600 });
