@@ -247,7 +247,7 @@ function card730(y){
     h+=`<p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>`;} // 24c.50 · M4 (04 t99 R-M4-1, 02 T99-33)
   h+=kv(R>0?'Da pagare col 730 (stima)':R<0?'Da avere col 730 (stima)':'Col 730 (stima)',R?eur(Math.abs(R)):'niente da pagare né da avere','big');
   // decisione H: l'acconto in una riga a parte, sotto il risultato
-  if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`);
+  if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo<br>e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`,'acc2'); // 67.1: due rate su due righe, se no a 390 px la scritta a sinistra va a capo lettera per lettera
   const zero=[['irpef','IRPEF'],['reg',D7.dati.add.unica?'addizionali':'addizionale regionale'],['com','addizionale comunale']].filter(([k])=>S.calcolato[k]&&!S.voci[k]).map(([,t])=>t);
   if(zero.length)h+=`<p class="muted sm">Fino a 12 € per ogni imposta il 730 non fa pagare e non rimborsa: ${zero.join(', ')} a 0.</p>`;
   if(R>0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Si paga in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Si paga dalla pensione, in genere da agosto o settembre ${y1}.`:`Senza un datore di lavoro che fa il conguaglio, si paga con il modello F24.`}</p>`;

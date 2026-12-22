@@ -81,6 +81,9 @@ test.describe('61 · pagine interne con la scena e il tondo Indietro', () => {
     await expect.poll(() => page.evaluate(() => tab)).toBe('ext');
     await expect(page.locator('#srBlocchi .srR .n').first()).toHaveText('Nel mese');
     await expect(page.locator('#rieExtra [data-xe]')).toHaveCount(1);
+    // 67.1: «Aggiungi un extra» ha lo stile degli altri pulsanti di conferma (.srConf): largo, alto 52, bordo tondo, niente grigio del browser
+    expect(await page.locator('#extNuovo').evaluate(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect();
+      return [s.display, Math.round(r.height) >= 52, s.borderTopLeftRadius, s.backgroundColor, r.width > p.width * 0.8]; })).toEqual(['block', true, '26px', 'rgba(0, 0, 0, 0)', true]);
     await page.click('#extNuovo');
     await expect(page.locator('#evModal')).toBeVisible();
     expect(errori).toEqual([]);

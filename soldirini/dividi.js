@@ -37,7 +37,12 @@ function crea(){const m=document.createElement('div');m.className='modal';m.id='
 // o = {imp, dove, data, catSpesa, tot, righe, salva(parti), una(), doppione(imp,data,dove) → testo o ''}
 function apri(o){chiudi(true);O=o;R=Prodotti.prepara(o.righe,o.catSpesa,g.Scelte?Scelte.elenco('spese'):[]);aperta=new Set();modifica=null;
   const m=crea();$d('dvNeg').textContent=`${o.dove?o.dove+' · ':''}${giorno(o.data)}`;$d('dvImp').textContent=fmt(o.imp);
-  disegna();m.hidden=false;document.body.classList.add('noscroll');m.querySelector('.sheet').scrollTop=0;}
+  disegna();m.hidden=false;document.body.classList.add('noscroll');m.querySelector('.sheet').scrollTop=0;escono();}
+// 66.1 (riquadro 32, 02): all'apertura le parti escono dalla spesa con la molla, una ogni 90 ms (450 ms). Solo la prima volta.
+// C2 di 02 (giro 2): partono a foglio arrivato (scSale del foglio, 480 ms in scena.css), se no il movimento si perde nella salita.
+const FOGLIO_SALE=480;
+function escono(){if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return;
+  [...$d('dvParti').children].forEach((x,k)=>x.animate([{opacity:0,transform:`translateY(${-24-8*k}px) scale(.96)`},{opacity:1,transform:'none'}],{duration:450,delay:FOGLIO_SALE+k*90,easing:'cubic-bezier(.34,1.56,.64,1)',fill:'backwards'}));}
 // P1: righe a null e finestra tolta dal DOM, sempre
 function chiudi(silenzioso){try{R=null;O=null;modifica=null;aperta=new Set();}
   finally{const m=$d('dvModal');if(m)m.remove();

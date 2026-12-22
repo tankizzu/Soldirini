@@ -16,7 +16,7 @@
       com: { fisso: 4611.64, aliq: 24.48, aliq2: 25.48 },
       maternita: 7.44,                                         // resta intera con la riduzione del 35% (consiglio di 05, ⚠ S3b)
       rateFisse: ['2026-05-18', '2026-08-20', '2026-11-16', '2027-02-16'], // ✓ sec. Edotto 10/02/2026
-      saldo: '2026-07-20', saldoMagg: '2026-08-19', secondo: '2026-11-30' // DL 89/2026
+      saldo: '2026-07-20', saldoMagg: '2026-08-20', secondo: '2026-11-30' // DL 89/2026: 20/7, o 20/8 con lo 0,80% (04, 22/12)
     }
   };
   const ULTIMO = Math.max(...Object.keys(VALORI).map(Number));

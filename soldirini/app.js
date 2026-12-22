@@ -719,13 +719,23 @@ function renderCal(){
   for(let d=1;d<=n;d++){
     const id=`${cur}-${pad(d)}`;const es=by[id]||[];
     const cls=['day',id===t?'today':'',id===selDay&&!multi?'sel':'',multi&&selected.has(id)?'msel':'',[0,6].includes(new Date(y,m-1,d).getDay())?'we':''].join(' ');
-    h+=`<button class="${cls}" data-day="${id}"><span class="n">${d}</span><span class="evs">${es.slice(0,3).map(e=>{const p=prog(e.pid);return `<span class="ev${e.stato==='previsto'?' prev':''}" style="--c:${colOk(p?.colore||'#888')}">${esc(etichettaBreve(e))}</span>`;}).join('')}${es.length>3?`<span class="more">+${es.length-3}</span>`:''}</span></button>`;
+    h+=`<button class="${cls}" data-day="${id}"><span class="n">${d}</span><span class="evs">${es.slice(0,3).map(e=>{const p=prog(e.pid);return `<span class="ev${e.stato==='previsto'?' prev':''}" data-e="${esc(e.id)}" style="--c:${colOk(p?.colore||'#888')}">${esc(etichettaBreve(e))}</span>`;}).join('')}${es.length>3?`<span class="more">+${es.length-3}</span>`:''}</span></button>`;
   }
-  $('grid').innerHTML=h;
+  $('grid').innerHTML=h;cadeNuovo();
   $('multiBtn').classList.toggle('on',multi);$('multiBtn').textContent=multi?'Fine selezione':'Più giorni';
   $('multiBar').hidden=!multi;$('multiN').textContent=selected.size?`${selected.size} giorni selezionati`:'Tocca i giorni da selezionare';$('multiAdd').disabled=!selected.size;
   renderDay();renderLista();
 }
+// 66.1 (riquadro 33, 02): una targhetta nuova nel mese che si sta guardando cade nel giorno con un piccolo rimbalzo (450 ms, molla).
+// Al primo disegno del mese, cambiando mese o filtro niente: solo le attività appena aggiunte.
+let calVisti=null,calNuovi={};
+function cadeNuovo(){const els=[...$('grid').querySelectorAll('.ev[data-e]')],chiave=cur+'|'+(filtro||''),ids=new Set(els.map(x=>x.dataset.e)),ora=performance.now();
+  const prima=calVisti&&calVisti.k===chiave?calVisti.ids:null;calVisti={k:chiave,ids};if(!prima){calNuovi={};return;}
+  for(const id of ids)if(!prima.has(id))calNuovi[id]=ora;
+  // la griglia si ridisegna anche due volte di fila (changed e render): la targhetta riprende da dove era, non riparte
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return;
+  els.forEach(x=>{const t0=calNuovi[x.dataset.e];if(t0==null)return;const pass=ora-t0;if(pass>=450){delete calNuovi[x.dataset.e];return;}
+    const a=x.animate([{transform:'translateY(-18px) scale(0)',opacity:0},{transform:'translateY(2px) scale(1.08)',opacity:1,offset:.6},{transform:'none',opacity:1}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});a.currentTime=pass;});}
 function etichettaBreve(e){const p=prog(e.pid);if(e.tipo==='allenamento')return 'All.';if(e.tipo==='partita')return 'Partita';if(e.tipo==='amichevole')return 'Amich.';return e.titolo||TIPI[e.tipo];}
 function evRow(e,withDate){
   const p=prog(e.pid);const s=soldiOre(e);const bits=[];

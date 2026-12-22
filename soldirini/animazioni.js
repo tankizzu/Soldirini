@@ -461,3 +461,10 @@ render();
   const prepara=()=>{if(!window.html2canvas&&!ridotte()&&typeof loadScript==='function')loadScript('lib/html2canvas.min.js').catch(()=>{});};
   window.Sabbia={sbriciola,prepara};
 })();
+// 66.1 · riquadro 40 (02): il calendarietto della data è quello del telefono e non si anima; il campo, quando cambia la data, fa un
+// piccolo battito (320 ms con la molla). Con «Riduci animazioni» niente.
+(()=>{if(typeof document==='undefined')return;
+  document.addEventListener('change',e=>{const t=e.target;if(!t||t.tagName!=='INPUT'||!/^(date|month)$/.test(t.type)||!t.value)return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches||!t.animate)return;
+    t.animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.34,1.56,.64,1)'});},true);
+})();

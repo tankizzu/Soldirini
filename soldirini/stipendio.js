@@ -854,11 +854,20 @@ function apriBusta(lid,mese,esistente,chiave){
   $('bpPenNota').hidden=!(esistente&&PEN_B.every(k=>(b?.[k]??'')===''));penBusta();numeriBusta();
   $('bpNote').textContent=esistente?'':'';formaPz=null;formaR=null;apri('bpModal');
 }
+// 66.1 (riquadro 18, 02): mentre legge tre strisce grigie luccicano; a lettura finita il titolo diventa «Completato» e le righe
+// bianche (Netto, Trattenute, Lordo) scorrono da sinistra a coprirle, una ogni 140 ms in 550 ms. Con «Riduci animazioni» niente attesa.
+function schLettura(r){const t=$('bpTitL'),c=$('bpSch');if(!t||!c)return;
+  if(!r){t.textContent='Leggo la busta…';c.innerHTML='<div class="r"></div><div class="r"></div><div class="r"></div>';return;}
+  t.textContent='Completato';const v=x=>x==null?'—':eur(+x);
+  // C1 di 02: barra al 100% e «Fatto: N voci trovate» (N tra netto, trattenute e lordo)
+  const n=['netto','trattenute','lordo'].filter(k=>r[k]!=null).length;$('bpBar').style.width='100%';$('bpFase').textContent=`Fatto: ${n} ${n===1?'voce trovata':'voci trovate'}`;
+  [...c.children].forEach((x,i)=>{const [n,k]=[['Netto','netto'],['Trattenute','trattenute'],['Lordo','lordo']][i];x.classList.add('ferma');x.innerHTML=`<div class="vera" style="animation-delay:${i*140}ms"><span>${n}</span><span>${v(r[k])}</span></div>`;});}
 async function leggiBusta(file){
-  bp.file=file;$('bpStep1').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;
+  bp.file=file;$('bpStep1').hidden=true;$('bpProg').hidden=false;$('bpErr').hidden=true;schLettura(false);
   const prog=(p,t)=>{$('bpBar').style.width=Math.round(p*100)+'%';if(t)$('bpFase').textContent=t;};
   let r={};formaPz=null;try{const pezzi=await Buste.testoBusta(file,prog);formaPz=pezzi;prog(.95,'Cerco le voci…');r=Buste.analizzaBusta(pezzi,opzLettura(bp.lid));}
   catch(e){console.warn('Soldirini:',e);$('bpErr').textContent='Non sono riuscito a leggerla: scrivi tu i valori, la archivio lo stesso.';$('bpErr').hidden=false;}
+  if(r&&(r.netto!=null||r.lordo!=null)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){schLettura(r);await new Promise(ok=>setTimeout(ok,2*140+550+250));if(bp.file!==file)return;}
   $('bpProg').hidden=true;$('bpStep2').hidden=false;
   // 24.2 (D-081): mese non sicuro → campo vuoto con il bordo rosso (meglio vuoto che sbagliato); si salva solo dopo averlo scelto
   $('bpMese').value=r.mese||'';$('bpMese').classList.toggle('manca',!r.mese);

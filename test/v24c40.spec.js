@@ -52,7 +52,7 @@ test.describe('24c.40 · quando compare la stima (R-730 §1.1, D-117)', () => {
     await expect(c.locator('.kv', { hasText: 'Taglio del cuneo da restituire' })).toBeVisible();
     expect(r.detrazioni.ult).toBeGreaterThan(0); await expect(c.locator('.kv', { hasText: 'Taglio del cuneo da restituire' })).toContainText(`al suo posto hai l’ulteriore detrazione di ${eurIt(r.detrazioni.ult)}, già tolta sopra`); // 50 · N1 di 04
     await expect(c.locator('.kv.big')).toContainText('Da pagare col 730 (stima)'); await expect(c.locator('.kv.big')).toContainText(eurIt(r.risultato));
-    await expect(c.locator('.kv', { hasText: 'Acconto per il 2027 (stima)' })).toContainText(`${eurIt(r.acconto.primo)} con il saldo e ${eurIt(r.acconto.secondo)} a novembre`);
+    await expect(c.locator('.kv', { hasText: 'Acconto per il 2027 (stima)' })).toContainText(`${eurIt(r.acconto.primo)} con il saldoe ${eurIt(r.acconto.secondo)} a novembre`); // 67.1: due righe (<br>)
     await expect(c).toContainText('Si paga in busta, in genere da luglio 2027.');
     await expect(c.locator('.note')).toHaveText('Con questo risultato la dichiarazione va presentata.Hai avuto più redditi nell’anno e nessun datore li ha sommati: le tasse trattenute non bastano.'); // 24c.50 · A3 (02 T99-23)
     await expect(c).toContainText('È una stima con le regole generali');
@@ -131,8 +131,8 @@ test.describe('24c.40 · cosa non cambia (decisione I, D-117, P10)', () => {
 test.describe('24c.40 · versione e informativa', () => {
   test('versione 24c.40; l’informativa non cambia (nessun dato nuovo: la stima si calcola e non si salva)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('67');
-    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-67';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('67.1');
+    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-67-1';");
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(t).toContain('(versione 59)'); // v27: informativa con le fatture; v26: partita IVA expect(t).not.toContain('730');
     expect(errori).toEqual([]);
