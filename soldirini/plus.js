@@ -13,7 +13,19 @@ const nowY=()=>new Date().getFullYear();
 // ---------- finestra di conferma (al posto di confirm) ----------
 function ask(msg,btns,html){return new Promise(res=>{const m=$('dlg');if(html)$('dlgMsg').innerHTML=msg;else $('dlgMsg').textContent=msg;
   $('dlgBtns').innerHTML=btns.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${esc(b.t)}</button>`).join('');
-  m.hidden=false;impilaBtn();$('dlgBtns').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;m.hidden=true;res(btns[+x.dataset.i].v);};});}
+  m.hidden=false;m.classList.remove('rosso');impilaBtn();$('dlgBtns').onclick=e=>{const x=e.target.closest('[data-i]');if(!x)return;
+    // 65 (riquadro 34): dopo «Elimina» la finestra diventa rossa con un cerchio che parte dal pulsante (450 ms); al centro «Eliminato»
+    // e un «Annulla» giallo; 4 s per ripensarci (il fondo si scurisce da sinistra), poi si chiude. «Annulla» riporta alla domanda.
+    // Con «Riduci animazioni» chiude subito, come prima
+    if(x.classList.contains('danger')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){rossoDlg(m,x,()=>{m.hidden=true;m.classList.remove('rosso');res(btns[+x.dataset.i].v);});return;}
+    m.hidden=true;res(btns[+x.dataset.i].v);};});}
+function rossoDlg(m,x,fine){const s=m.querySelector('.dlg'),r=s.getBoundingClientRect(),b=x.getBoundingClientRect();
+  const v=document.createElement('div');v.className='rosso34';v.innerHTML='<i class="cerchio"></i><i class="tempo"></i><p>Eliminato</p><button type="button" class="ann34">Annulla</button>';
+  const cx=b.left+b.width/2-r.left,cy=b.top+b.height/2-r.top,R=Math.hypot(Math.max(cx,r.width-cx),Math.max(cy,r.height-cy));
+  v.style.setProperty('--cx',cx+'px');v.style.setProperty('--cy',cy+'px');v.style.setProperty('--R',Math.ceil(R)+'px');
+  s.append(v);m.classList.add('rosso');const t=setTimeout(()=>{v.remove();fine();},450+4000);
+  v.querySelector('.ann34').onclick=()=>{clearTimeout(t);v.remove();m.classList.remove('rosso');};
+  setTimeout(()=>v.querySelector('.ann34')?.focus({preventScroll:true}),460);}
 // 24c.49 (02 A6): sul telefono i pulsanti della domanda sono larghi uguale; se un testo non ci sta, vanno uno sotto l'altro (il principale sopra)
 function impilaBtn(){const b=$('dlgBtns');b.classList.remove('impila');b.classList.toggle('impila',[...b.children].some(x=>x.scrollWidth>x.clientWidth+1));}
 const conferma=(msg,ok='Sì',cls='')=>ask(msg,[{t:'Annulla',v:false,cls:'ghost'},{t:ok,v:true,cls}]);
@@ -509,7 +521,7 @@ function entratoDiverso(key,imp){const g=pagamenti()[key];if(!pagOk(g)||g.import
   return Math.abs(e-n)>=0.005&&g.visto!==n?{entrati:e,ora:n}:null;}
 const avvisoEntrato=(key,x)=>`<div class="enavv" data-enavv="${esc(key)}"><p class="sm">⚠ Hai segnato ${eur(x.entrati)} come entrati, ma ora il compenso netto è ${eur(x.ora)}.</p><div class="acts"><button type="button" class="btn sm" data-enagg="${esc(key)}">Aggiorna a ${eur(x.ora)}</button><button type="button" class="btn ghost sm" data-enok="${esc(key)}">Va bene così</button></div></div>`;
 function entratoScelta(key,aggiorna){const g=pagamenti()[key];if(!g)return;const d=dovuti().find(x=>x.key===key);if(!d)return;
-  pagamenti()[key]=Object.assign({},g,aggiorna?{importo:r2(d.imp)}:{visto:r2(d.imp)},{updatedAt:Date.now()});changed();render();toast(aggiorna?`Entrati aggiornati: ${eur(d.imp)}.`:'Resta la cifra che hai segnato.');}
+  pagamenti()[key]=Object.assign({},g,aggiorna?{importo:r2(d.imp)}:{visto:r2(d.imp)},{updatedAt:Date.now()});changed();render();toast(aggiorna?'✓ Entrati aggiornati.':'Resta la cifra che hai segnato.');}
 window.entratoDiverso=entratoDiverso;
 function payBtn(key,imp){if(!(imp>0))return '';const pg=pagamenti()[key];return pagOk(pg)?`<button class="btn paid sm" data-unpag="${esc(key)}" title="Tocca per cambiare la data">✓ Entrati il ${parseYmd(pg.data).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</button>`:`<button class="btn ghost sm" data-pag="${esc(key)}">Segna entrati</button>`;}
 function annoTariffa(r){if(r.tariffaAnno)return r.tariffaAnno;const m=/(\d{2,4})\s*$/.exec(r.tariffaData||'');if(m){const y=+m[1];return y<100?2000+y:y;}return nowY();}

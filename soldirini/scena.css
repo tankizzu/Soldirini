@@ -778,3 +778,108 @@ header.top #sync.via{transform:scale(0);opacity:0;pointer-events:none;transition
 /* revisione 02 della 63.1 (D1): nello scuro la linea a 366 px taglia la sfumatura della scena, quindi non si vede; nel chiaro resta */
 :root[data-theme="dark"] .scenarie .eroe::after{border-top-color:transparent}
 @media (prefers-reduced-motion:reduce){header.top #sync,header.top #sync.via{transition:none}}
+
+/* ===== 65 · animazioni di base (consegne/02-tela-scena-modifiche-2026-12-21.md §7e, pagina delle animazioni approvata da Ste) ===== */
+:root{--morbida:cubic-bezier(.2,.8,.2,1);--rimbalzo:cubic-bezier(.34,1.56,.64,1)}
+/* A1: pressione visibile su ogni pulsante. Scende a .93 (i pulsantoni a .95, riquadro 1) e dal punto toccato si allarga un cerchio
+   (currentColor .28, 500 ms); la classe .premuto resta almeno 140 ms anche col tocco veloce (animazioni.js) */
+.premuto:not(.rigaTocco,nav.tabs button,.fab){transform:scale(.93)!important;transition:transform .1s var(--morbida)!important}
+#rieQuad .heroDet>button.hcel.premuto,#v-rie .subnav>button.premuto{transform:scale(.95)!important;transition:transform .12s var(--morbida)!important}
+.stratoTocco{position:absolute!important;inset:0!important;margin:0!important;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:0!important} /* !important: alcune regole mettono position:relative a tutti i figli dei pulsanti (pulsantoni del Riepilogo) */
+.goccia-tocco{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;background:currentColor;opacity:.28;transform:scale(0);animation:tocco65 .5s var(--morbida) forwards}
+@keyframes tocco65{60%{opacity:.22}100%{transform:scale(var(--k,20));opacity:0}}
+/* A2 (riquadro 52): sulle righe a tutta larghezza niente scala, una striscia sfumata le attraversa in 600 ms */
+.rigaTocco .stratoTocco{-webkit-mask-image:linear-gradient(90deg,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
+.stratoTocco .scia{position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(90deg,transparent,currentColor 50%,transparent);opacity:.22;transform:translateX(-100%);animation:scia65 .6s cubic-bezier(.45,0,.35,1) forwards}
+@keyframes scia65{to{transform:translateX(190%)}}
+.rigaTocco:active{transform:none!important}
+/* A9: niente barre di scorrimento a lato degli elenchi, si scorre col dito */
+html,body,*{scrollbar-width:none}
+::-webkit-scrollbar{width:0;height:0;display:none}
+/* A7 e riquadro 15: avviso scuro, sale in 420 ms con la molla, scende in 300 ms; il tempo che resta è il fondo che si scurisce da
+   sinistra verso «Annulla» (currentColor .16); niente barretta. Le conferme brevi stanno in una riga da 56 px col testo tagliato */
+.toast,.toast.err{left:16px;right:16px;max-width:none;transform:translateY(calc(100% + 24px));border-radius:18px;background:#1b1b1f;color:#fff;overflow:hidden;
+  box-shadow:0 8px 24px rgb(0 0 0/calc(.2*var(--om,1)));transition:transform .3s var(--morbida),opacity .25s;text-align:left;font-weight:600;font-size:15px;line-height:1.25}
+.toast.show{transform:none;transition:transform .42s var(--rimbalzo),opacity .25s}
+.toast.err{background:#a33a28}
+.toast.breve{height:56px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 6px 0 16px;white-space:nowrap}
+.toast.breve:not(.azione){padding-right:16px;text-overflow:ellipsis;display:block;line-height:56px;padding-top:0;padding-bottom:0}
+.toast.breve .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.toast .tbtn{flex:none;margin-left:auto;height:44px;min-height:44px;padding:0 12px;border-radius:20px;text-decoration:none;color:#f2b632;font-weight:700}
+.toast .tempo{position:absolute;inset:0;z-index:0;background:currentColor;opacity:.16;transform-origin:left;transform:scaleX(0);pointer-events:none}
+.toast>:not(.tempo){position:relative;z-index:1}
+.toast.show .tempo{animation:tempo65 var(--durA,4s) linear forwards}
+@keyframes tempo65{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .toast:not(.err){background:#ebeae7;color:#0f1011}:root:not([data-theme="light"]) .toast .tbtn{color:#8a5a00}}
+:root[data-theme="dark"] .toast:not(.err){background:#ebeae7;color:#0f1011}:root[data-theme="dark"] .toast .tbtn{color:#8a5a00}
+@media (prefers-reduced-motion:reduce){.goccia-tocco,.stratoTocco .scia{display:none}.premuto{transition:none!important}.toast,.toast.show{transition:opacity .2s}}
+/* A4 (riquadri 5 e 45): il velo del tondo verde (animazioni.js, Conferma.verde) */
+.confermaVerde{position:fixed;z-index:95;pointer-events:none;overflow:hidden;display:flex;align-items:center;justify-content:center;font:600 15px var(--font-ui,inherit);will-change:clip-path,transform,opacity}
+.confermaVerde .cvRiempi{position:absolute;inset:0;background:#3f8f5c;transform-origin:left;opacity:1}
+.confermaVerde .cvTesto{position:relative;white-space:nowrap}
+.confermaVerde svg{position:absolute;left:50%;top:50%;margin:-11px 0 0 -11px}
+/* giro 2 (02 B1): la copia ferma del foglio che resta col tondo verde e poi scende (animazioni.js); niente animazioni d'entrata */
+.modal.copia65{z-index:94;pointer-events:none}.modal.copia65,.modal.copia65 *{animation:none!important;transition:none!important}
+/* riquadro 17: il campo che manca trema 420 ms, bordo rosso (oggi) */
+.campo-manca{animation:trema65 .42s cubic-bezier(.36,.07,.19,.97)}
+@keyframes trema65{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(3px)}30%,50%,70%{transform:translateX(-6px)}40%,60%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.campo-manca{animation:none}}
+/* riquadro 34: la finestra entra con la molla (350 ms) mentre il velo si scurisce (480 ms) */
+#dlg:not([hidden]) .dlg{animation:entra34 .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes entra34{from{transform:translateY(16px) scale(.96);opacity:0}}
+#dlg:not([hidden]){animation:velo34 .48s ease}
+@keyframes velo34{from{background-color:transparent}}
+/* dopo «Elimina»: rosso che si allarga dal pulsante in 450 ms, «Eliminato» e «Annulla» giallo con la molla, 4 s col fondo che scurisce */
+#dlg .dlg{position:relative;overflow:hidden}
+.rosso34{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;border-radius:inherit}
+.rosso34 .cerchio{position:absolute;left:var(--cx);top:var(--cy);width:calc(var(--R)*2);height:calc(var(--R)*2);margin:calc(var(--R)*-1) 0 0 calc(var(--R)*-1);border-radius:50%;background:#c8442f;animation:cerchio34 .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cerchio34{from{transform:scale(0)}}
+.rosso34 .tempo{position:absolute;inset:0;background:#000;opacity:.16;transform-origin:left;transform:scaleX(0);animation:tempo65 4s .45s linear forwards}
+.rosso34 p{position:relative;margin:0;font-weight:700;font-size:17px;animation:su34 .42s .3s cubic-bezier(.34,1.56,.64,1) both}
+.rosso34 .ann34{position:relative;min-height:44px;padding:0 22px;border:0;border-radius:22px;background:#f2b632;color:#1b1c1e;font:inherit;font-weight:700;animation:su34 .42s .38s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes su34{from{transform:translateY(10px) scale(.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){#dlg:not([hidden]) .dlg,#dlg:not([hidden]){animation:none}}
+/* riquadro 6: interruttori con la molla (320 ms); premendo il pallino si allunga. Pastiglie: solo il battito (la misura non cambia) */
+.check.leva>input::before{transition:transform .32s var(--rimbalzo),width .2s var(--morbida)}
+.check.leva>input:active::before{width:32px}
+.check.leva>input:checked:active::before{transform:translateX(14px)}
+.pvsw::after{transition:transform .32s var(--rimbalzo),width .2s var(--morbida)}
+.pvsw:active::after{width:28px}.pvsw:checked:active::after{transform:translateX(12px)}
+:is(.chip,.fchip,.pchip).on{animation:battito65 .38s var(--morbida)}
+@keyframes battito65{40%{transform:scale(1.06)}}
+/* riquadro 8: la freccia dei Turni gira in 350 ms con la molla; la nuvola gira sul suo centro (12 / 13 della sua griglia) */
+.scenarie .srTurni .fr,details.fold>summary::after,details.cambia34>summary::after,.dvchev,#rieIn .irpiu i{transition:transform .35s var(--rimbalzo)}
+#sync .frecce{transform-box:view-box;transform-origin:12px 13px}
+/* riquadro 19: si sfocano solo le cifre, 12 px la grande e 5 px il confronto, in 300 ms; € e parole restano nitidi */
+body.nascondi .scenarie .cifra span:first-child{filter:blur(12px)}
+body.nascondi .scenarie .scarto{filter:blur(5px)}
+.scenarie :is(.cifra span:first-child,.scarto),:is(.scenarie,#srEU) :is(.frase b,.barra>b),.scenarie .srRiga b,.scenarie .srR>b,#rieQuad .heroDet>button.hcel>b{transition:filter .3s var(--morbida)}
+/* riquadro 39: la pillola di Mese/Anno scivola in 420 ms con la molla */
+@media (prefers-reduced-motion:no-preference){#rieSeg::before{transition:transform .42s var(--rimbalzo)!important}}
+/* riquadro 50: le colonne di Risparmi crescono dal basso, una ogni 45 ms da sinistra, 500 ms con la molla */
+.rbars .rbar span{transform-origin:bottom;animation:cresce65 .5s var(--rimbalzo) both;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes cresce65{from{transform:scaleY(0)}}
+/* riquadro 14: cambiando pagina dalla barra la nuova entra da 24 px dal lato della voce toccata, in 320 ms */
+main>section.entraDx{animation:pagina65d .32s var(--morbida)}
+main>section.entraSx{animation:pagina65s .32s var(--morbida)}
+@keyframes pagina65d{from{transform:translateX(24px);opacity:0}}
+@keyframes pagina65s{from{transform:translateX(-24px);opacity:0}}
+@media (prefers-reduced-motion:reduce){:is(.chip,.fchip,.pchip).on,.rbars .rbar span,main>section.entraDx,main>section.entraSx{animation:none}}
+/* riquadro 25: il cerchio del tema nuovo (View Transitions): niente dissolvenza di base, solo il cerchio */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+/* riquadro 42: pagina vuota, il tondo/la frase e il pulsante entrano in cascata (80 ms) con la molla (500 ms) */
+:is(.vuotobox,.favuoto,.spvuoto):not([hidden])>*{animation:vuoto65 .5s var(--rimbalzo) both}
+:is(.vuotobox,.favuoto,.spvuoto):not([hidden])>:nth-child(2){animation-delay:80ms}
+:is(.vuotobox,.favuoto,.spvuoto):not([hidden])>:nth-child(3){animation-delay:160ms}
+@keyframes vuoto65{from{transform:translateY(12px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){:is(.vuotobox,.favuoto,.spvuoto)>*{animation:none!important}}
+/* riquadro 24: primo avvio. La pagina nuova scorre da destra (450 ms); il tondo si gonfia con la molla (500 ms, dopo 150 ms),
+   titolo e frase entrano a 220 e 290 ms; il puntino della pagina scelta si allunga a lineetta (400 ms con la molla) */
+.pafascia{animation:pagina65d .45s var(--morbida)}
+.pafascia .paicona{animation:gonfia65 .5s .15s var(--rimbalzo) both}
+.pafascia h2{animation:sale65 .3s .22s var(--morbida) both}
+.pafascia>p{animation:sale65 .3s .29s var(--morbida) both}
+@keyframes gonfia65{from{transform:scale(0)}}
+@keyframes sale65{from{transform:translateY(10px);opacity:0}}
+.padots i{transition:width .4s var(--rimbalzo),background-color .2s}
+@media (prefers-reduced-motion:reduce){.pafascia,.pafascia .paicona,.pafascia h2,.pafascia>p{animation:none}}

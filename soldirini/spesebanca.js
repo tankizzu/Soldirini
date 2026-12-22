@@ -133,7 +133,7 @@ function tutte(){const V=(L||[]).filter(v=>!v.e&&!simile(v));if(!V.length)return
   const S=V.map(v=>({k:v.k,timer:null}));sospese.push(...S);
   const fine=setTimeout(()=>{sospese=sospese.filter(x=>!S.includes(x));if($s('sbModal').hidden)manda();},8000);
   chiudi();
-  toastAzione(V.length===1?`✓ 1 spesa segnata: ${eur(tot)}.`:`✓ ${V.length} spese segnate: ${eur(tot)}.`,'Annulla',()=>{clearTimeout(fine);
+  toastAzione(V.length===1?'✓ 1 spesa segnata.':`✓ ${V.length} spese segnate.`,'Annulla',()=>{clearTimeout(fine);
     const now2=Date.now();for(const f of fatti){const s=SP[f.id];if(s){s.deleted=true;s.updatedAt=now2;}}
     sospese=sospese.filter(x=>!S.includes(x));fatte=fatte.filter(k=>!ks.has(k));
     L=(L||[]).concat(fatti.map(f=>f.v)).sort((a,b)=>b.quando-a.quando);changed();render();riquadro();},8000);}

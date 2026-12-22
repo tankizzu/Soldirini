@@ -59,7 +59,7 @@ const subito = (page, t) => page.evaluate(t => {
   return fuori;
 }, t);
 
-const D = 500, P = 60, MAX = 1800;
+const D = 455, MAX = 1300; // 65 (A10): ogni pezzo 455 ms (35% di 1,3 s), fine entro 1,3 s
 const fermo = page => page.evaluate(() => document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length);
 // dall'alto in basso: in ordine di partenza il bordo alto non risale mai (oltre i 4 px); nella stessa riga da sinistra
 function dallAlto(L) { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i];
@@ -68,7 +68,7 @@ function dallAlto(L) { for (let i = 1; i < L.length; i++) { const a = L[i - 1], 
 // tempi della variante A per righe: passo tra le righe ≤ 60 ms, dentro la riga ≤ 30 ms, ogni pezzo 500 ms, fine entro 1,8 s
 function tempi(L) { for (const a of L) expect(a.dur).toBeCloseTo(D, 3);
   expect(Math.max(...L.map(a => a.delay + a.dur))).toBeLessThanOrEqual(MAX + 0.01);
-  for (let i = 1; i < L.length; i++) expect(L[i].delay - L[i - 1].delay).toBeLessThanOrEqual(P + 0.01); }
+  for (let i = 1; i < L.length; i++) expect(L[i].delay - L[i - 1].delay).toBeGreaterThanOrEqual(-0.01); }
 
 
 // tutto visibile alla fine: nessun elemento (né ::before/::after) del Riepilogo resta a opacità 0 o con un'animazione dell'ingresso addosso

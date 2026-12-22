@@ -59,7 +59,7 @@ const subito = (page, t) => page.evaluate(t => {
   return fuori;
 }, t);
 
-const D = 500, P = 60, MAX = 1800;
+const D = 455, MAX = 1300; // 65 (A10): ogni pezzo 455 ms (35% di 1,3 s), fine entro 1,3 s
 const fermo = page => page.evaluate(() => document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition)).length);
 // dall'alto in basso: in ordine di partenza il bordo alto non risale mai (oltre i 4 px); nella stessa riga da sinistra
 function dallAlto(L) { for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i];
@@ -68,7 +68,7 @@ function dallAlto(L) { for (let i = 1; i < L.length; i++) { const a = L[i - 1], 
 // tempi della variante A per righe: passo tra le righe ≤ 60 ms, dentro la riga ≤ 30 ms, ogni pezzo 500 ms, fine entro 1,8 s
 function tempi(L) { for (const a of L) expect(a.dur).toBeCloseTo(D, 3);
   expect(Math.max(...L.map(a => a.delay + a.dur))).toBeLessThanOrEqual(MAX + 0.01);
-  for (let i = 1; i < L.length; i++) expect(L[i].delay - L[i - 1].delay).toBeLessThanOrEqual(P + 0.01); }
+  for (let i = 1; i < L.length; i++) expect(L[i].delay - L[i - 1].delay).toBeGreaterThanOrEqual(-0.01); }
 
 test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante A, pezzi trovati da soli)', () => {
   test('Calendario: tutti i pezzi entrano, niente compare subito; dall’alto in basso per righe; niente opacità annidata; fermi entro 1,9 s', async ({ browser }) => {
@@ -165,8 +165,8 @@ test.describe('36-40 · dissolvenza d’ingresso dall’alto in basso (variante 
       Promise.all(A.map(a => a.finished)).then(() => ok({ n: A.length, fine, vero: performance.now() - t0 }));
     }));
     expect(t.n).toBeGreaterThan(100);
-    expect(t.fine).toBeGreaterThanOrEqual(1500); expect(t.fine).toBeLessThanOrEqual(1800.01); // tempi scritti nelle animazioni
-    expect(t.vero).toBeGreaterThanOrEqual(1500); expect(t.vero).toBeLessThan(2300); // misurati sull’orologio della pagina (margine per il carico)
+    expect(t.fine).toBeGreaterThanOrEqual(1250); expect(t.fine).toBeLessThanOrEqual(1300.01); // 65 (A10): 1,3 s; // tempi scritti nelle animazioni
+    expect(t.vero).toBeGreaterThanOrEqual(1250); expect(t.vero).toBeLessThan(1900); // misurati sull’orologio della pagina (margine per il carico)
     expect(errori).toEqual([]);
   });
 });

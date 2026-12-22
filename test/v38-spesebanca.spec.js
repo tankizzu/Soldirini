@@ -85,7 +85,7 @@ test.describe('38 · Spese dalla banca', () => {
     expect(await page.evaluate(() => sessionStorage.getItem('soldirini-spesa-attesa'))).toBeNull();
     await page.click('#vlOk');
     await expect(page.locator('#vlModal')).toBeHidden();
-    await expect(page.locator('.toast').last()).toContainText('✓ Spesa segnata: 12,50 € · Bar di Prova.');
+    await expect(page.locator('.toast').last()).toContainText('✓ Spesa segnata · Bar di Prova.');
     await expect(page.locator('#sbLista li')).toHaveCount(2);
     await expect(page.locator('#sbBoxT')).toHaveText('2 spese dalla banca da controllare');
     expect(await page.evaluate(() => __fatte)).toEqual([]);
@@ -130,7 +130,7 @@ test.describe('38 · Spese dalla banca', () => {
     await expect(page.locator('#sbTutteP')).toHaveText('Quella con ⚠ resta qui: controllala da sola.');
     await page.click('#sbTutte');
     await expect(page.locator('#sbModal')).toBeHidden();
-    await expect(page.locator('.toast').last()).toContainText('✓ 2 spese segnate: 22,40 €.');
+    await expect(page.locator('.toast').last()).toContainText('✓ 2 spese segnate.');
     await expect(page.locator('.toast').last()).not.toContainText('Bar di Prova');
     expect(await spese(page)).toEqual([['2026-12-13', 'spesa', 48.3, 'Market Finto'], ['2026-12-14', 'bar', 12.5, 'Bar di Prova'], ['2026-12-11', 'altro', 9.9, '']]);
     await expect(page.locator('#sbBoxT')).toHaveText('1 spesa dalla banca da controllare');

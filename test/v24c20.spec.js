@@ -218,12 +218,12 @@ test.describe('24c.20 · residui della tornata 60', () => {
     await page.fill('#mvImp', '50'); await expect(page.locator('#mvImpErr')).toBeHidden();
     await page.fill('#mvData', ''); await page.locator('#mvData').blur(); await expect(page.locator('#mvDataErr')).toHaveText('Scegli un giorno.');
     await page.fill('#mvData', '2026-12-05'); await page.click('#mvSave');
-    await expect(page.locator('#toast')).toHaveText('✓ Segnati 50,00 € messi da parte.');
+    await expect(page.locator('#toast')).toHaveText('✓ Messi da parte.' /* 65 (A7): avvisi senza cifre */);
     await page.click('#rsPrel');
     await expect(page.locator('#mvTit')).toHaveText('Ho prelevato'); await expect(page.locator('#mvSave')).toHaveText('Segna come prelevati');
     await expect(page.locator('#mvImp')).toBeFocused();
     await page.fill('#mvImp', '80'); await page.fill('#mvData', '2026-12-15'); await page.click('#mvSave');
-    await expect(page.locator('#toast')).toHaveText('✓ Segnati 80,00 € prelevati.');
+    await expect(page.locator('#toast')).toHaveText('✓ Prelievo segnato.');
     // prelevato più di quanto messo: «Presi dai risparmi in tutto», senza segno
     await expect(page.locator('#risBody .hero small').first()).toHaveText('Presi dai risparmi in tutto');
     await expect(page.locator('#risBody .hero b')).toHaveText('30,00 €');

@@ -458,7 +458,7 @@
     if (a === 'salvaric') {
       const v = g.FattAllega.leggiNum($('faRicPF')?.value), ok = Number.isFinite(v) && v > 0 && v <= 1e9, e = $('faRicPFErr');
       if (!ok) { if (e) { e.textContent = $('faRicPF')?.value.trim() ? 'L’importo arrivato deve essere più di 0.' : 'Scrivi l’importo arrivato.'; e.hidden = false; } $('faRicPF')?.setAttribute('aria-invalid', 'true'); $('faRicPF')?.focus(); return; }
-      FX().salvaFattura(Object.assign({}, FX().FT()[f.id], { ricevuto: FC().r2(v) })); changed(); render(); DETRIC = false; disegnaDet(); toast(`✓ Importo ricevuto cambiato: ${eur(v)}.`); return;
+      FX().salvaFattura(Object.assign({}, FX().FT()[f.id], { ricevuto: FC().r2(v) })); changed(); render(); DETRIC = false; disegnaDet(); toast('✓ Importo ricevuto cambiato.'); return;
     }
     if (a === 'invia') { g.FattPdf.invia(f.id); return; }
     if (a === 'apripdf') { g.FattPdf.apri(f.id); return; }

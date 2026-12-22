@@ -207,7 +207,7 @@ test.describe('24c.49 · animazioni (02 §2)', () => {
     expect(k).toEqual({ inR: 'translateX(24px)', inL: 'translateX(-24px)' });
     const d = await page.evaluate(() => { const g = document.createElement('div'); g.className = 'grid swl'; document.body.append(g); const t = document.createElement('div'); t.className = 'toast'; document.body.append(t);
       const r = [getComputedStyle(g).animationDuration, getComputedStyle(t).transitionDuration]; g.remove(); t.remove(); return r; });
-    expect(d).toEqual(['0.182s', '0.175s, 0.224s']);
+    expect(d).toEqual(['0.182s', '0.3s, 0.25s']); // 65 (A7): l'avviso scende in 300 ms; sale in 420 col rimbalzo
     expect(errori).toEqual([]);
   });
 });
@@ -234,7 +234,7 @@ test.describe('24c.49 · prove del §5 di 02', () => {
     const T = { rie: '#v-rie .monthbar button, #v-rie .mbact button, #heroDet button, #v-rie .inarr button, .subnav button', cal: '#v-cal .monthbar button, #v-cal .mbact button, #grid .day', dlav: '#v-dlav .per button, #v-dlav .inarr button, #v-dlav .indietro', tas: '#v-tas .monthbar button, #v-tas summary' };
     for (const [v, sel] of Object.entries(T)) { await vai(page, v); expect(await piccoli(sel), v).toEqual([]); }
     expect(await piccoli('nav.tabs button')).toEqual([]);
-    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await page.locator('#calGiorno details.cambia34 > summary').first().click(); expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button, #calGiorno summary')).toEqual([]); // 34: resoconto sotto la griglia
+    await page.evaluate(() => { selDay = '2026-12-04'; vaiA('cal'); }); await page.locator('#calGiorno details.cambia34 > summary').first().click(); await expect(page.locator('.premuto')).toHaveCount(0); expect(await piccoli('#calGiorno .tuchips .chip, #calGiorno button, #calGiorno summary')).toEqual([]); // 34: resoconto sotto la griglia
     await page.evaluate(() => { chiudiSheets(); ask('Togliere questa voce?', [{ t: 'Annulla', v: false, cls: 'ghost' }, { t: 'Togli', v: true }]); });
     expect(await piccoli('#dlgBtns .btn')).toEqual([]);
     expect(errori).toEqual([]);

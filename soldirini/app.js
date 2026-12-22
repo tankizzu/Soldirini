@@ -608,7 +608,12 @@ async function pdfOre(ym){
 let cur=today().slice(0,7),tab='cal',selDay=today(),multi=false,selected=new Set(),filtro='';
 // 24c.5 (D-132): browser Samsung (Samsung Internet), riconosciuto dallo user agent (il suo filtro scuro non si può riconoscere dalla pagina)
 const SAMSUNG_INTERNET=/SamsungBrowser\//.test(navigator.userAgent||'');
-function toast(msg,kind,ms){const t=$('toast');t.setAttribute('role',kind==='err'?'alert':'status');t.textContent=msg;t.className='toast show'+(kind?' '+kind:'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast',ms||(kind==='err'?6000:3000));}
+// 65 (A7, riquadro 15): il tempo che resta si vede dal fondo che si scurisce da sinistra (.tempo), niente barretta; le conferme brevi
+// («✓ …») stanno in una riga da 56 px col testo tagliato con «…». Gli avvisi lunghi (errori, spiegazioni) restano su più righe
+function tempoToast(t,ms){const i=document.createElement('i');i.className='tempo';i.setAttribute('aria-hidden','true');t.style.setProperty('--durA',ms+'ms');t.append(i);}
+function toast(msg,kind,ms){const t=$('toast');t.setAttribute('role',kind==='err'?'alert':'status');t.textContent=msg;const d=ms||(kind==='err'?6000:3000);
+  const breve=/^✓/.test(msg)&&!/\n/.test(msg);t.className='toast'+(kind?' '+kind:'')+(breve?' breve':'');tempoToast(t,d);void t.offsetWidth;t.classList.add('show');
+  clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),d);}
 // 24b.1: messaggio con un pulsante (per esempio "Annulla"), che resta ms millisecondi
 // 24c.54 (Ste, 09/12): quando «Salva» si ferma per un campo vuoto, oltre al messaggio la finestra porta a quel campo:
 // apre le sezioni chiuse che lo contengono, lo mette al centro, lo segna (classe «campo-manca», via al primo tocco o scrittura) e ci mette il cursore
@@ -618,9 +623,9 @@ function vaiAlCampo(x){const el=typeof x==='string'?($(x)||document.querySelecto
   const via=()=>{el.classList.remove('campo-manca');el.removeEventListener('input',via);el.removeEventListener('click',via);};el.addEventListener('input',via);el.addEventListener('click',via);
   el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   try{el.focus({preventScroll:true});}catch(e){}}
-function toastAzione(msg,etichetta,fn,ms){const t=$('toast');t.setAttribute('role','status');t.textContent='';
-  const s=document.createElement('span');s.textContent=msg;const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent=etichetta;
-  b.onclick=()=>{clearTimeout(toast.t);t.className='toast';fn();};t.append(s,b);t.className='toast show azione';clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast',ms||10000);}
+function toastAzione(msg,etichetta,fn,ms){const t=$('toast');t.setAttribute('role','status');t.textContent='';const d=ms||10000;
+  const s=document.createElement('span');s.className='tx';s.textContent=msg;const b=document.createElement('button');b.type='button';b.className='tbtn';b.textContent=etichetta;
+  b.onclick=()=>{clearTimeout(toast.t);t.classList.remove('show');fn();};t.append(s,b);t.className='toast azione breve';tempoToast(t,d);void t.offsetWidth;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),d);}
 function busy(on,msg){$('busy').hidden=!on;if(msg)$('busyMsg').textContent=msg;}
 // accesso fatto ma nessuna cartella Soldirini ancora scelta (né file dati conosciuto)
 const cartellaMancante=()=>!!DB.meta.account&&!DB.meta.dataId&&!D().root?.id;
@@ -893,7 +898,7 @@ function saveProfilo(){
 // (anche se un file successivo la ridefinisce), qualunque sia l'ordine in cui i file si caricano.
 function bind(){
   document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){tab=b.dataset.tab;render();window.scrollTo(0,0);}});
-  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte){if(Ponte.attivo)toast(Ponte.spiegaFormato(),'err');else ask(Ponte.spiegaFormato(),[{t:'Ho capito',v:true}]);}/* 25: 02 t92 D1, finestra con un solo pulsante (col ponte resta la riga del ponte) */else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else{const cl=$('sync').className;if(/ (err|warn|off)( via)?$/.test(cl)&&!syncing)toast($('sync').textContent);sync(true).then(()=>{if($('sync').classList.contains('ok')){renderSync.fatto=true;renderSync();toast('Sincronizzato');clearTimeout(renderSync.tf);renderSync.tf=setTimeout(()=>{renderSync.fatto=false;renderSync();},1400);}});}});
+  $('sync').addEventListener('click',()=>{if(!DB.meta.account&&DB.meta.salva==='telefono')vaiAccount();else if(!DB.meta.account)login();else if(DB.meta.formatoNuovo&&window.Ponte){if(Ponte.attivo)toast(Ponte.spiegaFormato(),'err');else ask(Ponte.spiegaFormato(),[{t:'Ho capito',v:true}]);}/* 25: 02 t92 D1, finestra con un solo pulsante (col ponte resta la riga del ponte) */else if(DB.meta.drivePausa&&window.Copia)Copia.domandaPausa(true);else if(cartellaMancante()&&!syncing){showSetup=true;render();}else{const cl=$('sync').classList;if(['err','warn','off'].some(k=>cl.contains(k))&&!syncing)/* 65: con le classi, non con la fine del nome (la pressione aggiunge «premuto») */toast($('sync').textContent);sync(true).then(()=>{if($('sync').classList.contains('ok')){renderSync.fatto=true;renderSync();toast('Sincronizzato');clearTimeout(renderSync.tf);renderSync.tf=setTimeout(()=>{renderSync.fatto=false;renderSync();},1400);}});}});
     $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('oggi').onclick=()=>{cur=today().slice(0,7);selDay=today();render();};
   $('rPrev').onclick=()=>shift(rieMode==='anno'?-12:-1);$('rNext').onclick=()=>shift(rieMode==='anno'?12:1);
   // 24b.1 (D-098): le pagine di dettaglio del Riepilogo scorrono come il Riepilogo (mese o anno); Documenti non ha più una pagina sua

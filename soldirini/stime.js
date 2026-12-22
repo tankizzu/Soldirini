@@ -66,7 +66,7 @@ function chiudi(){$s('stModal').hidden=true;if([...document.querySelectorAll('.m
 const campo=()=>{const t=$s('stImp').value.trim();return t===''?0:valore(t);};
 function errore(){const e=tocco&&campo()==null;$s('stImpE').hidden=!e;$s('stImpE').textContent=e?'Scrivi un importo, per esempio 400 o 400,50.':'';$s('stImp').classList.toggle('bad',e);}
 function salva(){const v=campo();if(v==null){tocco=true;errore();$s('stImp').focus();return;}
-  salvaStima(v);chiudi();changed();render();toast(v>0?`✓ Stima salvata: ${eur(v)} al mese.`:'✓ Stima tolta: contano solo le spese che segni.');}
+  salvaStima(v);chiudi();changed();render();toast(v>0?'✓ Stima salvata.':'✓ Stima tolta: contano solo le spese che segni.');}
 function togli(){salvaStima(0);chiudi();changed();render();toast('✓ Stima tolta: contano solo le spese che segni.');}
 function usaMedia(){const M=media();if(!M)return;$s('stImp').value=String(M.v);tocco=false;errore();
   $s('stMediaF').textContent=`Media di ${M.mesi.length} mesi completi (${M.mesi.map(m=>MESI[+m.slice(5)-1]).join(', ')}): ${eur(M.v)}.`;}

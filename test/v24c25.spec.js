@@ -68,7 +68,7 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
     await page.fill('#scoData', '2026-11-27');
     await expect(page.locator('#scoDataW')).toBeHidden(); await expect(page.locator('#scoOk')).toBeEnabled();
     await page.click('#scoOk');
-    await expect(page.locator('#scoModal')).toBeHidden(); await expect(page.locator('#toast')).toContainText('✓ Spesa segnata: 23,47 € · Supermercato Esempio.');
+    await expect(page.locator('#scoModal')).toBeHidden(); await expect(page.locator('#toast')).toContainText('✓ Spesa segnata · Supermercato Esempio.');
     const L = await speseSalvate(page); expect(L).toHaveLength(1);
     expect(Object.keys(L[0]).sort()).toEqual(['cat', 'created', 'data', 'id', 'importo', 'nota', 'updatedAt']); // 03 S4
     expect(L[0]).toMatchObject({ data: '2026-11-27', cat: 'spesa', importo: 23.47, nota: 'Supermercato Esempio' });
@@ -154,9 +154,9 @@ test.describe('24c.25 · scontrino fotografato: interfaccia (02 §19, 03 S1-S10)
     expect(t).toContain('<li><b>Scontrini delle spese giornaliere</b>, se usi «📷 Fotografa lo scontrino»: Soldirini legge la foto solo sul tuo dispositivo e ti propone il totale, la data, il nome del negozio e una categoria, che puoi cambiare. Salva solo questi quattro dati, e solo quando tocchi «Segna la spesa».');
     expect(t).toContain('foto e scansioni dei turni (lette sul dispositivo e non conservate), foto degli scontrini delle spese giornaliere (lette sul dispositivo e non conservate, vedi sotto) e foto degli scontrini delle <b>spese di un progetto</b>');
     expect(t).not.toContain('foto e scansioni (turni, scontrini)');
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('64');
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('65');
     const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text()));
-    expect(sw).toContain("const VERSIONE = 'soldirini-64';"); expect(sw).toContain("'scontrino.js'");
+    expect(sw).toContain("const VERSIONE = 'soldirini-65';"); expect(sw).toContain("'scontrino.js'");
   });
 });
 

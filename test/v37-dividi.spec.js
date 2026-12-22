@@ -97,7 +97,7 @@ test.describe('37 · Dividi per prodotti', () => {
     await page.locator('.dvrb', { hasText: 'SHAMPOO' }).click();
     await page.click('#dvOk');
     await expect(page.locator('#vlModal')).toBeHidden();
-    await expect(page.locator('.toast').last()).toContainText('2 spese segnate: 19,31');
+    await expect(page.locator('.toast').last()).toContainText('2 spese segnate');
     expect(await spese(page)).toEqual([['2026-12-13', 'spesa', 17.6, 'Market di Prova'], ['2026-12-13', 'casa', 1.71, 'Market di Prova']]);
     await senzaProdotti(page);
     expect(d.console.filter(t => NOMI.some(n => t.includes(n)))).toEqual([]);

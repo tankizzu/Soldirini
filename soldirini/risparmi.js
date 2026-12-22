@@ -32,7 +32,7 @@ function renderRisparmi(){
       return `<div class="obp"><div class="kv"><span><b>${esc(o.nome)}</b>${o.entro?` <small class="muted">entro ${esc(monthName(o.entro))}</small>`:''}</span><b>${eur(s)} / ${eur(t)}</b></div><div class="bar"><span style="width:${p}%"></span></div>
         <small class="muted">${p>=100?'🎉 Obiettivo raggiunto!':serve?`Servono ${eur(serve)} al mese`:''}</small> <button class="btn ghost sm" data-obed="${esc(o.id)}">Modifica</button></div>`;}).join('')||'<p class="muted sm">Nessun obiettivo per ora. Un obiettivo ti fa vedere quanto manca a qualcosa che vuoi comprare.</p>'}
     <div class="acts"><button class="btn ghost sm" id="rsOb">+ Nuovo obiettivo</button></div></div>
-  <div class="card"><h3>${(window.IconaT?IconaT('colonne'):'')}Andamento ${y}</h3><div class="rbars">${mesi.map((v,i)=>`<div class="rbar" title="${esc(MESI[i])}: ${eur(v)}"><span class="${v<0?'neg':''}" style="height:${Math.round(Math.abs(v)/mx*100)}%"></span><small>${MESI[i].slice(0,1).toUpperCase()}</small></div>`).join('')}</div>
+  <div class="card"><h3>${(window.IconaT?IconaT('colonne'):'')}Andamento ${y}</h3><div class="rbars">${mesi.map((v,i)=>`<div class="rbar" title="${esc(MESI[i])}: ${eur(v)}" style="--i:${i}"><span class="${v<0?'neg':''}" style="height:${Math.round(Math.abs(v)/mx*100)}%"></span><small>${MESI[i].slice(0,1).toUpperCase()}</small></div>`).join('')}</div>
     <div class="kv big"><span>Messi da parte nel ${y}</span><b>${eur(r2(mesi.reduce((a,v)=>a+v,0)))}</b></div></div>
   <div class="card"><h3>${(window.IconaT?IconaT('quaderno'):'')}Movimenti</h3>${movimenti().slice(0,15).map(m=>{const o=m.ob&&RS()['ob:'+m.ob];const v=num(m.importo),fuori=v<0,gm=giornoMese(m.data),ob=o&&!o.deleted?o.nome:'';
       const cosa=fuori?'Prelevato':'Messo da parte',euro=eurParole(Math.abs(v));
@@ -70,7 +70,7 @@ function contaMv(){const d=$('mvData').value,ok=/^\d{4}-\d{2}-\d{2}$/.test(d);$(
   if(ok){const y=d.slice(0,4),m=`${MESI[+d.slice(5,7)-1]}${y!==today().slice(0,4)?' '+y:''}`;$('mvConta').textContent=mv.tipo==='out'?`Torna nei soldi di ${m}.`:`Si toglie dai soldi di ${m}.`;}} // 24c.58: T58-2, T58-3 di 02
 function salvaMv(){const ok=[impMv(),dataMv()];if(ok.includes(false)){$(ok[0]?'mvData':'mvImp').focus();return;}const v=leggiNumero($('mvImp').value,true);
   RS()['mv:'+mv.id]={data:$('mvData').value,importo:String(r2(mv.tipo==='out'?-v:v)),ob:$('mvOb').value,nota:$('mvNota').value.trim(),...(mv.salvadanaio?{salvadanaio:mv.salvadanaio}:{}),updatedAt:Date.now()};
-  changed();chiudi('mvModal');render();toast(`✓ Segnati ${eur(r2(v))} ${mv.tipo==='out'?'prelevati':'messi da parte'}.`);}
+  changed();chiudi('mvModal');render();toast(mv.tipo==='out'?'✓ Prelievo segnato.':'✓ Messi da parte.');}
 async function eliminaMv(){if(!await conferma('Eliminare questo movimento?','Elimina','danger'))return;RS()['mv:'+mv.id]={deleted:true,updatedAt:Date.now()};changed();chiudi('mvModal');render();}
 
 function bind(){

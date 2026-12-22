@@ -434,7 +434,7 @@ test.describe('v28 · pro-forma pagato → [Allega l’XML] (XI30-XI30d)', () =>
     await expect(page.locator('#faBody [data-fd="ricpf"]')).toHaveText('Correggi l’importo'); // 02 A4 F1
     await expect(page.locator('#faBody')).toContainText('Un pro-forma salvato non cambia negli importi.'); // 02 B6
     await page.click('[data-fd="ricpf"]'); await page.fill('#faRicPF', '520'); await page.click('[data-fd="salvaric"]');
-    await expect(page.locator('#toast')).toHaveText('✓ Importo ricevuto cambiato: 520,00 €.'); // 02 A4 F4
+    await expect(page.locator('#toast')).toHaveText('✓ Importo ricevuto cambiato.'); // 02 A4 F4
     expect([await mese(page, '2026-11'), await incAnno(page)]).toEqual([520, 520]);
     const fid = await page.evaluate(() => Fatture.fattura('pf3').collegata);
     await page.evaluate(id => FattNuova.dettaglio(id), fid);
@@ -584,7 +584,7 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
 test.describe('v28 · cosa non cambia', () => {
   test('chi non ha la partita IVA non vede niente di nuovo; FORMATO_DATI resta 2; CSP uguale; versione 31 (dalla P5 la 30)', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '64', false, true]);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '65', false, true]);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));

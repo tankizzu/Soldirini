@@ -375,7 +375,7 @@
       const d = X.doppione; h = `${esc(`La ${FX().nome(d)} c’è già come copia di cortesia (${d.cliente.nome}). Aggiungi questo file a quella?`)} <button type="button" class="btn ghost sm" data-fzacopia="${esc(d.id)}">Aggiungi il file alla ${esc(FX().nome(d))}</button>`;
     }
     // si riscrive solo se cambia: un pulsante nella riga resta lo stesso quando il campo perde il fuoco toccandolo
-    if (p) { if (p.innerHTML !== h) p.innerHTML = h; p.hidden = !e; } if (el) el.setAttribute('aria-invalid', e ? 'true' : 'false');
+    if (p) { if ((g.htmlSenzaTocco ? g.htmlSenzaTocco(p) : p.innerHTML) !== h) p.innerHTML = h; p.hidden = !e; } if (el) el.setAttribute('aria-invalid', e ? 'true' : 'false');
     if (id === 'fzNum' && !e) X.doppione = null;
     return e;
   }

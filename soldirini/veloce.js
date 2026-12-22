@@ -54,7 +54,7 @@ function salva(forza){const imp=impScritto(),d=$v('vlData').value;
   const SP=D().spesePers||(D().spesePers={}),id=uid(),now=Date.now();
   const s={id,data:d,cat,importo:imp,nota:nome,created:now,updatedAt:now}; // solo data, importo, nome e categoria (03 bozza §C)
   const c=g.Scelte?Scelte.copia(cat):{};if(c.catNome)Object.assign(s,c);
-  SP[id]=s;const f=dopo;chiudi();changed();render();toast(`✓ Spesa segnata: ${eur(imp)}${nome?' · '+nome:''}.`);if(f)f();}
+  SP[id]=s;const f=dopo;chiudi();changed();render();toast(`✓ Spesa segnata${nome?' · '+nome:''}.`);if(f)f();}
 // ---------- 37 (S1): «Dividi per prodotti» (02 consegne/02-scontrino-prodotti.md §1-2; 03 P1-P8) ----------
 // solo con 🛒 Supermercato (P7: mai Farmacia o altre categorie); la lettura è quella di scontrino.js, con le righe dei prodotti
 const USATO='soldirini-dividi-usato'; // solo «già usata una volta», per la frase L6 (nessun dato della spesa)
@@ -80,7 +80,7 @@ function salvaParti(parti){const d=valida($v('vlData').value)&&$v('vlData').valu
   for(const p of parti){const id=uid(),s={id,data:d,cat:p.cat,importo:p.importo,nota:nome,created:now,updatedAt:now};
     const c=g.Scelte?Scelte.copia(p.cat):{};if(c.catNome)Object.assign(s,c);SP[id]=s;tot+=p.importo;}
   tot=Math.round(tot*100)/100;const f=dopo;chiudi();changed();render();if(f)f();
-  toast(parti.length>1?`✓ ${parti.length} spese segnate: ${eur(tot)}${nome?' · '+nome:''}.`:`✓ Spesa segnata: ${eur(tot)}${nome?' · '+nome:''}.`);}
+  toast(parti.length>1?`✓ ${parti.length} spese segnate${nome?' · '+nome:''}.`:`✓ Spesa segnata${nome?' · '+nome:''}.`);}
 // L9: con una spesa già in attesa (finestra aperta o pagina riaperta) si chiede prima
 // 39 (K1 di 03, scelta di Ste del 14/12): un link con la spesa nell'indirizzo, aperto nel browser, resta nella cronologia.
 // Funziona ancora, ma la PRIMA volta la finestra lo dice (poi mai più: in localStorage solo «già detto» = 1).

@@ -116,7 +116,7 @@ function segna(){const imp=totVal(),data=dataVal();if(imp==null||data==null){toc
   const s={id,data,cat,importo:imp,nota:nome,created:now,updatedAt:now}; // 03 S4: solo data, importo, nome e categoria
   const c=g.Scelte?Scelte.copia(cat):{};if(c.catNome)Object.assign(s,c);
   SP[id]=s;chiudi();changed();render();if($s('dayModal')&&!$s('dayModal').hidden&&typeof apriGiorno==='function'&&typeof selDay!=='undefined')apriGiorno(selDay);
-  toast(`✓ Spesa segnata: ${eur(imp)}${nome?' · '+nome:''}.`);}
+  toast(`✓ Spesa segnata${nome?' · '+nome:''}.`);}
 function avvia(){
   document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('input[data-scofile]');if(!i)return;const f=i.files&&i.files[0];i.value='';if(f)apri(f);});
   $s('scoClose').addEventListener('click',chiudi);$s('scoStop').addEventListener('click',chiudi);$s('scoAnnulla').addEventListener('click',chiudi);

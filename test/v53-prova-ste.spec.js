@@ -99,7 +99,7 @@ test.describe('53 · «Entrati» diversi dal compenso', () => {
     await expect(avv).toBeVisible();
     await expect(avv.locator('p')).toHaveText('⚠ Hai segnato 800,00 € come entrati, ma ora il compenso netto è 1.200,00 €.');
     await avv.locator('[data-enagg]').click();
-    await expect(page.locator('#toast')).toHaveText('Entrati aggiornati: 1.200,00 €.');
+    await expect(page.locator('#toast')).toHaveText('✓ Entrati aggiornati.');
     expect(await page.evaluate(() => D().pagamenti['pq|2026-03|o'].importo)).toBe(1200);
     await page.locator('[data-enavv="pq|2026-04|o"] [data-enok]').click();
     await expect(page.locator('[data-enavv]')).toHaveCount(0);
