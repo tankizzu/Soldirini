@@ -49,7 +49,12 @@ const conta=()=>L?L.length:0;
 // 59: con le entrate il testo dice quante spese e quante entrate (testi da rivedere con 02)
 function quante(){const V=L||[],e=V.filter(v=>v.e).length,s=V.length-e;
   const S=s===1?'1 spesa':`${s} spese`,E=e===1?'1 entrata':`${e} entrate`;return !e?S:!s?E:`${S} e ${E}`;}
-function riquadro(){const b=$s('sbBox');if(!b)return;const n=conta();b.hidden=!n;if(!n)return;
+// 66 (riquadro 26): il riquadro scende dall'alto con la molla (450 ms); se ne arriva un'altra mentre si vede, fa un piccolo sobbalzo (400 ms)
+let primaN=0;
+function riquadro(){const b=$s('sbBox');if(!b)return;const n=conta(),era=b.hidden?0:primaN;b.hidden=!n;primaN=n;if(!n)return;if(g.Sabbia)Sabbia.prepara();
+  if(b.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&b.checkVisibility?.()){
+    if(!era)b.animate([{transform:'translateY(-24px)',opacity:0},{transform:'none',opacity:1}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});
+    else if(n>era)b.animate([{transform:'none'},{transform:'scale(1.04)'},{transform:'scale(.98)'},{transform:'none'}],{duration:400,easing:'ease-out'});}
   $s('sbBoxT').textContent=`${quante()} dalla banca da controllare`;
   b.setAttribute('aria-label',`Controlla ${quante()} dalla banca`);}
 // si apre da sola (scelta di Ste, 14/12) solo se non c'è già un'altra finestra (primo avvio, #spesa, domanda)
@@ -100,7 +105,7 @@ function piede(){const V=(L||[]).filter(v=>!v.e),buone=V.filter(v=>!simile(v)),d
   const conE=(L||[]).some(v=>v.e);
   b.textContent=dop?`Aggiungi le altre (${buone.length})`:conE?(buone.length===1?'Aggiungi la spesa':`Aggiungi le ${buone.length} spese`):`Aggiungi tutte (${buone.length})`;
   p.textContent=dop?(dop===1?'Quella con ⚠ resta qui: controllala da sola.':'Quelle con ⚠ restano qui: controllale da sole.'):'Con la categoria proposta. La cambi dopo, toccando la spesa nel Calendario.';}
-function apri(){if(!conta()||!$s('sbModal'))return;for(const v of L)v.nuova=false;
+function apri(){if(!conta()||!$s('sbModal'))return;if(g.Sabbia)Sabbia.prepara();for(const v of L)v.nuova=false;
   disegna();$s('sbModal').hidden=false;document.body.classList.add('noscroll');$s('sbModal').querySelector('.sheet').scrollTop=0;}
 // chiusa con ×, Indietro o fuori: non cambia niente; i codici già decisi partono ora, tutti insieme (H6)
 function chiudi(){const m=$s('sbModal');if(!m||m.hidden)return;m.hidden=true;$s('sbLista').textContent='';
@@ -109,7 +114,14 @@ function chiudi(){const m=$s('sbModal');if(!m||m.hidden)return;m.hidden=true;$s(
 function manda(){const pronte=fatte.filter(k=>!sospese.some(s=>s.k===k));if(!pronte.length||typeof invia!=='function')return;
   fatte=fatte.filter(k=>!pronte.includes(k));try{invia(pronte);}catch(e){}}
 function togliRiga(k){L=(L||[]).filter(v=>v.k!==k);const li=document.querySelector(`#sbLista li[data-k="${k}"]`);
-  if(li){li.classList.add('via');setTimeout(()=>{li.remove();piede();if(!conta())chiudi();},280);}else{piede();if(!conta())chiudi();}
+  if(li){const dopo=()=>{li.remove();piede();if(!conta())chiudi();};
+    // 66 (riquadro 53, A6): la riga si divide in quadratini e il vento la porta via; dopo 1,07 s le altre salgono in 300 ms
+    if(g.Sabbia&&!matchMedia('(prefers-reduced-motion: reduce)').matches){li.style.pointerEvents='none';let ok=false;
+      const sale=()=>{if(ok||!li.isConnected)return;ok=true;const h=li.offsetHeight;li.style.overflow='hidden';
+        li.animate([{height:h+'px',marginTop:getComputedStyle(li).marginTop,marginBottom:getComputedStyle(li).marginBottom,paddingTop:getComputedStyle(li).paddingTop,paddingBottom:getComputedStyle(li).paddingBottom},{height:'0px',marginTop:'0px',marginBottom:'0px',paddingTop:'0px',paddingBottom:'0px'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}).finished.then(dopo,dopo);};
+      Sabbia.sbriciola(li,{div:420,parte:()=>setTimeout(sale,1070)}).then(r=>{if(!r&&!ok){ok=true;li.classList.add('via');setTimeout(dopo,280);}});}
+    else{li.classList.add('via');setTimeout(dopo,280);}}
+  else{piede();if(!conta())chiudi();}
   riquadro();}
 function fatta(k){if(!fatte.includes(k))fatte.push(k);}
 // Aggiungi: la finestra «Nuova spesa da confermare» già compilata; se la salva, la riga si chiude
@@ -139,7 +151,9 @@ function tutte(){const V=(L||[]).filter(v=>!v.e&&!simile(v));if(!V.length)return
     L=(L||[]).concat(fatti.map(f=>f.v)).sort((a,b)=>b.quando-a.quando);changed();render();riquadro();},8000);}
 function collega(fn){invia=typeof fn==='function'?fn:null;}
 function lega(){if(!$s('sbModal'))return;
-  $s('sbBox').onclick=apri;$s('sbClose').onclick=chiudi;$s('sbTutte').onclick=tutte;
+  // 66 (riquadri 26 e D6): «Vedi» = il riquadro si sbriciola come sabbia al vento; l'elenco comincia a salire dopo 200 ms
+  $s('sbBox').onclick=()=>{const b=$s('sbBox');if(g.Sabbia&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!b.dataset.sabbia){b.dataset.sabbia='1';
+      Sabbia.sbriciola(b,{div:420,z:49}).then(()=>{b.style.visibility='';delete b.dataset.sabbia;});setTimeout(apri,200);}else apri();};$s('sbClose').onclick=chiudi;$s('sbTutte').onclick=tutte;
   $s('sbModal').addEventListener('click',e=>{if(e.target.id==='sbModal')chiudi();});
   // chiusura della pagina: i codici decisi partono comunque (l'elenco in memoria sparisce da solo)
   g.addEventListener('pagehide',()=>{for(const s of sospese)clearTimeout(s.timer);sospese=[];manda();L=null;});}

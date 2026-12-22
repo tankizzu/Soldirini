@@ -11,6 +11,11 @@ const FORME={
   fiamme(x,w,h,t,L,C,a){for(let s=0;s<2;s++){const n=s?5:4,W=w/n*(s?.8:1.16),H=h*(.1+.62*L)*(s?.66:1);x.fillStyle=C[s+1];for(let k=0;k<=n;k++){const cx=w/n*(k+(s?0:.5)),al=H*(.68+.32*Math.abs(Math.sin(k*1.9+1+s)))*(1+.07*Math.sin(t*(2.6+k%3*.5)+k*2.1))*(1+a*.12),sw=W*.14*Math.sin(t*1.7+k*1.3+s),b=h+4,y=b-al;x.beginPath();x.moveTo(cx+sw,y);x.bezierCurveTo(cx+sw*.4+W*.06,y+al*.3,cx+W*.56,y+al*.42,cx+W*.5,y+al*.76);x.bezierCurveTo(cx+W*.46,y+al*.95,cx+W*.3,b,cx+W*.3,b);x.lineTo(cx-W*.3,b);x.bezierCurveTo(cx-W*.3,b,cx-W*.46,y+al*.95,cx-W*.5,y+al*.76);x.bezierCurveTo(cx-W*.54,y+al*.5,cx-W*.12+sw*.5,y+al*.36,cx+sw,y);x.fill();}}},
   anelli(x,w,h,t,L,C,a){x.lineWidth=h*.055;for(let i=4;i>=0;i--){const R=h*(.1+i*.13)*(.7+.75*L)*(1+.015*Math.sin(t*1.6-i*.8)+a*.04);x.strokeStyle=C[i%2+1];x.beginPath();x.arc(w*.86,h*.62,R,0,7);x.stroke();}},
   monete(x,w,h,t,L,C,a){const cw=Math.min(w*.2,90),ch=cw*.26,xs=[.58,.76,.93],hs=[.55,1,.75];xs.forEach((px,k)=>{const n=Math.max(2,Math.round(hs[k]*(4+L*12)));for(let j=0;j<n;j++){const y=h*.97-j*ch*.62-Math.sin(t*1.4+k+j*.25)*a*4;x.fillStyle=C[1];x.beginPath();x.ellipse(w*px,y+ch*.18,cw*.5,ch*.5,0,0,7);x.fill();x.fillStyle=C[2];x.beginPath();x.ellipse(w*px,y,cw*.5,ch*.5,0,0,7);x.fill();}});}};
+// 66 (tela R10, riquadro 13): le onde in fondo alla scena si muovono piano, sempre (un giro in circa 12 s), e non dipendono dalla cifra.
+// La cresta sta 72 px sopra il fondo della scena (336 di 408 nel Riepilogo, 481 di 553 nel Calendario); il corpo sfuma con la
+// sfumatura di 64 px che la scena ha già in fondo, le creste restano piene. t = secondi; C = [fondo, medio, chiaro].
+function onde(x,w,H,t,C){const k=t*.52;for(let s=0;s<2;s++){const y0=H-72+s*16;x.fillStyle=C[s+1];x.beginPath();x.moveTo(0,H+2);
+  for(let i=0;i<=w+3;i+=3)x.lineTo(i,y0+6*(Math.sin(i/w*7.5+s*2+k*(s?1.25:1))+.45*Math.sin(i/w*15+s-k*.8)));x.lineTo(w+3,H+2);x.closePath();x.fill();}}
 // stagioni: [fondo, medio, chiaro]. Marzo e giugno sono mesi di passaggio: sfumatura a 160°, il primo colore pieno fino al 30%
 const STAG={inverno:{nome:'Inverno',t:['#cfe0ee','#adc8de','#e4eef6']},primavera:{nome:'Primavera',t:['#cde7c0','#a9d398','#e2f1da']},
   estate:{nome:'Estate',t:['#f6d77a','#ecc04f','#fae6a8']},autunno:{nome:'Autunno',t:['#e6d3bb','#d3b591','#f0e4d3']}};
@@ -48,6 +53,9 @@ class Scena{
   quadro(k,l){const a=this.A[k],x=this.x;if(!a)return;let C=a.tinte;
     if(a.grad){const sf=i=>{const g=x.createLinearGradient(0,0,this.w,this.h);g.addColorStop(0,a.gA[i]);g.addColorStop(.3,a.gA[i]);g.addColorStop(1,a.gB[i]);return g;};C=[0,1,2].map(sf);}
     x.fillStyle=C[0];x.fillRect(0,0,this.w,this.h);
+    // 66 (R10): le onde non stanno nella fascia delle forme. Giro 2 (02, domanda 4): nel chiaro si fermano alla linea (C3);
+    // nello scuro la linea non c'è (D1 della 63.1) e sfumano nel fondo con la scena
+    if(a.forma==='onde'){if(buio())onde(x,this.w,this.h,this.t,C);else{x.save();x.beginPath();x.rect(0,0,this.w,Math.round(this.h*FINE));x.clip();onde(x,this.w,this.h,this.t,C);x.restore();}return;}
     // 60 (tela di Ste 21/12, «spostala qui in basso»): la forma si muove nella parte bassa della scena, sotto la cifra e il confronto
     const y0=Math.round(this.h*BANDA),hb=Math.round(this.h*FINE)-y0; // 61 (revisione 02, C3): le forme finiscono alla linea, non scendono sotto le righe
     x.save();x.beginPath();x.rect(0,y0,this.w,hb);x.clip();x.translate(0,y0);
@@ -67,6 +75,22 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{tr
 // (stessa tabella della scena; marzo e giugno sfumati) e sotto il titolo c'è il nome della stagione («Inverno → Primavera»)
 function calStag(){const f=document.getElementById('calStag'),n=document.getElementById('stNome');if(!f||typeof cur!=='string')return;
   const m=+cur.slice(5,7)-1;if(!(m>=0&&m<12))return;const x=tinteMese(m);
-  f.style.background=x.grad?sfondoMese(m):'';f.style.backgroundColor=x.grad?'':x.tinte[0];f.dataset.stagione=nomeStag(m);if(n)n.textContent=nomeStag(m);}
+  f.style.background=x.grad?sfondoMese(m):'';f.style.backgroundColor=x.grad?'':x.tinte[0];f.dataset.stagione=nomeStag(m);if(n)n.textContent=nomeStag(m);calOnde(f,m);}
+// 66 (tela R10): anche nel Calendario le onde in fondo alla fascia, coi colori della stagione del mese mostrato.
+// Un canvas dietro la griglia; si muove solo se la fascia si vede, la pagina è aperta e il telefono non chiede «riduci animazioni».
+const CO={c:null,x:null,w:0,h:0,t:0,id:0,u:0,vis:true,m:-1};
+function calOnde(f,m){if(!CO.c){CO.c=document.createElement('canvas');CO.c.className='calOnde';CO.c.setAttribute('aria-hidden','true');CO.x=CO.c.getContext('2d');
+    new ResizeObserver(()=>{coMisura();coDisegna();}).observe(f);new IntersectionObserver(e=>{CO.vis=e[e.length-1].isIntersecting;coVai();}).observe(f);
+    document.addEventListener('visibilitychange',coVai);fermo.addEventListener?.('change',coVai);}
+  if(CO.c.parentNode!==f)f.prepend(CO.c);CO.m=m;coMisura();coDisegna();coVai();}
+function coMisura(){const r=CO.c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;if(CO.w===r.width&&CO.h===r.height)return;
+  CO.w=r.width;CO.h=r.height;CO.c.width=Math.round(r.width*d);CO.c.height=Math.round(r.height*d);CO.x.setTransform(d,0,0,d,0,0);}
+function coDisegna(){if(!CO.w||CO.m<0)return;const x=CO.x,T=tinteMese(CO.m);x.clearRect(0,0,CO.w,CO.h);let C=T.tinte;
+  if(T.grad){const sf=i=>{const g=x.createLinearGradient(0,0,CO.w,CO.h);g.addColorStop(0,T.gA[i]);g.addColorStop(.3,T.gA[i]);g.addColorStop(1,T.gB[i]);return g;};C=[0,1,2].map(sf);}
+  onde(x,CO.w,CO.h,CO.t,C);}
+function coVai(){if(CO.id||!CO.c||!CO.c.isConnected||!CO.vis||document.hidden||fermo.matches)return;CO.u=0;
+  const giro=n=>{CO.id=0;if(!CO.c.isConnected||!CO.vis||document.hidden||fermo.matches)return;CO.id=requestAnimationFrame(giro);
+    if(!CO.u){CO.u=n;return;}const dt=(n-CO.u)/1000;if(dt<.03)return;CO.u=n;CO.t+=Math.min(.05,dt);if(!CO.c.getClientRects().length)return;coMisura();coDisegna();};
+  CO.id=requestAnimationFrame(giro);}
 if(typeof renderCal==='function'){const _renderCal=renderCal;renderCal=function(){_renderCal();calStag();};calStag();}
 })();

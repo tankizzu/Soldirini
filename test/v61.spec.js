@@ -60,10 +60,14 @@ test.describe('61 · pagine interne con la scena e il tondo Indietro', () => {
       const tondo = page.locator('#tondoInd');
       await expect(tondo).toBeVisible();
       const tb = await tondo.boundingBox(), pr = await page.locator('nav.tabs [data-tab="rie"]').boundingBox();
-      expect([Math.round(tb.width), Math.round(tb.height)]).toEqual([60, 60]);
+      // 66 giro 3 (02 D1): la goccia si disegna subito; il tondo è da 60 (offsetWidth), sulla barra stretta disegnato più piccolo
+      expect(await tondo.evaluate(e => [e.offsetWidth, e.offsetHeight])).toEqual([60, 60]);
       expect(tb.y + tb.height).toBeLessThanOrEqual(pr.y + 1);
-      expect(Math.abs((tb.x + tb.width / 2) - (pr.x + pr.width / 2))).toBeLessThanOrEqual(2);
-      expect(await tondo.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(27, 27, 31)');
+      // il tondo segue la pillola mentre la barra si stringe: a barra ferma sta al centro
+      await expect.poll(async () => { const a = await tondo.boundingBox(), p = await page.locator('nav.tabs [data-tab="rie"]').boundingBox(); return Math.abs((a.x + a.width / 2) - (p.x + p.width / 2)) <= 2; }).toBe(true);
+      // il fondo nero lo disegna la goccia (canvas#goccia) al centro del tondo
+      expect(await tondo.evaluate(e => { const r = e.getBoundingClientRect(), c = document.getElementById('goccia'), q = c.getBoundingClientRect(), k = c.width / q.width;
+        const d = c.getContext('2d').getImageData(Math.round((r.x + r.width / 2 - q.x) * k), Math.round((r.y + r.height / 2 - q.y) * k), 1, 1).data; return [e.classList.contains('inGoccia'), d[0] < 40 && d[1] < 40 && d[2] < 40 && d[3] === 255]; })).toEqual([true, true]);
       await tondo.click();
       await expect.poll(() => page.evaluate(() => tab)).toBe('rie');
       await expect(tondo).toBeHidden();
@@ -104,6 +108,6 @@ test.describe('61 · revisione 02 (giro 2)', () => {
   test('Indietro: la freccia disegnata da 24', async ({ browser }) => {
     const { page } = await telefono(browser);
     await page.evaluate(() => vaiA('ris'));
-    expect(await page.locator('#tondoInd svg').evaluate(e => [e.getBoundingClientRect().width, e.querySelector('path').getAttribute('d')])).toEqual([24, 'M19 12H5M11 6l-6 6 6 6']);
+    expect(await page.locator('#tondoInd svg').evaluate(e => [+e.getAttribute('width'), e.querySelector('path').getAttribute('d')])).toEqual([24, 'M19 12H5M11 6l-6 6 6 6']);
   });
 });

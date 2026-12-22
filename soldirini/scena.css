@@ -312,6 +312,8 @@ body.foglioAperto header.top #sync,body.primo-on header.top #sync{display:none}
 /* C1, R6: Calendario. La stagione parte dal bordo alto e sfuma in basso (64 px); niente nome della stagione;
    il giorno scelto ha il bordo nero da 2 px e il fondo bianco; il resoconto del giorno senza riquadro e senza «Aggiungi a questo giorno» */
 .calStag{margin-top:-59px;padding-top:62px;padding-bottom:64px;position:relative}
+/* 66 (R10): le onde stanno dietro la griglia, sotto la sfumatura di 64 px; il resto della fascia sta sopra */
+.calStag{isolation:isolate}.calStag>.calOnde{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .calStag::after{content:"";position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
 .calStag+*{margin-top:0}
 #v-cal>#calGiorno .cgagg{display:none}
@@ -767,6 +769,9 @@ body.barStretta :is(#tondoInd,#tondoImp){left:13px;bottom:calc(69px + env(safe-a
 nav.tabs>#goccia{position:fixed;left:0;right:0;bottom:0;height:240px;pointer-events:none;z-index:0}
 nav.tabs>button{position:relative;z-index:1}
 body.goccia nav.tabs button.on,body.goccia nav.tabs button.on:is(*){background:transparent}
+body.goccia.gocciaVia nav.tabs button.on:is(*):is(*){background:var(--ink)} /* 66 giro 2 (B4): mentre il + rientra nella pillola vecchia, quella nuova ha già il suo fondo */
+/* 66 (riquadro 20, P1): anche l'Indietro e il tondo delle Impostazioni sono disegnati nella goccia; il pulsante resta sopra, senza fondo */
+body.goccia :is(#tondoInd,#tondoImp).inGoccia{background:transparent;box-shadow:none;z-index:31;transition:none}
 body.goccia .fab,body.goccia .fab:is(*){background:transparent;box-shadow:none;z-index:31;transition:none;right:auto}
 /* 4: la nuvola c'è solo quando c'è da sincronizzare; ferma (non segue la barra), col suo tondo: left 314 su 390, alto = barra + 8 */
 header.top #sync,header.top #sync.pausa,body.barStretta header.top #sync{bottom:calc(12px + 66px - 8px - 44px + env(safe-area-inset-bottom));
@@ -883,3 +888,21 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 @keyframes sale65{from{transform:translateY(10px);opacity:0}}
 .padots i{transition:width .4s var(--rimbalzo),background-color .2s}
 @media (prefers-reduced-motion:reduce){.pafascia,.pafascia .paicona,.pafascia h2,.pafascia>p{animation:none}}
+
+/* 66 · R3/R4: la ✕ dei fogli unita al pulsante principale a goccia (animazioni.js) */
+/* la .foot è già sticky (fa da riferimento); #sbPiede no */
+.modal #sbPiede:has(>.xg){position:relative}
+.xg{position:absolute;width:44px;height:52px;z-index:2;pointer-events:none;transform-origin:50% 100%;transform:translateY(54px) scale(.25);opacity:0}
+.xg.esce{animation:xgEsce .65s linear both}
+.xg>svg{position:absolute;left:0;top:0;display:block;fill:var(--xgFondo,#1b1b1f)}
+.modal>.sheet .xg>.x,.xg>.x{position:absolute;left:0;top:0;width:44px;height:44px;min-height:44px;padding:0;margin:0;border:0;border-radius:22px;background:transparent;color:var(--xgSegno,#fff);font-size:22px;line-height:1;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+@keyframes xgEsce{
+  0%{transform:translateY(54px) scale(.25,.25);opacity:0;animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  22%{opacity:1}
+  28%{transform:translateY(30px) scale(.62,.7);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  52%{transform:translateY(0) scale(.86,1.16);animation-timing-function:cubic-bezier(.3,0,.5,1)} /* 66 giro 2: mai staccata, rimbalzo in altezza */
+  66%{transform:translateY(0) scale(1.05,.95)}
+  80%{transform:translateY(0) scale(.98,1.04)}
+  91%{transform:translateY(0) scale(1.01,.99)}
+  100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.xg,.xg.esce{animation:none;transform:none;opacity:1}}

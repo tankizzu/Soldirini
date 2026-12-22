@@ -66,7 +66,7 @@ function pezzi(t){const s=$('v-'+t);if(!s)return [];const out=[];
     if(sulloSchermo(r))pseudo(el,r);
     return dentro||disegna;};
   for(const c of s.children)visita(c);
-  const fab=$('fab');if(t==='cal'&&fab&&!s.contains(fab)&&!fab.hidden&&fab.checkVisibility?.()!==false){const r=fab.getBoundingClientRect();if(sulloSchermo(r))out.push({el:fab,tipo:'intero',r});}
+  // 66 (riquadro 4): il + del Calendario non entra più nella cascata: esce dalla pillola a goccia (vedi sotto)
   // un pezzo dentro un pezzo intero entra già con lui (pseudo compresi)
   const interi=out.filter(p=>p.tipo==='intero').map(p=>p.el);
   const L=out.filter(p=>!interi.some(x=>x!==p.el&&x.contains(p.el))&&!(p.tipo==='pseudo'&&interi.includes(p.el)));
@@ -130,43 +130,81 @@ render();
   const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*h*k/6;};
   const rgb=s=>{s=String(s).trim();if(/^#[0-9a-f]{6}$/i.test(s))return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const m=s.match(/[\d.]+/g)||[0,0,0];return [+m[0],+m[1],+m[2]];};
   const G=[242,182,50];let fino=0,giro=false,sel=[27,28,30];
-  function spegni(){if(document.body.classList.contains('goccia')){document.body.classList.remove('goccia');fab.style.left=fab.style.bottom=fab.style.transform='';}cx.clearRect(0,0,cv.width,cv.height);}
+  // 66 giro 2 (02 B2): quando la goccia finisce la pillola riprende subito il suo fondo (senza la dissolvenza di 300 ms, che
+  // la faceva sparire per un attimo)
+  function spegni(){if(document.body.classList.contains('goccia')){const on=nav.querySelector('button.on');if(on)on.style.transition='none';document.body.classList.remove('goccia','gocciaVia');if(on){void on.offsetWidth;on.style.transition='';}fab.style.left=fab.style.bottom=fab.style.transform=fab.style.opacity='';}for(const id of ['tondoInd','tondoImp']){const e=$(id);if(e){e.classList.remove('inGoccia');e.style.transform=e.style.opacity=e.style.left=e.style.right=e.style.bottom='';}}cx.clearRect(0,0,cv.width,cv.height);}
+  // 66 (riquadri 4 e 20, A5): il tondo esce dalla pillola come una goccia (si gonfia, si allunga, si stacca, rimbalza) in 650 ms,
+  // e l'Indietro (e il tondo delle Impostazioni) rientra al contrario quando si torna. Fotogrammi del riquadro 4: [punto, spostamento
+  // in px per un tondo da 56, scala x, scala y]; l'icona compare tra il 45% e il 66%, e si deforma con il tondo.
+  // 66 giro 2 (02 B1): il tondo non sale mai oltre il suo posto (fondo fermo, collo sempre unito); il rimbalzo è in altezza.
+  const GMS=650,KF=[[0,54,.25,.25],[.28,30,.62,.7],[.52,0,.86,1.16],[.66,0,1.05,.95],[.8,0,.98,1.04],[.91,0,1.01,.99],[1,0,1,1]];
+  const bez=(x1,y1,x2,y2)=>t=>{let a=t;for(let n=0;n<8;n++){const f=3*(1-a)*(1-a)*a*x1+3*(1-a)*a*a*x2+a*a*a-t,df=3*(1-a)*(1-a)*x1+6*(1-a)*a*(x2-x1)+3*a*a*(1-x2);if(Math.abs(df)<1e-6)break;a=Math.max(0,Math.min(1,a-f/df));}return 3*(1-a)*(1-a)*a*y1+3*(1-a)*a*a*y2+a*a*a;};
+  const EZ=[bez(.4,0,.6,1),bez(.4,0,.6,1),bez(.3,0,.5,1)];
+  function fase(p){if(p>=1)return {ty:0,sx:1,sy:1,ic:1};if(p<=0)return {ty:54,sx:.25,sy:.25,ic:0};let s=0;while(KF[s+1][0]<p)s++;
+    const [a,ta,xa,ya]=KF[s],[b,tb,xb,yb]=KF[s+1];let u=(p-a)/(b-a);if(EZ[s])u=EZ[s](u);
+    return {ty:ta+(tb-ta)*u,sx:xa+(xb-xa)*u,sy:ya+(yb-ya)*u,ic:Math.min(1,Math.max(0,(p-.45)/.21))};}
+  const ridotte=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let prima=null,corsa=null,pillPiu=null; // corsa = {el, t0, dir: 1 esce, −1 rientra, via, pill}; pillPiu = la pillola dove sta il +
+  const vis={visibilityProperty:true},vede=el=>!!el&&!el.hidden&&!!el.checkVisibility?.(vis);
+  function tondoDi(){if(vede(fab))return fab;for(const id of ['tondoInd','tondoImp']){const e=$(id);if(e&&vede(e))return e;}return null;}
+  function sciogli(el){if(!el)return;el.classList.remove('inGoccia');el.style.transform=el.style.opacity=el.style.left=el.style.right=el.style.bottom='';}
   function disegna(){
-    const on=nav.querySelector('button.on');
-    const vis={visibilityProperty:true};if(!on||fab.hidden||!fab.checkVisibility?.(vis)||!nav.checkVisibility?.(vis)){spegni();return;}
+    const on=nav.querySelector('button.on'),T=tondoDi(),ora=performance.now();
+    // un tondo nuovo esce a goccia; l'Indietro (o il tondo delle Impostazioni) che sparisce rientra nella stessa pillola
+    if(T!==prima){if(prima&&prima!==fab)sciogli(prima);
+      if(T&&!ridotte()&&(!prima||T!==fab||!document.body.classList.contains('goccia')))corsa={el:T,t0:ora,dir:1};
+      else if(!T&&prima&&prima!==fab&&!ridotte()&&on)corsa={el:prima,t0:ora,dir:-1,via:true};
+      // 66 giro 2 (02 B4): il + che va via rientra nella sua pillola mentre si stringe (la pillola nuova intanto prende il suo fondo)
+      else if(!T&&prima===fab&&!ridotte()&&pillPiu&&pillPiu!==on)corsa={el:fab,t0:ora,dir:-1,via:true,pill:pillPiu};
+      else corsa=null;prima=T;}
+    if(corsa&&ora-corsa.t0>=GMS){if(corsa.via&&corsa.el!==fab)sciogli(corsa.el);corsa=null;}
+    const E=T||(corsa&&corsa.via?corsa.el:null);
+    if(!on||!E||!nav.checkVisibility?.(vis)){spegni();return;}
     sel=rgb(getComputedStyle(on).getPropertyValue('--ink')); // la pillola scelta ha il fondo var(--ink) (chiaro #1b1c1e, scuro #ebeae7)
     if(!document.body.classList.contains('goccia'))document.body.classList.add('goccia');
-    const d=Math.min(3,devicePixelRatio||1),C=cv.getBoundingClientRect(),P=on.getBoundingClientRect();if(P.width<2||C.width<2)return;
+    const viaPiu=!!(corsa&&corsa.pill&&corsa.el===E);document.body.classList.toggle('gocciaVia',viaPiu);if(T===fab)pillPiu=on;
+    const d=Math.min(3,devicePixelRatio||1),C=cv.getBoundingClientRect(),P=(viaPiu?corsa.pill:on).getBoundingClientRect();if(P.width<2||C.width<2)return;
     const W=Math.round(C.width*d),H=Math.round(C.height*d);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
     cx.clearRect(0,0,W,H);
-    const t=Math.min(1,Math.max(0,(148-P.width)/(148-48)));
-    const r=28-3.92*t,dist=33.09-4.85*t,k=26+6*t;
-    const px=P.left-C.left+P.width/2,ptop=P.top-C.top,ph=P.height,hx=P.width/2,hy=ph/2,rr=Math.min(hx,hy),cy=ptop-dist;
-    // il segno + sta al centro del tondo e si rimpicciolisce con lui
-    fab.style.left=(P.left+P.width/2-28)+'px';fab.style.bottom=(innerHeight-(P.top-dist)-28)+'px';fab.style.transform=`scale(${(r/28).toFixed(4)})`;
-    const y0=cy-r+22*(r/28),y1=cy-r+64*(r/28),xw=Math.max(r+k,hx+4);
-    const x0=Math.max(0,Math.floor((px-xw)*d)),x1=Math.min(W,Math.ceil((px+xw)*d)),ya=Math.max(0,Math.floor((cy-r-4)*d)),yb=Math.min(H,Math.ceil((ptop+ph+1)*d));
+    const t=Math.min(1,Math.max(0,(148-P.width)/(148-48))),piu=E===fab;
+    const q=piu?1:30/28; // l'Indietro da 60 è la stessa goccia scalata (R4: ×30/22 sulla ✕ da 44, cioè 60/56 sul + da 56)
+    let r=(28-3.92*t)*q,k=(26+6*t)*q;const ptop=P.top-C.top,ph=P.height,hx=P.width/2,hy=ph/2,rr=Math.min(hx,hy);
+    let px=P.left-C.left+P.width/2,cy;
+    // il tondo sta al centro sopra la pillola e la segue quando la barra si stringe; il segno dentro si rimpicciolisce con lui
+    const dist=(33.09-4.85*t)*q,mezzo=28*q;cy=ptop-dist;
+    E.classList.toggle('inGoccia',!piu); // prima di spostarlo: con .inGoccia il tondo non ha la transizione di left/bottom della 61
+    if(T===E){E.style.left=(P.left+P.width/2-mezzo)+'px';E.style.right='auto';E.style.bottom=(innerHeight-(P.top-dist)-mezzo)+'px';}
+    // la goccia in corsa: ellisse spostata e schiacciata dal fondo (origine in basso al centro, come nel riquadro 4)
+    let f={ty:0,sx:1,sy:1,ic:1};if(corsa&&corsa.el===E){const p=(ora-corsa.t0)/GMS;f=fase(corsa.dir>0?p:1-p);}
+    k*=Math.max(.3,Math.min(1,f.sx,f.sy)); // l'unione morbida si stringe con il tondo (un tondo piccolo non diventa una punta)
+    const s0=r/28/q,ex=r*f.sx,ey=r*f.sy,ecy=cy+r-ey+f.ty*r/28;
+    if(T===E){E.style.transform=`translateY(${(ecy-cy).toFixed(2)}px) scale(${(s0*f.sx).toFixed(4)},${(s0*f.sy).toFixed(4)})`;E.style.opacity=f.ic<1?f.ic.toFixed(3):'';}
+    const y0=ecy-ey+22*(r/28),y1=ecy-ey+64*(r/28),xw=Math.max(ex+k,hx+4);
+    const x0=Math.max(0,Math.floor((px-xw)*d)),x1=Math.min(W,Math.ceil((px+xw)*d)),ya=Math.max(0,Math.floor((Math.min(ecy-ey-4,ptop-1))*d)),yb=Math.min(H,Math.ceil((ptop+ph+1)*d));
     if(x1<=x0||yb<=ya)return;
-    const img=cx.createImageData(x1-x0,yb-ya),D=img.data;
-    for(let Y=ya;Y<yb;Y++){const y=(Y+.5)/d,tt=Math.min(1,Math.max(0,(y-y0)/(y1-y0)));
+    const img=cx.createImageData(x1-x0,yb-ya),D=img.data,mn=Math.min(f.sx,f.sy),pv=viaPiu?(ora-corsa.t0)/GMS:0,sbiadisci=pv>.7?Math.max(0,1-(pv-.7)/.3):1; // la pillola vecchia sparisce alla fine
+    for(let Y=ya;Y<yb;Y++){const y=(Y+.5)/d,tt=piu?Math.min(1,Math.max(0,(y-y0)/(y1-y0))):1;
       const cr=G[0]+(sel[0]-G[0])*tt,cg=G[1]+(sel[1]-G[1])*tt,cb=G[2]+(sel[2]-G[2])*tt,qy=Math.abs(y-(ptop+hy))-hy+rr;
       for(let X=x0;X<x1;X++){const x=(X+.5)/d;
-        const a=Math.hypot(x-px,y-cy)-r,qx=Math.abs(x-px)-hx+rr;
+        const a=(Math.hypot((x-px)/f.sx,(y-ecy)/f.sy)-r)*mn,qx=Math.abs(x-px)-hx+rr;
         const b=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-rr;
-        const al=Math.min(1,Math.max(0,.5-smin(a,b,k)*d));if(!al)continue;
+        const al=Math.min(1,Math.max(0,.5-smin(a,b,k)*d))*sbiadisci;if(!al)continue;
         const o=((Y-ya)*(x1-x0)+(X-x0))*4,inP=b<0;
         D[o]=inP?sel[0]:cr;D[o+1]=inP?sel[1]:cg;D[o+2]=inP?sel[2]:cb;D[o+3]=al*255;}}
-    cx.putImageData(img,x0,ya);}
+    cx.putImageData(img,x0,ya);
+    if(corsa)anima(40);}
   // ridisegna a ogni fotogramma solo mentre qualcosa si muove (barra che si stringe, voce che cambia, tema, lato), poi si ferma
   function anima(ms){fino=Math.max(fino,performance.now()+ms);if(giro)return;giro=true;
     const f=()=>{disegna();if(performance.now()<fino)requestAnimationFrame(f);else giro=false;};requestAnimationFrame(f);}
   window.Goccia={anima,disegna};
-  const tutto=()=>anima(900);
+  // 66 giro 3 (02 D1): il primo disegno si fa subito, nella stessa microtask del cambio (prima della pittura): se no per un
+  // fotogramma si vede il tondo fermo della 61, staccato dalla pillola, prima che parta la goccia
+  const tutto=()=>{disegna();anima(900);};
   // la classe «goccia» la mette questo disegno: se cambia solo lei non si riparte (altrimenti non si fermerebbe mai)
-  const senza=v=>String(v||'').split(/\s+/).filter(c=>c&&c!=='goccia').sort().join(' ');
+  const senza=v=>String(v||'').split(/\s+/).filter(c=>c&&c!=='goccia'&&c!=='gocciaVia').sort().join(' ');
   new MutationObserver(l=>{if(l.some(m=>m.attributeName!=='class'||senza(m.oldValue)!==senza(document.body.className)))tutto();}).observe(document.body,{attributes:true,attributeOldValue:true,attributeFilter:['class','data-tab']});
   new MutationObserver(tutto).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-barra']});
-  new MutationObserver(()=>anima(900)).observe(nav,{attributes:true,subtree:true,attributeFilter:['class']});
+  new MutationObserver(tutto).observe(nav,{attributes:true,subtree:true,attributeFilter:['class']});
   matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',tutto);
   addEventListener('resize',()=>anima(80));anima(300);})();
 
@@ -200,7 +238,7 @@ render();
   for(const t of ['pointerup','pointercancel'])document.addEventListener(t,su,{passive:true,capture:true});
   // la ✕ dei fogli: prima la pressione, poi chiude (≈180 ms)
   document.addEventListener('click',e=>{
-    const x=e.target.closest('.sheethead .x');if(!x||x._dopo||ridotte()||!e.isTrusted)return;
+    const x=e.target.closest('.sheethead .x,.xg .x');if(!x||x._dopo||ridotte()||!e.isTrusted)return;
     e.stopImmediatePropagation();e.preventDefault();x.classList.add('premuto');
     setTimeout(()=>{x._dopo=true;try{x.click();}finally{x._dopo=false;x.classList.remove('premuto');}},180);
   },true);
@@ -351,4 +389,72 @@ render();
     box.animate([{height:h+'px',marginTop:cs.marginTop,marginBottom:cs.marginBottom,paddingTop:cs.paddingTop,paddingBottom:cs.paddingBottom},{height:'0px',marginTop:'0px',marginBottom:'0px',paddingTop:'0px',paddingBottom:'0px'}],
       {duration:400,delay:500,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}).finished.then(()=>{x._dopo=true;try{x.click();}finally{x._dopo=false;x.classList.remove('premuto');box.getAnimations().forEach(a=>a.cancel());box.style.overflow='';}});
     box.style.overflow='hidden';},true);
+})();
+
+// ================= 66 · R3/R4: la ✕ dei fogli unita al pulsante principale, a goccia =================
+// Nei fogli Spesa/Turno (Nuova attività) e Spese dalla banca la ✕ è un tondo da 44 px (fondo del pulsante, croce chiara) sopra il
+// lato destro del pulsante principale, unito a lui dalla giunzione disegnata da Ste (R4: centro della ✕ 26 px sopra il bordo alto del
+// pulsante e 47 px dal suo bordo destro; lato destro a specchio). È la stessa ✕ di prima (stesso id e stesso comportamento), spostata;
+// se il pulsante non si vede (es. «Aggiungi tutte» quando c'è una spesa sola) torna nella testata. Aprendo il foglio la goccia esce
+// dal pulsante come il + del Calendario (riquadro 4, 650 ms, dopo che il foglio è salito); con «Riduci animazioni» è già lì.
+(function(){
+  const COPPIE=[['evModal','evClose','evSave'],['sbModal','sbClose','sbTutte']];
+  const PATH='M-17.21 26C-14.78 25.83-12.39 25.85-11.72 22.68C-10.94 18.98-16.31 15.63-18.08 12.54A22 22 0 1 1 18.08 12.54C16.31 15.63 10.94 18.98 11.72 22.68C12.39 25.85 14.78 25.83 17.21 26L17.21 30L-17.21 30Z';
+  for(const [mid,xid,bid] of COPPIE){const m=$(mid),x=$(xid),b=$(bid);if(!m||!x||!b)continue;
+    const casa=x.parentNode,dopo=x.nextSibling,g=document.createElement('div');g.className='xg';
+    g.innerHTML=`<svg viewBox="-22 -22 44 52" width="44" height="52" aria-hidden="true"><path d="${PATH}"/></svg>`;
+    const metti=()=>{if(m.hidden)return;const su=b.offsetParent&&!b.hidden&&b.offsetWidth>0;
+      if(su){const p=b.parentNode;if(g.parentNode!==p)p.append(g);if(x.parentNode!==g)g.append(x);
+        // si scrive solo quello che cambia: ogni scrittura è un cambiamento che l'osservatore qui sotto vedrebbe (giro senza fine)
+        const c=getComputedStyle(b),v={left:(b.offsetLeft+b.offsetWidth-47-22)+'px',top:(b.offsetTop-26-22)+'px','--xgFondo':c.backgroundColor,'--xgSegno':c.color};
+        for(const k in v)if(g.style.getPropertyValue(k)!==v[k])g.style.setProperty(k,v[k]);if(!m.classList.contains('conXg'))m.classList.add('conXg');}
+      else{if(x.parentNode!==casa)casa.insertBefore(x,dopo&&dopo.parentNode===casa?dopo:null);if(g.parentNode)g.remove();if(m.classList.contains('conXg'))m.classList.remove('conXg');}};
+    // la goccia esce quando il foglio ha finito di salire (le animazioni del foglio finite), una volta per apertura
+    let aperto=false;const esci=()=>{g.classList.remove('esce');if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const sh=m.querySelector('.sheet'),an=sh&&sh.getAnimations?sh.getAnimations():[];
+      Promise.all(an.map(a=>a.finished.catch(()=>{}))).then(()=>{if(!m.hidden){void g.offsetWidth;g.classList.add('esce');}});};
+    new MutationObserver(l=>{if(l.every(r=>r.target===g))return;if(m.hidden){aperto=false;g.classList.remove('esce');return;}if(!aperto){aperto=true;requestAnimationFrame(()=>{metti();esci();});}else requestAnimationFrame(metti);}).observe(m,{attributes:true,subtree:true,attributeFilter:['hidden','class','style']});
+    new ResizeObserver(()=>metti()).observe(b);addEventListener('resize',metti);}
+})();
+
+// ================= 66 · A6/D6: sparire come sabbia al vento (riquadri 26 e 53) =================
+// Il pezzo viene «fotografato» (html2canvas, preso solo la prima volta che serve: è lo stesso file dei PDF) e al suo posto un canvas
+// sopra tutto lo divide in quadratini da 5 px: le crepe si aprono da sinistra a destra (div ms, 420 nel 53), poi il vento li porta
+// in alto a destra e svaniscono in 1,3 s. Il pezzo vero resta al suo posto ma invisibile finché non finisce (poi chi chiama decide).
+// La foto resta solo in memoria, in questo canvas, e si butta alla fine (H7: niente spese della banca salvate da nessuna parte).
+// Con «Riduci animazioni», o se la foto non riesce, si risolve subito e chi chiama fa come prima.
+(function(){
+  const ridotte=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  async function foto(el){if(!window.html2canvas){if(typeof loadScript!=='function')return null;await loadScript('lib/html2canvas.min.js');}
+    if(!window.html2canvas)return null;
+    // html2canvas non conosce i colori «color(srgb …)» che vengono da color-mix(): nella copia li riscrive come rgba()
+    const conv=v=>v.replace(/color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+-]+))?\)/g,(_,r,g,b,a)=>`rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${a==null?1:+a})`);
+    const PR=['color','backgroundColor','backgroundImage','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','boxShadow','outlineColor','textDecorationColor','fill','stroke'];
+    el.setAttribute('data-sabbia-foto','');
+    try{return await html2canvas(el,{backgroundColor:null,scale:Math.min(2,devicePixelRatio||1),logging:false,useCORS:false,onclone:doc=>{
+      const cl=doc.querySelector('[data-sabbia-foto]');if(!cl)return;const A=[el,...el.querySelectorAll('*')],B=[cl,...cl.querySelectorAll('*')];
+      for(let i=0;i<A.length&&i<B.length;i++){const cs=getComputedStyle(A[i]);for(const p of PR){const v=cs[p];if(v&&v.includes('color('))B[i].style[p]=conv(v);}}
+      let a=el.parentElement,b=cl.parentElement;while(a&&b){const cs=getComputedStyle(a);for(const p of PR){const v=cs[p];if(v&&v.includes('color('))b.style[p]=conv(v);}a=a.parentElement;b=b.parentElement;}}});}
+    finally{el.removeAttribute('data-sabbia-foto');}}
+  function sbriciola(el,o={}){return new Promise(async fine=>{
+    if(!el||ridotte()){fine(false);return;}let c;const R0=el.getBoundingClientRect();
+    try{c=await foto(el);}catch(e){c=null;}if(!c||!R0.width){fine(false);return;}
+    const div=o.div||0,dur=1300,g=5,dpr=c.width/R0.width,P={left:R0.left-8,top:R0.top-90,width:R0.width+180,height:R0.height+110};
+    const s=document.createElement('canvas');s.className='sabbia66';s.setAttribute('aria-hidden','true');
+    Object.assign(s.style,{position:'fixed',left:P.left+'px',top:P.top+'px',width:P.width+'px',height:P.height+'px',pointerEvents:'none',zIndex:o.z||2147483000});
+    s.width=Math.round(P.width*dpr);s.height=Math.round(P.height*dpr);document.body.append(s);const x=s.getContext('2d');x.imageSmoothingEnabled=false;
+    const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,gr=[],ox=R0.left-P.left,oy=R0.top-P.top;
+    for(let py=0;py<R0.height;py+=g)for(let px=0;px<R0.width;px+=g){const ix=(Math.floor(Math.min(c.height-1,(py+1)*dpr))*c.width+Math.floor(Math.min(c.width-1,(px+1)*dpr)))*4;if(d[ix+3]<20)continue;
+      gr.push({x:ox+px,y:oy+py,sx:px*dpr,sy:py*dpr,rit:(px/R0.width)*.5+Math.random()*.18,vx:50+Math.random()*90,vy:-(15+Math.random()*55),w:Math.random()*6.28,jx:(Math.random()-.5)*2,jy:(Math.random()-.5)*2,ds:Math.random()*.35});}
+    el.style.visibility='hidden';const t0=performance.now();if(o.parte)o.parte();
+    (function passo(now){x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,P.width,P.height);const t=now-t0;let vivi=0;
+      if(t<div){for(const p of gr){const q=Math.min(1,Math.max(0,(t/div)*1.6-p.ds-(p.x-ox)/R0.width*.6)),e=q*q*(3-2*q),k=g*(1-.32*e),m=(g-k)/2;
+          x.drawImage(c,p.sx,p.sy,g*dpr,g*dpr,p.x+m+p.jx*e,p.y+m+p.jy*e,k,k);}requestAnimationFrame(passo);return;}
+      const u0=(t-div)/dur;
+      for(const p of gr){const u=Math.min(1,Math.max(0,(u0*1.3-p.rit)/.6));if(u>=1)continue;vivi++;const e=u*u*(3-2*u),k0=g*(div?.68:1),k=k0*(1-e*.4),m=(g-k0)/2;
+        x.globalAlpha=1-e;x.drawImage(c,p.sx,p.sy,g*dpr,g*dpr,p.x+m+(div?p.jx:0)+p.vx*e+Math.sin(p.w+e*6)*4*e,p.y+m+(div?p.jy:0)+p.vy*e,k,k);}
+      x.globalAlpha=1;if(vivi||u0<.2)requestAnimationFrame(passo);else{s.remove();c.width=c.height=0;fine(true);}})(t0);});}
+  // la libreria si prende in anticipo quando un pezzo che può sbriciolarsi compare (così il tocco non aspetta il file)
+  const prepara=()=>{if(!window.html2canvas&&!ridotte()&&typeof loadScript==='function')loadScript('lib/html2canvas.min.js').catch(()=>{});};
+  window.Sabbia={sbriciola,prepara};
 })();
