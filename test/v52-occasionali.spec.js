@@ -169,7 +169,9 @@ test.describe('ricevuta Word/PDF (O1-O3, O6)', () => {
 
 test.describe('schermate', () => {
   test('Tasse › Soglie: domanda con la proposta, risposta salvata, riquadro Contributi INPS, «da CU» e testi O9', async () => {
-    await conDati(H => { H.e1(); D().cu = { c1: { id: 'c1', tipo: 'autonomo', anno: 2026, comm: 'Associazione Esempio', causale: 'M', pids: [], p4: 1000 } }; changed(); cur = '2026-12'; vaiA('tas'); });
+    // nov52: la «Novità» delle prestazioni occasionali (risparmi.js, dopo il giro di avvio) è già detta. Se no, sotto carico arriva
+    // a prova iniziata: il suo render() richiude i riquadri aperti e il suo avviso prende il posto di «Salvato per il 2026.»
+    await conDati(H => { H.e1(); impost().nov52 = true; D().cu = { c1: { id: 'c1', tipo: 'autonomo', anno: 2026, comm: 'Associazione Esempio', causale: 'M', pids: [], p4: 1000 } }; changed(); cur = '2026-12'; vaiA('tas'); });
     const sg = page.locator('#occDomanda');
     await page.evaluate(() => { for (let d = $('occDomanda').closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; });
     await expect(sg).toContainText('Hai una pensione o un’altra previdenza obbligatoria che non segni in Soldirini?');
@@ -194,7 +196,7 @@ test.describe('schermate', () => {
   });
 
   test('Calendario: A1 all’80% e A2 al superamento, una volta sola, poi «Cosa fare ›» apre la soglia in Tasse', async () => {
-    await conDati(H => { const A = H.progetto('A'); H.compenso(A, '2026-03-05', 4200, '2026-03-10'); changed(); cur = '2026-12'; vaiA('cal'); });
+    await conDati(H => { const A = H.progetto('A'); H.compenso(A, '2026-03-05', 4200, '2026-03-10'); impost().nov52 = true; changed(); cur = '2026-12'; vaiA('cal'); }); // nov52: come sopra
     const av = page.locator('#occAvv');
     await expect(av).toBeVisible(); await expect(av).toContainText('Prestazioni occasionali: ti mancano 800,00 € ai 5.000,00 €');
     await expect(av).toContainText('Avvisa i committenti prima del prossimo pagamento');
