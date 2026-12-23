@@ -127,7 +127,7 @@ test.describe('v25 · primo avvio, telefono nuovo', () => {
     expect(await page.evaluate(() => window.__persist)).toBe(0);
     await page.click('[data-pa=accetta]');
     await expect(page.locator('#primo h2')).toHaveText('Una cosa importante: la copia di sicurezza');
-    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.guadagni, window.__persist])).toEqual([{ termini: '24c.21', privacy: '75', il: '2026-12-05' }, 'telefono', { dip: true, pen: true, piva: false, col: false }, 1]);
+    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.guadagni, window.__persist])).toEqual([{ termini: '24c.21', privacy: '77', il: '2026-12-05' }, 'telefono', { dip: true, pen: true, piva: false, col: false }, 1]);
     await expect(page.locator('#primo [data-pa=indietro]')).toHaveCount(0);
     await page.reload(); await page.waitForFunction(() => window.Primo);
     await expect(page.locator('#primo h2')).toHaveText('Una cosa importante: la copia di sicurezza'); // dopo l'accettazione si riprende dal passo
@@ -373,7 +373,7 @@ test.describe('v25 · chi usa già Soldirini (V18-V21, D-117)', () => {
   test('V18: con account → nessun passo, accettazione «precedente», scelta Drive', async ({ browser }) => {
     const { page } = await telefono(browser, { stato: stato24c44(true) });
     await expect(page.locator('#v-cal')).toBeVisible(); await expect(page.locator('#welcome')).toBeHidden(); await expect(page.locator('#primo')).toBeHidden();
-    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.primoFatto])).toEqual([{ termini: '24c.21', privacy: '75', il: 'precedente' }, 'drive', true]);
+    expect(await page.evaluate(() => [DB.meta.accettazione, DB.meta.salva, DB.meta.primoFatto])).toEqual([{ termini: '24c.21', privacy: '77', il: 'precedente' }, 'drive', true]);
   });
 
   test('V19, V21: dati senza account → «solo telefono» senza chiedere, nessuna finestra, dati identici', async ({ browser }) => {
@@ -435,7 +435,7 @@ test.describe('v25 · dopo il primo avvio', () => {
     await expect(r.locator('a')).toHaveAttribute('href', 'privacy.html');
     await expect(page.locator('#scenaRie')).toBeVisible(); // 55 (S2): in cima c'è la scena
     await r.locator('button').click(); await expect(r).toBeHidden();
-    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '75', il: 'precedente' });
+    expect(await page.evaluate(() => DB.meta.accettazione)).toEqual({ termini: '24c.21', privacy: '77', il: 'precedente' });
     await page.evaluate(() => { DB.meta.accettazione.termini = 'vecchia'; DB.meta.accettazione.privacy = 'vecchia'; render(); });
     await expect(r).toContainText('Soldirini ha aggiornato i Termini e l’informativa: leggi cosa cambia.');
   });

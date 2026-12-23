@@ -78,7 +78,7 @@ test.describe('O2 · Impostazioni dell’ordinario (prototipo di 02)', () => {
     await expect(box).toContainText('Succede quando il cliente è un’azienda o un professionista: trattiene il 20% e lo versa allo Stato per te. Con le persone private no. Puoi cambiarla nella singola fattura.');
     await expect(box.locator('input[name=pvPrev]')).toHaveCount(2);
     await expect(box.locator('#pvProgetti')).toContainText('I loro compensi contano come entrate della partita IVA.'); // 02 N3 e R1
-    await expect(box.locator('#pvOrdNota')).toHaveText('La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta. IVA da versare, IRPEF e contributi arrivano nelle prossime versioni, con le spese dell’attività.');
+    await expect(box.locator('#pvOrdNota')).toHaveText('La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta. IVA da versare, IRPEF e contributi arrivano nelle prossime versioni.');
     await expect(box.locator('#pvRiv')).toBeVisible();
     await expect(box.locator('label[for=pvBollo] small')).toHaveText('Solo sulle fatture senza IVA sopra 77,47 €. Puoi spegnerlo in una singola fattura.');
     // Senza IVA → il perché, obbligatorio

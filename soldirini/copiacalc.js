@@ -9,11 +9,11 @@
   const FORMATO = 1, ITER = 600000, ITER_MAX = 5000000, MAX_FILE = 200 * 1024 * 1024, MAX_ESTRATTO = 500 * 1024 * 1024, GG = 864e5;
   const VIETATI = new Set(['__proto__', 'constructor', 'prototype']);
   // parti conosciute di DB.data (V6): le altre si scartano
-  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti', 'entrateFisse', 'scadenze', 'case']; // voce 6: case (affitto e IMU); voce 5: scadenze (bollo e segni «Fatto»); voce 4: assegno unico; 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
+  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti', 'entrateFisse', 'scadenze', 'case', 'spesePiva']; // 77 (O3): spese dell'attività; voce 6: case (affitto e IMU); voce 5: scadenze (bollo e segni «Fatto»); voce 4: assegno unico; 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
   const OGGETTI = ['impost', 'profilo', 'root', 'pensione'];
   // raccolte in cui chi legge salta già le voci "deleted": qui una voce tolta da "Sostituisci tutto" resta come cancellata
   // (domanda 1 di 03, consiglio). Pagamenti, entrate, mesi e file di Drive non hanno questo segno: lì la voce si toglie e basta.
-  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti', 'entrateFisse', 'scadenze', 'case'];
+  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti', 'entrateFisse', 'scadenze', 'case', 'spesePiva'];
   const TIPI = { 'application/pdf': [0x25, 0x50, 0x44, 0x46], 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47] };
   const piano = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const parseSicuro = t => JSON.parse(t, (k, v) => VIETATI.has(k) ? undefined : v);
@@ -69,6 +69,8 @@
         if (k === 'scadenze') { const s = g.ScadCalc ? g.ScadCalc.valida(id, v) : null; if (s) m[id] = fix(s); continue; }
         // 75 (voce 6): di una casa solo nome, affitto e IMU come li scrive l'app; senza casacalc.js non entrano
         if (k === 'case') { const c = g.CasaCalc ? g.CasaCalc.pulita(id, v) : null; if (c) m[id] = fix(c); continue; }
+        // 77 (O3, 03 PO-2): delle spese dell'attività solo i campi conosciuti; senza pivaordcalc.js non entrano
+        if (k === 'spesePiva') { const x = g.PivaOrdCalc ? g.PivaOrdCalc.spesaPulita(id, v) : null; if (x) m[id] = fix(x); continue; }
         // 74 (MA-3): del mantenimento solo per chi è, la parte del coniuge e il sì o no del documento, sulla sua uscita o entrata
         if ((k === 'fissi' || k === 'entrateExtra') && v.mant !== undefined) { const x = (v.cat || v.tipo) === 'mantenimento' && g.MantCalc ? g.MantCalc.pulito(v.mant) : null; if (x) v.mant = x; else delete v.mant; }
         m[id] = fix(v);
@@ -134,7 +136,9 @@
       const v = (vecchi && vecchi[k]) || {}; let m = null;
       for (const [id, x] of Object.entries(v)) {
         if (VIETATI.has(id) || !piano(x) || x.deleted || haChiave(o[k], id)) continue;
-        m = m || Object.assign({}, o[k] || {}); m[id] = Object.assign({}, x, { deleted: true, updatedAt: ora });
+        m = m || Object.assign({}, o[k] || {});
+        if (k === 'spesePiva') { m[id] = { id, deleted: true, updatedAt: ora }; continue; } // 03 PO-5: solo il segno, senza descrizione né importi
+        m[id] = Object.assign({}, x, { deleted: true, updatedAt: ora });
         delete m[id].deletedAt; // non finisce nel cestino: è una voce tolta dalla sostituzione
       }
       if (m) o[k] = m;

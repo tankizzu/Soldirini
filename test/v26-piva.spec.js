@@ -317,7 +317,7 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     // ordinario
     await conConf(page, { ...LAURA, regime: 'ord' }, null); await apriTasse(page);
     st = await apriFold(page, 'piva');
-    await expect(st).toContainText('La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta.'); // O2 (02, scelta 3)
+    await expect(st).toContainText('La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta, e tiene le spese dell’attività.'); // O2 (02, scelta 3)
     await expect(page.locator('#tasList [data-fold="tas:pivaacc"]')).toHaveCount(0);
   });
 

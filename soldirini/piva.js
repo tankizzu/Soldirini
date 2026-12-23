@@ -174,7 +174,7 @@
     }
     if (c.prev === 'cassa') h += `<label for="pvCassa">Quanto paghi alla cassa in un anno? (€)</label><input id="pvCassa" inputmode="decimal" autocomplete="off" value="${esc(F._cassa)}" aria-describedby="pvCassaNota pvCassaErr">${errP('pvCassa')}
       <p class="sm muted" id="pvCassaNota">Lo trovi nei bollettini o nel sito della tua cassa. Soldirini lo toglie dal reddito, senza calcolarlo.</p>`;
-    return h + `</section><div class="pvsch" id="pvOrdNota"><p style="margin:0"><b>La stima delle tasse dell’ordinario arriva dopo.</b> Per ora Soldirini prepara le fatture con IVA e ritenuta. IVA da versare, IRPEF e contributi arrivano nelle prossime versioni, con le spese dell’attività.</p></div>`;
+    return h + `</section><div class="pvsch" id="pvOrdNota"><p style="margin:0"><b>La stima delle tasse dell’ordinario arriva dopo.</b> Per ora Soldirini prepara le fatture con IVA e ritenuta. IVA da versare, IRPEF e contributi arrivano nelle prossime versioni.</p></div>`;
   }
   // ---------- P2 (v27): scheda «Per le fatture» (02 t93 §2; 03 t93 F7-F9: IBAN facoltativo, controllato, accorciato a campo chiuso) ----------
   const fatt = () => Object.assign({ piva: '', iban: '' }, P().fatt || {});
@@ -311,14 +311,14 @@
   function rigaProgetti() {
     const L = progetti().filter(p => catOf(p) === 'piva'), altri = progetti().filter(p => catOf(p) !== 'piva');
     return `<div class="pvpjrow" id="pvProgetti"><p class="sm" style="margin:0"><b>Progetti della partita IVA: ${L.length}</b>${L.length ? ` · ${L.map(p => esc(p.nome)).join(', ')}` : ''}</p>
-      <p class="sm muted" style="margin:2px 0 0">${L.length ? (conf().regime === 'ord' ? 'I loro compensi contano come entrate della partita IVA.' : 'I loro compensi contano nella stima del forfettario.') : 'Nessun progetto collegato: i loro compensi contano nell’IRPEF, non nel forfettario.'}</p>
+      <p class="sm muted" style="margin:2px 0 0">${L.length ? (conf().regime === 'ord' ? 'I loro compensi contano come entrate della partita IVA.' : 'I loro compensi contano nella stima del forfettario.') : conf().regime === 'ord' ? 'Nessun progetto collegato: i loro compensi non contano come entrate della partita IVA.' : 'Nessun progetto collegato: i loro compensi contano nell’IRPEF, non nel forfettario.'}</p>
       ${altri.length ? `<div class="acts"><button type="button" class="btn ghost sm" id="pvCollega">Collega progetti</button></div>` : ''}</div>`;
   }
   function spegni() { const c = conf(); c.attiva = false; salvaVoce('conf', c); F = null; toast('Partita IVA spenta: i dati restano, li ritrovi se la riaccendi.'); disegna(); render(); }
   // finestra «Quali progetti sono della partita IVA?» (02 §1.2): nessuna casella già scelta
   async function scegliProgetti(L) {
     const righe = L.map(p => `<label class="check pvpj"><input type="checkbox" data-pvpj="${esc(p.id)}"><i style="--c:${colOk(p.colore)}" aria-hidden="true"></i>${esc(p.nome)}</label>`).join('');
-    const pr = ask(`<b class="dlgt">Quali progetti sono della partita IVA?</b><span class="dlgp">I compensi di questi progetti contano nella stima del forfettario e non più nell’IRPEF.</span><span class="pvpjl">${righe}</span>`,
+    const pr = ask(`<b class="dlgt">Quali progetti sono della partita IVA?</b><span class="dlgp">${conf().regime === 'ord' ? 'I compensi di questi progetti contano come entrate della partita IVA.' : 'I compensi di questi progetti contano nella stima del forfettario e non più nell’IRPEF.'}</span><span class="pvpjl">${righe}</span>`,
       [{ t: 'Non ora', v: false, cls: 'ghost' }, { t: 'Segna questi progetti', v: true }], true);
     const ok = $('dlgBtns').querySelector('[data-i="1"]'); ok.disabled = true;
     const ch = () => { ok.disabled = !$('dlgMsg').querySelector('[data-pvpj]:checked'); };
@@ -344,7 +344,7 @@
   function schedeTasse(y) {
     const c = conf(); if (!c.attiva) return '';
     const tit = `<h3>Partita IVA · ${c.regime === 'ord' ? 'ordinario' : 'forfettario'}<span class="stima">stima</span></h3>`; // O2: col profilo ordinario non «forfettario»
-    if (c.regime === 'ord') return `<div class="card" data-fid="piva" data-sum="—">${tit.replace('<span class="stima">stima</span>', '')}<p class="sm" style="margin:0">La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta.</p></div>`;
+    if (c.regime === 'ord') return `<div class="card" data-fid="piva" data-sum="—">${tit.replace('<span class="stima">stima</span>', '')}<p class="sm" style="margin:0">La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta, e tiene le spese dell’attività.</p>${g.SpesePiva ? g.SpesePiva.rigaTasse() : ''}</div>`; // 77 (O3): riga e pulsante delle spese dell'attività
     if (!completa(c)) return `<div class="card" data-fid="piva" data-sum="⚠ Da completare"><h3>Partita IVA · forfettario</h3><p class="sm" style="margin-top:0">Per la stima servono il tipo di attività, a chi paghi i contributi e l’anno di apertura.</p>
       <div class="acts"><button type="button" class="btn" data-pvvai="">Completa i dati</button></div></div>`;
     const S = stimaDi(y); const kv = (a, b, cl = '', descr = '') => `<div class="kv ${cl}"${descr ? ` aria-describedby="${descr}"` : ''}><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;

@@ -31,15 +31,15 @@
   // L'IVA che non si detrae diventa costo con la stessa percentuale. Vitto e alloggio: IVA 0, costo 75% (il tetto del 2% dei
   // compensi è sull'anno, in costi()). Alberghi, ristoranti, taxi e NCC pagati in contanti: costo 0 (L. 207/2024 c. 81).
   // Beni sopra 516,46 €: ammortamento, costo 0 nella stima e avviso.
-  const TIPI = { lavoro: [100, 100], auto: [40, 20], tel: [50, 80], vitto: [0, 75] };
+  const TIPI = { lavoro: [100, 100], auto: [40, 20], tel: [50, 80], vitto: [0, 75], taxi: [100, 100] }; // taxi: «Taxi o NCC» (04, 77)
   const SOGLIA_BENE = 516.46;
   function spesa(s) {
     const imp = R(n(s.imponibile)), iva = R(n(s.iva));
-    const [pIva, pCosto] = s.tipo === 'altro' ? [Math.min(100, Math.max(0, n(s.perc))), Math.min(100, Math.max(0, n(s.perc)))] : (TIPI[s.tipo] || TIPI.lavoro);
+    const [pIva, pCosto] = percDi(s);
     const ivaDetr = R(iva * pIva / 100);
     const avvisi = [];
     let costo = R((imp + iva - ivaDetr) * pCosto / 100);
-    if (s.contanti && (s.tipo === 'vitto' || s.taxi)) { costo = 0; avvisi.push('contanti'); }
+    if (s.contanti && (s.tipo === 'vitto' || s.tipo === 'taxi' || s.taxi)) { costo = 0; avvisi.push('contanti'); }
     if (s.bene && imp > SOGLIA_BENE) { costo = 0; avvisi.push('ammortamento'); }
     return { ivaDetr, costo, vitto: s.tipo === 'vitto' ? costo : 0, avvisi };
   }
@@ -51,6 +51,35 @@
     if (vitto > tettoVitto) avvisi.add('tettoVitto');
     return { ivaDetr: R(ivaDetr), costo: R(costo + vittoUsato), vitto: R(vitto), vittoUsato, tettoVitto, avvisi: [...avvisi] };
   }
+
+  // ---------- 77 (O3): spese dell'attività salvate, raccolta spesePiva (03 PO-2, PO-5) ----------
+  // Una voce: {id, data AAAA-MM-GG, desc (al massimo 200 caratteri), tipo, perc (solo «altro», 0-100), imponibile, iva, contanti, bene,
+  // created, updatedAt}. Una voce cancellata resta solo come segno {id, deleted, updatedAt}. Una voce sbagliata si scarta (null).
+  const TIPI_SPESA = ['lavoro', 'auto', 'tel', 'vitto', 'taxi', 'altro'];
+  const ID_SPESA = /^[0-9A-Za-z_-]{1,40}$/;
+  const dataOk = x => typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
+  const impOk = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e7;
+  const ora = x => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
+  function spesaPulita(id, v) {
+    if (!ID_SPESA.test(id) || !v || typeof v !== 'object' || Array.isArray(v)) return null;
+    if (v.deleted) return { id, deleted: true, updatedAt: ora(v.updatedAt) };
+    const desc = typeof v.desc === 'string' ? v.desc.replace(/[\u0000-\u001f<>]/g, '').trim() : ''; // 03 O3-1: niente caratteri di controllo né < >
+    if (!desc || desc.length > 200 || !dataOk(v.data) || !TIPI_SPESA.includes(v.tipo) || !impOk(v.imponibile) || !impOk(v.iva)) return null;
+    if (v.tipo === 'altro' && !(typeof v.perc === 'number' && Number.isFinite(v.perc) && v.perc >= 0 && v.perc <= 100)) return null;
+    return Object.assign({ id, data: v.data, desc, tipo: v.tipo }, v.tipo === 'altro' ? { perc: v.perc } : {},
+      { imponibile: R(v.imponibile), iva: R(v.iva), contanti: v.contanti === true, bene: v.bene === true, created: ora(v.created), updatedAt: ora(v.updatedAt) });
+  }
+  const speseVive = S => Object.values(S || {}).filter(s => s && typeof s === 'object' && !s.deleted && dataOk(s.data));
+  // i 3 mesi dell'IVA (trimestre) della data iso: {y, q, da, a}
+  function trimestre(iso) { const y = +String(iso).slice(0, 4), q = Math.ceil(+String(iso).slice(5, 7) / 3), p2 = m => String(m).padStart(2, '0');
+    return { y, q, da: `${y}-${p2(q * 3 - 2)}-01`, a: `${y}-${p2(q * 3)}-31` }; }
+  // spese con la data tra da e a (comprese), dalla più recente, e i loro totali (il tetto del vitto sui compensi dell'anno)
+  function speseTra(S, da, a, compensi) {
+    const L = speseVive(S).filter(s => s.data >= da && s.data <= a).sort((x, y) => (y.data > x.data) - (y.data < x.data) || ora(y.created) - ora(x.created));
+    return Object.assign({ spese: L }, costi(L, compensi));
+  }
+  // percentuali di una spesa: [IVA che si recupera, costo che conta]
+  const percDi = s => s.tipo === 'altro' ? [Math.min(100, Math.max(0, n(s.perc))), Math.min(100, Math.max(0, n(s.perc)))] : (TIPI[s.tipo] || TIPI.lavoro);
 
   // ---------- liquidazioni IVA (04 §2, §11 punti 4-5) ----------
   // soglie (04 §2 corretto il 23/12): i versamenti periodici sotto 100 € passano al periodo dopo (D.Lgs. 1/2024 art. 9, che cambia
@@ -148,5 +177,5 @@
     };
   }
 
-  g.PivaOrdCalc = { ALIQ, fattura, TIPI, spesa, costi, dateIva, periodoDi, liquidazioni, accontoIva, detrAutonomi, irpefLorda, stima };
+  g.PivaOrdCalc = { ALIQ, fattura, TIPI, SOGLIA_BENE, TIPI_SPESA, spesa, costi, spesaPulita, speseVive, trimestre, speseTra, percDi, dateIva, periodoDi, liquidazioni, accontoIva, detrAutonomi, irpefLorda, stima };
 })(window);

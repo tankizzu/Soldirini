@@ -89,6 +89,21 @@
 .pvpill span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:650}
 .pvpill input:checked+span{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
 .pvpill input:focus-visible+span{outline:2px solid var(--pri);outline-offset:2px}
+/* 77 (O3, prototipo di 02): spese dell'attività (spesepiva.js) */
+.spaTas{align-items:flex-start;margin-top:10px}.spaTas>span{display:flex;flex-direction:column}.spaTas small{color:var(--mut);font-size:13px}.spaTas>b{white-space:nowrap}
+.btn.spaVedi{margin-top:12px}
+.spaAct{margin:4px 0 24px}.modal>.sheet .spaAct>.btn{min-height:52px;padding:0 28px;border-radius:26px;background:var(--ink);color:var(--bg);font-size:16px}#spfDel{margin:0 0 12px}
+#spaModal .card,#spfModal .card{margin:0 0 12px}#spaModal .card h3,#spfModal .card h3{margin:0 0 8px}
+.spaVuoto{display:flex;flex-direction:column;align-items:center;text-align:center}.spaVuoto .spaTondo{width:64px;height:64px;flex-basis:64px;margin:6px 0 12px}.spaVuoto h3{align-self:flex-start;text-align:left}.spaVuoto p{margin:4px 0}
+.spaPer{margin:4px 0 10px}
+.sparow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;min-height:44px;padding:10px 0;border:0;border-bottom:1px dashed var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.sparow .tx{display:flex;flex-direction:column;min-width:0}.sparow small{color:var(--mut);font-size:13.5px}.sparow .spaImp{white-space:nowrap;font-variant-numeric:tabular-nums}
+.spaAvv,.sparow small.spaAvv{color:var(--warn);font-weight:650}
+#spfModal{z-index:58}
+#spfModal .spfCard label:not(.pvpill):not(.fasw){display:block;margin-top:10px;font-weight:650;font-size:14px;color:var(--mut)}
+#spfModal .spfCard label:not(.fasw):not(.pvpill)>input{display:block;width:100%;box-sizing:border-box;margin-top:6px}#spfModal .spfData{max-width:calc(50% - 5px)}#spfModal .spfImp label{white-space:nowrap}
+#spfModal .pvfs{border:0;padding:0;margin:14px 0 0;min-width:0}#spfModal .pvfs legend{font-weight:650;padding:0;margin-bottom:8px}
+#spfModal .fasw{margin-top:4px}#spfModal .pvpill span{font-size:15px}#spfConta .kv b,.spaTot .kv b{white-space:nowrap;font-variant-numeric:tabular-nums}.spaChiedi b{font-weight:400;color:var(--mut)}
 #pivaBox .pverr{margin:2px 0 0}#pivaBox .sm{margin:2px 0}.pvacts{margin-top:4px}
 #foldPivaSum.pvwarn{color:var(--warn)}
 .pvpjl{display:flex;flex-direction:column;margin-top:10px}.pvpj{min-height:44px;align-items:center;border-bottom:1px dashed var(--line)}

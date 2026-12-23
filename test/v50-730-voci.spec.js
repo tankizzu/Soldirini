@@ -219,7 +219,7 @@ test.describe('50 · spunta «Da detrarre nel 730» nella spesa (03 SA-1, SA-2)'
 test('50 · informativa versione 50 con la frase di 03; Primo.PRIVACY 50', async ({ browser }) => {
   const { page } = await telefono(browser);
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 75)</i>');
+  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 77)</i>');
   expect(t).toContain('Se segni una spesa come <b>sanitaria</b>, aggiungi <b>familiari a carico</b> o <b>altre spese da detrarre</b> (per esempio mutuo, affitto, scuola, funerale, donazioni), questi dati restano dove stanno gli altri: sul telefono, o nel tuo Drive se lo scegli. Non vanno nel calendario, negli avvisi né nei file per il commercialista. Soldirini non chiede nomi né codici fiscali: né dei familiari, né di scuole, enti o banche.');
-  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['75', '76']);
+  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['77', '77']);
 });
