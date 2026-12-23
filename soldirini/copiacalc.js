@@ -86,6 +86,7 @@
     if (piano(d.impost.tasse)) for (const T of Object.values(d.impost.tasse)) {
       if (!piano(T)) continue;
       if (T.altre != null) T.altre = (Array.isArray(T.altre) && g.TasseCalc ? T.altre : []).map(e => g.TasseCalc.altraPulita(e)).filter(e => e && e.id).slice(0, 100);
+      if (T.colf != null) { const c = g.TasseCalc ? g.TasseCalc.colfPulita(T.colf) : null; if (c) T.colf = c; else delete T.colf; } // 72 (03 CB-5): due sì e tre importi, niente altro
       if (T.figliCarico != null && !(Number.isInteger(T.figliCarico) && T.figliCarico >= 0 && T.figliCarico <= 20)) delete T.figliCarico;
       if (T.figliDis != null && typeof T.figliDis !== 'boolean') delete T.figliDis;
     }

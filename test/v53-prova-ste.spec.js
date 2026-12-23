@@ -37,7 +37,7 @@ test.describe('53 · saldo unico (P2, 04 R1-R3)', () => {
     expect(S.voci).toBeLessThan(0); expect(Math.round((S.saldoApp + S.cong + S.voci) * 100) / 100).toBe(S.saldo); // le righe tornano col totale (R1)
     await page.evaluate(() => vaiA('tas'));
     const st = page.locator('#tasList details[data-fold="tas:stima"]'); await st.locator('summary').click();
-    await expect(st.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, fondo pensione, NASpI');
+    await expect(st.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, colf e badante, fondo pensione, NASpI');
     await expect(st).toContainText('È il risultato della dichiarazione qui sotto, con le voci che hai scritto.');
     expect(errori).toEqual([]);
   });

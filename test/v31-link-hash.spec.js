@@ -92,12 +92,12 @@ test.describe('31 · spesa dal link dopo #', () => {
   test('H6: informativa 31 con la frase di 03 (D1); Primo.PRIVACY 31', async ({ browser }) => {
     const { page } = await telefono(browser);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-    expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 69)</i>');
+    expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 72)</i>');
     expect(t).toContain('poi toglie i dati della spesa dall’indirizzo nella barra. Scrivi i dati <b>dopo il segno #</b> (per esempio …/Soldirini/#spesa=12,50&amp;dove=Bar&amp;data=2026-12-12): quella parte del link non arriva al sito. Il browser però la salva nella sua <b>cronologia</b>'); // 38: prova H4 (cronologia di Chrome)
     expect(t).toContain('I link scritti con <b>?</b> (…/Soldirini/?spesa=…), il formato di prima, <b>non si aprono più</b>: quella parte del link arriva a GitHub, che ospita l’app, già quando lo apri, e resta nella cronologia del browser. Se ne apri uno, Soldirini toglie subito i dati dall’indirizzo, non li legge e ti spiega come rifare il link con #. Usa i link con # e, meglio ancora, falli aprire all’app Soldirini per Android.'); // 40
     expect(t).not.toContain('Il link non manda dati a nessuno');
     expect(t).not.toContain('dalla barra e dalla cronologia');
-    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['69', '70']);
+    expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['72', '72']);
   });
 });
 
