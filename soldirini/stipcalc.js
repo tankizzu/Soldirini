@@ -1052,6 +1052,16 @@
   const COLF730={max:1549.37,badante:2100,limite:40000,quota:0.25};
   function badante730(d,R){const spesa=rs(Math.max(0,+(d||{}).spesa||0));if(!spesa)return {spesa:0,base:0,detr:0,oltre:false};
     const oltre=rs(R+Math.max(0,+d.altri||0))>COLF730.limite,base=Math.min(spesa,COLF730.badante);return {spesa,base,detr:oltre?0:rs(base*0.19),oltre};}
+  // 73 (voce 3; piano report/voce3-piano-bonus-casa-2026-12-22.md, conferme di 04): rate dei bonus casa dell'anno. L = [{id, tipo, rata, da, fino,
+  // spesa?, perc?}]. L'anno della spesa è quello della prima di 10 rate, tranne dove è scritto (spesa):
+  // sempre per «altro» (4, 5 o 10 rate), e per una voce accorciata con «Dal … in poi».
+  // vecchie = rate di spese fino al 2021: contano per il trattamento integrativo (D.L. 3/2020). limite = rate di spese dal 2025: sopra
+  // 75.000 € entrano nel limite dell'art. 16-ter con la quota di SPESA dell'anno (rata / percentuale; il bonus mobili è sempre al 50%)
+  const annoSpesaCasa=b=>+b.spesa||(b.tipo==='altro'?0:+b.fino-9);
+  const percCasa=b=>b.tipo==='mobili'?50:+b.perc||50;
+  function casa730(L,y){const V=(Array.isArray(L)?L:[]).filter(b=>b&&+b.rata>0&&+b.da<=+y&&+b.fino>=+y),som=A=>rs(A.reduce((a,b)=>a+(+b.rata),0));
+    return {n:V.length,tot:som(V),vecchie:som(V.filter(b=>annoSpesaCasa(b)>0&&annoSpesaCasa(b)<=2021)),
+      limite:V.filter(b=>annoSpesaCasa(b)>=2025).map(b=>({spesa:rs(+b.rata*100/percCasa(b)),detr:+b.rata}))};}
   const SOGLIA730=12; // istruzioni 730/2026 p. 8: fino a 12 € per ogni imposta non si paga e non si rimborsa
   function stima730(dati){
     const y=+dati.y,ga=giorniAnno(y),i0=msG(`${y}-01-01`);
@@ -1115,17 +1125,23 @@
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
     const fam=familiari730(FAM,R,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
     // 69: affitto (art. 16) prima delle spese, e quello che non trova spazio si rimborsa (c. 1-sexies); le altre spese con le sanitarie
-    const AL=dati.altre&&Array.isArray(dati.altre.lista)?altre730(dati.altre.lista,{y,R,figli:dati.altre.figli,disabile:dati.altre.disabile}):null,alt=AL||{affitto:0,tot:0,mutuo21:0};
+    // 73: le rate dei bonus casa di spese dal 2025 entrano nello stesso limite delle altre spese (art. 16-ter), anche quando la lista delle altre è vuota
+    const casa=casa730(dati.casa&&dati.casa.lista,y),LA=dati.altre&&Array.isArray(dati.altre.lista)?dati.altre:null,LX=LA||dati.casa||{};
+    const A0=LA||casa.limite.length?altre730(LA?LA.lista:[],{y,R,figli:LX.figli,disabile:LX.disabile,casa:casa.limite}):null,AL=LA?A0:null,alt=AL||{affitto:0,tot:0,mutuo21:0};
     const bad=badante730(dati.badante,R); // 72: dati.badante = {spesa, altri: redditi che contano solo per il limite (forfettario)}
     // affitto (art. 16): si confronta con l'imposta meno le sole detrazioni degli artt. 12 e 13 (04, 23/12): l'ulteriore detrazione non conta
     const spazio=Math.max(0,lorda-c1-c3-c5-fam.tot),affUsato=Math.min(alt.affitto,spazio),affRimborso=rs(alt.affitto-affUsato);
-    const netta=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-affUsato-san.detr-alt.tot-bad.detr)),perso=rs(Math.max(0,san.detr+alt.tot+bad.detr-Math.max(0,spazio-affUsato-ult)));
+    // 73: le rate casa si tolgono per ultime; quello che non trova spazio si perde (non si rimborsa e non passa all'anno dopo)
+    const primaCasa=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-affUsato-san.detr-alt.tot-bad.detr));
+    casa.fuori=casa.limite.length?rs(casa.limite.reduce((a,c)=>a+c.detr,0)-A0.casa):0;casa.tetto=casa.limite.length?A0.limite:null;delete casa.limite;
+    casa.usata=rs(Math.min(rs(casa.tot-casa.fuori),primaCasa));casa.persa=rs(casa.tot-casa.fuori-casa.usata);
+    const netta=rs(primaCasa-casa.usata),perso=rs(Math.max(0,san.detr+alt.tot+bad.detr-Math.max(0,spazio-affUsato-ult)));
     const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.Rt,0));
     const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
     // 70 (04, voce 8 §2; circolare 29/E/2020): fino a 15.000 € la capienza guarda l'imposta sui soli redditi che danno diritto all'integrativo.
     // Compensi occasionali, pensione e oneri deducibili non entrano. Tra 15.000 e 28.000 € conta la lorda vera, già ridotta dagli oneri
     const Rti=rs(lav.filter(l=>REG730[l.tipo].ti).reduce((a,l)=>a+l.Rt,0)+oltre15);
-    const ti=gTi?tiGiusto(R,gTi,ga,lorda,rs(fam.tot+alt.mutuo21),irpefGrezza(Rti+in15,y)):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020)
+    const ti=gTi?tiGiusto(R,gTi,ga,lorda,rs(fam.tot+alt.mutuo21+casa.vecchie),irpefGrezza(Rti+in15,y)):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020); 73: e le rate casa di spese fino al 2021
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
@@ -1143,7 +1159,7 @@
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,oneri:{inps:ded,fondo:dedF,colf:dedC},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,badante:bad,perso,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,oneri:{inps:ded,fondo:dedF,colf:dedC},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,badante:bad,casa,perso,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
@@ -1152,5 +1168,5 @@
   const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,familiari730,mesiFiglio730,sanitarie730,altre730,COLF730,affitto730,valori730,aliqContributi};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,casa730,annoSpesaCasa,percCasa,stima730,acconto730,detrOcc730,familiari730,mesiFiglio730,sanitarie730,altre730,COLF730,affitto730,valori730,aliqContributi};
 })(typeof window!=='undefined'?window:globalThis);

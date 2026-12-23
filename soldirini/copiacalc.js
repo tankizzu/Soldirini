@@ -90,6 +90,8 @@
       if (T.figliCarico != null && !(Number.isInteger(T.figliCarico) && T.figliCarico >= 0 && T.figliCarico <= 20)) delete T.figliCarico;
       if (T.figliDis != null && typeof T.figliDis !== 'boolean') delete T.figliDis;
     }
+    // 73 (03 BC-2): bonus casa a rate, solo tipo, rata e anni conosciuti, al massimo 50
+    if (d.impost.bonusCasa != null) d.impost.bonusCasa = (Array.isArray(d.impost.bonusCasa) && g.TasseCalc ? d.impost.bonusCasa : []).map(b => g.TasseCalc.casaPulita(b)).filter(b => b && b.id).slice(0, 50);
     if (Array.isArray(o.storico)) d.storico = o.storico.filter(x => piano(x) && typeof x.id === 'string' && Number.isFinite(+x.t)).slice(-400);
     return d;
   }

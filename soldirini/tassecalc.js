@@ -61,13 +61,14 @@
     const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit, ded }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
       familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi, altre: V ? V.altre || null : null,
       oneri: V && (V.fondo > 0 || V.colf && V.colf.ded > 0) ? Object.assign({}, V.fondo > 0 ? { fondo: V.fondo } : {}, V.colf && V.colf.ded > 0 ? { colf: V.colf.ded } : {}) : null, //  70, 72: oneri deducibili scritti dall'utente (fondo pensione, contributi di colf e badanti)
+      casa: V ? V.casa || null : null, // 73: rate dei bonus casa
       badante: V && V.colf && V.colf.stip > 0 ? { spesa: V.colf.stip, altri: Math.max(0, +x.rifExtra || 0) } : null }; // 72: detrazione 19%; rifExtra = reddito forfettario, conta solo per il limite di 40.000 € (04 §5)
     return { dati, n: n + (naspi ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
   // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, altre spese, fondo pensione, NASpI)?
-  const SENZA_VOCI = { familiari: null, sanitarie: null, altre: null, naspi: null, oneri: null, badante: null };
-  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || (d.altre && (d.altre.lista || []).length) || (d.oneri && (+d.oneri.fondo > 0 || +d.oneri.colf > 0)) || (d.badante && +d.badante.spesa > 0) || d.naspi);
+  const SENZA_VOCI = { familiari: null, sanitarie: null, altre: null, naspi: null, oneri: null, badante: null, casa: null };
+  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || (d.altre && (d.altre.lista || []).length) || (d.oneri && (+d.oneri.fondo > 0 || +d.oneri.colf > 0)) || (d.badante && +d.badante.spesa > 0) || (d.casa && (d.casa.lista || []).length) || d.naspi);
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
   // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
   //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15), dedInps (52, senza X)}
@@ -145,25 +146,29 @@
   }
   // figli per il limite sopra 75.000 €: il numero scritto; se manca, quelli già aggiunti fra i familiari
   function altre730(T, familiari) {
-    const lista = (Array.isArray(T.altre) ? T.altre : []).map(altraPulita).filter(Boolean), F = familiari.filter(f => f.tipo === 'figlio');
-    if (!lista.length) return null; const n = T.figliCarico == null || T.figliCarico === '' ? NaN : Math.round(+T.figliCarico);
-    return { lista, figli: n >= 0 && n <= 20 ? n : F.length, disabile: typeof T.figliDis === 'boolean' ? T.figliDis : F.some(f => f.disabile) };
+    const lista = (Array.isArray(T.altre) ? T.altre : []).map(altraPulita).filter(Boolean);
+    return lista.length ? Object.assign({ lista }, figliLimite(T, familiari)) : null;
+  }
+  function figliLimite(T, familiari) {
+    const F = familiari.filter(f => f.tipo === 'figlio'), n = T.figliCarico == null || T.figliCarico === '' ? NaN : Math.round(+T.figliCarico);
+    return { figli: n >= 0 && n <= 20 ? n : F.length, disabile: typeof T.figliDis === 'boolean' ? T.figliDis : F.some(f => f.disabile) };
   }
   // 69 · pagina «Per il 730»: quanto cambiano le tasse con le voci scritte. X = raccolta730(...). I familiari già in busta non si sommano
   // (li conta il datore) e la NASpI è un reddito, non una spesa. meno = effetto vero sul risultato; extra = la parte che viene da
   // trattamento integrativo e addizionali, che le righe non mostrano
   function menoTasse730(X) {
     const SC = g.StipCalc, d = X.dati, crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com);
-    const S = SC.stima730(d), inBusta = S.familiari.busta, base = SC.stima730(Object.assign({}, d, { sanitarie: null, altre: null, oneri: null, badante: null }, inBusta ? {} : { familiari: null }));
+    const S = SC.stima730(d), inBusta = S.familiari.busta, base = SC.stima730(Object.assign({}, d, { sanitarie: null, altre: null, oneri: null, badante: null, casa: null }, inBusta ? {} : { familiari: null }));
     const altre = S.altre ? r2(S.altre.tot + S.altre.affitto) : 0, fam = inBusta ? 0 : S.familiari.tot;
     const D = S.detrazioni, di = D.c1 + D.c3 + D.ult + D.c5, spazio = Math.max(0, S.lorda - di);
     // 70: il fondo pensione abbassa il reddito: vale l'imposta lorda in meno; sotto le detrazioni di base non c'è più niente da togliere
     // 72: con anche i contributi della colf la differenza si divide fra le due righe (prima il fondo)
     const conF = S.oneri.colf > 0 ? SC.stima730(Object.assign({}, d, { oneri: { fondo: S.oneri.fondo } })) : S;
-    const fondo = r2(base.lorda - conF.lorda), colf = r2(conF.lorda - S.lorda), bad = S.badante.detr, persoF = Math.max(0, di - S.lorda) - Math.max(0, di - base.lorda);
+    const fondo = r2(base.lorda - conF.lorda), colf = r2(conF.lorda - S.lorda), bad = S.badante.detr, casa = S.casa.usata, persoF = Math.max(0, di - S.lorda) - Math.max(0, di - base.lorda);
     const perso = r2(S.perso + Math.max(0, fam - spazio) + persoF);
     const meno = r2(crudo(base) - crudo(S));
-    return { S, meno, perso, san: S.sanitarie.detr, altre, fam, inBusta, fondo, colf, bad, extra: r2(meno - (S.sanitarie.detr + altre + fam + fondo + colf + bad - perso)) };
+    // 73: dei bonus casa si conta solo la parte usata; quella persa la dice la sua sezione
+    return { S, meno, perso, san: S.sanitarie.detr, altre, fam, inBusta, fondo, colf, bad, casa, extra: r2(meno - (S.sanitarie.detr + altre + fam + fondo + colf + bad + casa - perso)) };
   }
   // 72 · colf e badanti (voce 8): tasse[anno].colf = {on:true, contr?, quota?, bad?:true, stip?}. Solo due sì e tre importi (03 CB-1, CB-5);
   // le chiavi spente o vuote non ci sono (CB-6). contr = contributi INPS pagati nell'anno, quota = parte di chi lavora, stip = stipendio della badante
@@ -179,13 +184,34 @@
     const contr = o.contr || 0, stimata = o.quota == null, quota = Math.min(contr, stimata ? r2(contr * M.quota) : o.quota), tua = r2(contr - quota);
     return { contr, quota, stimata, troppa: !stimata && o.quota > contr, tua, ded: Math.min(M.max, tua), tetto: tua > M.max, bad: o.bad === true, stip: o.stip || 0 };
   }
+  // 73 · bonus casa a rate (voce 3): impost().bonusCasa = [{id, tipo, rata, da, fino, spesa?, perc?}], uguale per tutti gli anni da «da» a «fino».
+  // Solo il tipo, la rata e gli anni (03 BC-1). spesa = anno della spesa, per «altro» e per le voci accorciate; perc = percentuale, solo per le spese dal 2025
+  const CASA_TIPI = ['ristr', 'energia', 'mobili', 'altro'], CASA_MAX = 50;
+  const annoOk = (v, a, b) => (typeof v === 'number' || /^\d{4}$/.test(v)) && Number.isInteger(+v) && +v >= a && +v <= b;
+  function casaPulita(b) {
+    if (!b || typeof b !== 'object' || !CASA_TIPI.includes(b.tipo)) return null; const rata = numV(b.rata);
+    if (!(rata > 0) || !annoOk(b.da, 2000, 2100) || !annoOk(b.fino, 2000, 2100) || +b.fino < +b.da || +b.fino - +b.da > 9) return null;
+    const o = { id: /^[A-Za-z0-9_-]{1,40}$/.test(b.id) ? b.id : '', tipo: b.tipo, rata, da: +b.da, fino: +b.fino };
+    if (annoOk(b.spesa, 1990, o.fino)) o.spesa = +b.spesa;
+    if (b.tipo !== 'mobili' && casaPercentuali(o).includes(b.perc)) o.perc = b.perc;
+    return o;
+  }
+  // percentuali fra cui scegliere, dall'anno della spesa: 2025-2026 50% (casa dove abiti) o 36%, dal 2027 per legge 36% o 30% (il 50% resta fra le scelte se venisse prorogato); «altro» anche 75% (barriere) e 65%
+  function casaPercentuali(b) {
+    const a = +b.spesa || (b.tipo === 'altro' ? 0 : +b.fino - 9); if (b.tipo === 'mobili' || a < 2025) return [];
+    return (b.tipo === 'altro' ? [75, 65] : []).concat(a >= 2027 ? [50, 36, 30] : [50, 36]);
+  }
+  function casa730(L, y, T, familiari) {
+    const lista = (Array.isArray(L) ? L : []).slice(0, CASA_MAX).map(casaPulita).filter(b => b && b.da <= +y && b.fino >= +y);
+    return lista.length ? Object.assign({ lista }, figliLimite(T, familiari)) : null;
+  }
   // fondo = PenCalc.fondo730(fondi[anno]) o null: qui serve solo la parte che si toglie dal reddito
-  function per730(T, segnate, fondo) {
+  function per730(T, segnate, fondo, casa, y) {
     T = T || {}; const sanMano = numV(T.sanMano) || 0, seg = segnate || { n: 0, tot: 0 };
     const familiari = (Array.isArray(T.familiari) ? T.familiari : []).map(famPulito).filter(Boolean);
     const N = T.naspi && typeof T.naspi === 'object' && T.naspi.on !== false ? T.naspi : null, R = N ? numV(N.R) : null;
     const naspi = N && R > 0 ? { dal: RE_DATA.test(N.dal || '') ? N.dal : null, al: RE_DATA.test(N.al || '') ? N.al : null, R, irpef: numV(N.irpef), cuneo: numV(N.cuneo), detr: N.detr === true, rinuncia: N.rinuncia === true } : null;
-    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi, altre: altre730(T, familiari), colf: colf730(T.colf), fondo: fondo && +fondo.ded > 0 ? r2(+fondo.ded) : 0 };
+    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi, altre: altre730(T, familiari), colf: colf730(T.colf), casa: casa730(casa, y, T, familiari), fondo: fondo && +fondo.ded > 0 ? r2(+fondo.ded) : 0 };
   }
   // c'è qualcosa che solo il 730 fa valere? (la scheda compare anche con un reddito solo, piano §«Quando compare»)
   // S = stima730; spese sanitarie oltre la franchigia, familiari non già in busta, NASpI insieme a un altro reddito
@@ -195,6 +221,7 @@
     if (S.altre && S.altre.tot + S.altre.affitto > 0) return true;
     if (S.oneri && (S.oneri.fondo > 0 || S.oneri.colf > 0)) return true; //  70, 72
     if (S.badante && S.badante.detr > 0) return true; // 72
+    if (S.casa && S.casa.usata > 0) return true; // 73
     if (S.familiari && S.familiari.tot > 0 && !S.familiari.busta) return true;
     return !!(V.naspi && S.separati >= 2);
   }
@@ -215,5 +242,5 @@
     // 04 §1: un rimborso si toglie dal totale, ma il totale non va sotto zero; quello che resta è il rimborso probabile, al netto degli acconti
     return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accPiva, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
   }
-  g.TasseCalc = { totaleDaParte, per730, altraPulita, colfPulita, colf730, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
+  g.TasseCalc = { totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

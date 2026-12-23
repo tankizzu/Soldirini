@@ -107,7 +107,7 @@ test.describe('50 · pagina Tasse', () => {
     for (const k of ['imp', 'irp', 'add', 'rit', 'altri']) expect(dopo[k], k).toBe(p0[k]); // le righe di prima non cambiano
     await expect(page.locator('#tasBox small.tit')).toHaveText('Probabile rimborso'); await expect(page.locator('#tasBox > b')).toHaveText('165,47 €');
     const st2 = await apri(page, 'stima');
-    await expect(st2.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, colf e badante, fondo pensione, NASpI'); await expect(st2.locator('#tasVoci b')).toHaveText('− 165,47 €');
+    await expect(st2.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, bonus casa, colf e badante, fondo pensione, NASpI'); await expect(st2.locator('#tasVoci b')).toHaveText('− 165,47 €');
     await expect(st2).toContainText('È il risultato della dichiarazione qui sotto, con le voci che hai scritto.');
     await expect(page.locator('#per730 .sum')).toHaveText('165,47 €'); // 69: quanto si risparmia, non quanto si è speso
   });
@@ -219,7 +219,7 @@ test.describe('50 · spunta «Da detrarre nel 730» nella spesa (03 SA-1, SA-2)'
 test('50 · informativa versione 50 con la frase di 03; Primo.PRIVACY 50', async ({ browser }) => {
   const { page } = await telefono(browser);
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 72)</i>');
+  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 73)</i>');
   expect(t).toContain('Se segni una spesa come <b>sanitaria</b>, aggiungi <b>familiari a carico</b> o <b>altre spese da detrarre</b> (per esempio mutuo, affitto, scuola, funerale, donazioni), questi dati restano dove stanno gli altri: sul telefono, o nel tuo Drive se lo scegli. Non vanno nel calendario, negli avvisi né nei file per il commercialista. Soldirini non chiede nomi né codici fiscali: né dei familiari, né di scuole, enti o banche.');
-  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['72', '72']);
+  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['73', '73']);
 });

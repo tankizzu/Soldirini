@@ -208,7 +208,7 @@ function raccolta730(y){
   return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,rifExtra,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730,dedInps:occAnno(y).tua});
 }
 // 50 · voci del 730 dell'anno (spese sanitarie segnate + tasse[anno]): solo numeri e scelte (03 FA-1, SA-1)
-function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0},fondo730(y));} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
+function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0},fondo730(y),impost().bonusCasa,y);} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
 function fondo730(y){const f=(D().fondi||{})[y];return f&&!f.deleted&&window.PenCalc&&PenCalc.fondo730?PenCalc.fondo730(f,+y):null;} // 70: fondo pensione dell'anno
 const SC_SP=()=>window.SpeseCalc;
 // 02 §3: senza niente da mostrare la riga resta, con «Nessuna», e apre «Per il 730»
@@ -242,7 +242,9 @@ function card730(y){
   if(S.sanitarie.detr>0)h+=kv2('Spese sanitarie (19%)',`su ${eur(S.sanitarie.base)}`,`− ${eur(S.sanitarie.detr)}`);
   if(S.altre&&S.altre.tot>0)h+=kv2('Altre spese da detrarre',window.vociAltre730?vociAltre730(S.altre):'',`− ${eur(S.altre.tot)}`);
   if(S.badante&&S.badante.detr>0)h+=kv2('Badante (19%)',`su ${eur(S.badante.base)}`,`− ${eur(S.badante.detr)}`); // 72
-  h+=kv('IRPEF sulla somma',eur(S.netta));
+  // 73 (04, 02): le rate casa si tolgono per ultime, quindi la riga sta dopo l'IRPEF; «netta» le comprende già
+  h+=kv(S.casa.tot>0?'IRPEF dopo le altre detrazioni':'IRPEF sulla somma',eur(r2(S.netta+S.casa.usata)));
+  if(S.casa.tot>0)h+=kv2('meno i bonus casa',S.casa.usata<S.casa.tot?`rate di ${eur(S.casa.tot)}, ne usi ${eur(S.casa.usata)}`:S.casa.n===1?'1 rata':`${S.casa.n} rate`,`− ${eur(S.casa.usata)}`)+(window.notaCasa730?notaCasa730(S,y):'');
   if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`)+(S.pensione&&S.pensione.irpef>0?`<p class="muted sm" id="tasPenCred">Di cui ${eur(S.pensione.irpef)} trattenuti dall’INPS sulla pensione.</p>`:''); // 67 (punto 4)
   if(S.ritProgetti)h+=kv('Ritenute già trattenute',`− ${eur(S.ritProgetti)}`);
   if(S.altre&&S.altre.affRimborso>0)h+=kv2('Affitto di casa, rimborso','spetta anche se le tasse sono già a zero',`− ${eur(S.altre.affRimborso)}`);
@@ -275,7 +277,7 @@ function card730(y){
   if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
   h+=window.Piva?Piva.rigaC75():''; // v26 (domanda 40, c. 75)
   h+=`<p class="muted sm"><button type="button" class="linkbtn" data-apri730>Aggiungi altre voci per il 730 ›</button></p>`;
-  h+=`<p class="muted sm">È una stima con le regole generali: non comprende i lavori in casa (ristrutturazioni, mobili) e altri redditi. Il risultato vero è quello del 730.</p></div>`;
+  h+=`<p class="muted sm">È una stima con le regole generali: non comprende altri redditi, come gli affitti che incassi. Il risultato vero è quello del 730.</p></div>`;
   return h;
 }
 // ---------- 50 · «Per il 730 · anno» (bozza 02 §2): spese sanitarie, familiari a carico, NASpI. Solo numeri e scelte (03) ----------
@@ -486,7 +488,7 @@ function renderTasse(){
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     ${S.conguaglio?`<div class="kv" id="tasCong"><span>Conguaglio stimato di lavoro e pensione<small class="muted" style="display:block;font-weight:400">come nella dichiarazione qui sotto</small></span><b>${S.conguaglio>0?'+ ':'− '}${eur(Math.abs(S.conguaglio))}</b></div>`:''}
-    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese da detrarre, colf e badante, fondo pensione, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
+    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese da detrarre, bonus casa, colf e badante, fondo pensione, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile rimborso'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
     ${S.ded>0?`<div class="kv"><span>Contributi INPS, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}: già trattenuta dal committente, non è nel totale</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}

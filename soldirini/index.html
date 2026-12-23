@@ -1095,8 +1095,8 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 /* 50 (02 §4): le pastiglie del 730 come le categorie, la scelta piena */
-:is(#detrBody,#altreBody,#famBody,#enModal,#fpModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
-:is(#detrBody,#altreBody,#famBody,#enModal,#fpModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
+:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
 /* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
 details.cambia34{margin-top:6px}
@@ -1867,6 +1867,12 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="muted sm" style="margin-top:0">Scrivi il totale dell’anno: lo trovi nelle ricevute o nella precompilata.</p>
   <div id="altreBody"></div>
   <div class="foot"><button type="button" class="btn danger" id="altreDel" hidden>Togli</button><button type="button" class="btn" id="altreSave">Salva la spesa</button></div>
+</div></div>
+<!-- 73 · bonus casa a rate (per730.js; 03 BC-1: niente indirizzo né dati della casa) -->
+<div class="modal" id="casaModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="casaTit">
+  <div class="sheethead"><h2 id="casaTit">Bonus casa</h2><button class="x" id="casaClose" aria-label="Chiudi">×</button></div>
+  <div id="casaBody"></div><p class="sm err" id="casaErr" role="alert" hidden></p>
+  <div class="foot"><button type="button" class="btn danger" id="casaDel" hidden>Togli</button><button type="button" class="btn" id="casaSave">Salva il bonus</button></div>
 </div></div>
 <div class="modal" id="spModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spmTit">
   <div class="sheethead"><h2 id="spmTit">Spesa giornaliera</h2><button class="x" id="spmClose" aria-label="Chiudi">×</button></div>

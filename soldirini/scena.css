@@ -979,11 +979,11 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #v-detr .card.fold>summary .sum.nessuna{color:var(--mut);font-weight:400}
 #v-detr .card.fold>.fbody{padding:0}
 #v-detr .card.fold[open]{padding-bottom:24px}
-#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=colf]{--f:#f3cd5e}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=naspi]{--f:#7fd0ad}#v-detr [data-p7=fondo]{--f:#b7a2e6}
+#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=casa]{--f:#f2a766}#v-detr [data-p7=colf]{--f:#f3cd5e}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=naspi]{--f:#7fd0ad}#v-detr [data-p7=fondo]{--f:#b7a2e6}
 #v-detr .kv small{display:block;font-weight:400}#v-detr .kv b{white-space:nowrap}
 #v-detr .kv.forte span{color:var(--ink);font-weight:650}
-:is(#v-detr,#altreBody,#famBody) .stepper .btn{min-width:48px;min-height:48px;justify-content:center}
-.dom730{margin:12px 0 4px;font-weight:650}#altreBody>.dom730:first-child{margin-top:0}
+:is(#v-detr,#altreBody,#famBody,#casaBody) .stepper .btn{min-width:48px;min-height:48px;justify-content:center}
+.dom730{margin:12px 0 4px;font-weight:650}:is(#altreBody,#casaBody)>.dom730:first-child{margin-top:0}
 /* la riga di Tasse che apre la pagina: come le altre righe, ma è un pulsante */
 #v-tas .vai730{display:flex;align-items:center;gap:10px;width:100%;min-height:72px;box-sizing:border-box;margin:0;padding:14px 4px;text-align:left;color:var(--ink);font:inherit;font-size:15px;font-weight:750;cursor:pointer}
 #v-tas .vai730 .st{flex:1;min-width:0}
@@ -991,7 +991,7 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #v-tas .vai730 .sum.nessuna{color:var(--mut);font-weight:600}
 #v-tas .vai730::after{content:'›';font-size:22px;line-height:1;color:var(--mut)}
 #v-tas .vai730:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
-body.nascondi :is(.p7tot b>span,.vai730 .sum,#v-detr .alSotto,#p7Nota){filter:blur(7px);user-select:none}
+body.nascondi :is(.p7tot b>span,.vai730 .sum,#v-detr .alSotto,#p7Nota,.casaFuori,.casaPersa b){filter:blur(7px);user-select:none}
 
 /* ===== 68 · §1 della spec di 02 (consegne/02-spec-68.md, approvata da Ste il 23/12): spazio in fondo alle pagine =====
    L'ultima riga resta sopra tutto quello che galleggia, con 24 px d'aria: 104 px con la sola barra, 164 px con il + del

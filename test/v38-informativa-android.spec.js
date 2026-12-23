@@ -5,7 +5,7 @@ const { test, expect } = require('./helpers/prova');
 const t = fs.readFileSync(path.join(__dirname, '..', 'soldirini', 'privacy.html'), 'utf8');
 
 test('informativa 38: sezione nuova dopo «Notifiche» e prima di «Età minima», con lo sblocco «(da Android 12)»', () => {
-  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 72)</i>');
+  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 73)</i>');
   const h2 = [...t.matchAll(/<h2>([^<]+)<\/h2>/g)].map(m => m[1]);
   const i = h2.indexOf('Spese dalla banca (app per Android)');
   expect(i).toBeGreaterThan(0);
@@ -25,7 +25,7 @@ test('informativa 38: una riga in «Perché questi trattamenti sono leciti» e u
 
 test('Primo.PRIVACY è 50 (dalla 50)', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'soldirini', 'primoavvio.js'), 'utf8');
-  expect(js).toMatch(/PRIVACY = '72'/);
+  expect(js).toMatch(/PRIVACY = '73'/);
 });
 
 test('informativa 38: le frasi del 14/12 (03 §5) e la cronologia del browser per i link con #', () => {
