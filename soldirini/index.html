@@ -1095,8 +1095,8 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 /* 50 (02 §4): le pastiglie del 730 come le categorie, la scelta piena */
-:is(#detrBody,#altreBody,#famBody,#enModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
-:is(#detrBody,#altreBody,#famBody,#enModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+:is(#detrBody,#altreBody,#famBody,#enModal,#fpModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
+:is(#detrBody,#altreBody,#famBody,#enModal,#fpModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
 /* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
 details.cambia34{margin-top:6px}
@@ -1730,11 +1730,14 @@ details.cambia34>.tuchips{margin-top:4px}
   <div class="sheethead"><h2 id="fpTit">Fondo pensione</h2><button class="x" id="fpClose" aria-label="Chiudi">×</button></div>
   <label>Nome del fondo (facoltativo)<input id="fpNome"></label>
   <div class="g2"><label>Versati da te (€)<input id="fpPropri" inputmode="decimal"></label><label>Versati dal datore (€)<input id="fpDatore" inputmode="decimal"></label>
+  <!-- 70 · voce 7: solo la parte versata dal proprio conto entra nel 730 -->
+  <div class="s2" id="fpComeBox" role="group" aria-labelledby="fpComeT" hidden><p class="sm dom730" id="fpComeT">Come hai versato la tua parte?</p><div class="spcats"><button type="button" class="chip" data-fpcome="busta">In busta</button><button type="button" class="chip" data-fpcome="solo">Dal mio conto</button><button type="button" class="chip" data-fpcome="misto">Entrambi</button></div>
+  <label id="fpFuoriL" hidden>Di questi, versati dal tuo conto (€)<input id="fpFuori" inputmode="decimal"></label></div>
   <label class="s2">TFR mandato al fondo (€) <small class="muted">non si deduce</small><input id="fpTfr" inputmode="decimal"></label>
   <label class="s2"><span>Reddito dell’anno (€) <small class="dc" id="fpRedDc" hidden>da controllare</small></span><input id="fpReddito" inputmode="decimal"></label></div>
   <div class="live" id="fpLive" aria-live="polite"></div>
   <p class="muted sm">Se hai iniziato a lavorare dal 2007 potresti dedurre di più: chiedi al tuo fondo.</p>
-  <div class="foot"><button class="btn ghost" id="fpDel" hidden>Togli</button><button class="btn" id="fpSave">Salva il fondo pensione</button></div></div></div>
+  <div class="foot"><button class="btn danger" id="fpDel" hidden>Elimina</button><button class="btn" id="fpSave">Salva il fondo pensione</button></div></div></div>
 <div class="modal" id="cdModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cdTit">
   <div class="sheethead"><h2 id="cdTit">Cedolino</h2><button class="x" id="cdClose" aria-label="Chiudi">×</button></div>
   <div id="cdStep1"><p>Carica il PDF del cedolino (o una foto): leggo io le voci principali. Puoi sceglierne anche più di uno insieme.</p>

@@ -215,17 +215,26 @@ async function togliProfilo(){if(!await conferma('Togliere i dati della pensione
 // ---------- finestra "Fondo pensione · anno" ----------
 let fpAnno=null;const FPX={fpNome:'nome',fpPropri:'propri',fpDatore:'datore',fpTfr:'tfr',fpReddito:'reddito'};
 function redditoProposto(y){const B=contribBuste().filter(b=>b.mese.startsWith(y+'-')&&n(b.lordo)!=null);return B.length?r2(B.reduce((a,b)=>a+z(b.lordo),0)):null;}
-function aggiornaFondo(){const o={anno:fpAnno};for(const [id,k] of Object.entries(FPX))o[k]=$(id).value.trim();const F=P.fondo(o);
+// 70 · voce 7: come è stata versata la propria parte. Mai scelta da sola: «in busta» il datore l'ha già tolta dalle tasse
+let fpCome='';
+function disegnaCome(){$('fpComeBox').hidden=!(n($('fpPropri').value)>0);for(const b of $('fpComeBox').querySelectorAll('[data-fpcome]')){const on=b.dataset.fpcome===fpCome;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);}
+  $('fpFuoriL').hidden=fpCome!=='misto';}
+function fraseCome(o){const x=P.fondo730(Object.assign({},o,{come:fpCome,fuori:$('fpFuori').value.trim()}),fpAnno);if(!x)return '';
+  if(x.manca)return '<p class="sm">Rispondi qui sopra: così il 730 conta solo quello che serve.</p>';
+  if(!x.fuori)return '<p class="sm">Nel 730 non cambia niente: il datore li ha già tolti dalle tasse.</p>';
+  return `<p class="sm">Nel 730 si tolgono dal reddito <b>${eu(x.ded)}</b>.${P.fondo(o).deducibile>x.ded?'<small class="muted" style="display:block">Gli altri li ha già tolti il datore di lavoro dalla busta.</small>':''}</p>`;}
+function aggiornaFondo(){disegnaCome();const o={anno:fpAnno};for(const [id,k] of Object.entries(FPX))o[k]=$(id).value.trim();const F=P.fondo(o);
   $('fpLive').innerHTML=`Deducibile <b>${eu(F.deducibile)}</b> su ${eu(F.limite)}${F.risparmio!=null?` · Risparmio stimato <b>${eu(F.risparmio)}</b> <span class="stima">stima</span>`:''}
-    ${F.oltre?`<p class="warn sm">${eu(F.oltre)} oltre il limite: non si deducono. Comunicalo al tuo fondo.</p>`:''}`;}
-function apriFondo(y){fpAnno=+y;const f=fondoDi(y)||{};$('fpTit').textContent='Fondo pensione · '+y;
+    ${F.oltre?`<p class="warn sm">${eu(F.oltre)} oltre il limite: non si deducono. Comunicalo al tuo fondo.</p>`:''}${fraseCome(o)}`;}
+function apriFondo(y){fpAnno=+y;const f=fondoDi(y)||{};fpCome=f.come||'';$('fpFuori').value=f.fuori??'';$('fpTit').textContent='Fondo pensione · '+y;
   for(const [id,k] of Object.entries(FPX))$(id).value=f[k]??'';
   const prop=f.reddito==null||f.reddito===''?redditoProposto(y):null;if(prop!=null)$('fpReddito').value=prop;$('fpRedDc').hidden=prop==null;
   $('fpDel').hidden=!fondoDi(y);aggiornaFondo();apri('fpModal');}
 function salvaFondo(){const o={};for(const [id,k] of Object.entries(FPX))o[k]=$(id).value.trim();
+  o.come=n(o.propri)>0?fpCome:'';o.fuori=o.come==='misto'?$('fpFuori').value.trim():'';
   if(!['propri','datore','tfr'].some(k=>n(o[k])>0)){toast('Scrivi almeno un versamento.','err');$('fpPropri').focus();return;}
   FON()[fpAnno]=Object.assign({anno:String(fpAnno)},o,{deleted:false,updatedAt:Date.now()});changed();chiudi('fpModal');render();toast('Fondo pensione salvato.');}
-async function togliFondo(){if(!await conferma(`Togliere i versamenti del ${fpAnno}?`,'Togli','danger'))return;FON()[fpAnno]={deleted:true,updatedAt:Date.now()};changed();chiudi('fpModal');render();}
+async function togliFondo(){if(!await conferma(`Eliminare i versamenti del ${fpAnno}?`,'Elimina','danger'))return;FON()[fpAnno]={deleted:true,updatedAt:Date.now()};changed();chiudi('fpModal');render();}
 
 // ================= cedolino =================
 const CAMPI=['pensioneLorda','lordoPagamento','irpef','addReg','addComSaldo','addComAcconto','conguagliDebito','altreTrattenute','netto'];
@@ -347,6 +356,7 @@ function bind(){
   for(const b of ['penBody','penLav'])$(b).addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.sez){if(d.open)aperte.add(d.dataset.sez);else aperte.delete(d.dataset.sez);}},true);
   $('penClose').onclick=()=>chiudi('penModal');$('penSave').onclick=salvaProfilo;$('penDel').onclick=togliProfilo;
   $('penModal').addEventListener('input',aggiornaProfilo);$('penModal').addEventListener('change',aggiornaProfilo);
+  $('fpComeBox').addEventListener('click',e=>{const b=e.target.closest('[data-fpcome]');if(b){fpCome=b.dataset.fpcome;aggiornaFondo();}}); // 70
   $('fpClose').onclick=()=>chiudi('fpModal');$('fpSave').onclick=salvaFondo;$('fpDel').onclick=togliFondo;
   $('fpModal').addEventListener('input',e=>{if(e.target.id==='fpReddito')$('fpRedDc').hidden=true;aggiornaFondo();});
   $('cdClose').onclick=()=>chiudi('cdModal');$('cdSave').onclick=salvaCedolino;$('cdDel').onclick=togliCedolino;$('cdManuale').onclick=manuale;

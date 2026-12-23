@@ -207,7 +207,8 @@ function raccolta730(y){
   return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730:voci730(y),dedInps:occAnno(y).tua});
 }
 // 50 · voci del 730 dell'anno (spese sanitarie segnate + tasse[anno]): solo numeri e scelte (03 FA-1, SA-1)
-function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0});} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
+function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0},fondo730(y));} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
+function fondo730(y){const f=(D().fondi||{})[y];return f&&!f.deleted&&window.PenCalc&&PenCalc.fondo730?PenCalc.fondo730(f,+y):null;} // 70: fondo pensione dell'anno
 const SC_SP=()=>window.SpeseCalc;
 // 02 §3: senza niente da mostrare la riga resta, con «Nessuna», e apre «Per il 730»
 const card730Vuota=y=>`<div class="card" data-fid="730vuota" data-sum="Nessuna"><h3>Dichiarazione dell’anno (stima)</h3><p class="muted sm" style="margin-top:0">Con un reddito solo il datore di lavoro o l’INPS fanno già il conto giusto. Il 730 serve se hai spese da detrarre (mediche, mutuo, affitto, scuola…), familiari a carico o altri redditi.</p><button type="button" class="btn ghost sm" data-apri730>Aggiungi altre voci per il 730 ›</button></div>`;
@@ -222,9 +223,10 @@ function card730(y){
   const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
   const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
   let h=`<div class="card" data-fid="730" data-sum="${R>0?'da pagare '+eur(R):R<0?'rimborso '+eur(-R):'in pari'}"><h3>Dichiarazione dell’anno (stima)</h3>
-    <p class="muted sm" style="margin-top:0">${D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le spese e i familiari che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
+    <p class="muted sm" style="margin-top:0">${D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le voci che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
   h+=kv(`Redditi del ${y}`,eur(S.R));
   if(S.oneri&&S.oneri.inps>0)h+=`<div class="kv"><span class="muted">meno la tua quota INPS delle prestazioni occasionali (rigo E21)</span><b style="font-weight:500">− ${eur(S.oneri.inps)}</b></div>`; // 52
+  if(S.oneri&&S.oneri.fondo>0)h+=`<div class="kv" id="tasFondo"><span class="muted">meno quello che hai versato al fondo dal tuo conto</span><b style="font-weight:500">− ${eur(S.oneri.fondo)}</b></div>`; // 70
   if(S.naspi)h+=`<div class="kv"><span class="muted">di cui NASpI (INPS)</span><b style="font-weight:500">${eur(S.naspi.R)}</b></div>`; // 50
   // 24c.66 · M4 (04 d): quali cifre vengono dalle CU
   if(D7.cu&&D7.cu.nomi.length)h+=`<p class="muted sm" id="cu730">${D7.cu.tutti?'Cifre prese dalle CU caricate.':`Cifre prese dalla CU per: ${D7.cu.nomi.map(esc).join(', ')}. Il resto è una stima dell’app.`}</p>`;
@@ -481,7 +483,7 @@ function renderTasse(){
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     ${S.conguaglio?`<div class="kv" id="tasCong"><span>Conguaglio stimato di lavoro e pensione<small class="muted" style="display:block;font-weight:400">come nella dichiarazione qui sotto</small></span><b>${S.conguaglio>0?'+ ':'− '}${eur(Math.abs(S.conguaglio))}</b></div>`:''}
-    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese da detrarre, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
+    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese da detrarre, fondo pensione, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile rimborso'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
     ${S.ded>0?`<div class="kv"><span>Contributi INPS, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}: già trattenuta dal committente, non è nel totale</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}

@@ -59,13 +59,14 @@
     // 52 (04, rigo E21): quota INPS delle prestazioni occasionali a carico del prestatore (ProgCalc.occMap(...).tua), onere deducibile
     const ded = r2(Math.min(prR, Math.max(0, +x.dedInps || 0)));
     const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit, ded }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
-      familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi, altre: V ? V.altre || null : null };
+      familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi, altre: V ? V.altre || null : null,
+      oneri: V && V.fondo > 0 ? { fondo: V.fondo } : null }; // 70: oneri deducibili scritti dall'utente (fondo pensione; poi i contributi della colf)
     return { dati, n: n + (naspi ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
-  // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, altre spese, NASpI)?
-  const SENZA_VOCI = { familiari: null, sanitarie: null, altre: null, naspi: null };
-  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || (d.altre && (d.altre.lista || []).length) || d.naspi);
+  // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, altre spese, fondo pensione, NASpI)?
+  const SENZA_VOCI = { familiari: null, sanitarie: null, altre: null, naspi: null, oneri: null };
+  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || (d.altre && (d.altre.lista || []).length) || (d.oneri && +d.oneri.fondo > 0) || d.naspi);
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
   // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
   //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15), dedInps (52, senza X)}
@@ -152,18 +153,22 @@
   // trattamento integrativo e addizionali, che le righe non mostrano
   function menoTasse730(X) {
     const SC = g.StipCalc, d = X.dati, crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com);
-    const S = SC.stima730(d), inBusta = S.familiari.busta, base = SC.stima730(Object.assign({}, d, { sanitarie: null, altre: null }, inBusta ? {} : { familiari: null }));
+    const S = SC.stima730(d), inBusta = S.familiari.busta, base = SC.stima730(Object.assign({}, d, { sanitarie: null, altre: null, oneri: null }, inBusta ? {} : { familiari: null }));
     const altre = S.altre ? r2(S.altre.tot + S.altre.affitto) : 0, fam = inBusta ? 0 : S.familiari.tot;
-    const D = S.detrazioni, spazio = Math.max(0, S.lorda - D.c1 - D.c3 - D.ult - D.c5), perso = r2(S.perso + Math.max(0, fam - spazio));
+    const D = S.detrazioni, di = D.c1 + D.c3 + D.ult + D.c5, spazio = Math.max(0, S.lorda - di);
+    // 70: il fondo pensione abbassa il reddito: vale l'imposta lorda in meno; sotto le detrazioni di base non c'è più niente da togliere
+    const fondo = r2(base.lorda - S.lorda), persoF = Math.max(0, di - S.lorda) - Math.max(0, di - base.lorda);
+    const perso = r2(S.perso + Math.max(0, fam - spazio) + persoF);
     const meno = r2(crudo(base) - crudo(S));
-    return { S, meno, perso, san: S.sanitarie.detr, altre, fam, inBusta, extra: r2(meno - (S.sanitarie.detr + altre + fam - perso)) };
+    return { S, meno, perso, san: S.sanitarie.detr, altre, fam, inBusta, fondo, extra: r2(meno - (S.sanitarie.detr + altre + fam + fondo - perso)) };
   }
-  function per730(T, segnate) {
+  // fondo = PenCalc.fondo730(fondi[anno]) o null: qui serve solo la parte che si toglie dal reddito
+  function per730(T, segnate, fondo) {
     T = T || {}; const sanMano = numV(T.sanMano) || 0, seg = segnate || { n: 0, tot: 0 };
     const familiari = (Array.isArray(T.familiari) ? T.familiari : []).map(famPulito).filter(Boolean);
     const N = T.naspi && typeof T.naspi === 'object' && T.naspi.on !== false ? T.naspi : null, R = N ? numV(N.R) : null;
     const naspi = N && R > 0 ? { dal: RE_DATA.test(N.dal || '') ? N.dal : null, al: RE_DATA.test(N.al || '') ? N.al : null, R, irpef: numV(N.irpef), cuneo: numV(N.cuneo), detr: N.detr === true, rinuncia: N.rinuncia === true } : null;
-    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi, altre: altre730(T, familiari) };
+    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi, altre: altre730(T, familiari), fondo: fondo && +fondo.ded > 0 ? r2(+fondo.ded) : 0 };
   }
   // c'è qualcosa che solo il 730 fa valere? (la scheda compare anche con un reddito solo, piano §«Quando compare»)
   // S = stima730; spese sanitarie oltre la franchigia, familiari non già in busta, NASpI insieme a un altro reddito
@@ -171,6 +176,7 @@
     if (!S || !V) return false;
     if (S.sanitarie && S.sanitarie.detr > 0) return true;
     if (S.altre && S.altre.tot + S.altre.affitto > 0) return true;
+    if (S.oneri && S.oneri.fondo > 0) return true; // 70
     if (S.familiari && S.familiari.tot > 0 && !S.familiari.busta) return true;
     return !!(V.naspi && S.separati >= 2);
   }

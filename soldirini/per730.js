@@ -2,7 +2,7 @@
 // ================= Soldirini 69 · pagina «Per il 730» e altre spese da detrarre =================
 // Prototipo e pagina interna approvati da Ste il 23/12/2026 (piano report/altre-spese-piano-2026-12-22.md; grafica di 02).
 // La pagina (v-detr) ha una riga per sezione, che si apre sul posto. Per aggiungerne una: una voce in SEZIONI, nell'ordine del piano §6
-// (sanitarie · altre spese · lavori in casa · colf · familiari · mantenimento · NASpI · fondo), con {k, nome, ico, valore(c), corpo(c)}.
+// (sanitarie · altre spese · lavori in casa · colf · familiari · mantenimento · NASpI · fondo), con {k, nome, ico, valore(c), corpo(c)}; c = {y, X, V, F, M}.
 // Il totale in alto è l'effetto vero sul risultato del 730 (TasseCalc.menoTasse730). I conti stanno in stipcalc.js e tassecalc.js.
 // Dati: impost().tasse[anno].altre / figliCarico / figliDis, solo numeri e scelte (niente nomi: 03).
 (()=>{
@@ -53,16 +53,24 @@ function corpoAltre(c){const L=c.V.altre?c.V.altre.lista:[],A=c.M.S.altre,N=nomi
   if(L.length)h+=`<p class="muted sm">Contano solo le spese pagate con carta, bancomat o bonifico (per l’affitto basta il contratto registrato). Tieni ricevute e contratti.</p>`;
   return h;}
 
+// ---------- 70 · sezione «Fondo pensione» (voce 7): i versamenti stanno in fondi[anno] e si scrivono nel foglio di pensione.js ----------
+function corpoFondo({y,F}){const riga=(a,b,s='')=>`<button type="button" class="kv rigabtn" data-fpedit="${y}"><span>${a}${s?`<small class="muted">${s}</small>`:''}</span><b>${eur(b)} ›</b></button>`;
+  if(!F)return `<p class="muted sm">Se versi a un fondo pensione dal tuo conto, il 730 toglie quei soldi dal reddito e paghi meno tasse.</p><div class="acts"><button type="button" class="btn ghost sm" data-fpedit="${y}">+ Aggiungi i versamenti</button></div>`;
+  if(F.manca)return riga('Versati da te',F.propri,'manca una risposta: in busta o dal tuo conto?')+'<p class="muted sm">Finché non rispondi, nel 730 non contano.</p>';
+  if(!F.fuori)return riga('Versati in busta',F.propri)+'<p class="muted sm">Quelli in busta il datore li ha già tolti dalle tasse: nel 730 non cambia niente.</p>';
+  return riga('Versati dal tuo conto',F.fuori)+`<div class="kv"><span>Tolti dal reddito<small class="muted">limite ${eur(F.limite)}${F.busta>0?`, di cui ${eur(Math.min(F.busta,F.limite))} già usati in busta`:''}</small></span><b>${eur(F.ded)}</b></div><p class="muted sm">Tieni le ricevute dei versamenti.</p>`;}
+
 // ---------- pagina ----------
 const SEZIONI=[
   {k:'san',nome:'Spese sanitarie',ico:'<rect class="f" x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',valore:c=>c.M.san?eur(c.M.san):'',corpo:c=>corpoSan730(c.y,c.V)},
   {k:'altre',nome:'Altre spese da detrarre',ico:'<path class="f" d="M6 3h12v18l-3-1.8-3 1.8-3-1.8L6 21z"/><path d="M9.5 8h5M9.5 12h5"/>',valore:c=>c.M.altre?eur(c.M.altre):'',corpo:corpoAltre},
   {k:'fam',nome:'Familiari a carico',ico:'<circle class="f" cx="9" cy="8" r="3.2"/><path class="f" d="M3.5 19.5c0-3.4 2.4-5.5 5.5-5.5s5.5 2.1 5.5 5.5z"/><circle cx="17" cy="10.5" r="2.3"/><path d="M16.8 15.2c2.2.1 3.7 1.6 3.7 4.3h-3"/>',valore:c=>!c.V.familiari.length?'':c.M.inBusta?'già in busta':c.M.fam?eur(c.M.fam):'',corpo:c=>corpoFam730(c.y,c.V,c.X)},
-  {k:'naspi',nome:'NASpI',ico:'<rect class="f" x="3.5" y="8" width="17" height="11.5" rx="2.5"/><path d="M9 8V6.2A1.7 1.7 0 0 1 10.7 4.5h2.6A1.7 1.7 0 0 1 15 6.2V8M3.5 13h17"/>',valore:c=>c.V.naspi?'segnata':'',corpo:c=>corpoNaspi730(c.y)}];
-function dati(y){const X=raccolta730(y),V=voci730(y);return {y,X,V,M:TasseCalc.menoTasse730(X)};}
-function nota(c){const M=c.M,voci=M.san||M.altre||M.fam;
+  {k:'naspi',nome:'NASpI',ico:'<rect class="f" x="3.5" y="8" width="17" height="11.5" rx="2.5"/><path d="M9 8V6.2A1.7 1.7 0 0 1 10.7 4.5h2.6A1.7 1.7 0 0 1 15 6.2V8M3.5 13h17"/>',valore:c=>c.V.naspi?'segnata':'',corpo:c=>corpoNaspi730(c.y)},
+  {k:'fondo',nome:'Fondo pensione',ico:'<path class="f" d="M7 3h10v3a5 5 0 0 1-5 5.5A5 5 0 0 1 7 6zM7 21h10v-3a5 5 0 0 0-5-5.5A5 5 0 0 0 7 18z"/><path d="M5 3h14M5 21h14"/>',valore:c=>!c.F?'':c.F.manca?'da completare':c.F.fuori?(c.M.fondo?eur(c.M.fondo):''):'già in busta',corpo:corpoFondo}];
+function dati(y){const X=raccolta730(y),V=voci730(y);return {y,X,V,F:fondo730(y),M:TasseCalc.menoTasse730(X)};}
+function nota(c){const M=c.M,voci=M.san||M.altre||M.fam||M.fondo;
   if(!M.S.R)return 'Per la stima serve almeno un reddito: segna un lavoro, una pensione o dei compensi.';
-  if(M.perso>0)return `Le tue tasse arrivano a zero: ${eur(M.perso)} di detrazioni non si possono recuperare.`;
+  if(M.perso>0)return `Le tue tasse arrivano a zero: ${eur(M.perso)} ${M.fondo?'':'di detrazioni '}non si possono recuperare.`;
   if(M.extra>.5)return `Stima. Comprende ${eur(M.extra)} in più fra trattamento integrativo e addizionali.`;
   if(c.V.familiari.length&&M.inBusta)return 'Stima. I familiari li conta già la busta paga.';
   return voci?'Stima.':'Aggiungi quello che il datore di lavoro o l’INPS non conoscono.';}
@@ -73,7 +81,7 @@ window.renderPer730=function(){const box=$('detrBody');if(!box||!window.StipCalc
     <div class="p7tot"><span class="et">Tasse in meno col 730</span><b id="p7Tot" class="${v>=10000?'lunga2':v>=1000?'lunga':''}"><span>${eur(v).replace(/\s*€$/,'')}</span> <i>€</i></b><small id="p7Nota">${nota(c)}</small></div>
     <div class="p7righe">${SEZIONI.map(s=>{const t=s.valore(c),id='detr:'+s.k;return `<details class="card fold" data-fold="${id}" data-p7="${s.k}"${st[id]?' open':''}><summary><span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${s.ico}</svg></span><span class="st">${s.nome}</span><span class="sum${/^\d/.test(t)?'':' nessuna'}">${t||'<span aria-hidden="true">—</span><span class="vh">niente</span>'}</span></summary><div class="fbody">${s.corpo(c)}</div></details>`;}).join('')}</div>`;};
 // la riga di Tasse (tasse.js): il totale, o «Nessuna» se non c'è ancora niente
-window.riga730=function(y){let t='';try{const c=dati(y),v=c.M.meno;t=v>0?eur(v):(c.V.sanTot>0||c.V.altre||c.V.familiari.length||c.V.naspi)?'—':'';}catch(e){t='';}
+window.riga730=function(y){let t='';try{const c=dati(y),v=c.M.meno;t=v>0?eur(v):(c.V.sanTot>0||c.V.altre||c.V.familiari.length||c.V.naspi||c.F)?'—':'';}catch(e){t='';}
   return `<button type="button" class="card vai730" id="per730" data-apri730><span class="st">Per il 730 · ${y}</span><span class="sum${/^\d/.test(t)?'':' nessuna'}">${t||'Nessuna'}</span></button>`;};
 
 // ---------- andata e ritorno ----------

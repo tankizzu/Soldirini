@@ -37,7 +37,7 @@ test.describe('53 · saldo unico (P2, 04 R1-R3)', () => {
     expect(S.voci).toBeLessThan(0); expect(Math.round((S.saldoApp + S.cong + S.voci) * 100) / 100).toBe(S.saldo); // le righe tornano col totale (R1)
     await page.evaluate(() => vaiA('tas'));
     const st = page.locator('#tasList details[data-fold="tas:stima"]'); await st.locator('summary').click();
-    await expect(st.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, NASpI');
+    await expect(st.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, fondo pensione, NASpI');
     await expect(st).toContainText('È il risultato della dichiarazione qui sotto, con le voci che hai scritto.');
     expect(errori).toEqual([]);
   });
@@ -76,12 +76,15 @@ test.describe('53 · acconto di luglio (04, ok di Ste 17/12)', () => {
   });
 });
 
-test('53 · acconto anche con il saldo a credito (04, 00): lavoro 8.000 € + 3.000 € da un committente privato → rimborso 625 €, acconto 230 + 345', async ({ browser }) => {
+test('53 · acconto anche con il saldo a credito (04, 00): due lavori da 4.200 € + 3.000 € da un committente privato → rimborso 533 €, acconto 266,80 + 400,20; con un lavoro da 8.000 € niente integrativo', async ({ browser }) => {
   const { page, errori } = await dispositivo(browser);
   const x = { y: 2026, oggi: '2026-12-03', per: [{ cat: 'occasionale', lordo: 3000, rit: 0 }], dip: [], altriMano: '', add: '0', soglia: 15000,
-    X: { dati: { y: 2026, lavori: [{ tipo: 'dip', R: 8000 }], pensione: null, progetti: { R: 3000, rit: 0, ded: 0 }, add: null, luglio: null, familiari: null, sanitarie: null, naspi: null }, sportL: 0, ritSport: 0 } };
-  const r = await page.evaluate(x => { const r = TasseCalc.stimaTasse(x); return [r.saldo, r.unico, r.accontoLuglio, r.accontoNovembre]; }, x);
-  expect(r).toEqual([-625, true, 230, 345]);
+    X: { dati: { y: 2026, lavori: [{ tipo: 'dip', R: 4200 }, { tipo: 'dip', R: 4200 }], pensione: null, progetti: { R: 3000, rit: 0, ded: 0 }, add: null, luglio: null, familiari: null, sanitarie: null, naspi: null }, sportL: 0, ritSport: 0 } };
+  const conto = x => page.evaluate(x => { const r = TasseCalc.stimaTasse(x); return [r.saldo, r.unico, r.accontoLuglio, r.accontoNovembre]; }, x);
+  // 11.400 × 23% = 2.622 − 1.955 = 667; nessuno dei due datori ha dato l'integrativo, insieme spetta: 8.400 × 23% = 1.932 supera 1.880; 667 − 1.200 = −533
+  expect(await conto(x)).toEqual([-533, true, 266.8, 400.2]);
+  // 70 (04, 23/12): la capienza guarda solo il reddito di lavoro. 8.000 × 23% = 1.840 non supera 1.880: niente integrativo (fino alla 69 dava −625)
+  const y = structuredClone(x); y.X.dati.lavori = [{ tipo: 'dip', R: 8000 }]; expect(await conto(y)).toEqual([575, true, 230, 345]);
   // nella pagina: «Probabile rimborso» e sotto la riga dell'acconto
   await page.evaluate(x => { const vera = window.stimaTasse; window.stimaTasse = y => { const S = Object.assign(vera(y), { saldo: -625, accontoLuglio: 230, accontoNovembre: 345 }); S.daParte = TasseCalc.totaleDaParte(S, S.P); return S; }; vaiA('tas'); }, x);
   // il totale si rifà sui valori finti (prima la prova li cambiava dopo il conto: «In pari»); il conto vero: 625 − 575 = 50

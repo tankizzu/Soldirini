@@ -76,6 +76,12 @@
       d[k] = fix(o[k]);
     }
     if (d.impost.soglie != null && !Array.isArray(d.impost.soglie)) d.impost.soglie = null;
+    // 70 (voce 7): del fondo pensione la risposta conosciuta e un importo, niente testo libero
+    if (piano(d.fondi)) for (const f of Object.values(d.fondi)) {
+      if (!piano(f)) continue;
+      if (f.come != null && !['busta', 'solo', 'misto', ''].includes(f.come)) delete f.come;
+      if (f.fuori != null && !/^[\d.,\s€]{0,20}$/.test(String(f.fuori))) delete f.fuori;
+    }
     // 69 (03 D12-1): altre spese da detrarre, solo tipi, importi e scelte conosciuti; figli da 0 a 20; disabilità sì o no
     if (piano(d.impost.tasse)) for (const T of Object.values(d.impost.tasse)) {
       if (!piano(T)) continue;

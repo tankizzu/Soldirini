@@ -979,7 +979,7 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #v-detr .card.fold>summary .sum.nessuna{color:var(--mut);font-weight:400}
 #v-detr .card.fold>.fbody{padding:0}
 #v-detr .card.fold[open]{padding-bottom:24px}
-#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=naspi]{--f:#7fd0ad}
+#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=naspi]{--f:#7fd0ad}#v-detr [data-p7=fondo]{--f:#b7a2e6}
 #v-detr .kv small{display:block;font-weight:400}#v-detr .kv b{white-space:nowrap}
 #v-detr .kv.forte span{color:var(--ink);font-weight:650}
 :is(#v-detr,#altreBody,#famBody) .stepper .btn{min-width:48px;min-height:48px;justify-content:center}
@@ -1004,6 +1004,8 @@ body:not(.kbd):not(.primo-on)[data-tab="cal"] main,body.conTondo:not(.kbd):not(.
 /* 68 · nota di 02 (23/12): a 320 px in Risparmi › Movimenti la scritta andava a capo una parola per riga; sugli schermi stretti
    cifra e «Modifica» vanno sulla riga sotto, a destra, e la scritta prende tutta la riga */
 @media (max-width:359px){#risBody .fxr{flex-wrap:wrap;row-gap:4px}#risBody .fxr .tx{flex:1 1 calc(100% - 40px)}#risBody .fxr .rsimp{margin-left:auto}}
+/* 70: nel foglio del fondo «Elimina» è largo quanto la sua scritta, «Salva» prende il resto e sta su una riga (02) */
+#fpModal .foot .btn{padding-inline:11px;white-space:nowrap}#fpDel{flex:none}
 /* 68 (scelta B di 02 e revisione del 23/12): sotto i 360 px la scritta dei pulsantoni usa tutta la larghezza e sta sopra l'icona;
    l'icona va dietro, 14 px più in basso e 12 px più a destra (tagliata dal bordo), al 35 %; la cifra e la riga piccola vanno a capo */
 @media (max-width:359px){

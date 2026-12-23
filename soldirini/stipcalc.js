@@ -1099,7 +1099,9 @@
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
     let gPen=0;if(pen)for(let d=Math.max(0,pen.p[0]);d<=Math.min(ga-1,pen.p[1]);d++)if(!dLav.has(d))gPen++;
-    const imponibile=rs(Math.max(0,R-ded)),lorda=rs(irpefGrezza(imponibile,y));
+    // 70 (voce 7, conferme di 04): dati.oneri.fondo = versamenti al fondo pensione fatti dal proprio conto, già nel limite (PenCalc.fondo730)
+    const dedF=Math.min(rs(Math.max(0,R-ded)),rs(Math.max(0,+(dati.oneri||{}).fondo||0)));
+    const imponibile=rs(Math.max(0,R-ded-dedF)),lorda=rs(irpefGrezza(imponibile,y));
     const c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
     const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
@@ -1111,12 +1113,15 @@
     const netta=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-affUsato-san.detr-alt.tot)),perso=rs(Math.max(0,san.detr+alt.tot-Math.max(0,spazio-affUsato-ult)));
     const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.Rt,0));
     const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
-    const ti=gTi?tiGiusto(R,gTi,ga,lorda,rs(fam.tot+alt.mutuo21),in15?irpefGrezza(R+in15,y):null):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020)
+    // 70 (04, voce 8 §2; circolare 29/E/2020): fino a 15.000 € la capienza guarda l'imposta sui soli redditi che danno diritto all'integrativo.
+    // Compensi occasionali, pensione e oneri deducibili non entrano. Tra 15.000 e 28.000 € conta la lorda vera, già ridotta dagli oneri
+    const Rti=rs(lav.filter(l=>REG730[l.tipo].ti).reduce((a,l)=>a+l.Rt,0)+oltre15);
+    const ti=gTi?tiGiusto(R,gTi,ga,lorda,rs(fam.tot+alt.mutuo21),irpefGrezza(Rti+in15,y)):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020)
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
-    const senzaAdd=rs(pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0));const A=dati.add||{};
+    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)-dedF));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
     const dovuta=netta>0; /* 53 (04 F1): art. 50 c. 3 D.Lgs. 446/1997 e art. 1 c. 4 D.Lgs. 360/1998, senza IRPEF netta niente addizionali */
@@ -1129,7 +1134,7 @@
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,oneri:{inps:ded},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,perso,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,oneri:{inps:ded,fondo:dedF},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,perso,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),

@@ -139,6 +139,12 @@ function fondo({anno,propri,datore,tfr,reddito}){const lim=valori(anno).fondoLim
   const deducibile=r2(Math.min(vers,lim)),oltre=r2(Math.max(0,vers-lim));const R=n(reddito);
   const risparmio=R!=null&&R>0?r2(irpefLorda(R,anno)-irpefLorda(Math.max(0,R-deducibile),anno)):null;
   return {limite:lim,versati:vers,tfr:r2(z(tfr)),deducibile,oltre,risparmio};}
+// 70 · voce 7: la parte dei versamenti che entra nel 730. f = fondi[anno]; f.come = 'busta' | 'solo' | 'misto', f.fuori = versati dal proprio
+// conto (solo con 'misto'). Busta e datore usano il limite per primi. Senza risposta (dati di prima) non conta niente
+function fondo730(f,anno){if(!f||!(z(f.propri)>0))return null;const p=r2(z(f.propri)),lim=valori(anno).fondoLimite;
+  if(!['busta','solo','misto'].includes(f.come)||(f.come==='misto'&&!(z(f.fuori)>0)))return {manca:true,propri:p,fuori:0,busta:0,limite:lim,ded:0};
+  const fuori=f.come==='solo'?p:f.come==='misto'?r2(Math.min(p,z(f.fuori))):0,busta=r2(p-fuori+z(f.datore));
+  return {manca:false,propri:p,fuori,busta,limite:lim,ded:r2(Math.min(fuori,Math.max(0,lim-busta)))};}
 
 // ---------- contributi dalle buste paga (C-1…C-4) ----------
 // buste: elenco di {mese:'AAAA-MM', imponibilePrev, contribLav, giorniInps}
@@ -203,6 +209,6 @@ function confrontoAnno(cedolini,stima,anno){const C=cedolini.filter(c=>String(c.
   const diff=r2(T.confrontabile-stima),perc=stima?r2(diff/stima*100):0;
   return {totali:T,mancano,completo:true,stima:r2(stima),ricevuto:T.confrontabile,differenza:diff,percentuale:perc,avviso:Math.abs(perc)>3||Math.abs(diff)>100};}
 
-window.PenCalc={valori,irpefLorda,detrPensione,irpefNetta,addizionali,accontoComunale,rateAnnoPrima,periodo,stimaAnno,stimaMese,quattordicesima,fondo,
+window.PenCalc={valori,irpefLorda,detrPensione,irpefNetta,addizionali,accontoComunale,rateAnnoPrima,periodo,stimaAnno,stimaMese,quattordicesima,fondo,fondo730,
   contributiAnno,contributiAttesi,controlloContributi,lordoPagamento,trattenuteTot,controlliCedolino,nettoConfrontabile,confrontoAnno,MESI,r2,n};
 })();
