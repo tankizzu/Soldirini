@@ -113,6 +113,23 @@ function salvaColf(k,testo){const y=anno(),I=impost(),n=String(testo).trim()==='
   const e=r.querySelector('.sum');e.innerHTML=sommaTx(s);e.className=sommaCl(s);q.placeholder=phQuota(c.V.colf);$('coConto').innerHTML=contoColf(c);if($('coBadConto'))$('coBadConto').innerHTML=contoBadante(c);
   return T.colf[k];}
 
+// ---------- 74 · sezione «Assegno di mantenimento» (voce 9): il totale dell'anno, con la correzione a mano in tasse[anno].mant ----------
+// si apre anche senza un'uscita fissa: quando l'assegno lo trattiene il datore dalla busta si scrive solo il totale (04)
+const mesiTx=n=>n===1?'1 mese':n+' mesi';
+function corpoMant(c){const y=c.y,A=c.A;if(!A)return '';
+  const campo=(k,nome,auto,quanti,verbo,mano,v,nota)=>(auto||quanti?`<div class="kv"><span>${nome}<small class="muted">${quanti}</small></span><b>${eur(auto)}</b></div>`:'')
+    +`<label class="maCampo">${auto||quanti?`Se nel ${y} hai ${verbo} una cifra diversa, scrivi il totale (€)`:`${nome} nel ${y} (€)`}<input inputmode="decimal" id="ma730${k}" data-ma730="${k}" value="${mano?cifra(v):''}" placeholder="${auto?cifra(auto):'0,00'}" autocomplete="off"></label><p class="muted sm" style="margin-top:2px">${nota}</p>`;
+  return `<p class="muted sm">L’assegno per il coniuge o l’ex, deciso da un giudice o da un accordo ufficiale, si toglie dal reddito di chi paga ed è un reddito per chi riceve. Quello per i figli non conta per nessuno dei due.</p>`
+    +campo('pag','Pagato al coniuge',A.pagAuto,A.nP?mesiTx(A.nP)+', dalle uscite fisse':'','pagato',A.manoP,A.pag,`Solo la parte per il coniuge, anche se la trattiene il datore dalla busta. Una somma unica, anche a rate, non conta. Nel 730 serve il codice fiscale di chi riceve: Soldirini non lo chiede.`)
+    +`<div id="maConto" aria-live="polite">${contoMant(c)}</div>`
+    +campo('ric','Ricevuto dal coniuge',A.ricAuto,A.nR?mesiTx(A.nR)+', dalle entrate'+(A.attesi?`, ${A.attesi===A.nR?'ancora':A.attesi+' ancora'} in arrivo`:''):'','ricevuto',A.manoR,A.ric,'Solo la parte per il coniuge.');}
+const contoMant=c=>c.M.mant&&!c.M.perso?kv('Tasse in meno (stima)',eur(c.M.mant)):'';
+const valoreMant=c=>c.M.mant?eur(c.M.mant):c.A&&c.A.ric?'segnato':'';
+function salvaMant(k,testo){const y=anno(),I=impost(),n=String(testo).trim()===''?null:TasseCalc.itNumParse(testo);I.tasse=I.tasse||{};const T=tasseImp(y),o=Object.assign({},T.mant);
+  if(n==null)delete o[k];else o[k]=n;const p=MantCalc.manoPulita(o);if(p)T.mant=p;else delete T.mant;I.tasse[y]=T;I.updatedAt=Date.now();changed();
+  const c=dati(y),e=$('detrBody').querySelector('[data-p7="mant"] .sum'),s=valoreMant(c);testata(c);e.innerHTML=sommaTx(s);e.className=sommaCl(s);$('maConto').innerHTML=contoMant(c);
+  return p?p[k]:null;}
+
 // ---------- pagina ----------
 const SEZIONI=[
   {k:'san',nome:'Spese sanitarie',ico:'<rect class="f" x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',valore:c=>c.M.san?eur(c.M.san):'',corpo:c=>corpoSan730(c.y,c.V)},
@@ -120,12 +137,13 @@ const SEZIONI=[
   {k:'casa',nome:'Bonus casa a rate',ico:'<rect class="f" x="4" y="4" width="13" height="5.5" rx="1.8"/><path d="M17 6.8h3v5h-8.5v3"/><rect class="f" x="9.7" y="14.8" width="3.6" height="6" rx="1.2"/>',valore:c=>!c.V.casa?'':c.M.casa?eur(c.M.casa):c.M.S.R?eur(0):'',corpo:corpoCasa},
   {k:'colf',nome:'Colf e badante',ico:'<path class="f" d="M4 11.2 12 4.5l8 6.7V20H4z"/><path d="M12 17.2c-1.9-1.2-3-2.3-3-3.7a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.4-1.1 2.5-3 3.7z"/>',valore:valoreColf,corpo:corpoColf},
   {k:'fam',nome:'Familiari a carico',ico:'<circle class="f" cx="9" cy="8" r="3.2"/><path class="f" d="M3.5 19.5c0-3.4 2.4-5.5 5.5-5.5s5.5 2.1 5.5 5.5z"/><circle cx="17" cy="10.5" r="2.3"/><path d="M16.8 15.2c2.2.1 3.7 1.6 3.7 4.3h-3"/>',valore:c=>!c.V.familiari.length?'':c.M.inBusta?'già in busta':c.M.fam?eur(c.M.fam):'',corpo:c=>corpoFam730(c.y,c.V,c.X)},
+  {k:'mant',nome:'Assegno di mantenimento',ico:'<circle class="f" cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',valore:valoreMant,corpo:corpoMant},
   {k:'naspi',nome:'NASpI',ico:'<rect class="f" x="3.5" y="8" width="17" height="11.5" rx="2.5"/><path d="M9 8V6.2A1.7 1.7 0 0 1 10.7 4.5h2.6A1.7 1.7 0 0 1 15 6.2V8M3.5 13h17"/>',valore:c=>c.V.naspi?'segnata':'',corpo:c=>corpoNaspi730(c.y)},
   {k:'fondo',nome:'Fondo pensione',ico:'<path class="f" d="M7 3h10v3a5 5 0 0 1-5 5.5A5 5 0 0 1 7 6zM7 21h10v-3a5 5 0 0 0-5-5.5A5 5 0 0 0 7 18z"/><path d="M5 3h14M5 21h14"/>',valore:c=>!c.F?'':c.F.manca?'da completare':c.F.fuori?(c.M.fondo?eur(c.M.fondo):''):'già in busta',corpo:corpoFondo}];
-function dati(y){const X=raccolta730(y),V=voci730(y);return {y,X,V,F:fondo730(y),M:TasseCalc.menoTasse730(X)};}
-function nota(c){const M=c.M,voci=M.san||M.altre||M.fam||M.fondo||M.colf||M.bad||M.casa,perso=r2(M.perso+M.S.casa.persa);
+function dati(y){const X=raccolta730(y),V=voci730(y);return {y,X,V,F:fondo730(y),A:mant730(y),M:TasseCalc.menoTasse730(X)};}
+function nota(c){const M=c.M,voci=M.san||M.altre||M.fam||M.fondo||M.colf||M.mant||M.bad||M.casa,perso=r2(M.perso+M.S.casa.persa);
   if(!M.S.R)return 'Per la stima serve almeno un reddito: segna un lavoro, una pensione o dei compensi.';
-  if(perso>0)return `Le tue tasse arrivano a zero: ${eur(perso)} ${M.fondo||M.colf?'':'di detrazioni '}non si possono recuperare.`;
+  if(perso>0)return `Le tue tasse arrivano a zero: ${eur(perso)} ${M.fondo||M.colf||M.mant?'':'di detrazioni '}non si possono recuperare.`;
   if(M.extra>.5)return `Stima. Comprende ${eur(M.extra)} in più fra trattamento integrativo e addizionali.`;
   if(c.V.familiari.length&&M.inBusta)return 'Stima. I familiari li conta già la busta paga.';
   return voci?'Stima.':'Aggiungi quello che il datore di lavoro o l’INPS non conoscono.';}
@@ -139,7 +157,7 @@ window.renderPer730=function(){const box=$('detrBody');if(!box||!window.StipCalc
     <div class="p7tot"><span class="et">Tasse in meno col 730</span><b id="p7Tot" class="${classeTot(v)}">${cifraTot(v)}</b><small id="p7Nota">${nota(c)}</small></div>
     <div class="p7righe">${SEZIONI.map(s=>{const t=s.valore(c),id='detr:'+s.k;return `<details class="card fold" data-fold="${id}" data-p7="${s.k}"${st[id]?' open':''}><summary><span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${s.ico}</svg></span><span class="st">${s.nome}</span><span class="${sommaCl(t)}">${sommaTx(t)}</span></summary><div class="fbody">${s.corpo(c)}</div></details>`;}).join('')}</div>`;};
 // la riga di Tasse (tasse.js): il totale, o «Nessuna» se non c'è ancora niente
-window.riga730=function(y){let t='';try{const c=dati(y),v=c.M.meno;t=v>0?eur(v):(c.V.sanTot>0||c.V.altre||c.V.familiari.length||c.V.naspi||c.V.colf||c.V.casa||c.F)?'—':'';}catch(e){t='';}
+window.riga730=function(y){let t='';try{const c=dati(y),v=c.M.meno;t=v>0?eur(v):(c.V.sanTot>0||c.V.altre||c.V.familiari.length||c.V.naspi||c.V.colf||c.V.casa||c.V.mant||c.F)?'—':'';}catch(e){t='';}
   return `<button type="button" class="card vai730" id="per730" data-apri730><span class="st">Per il 730 · ${y}</span><span class="sum${/^\d/.test(t)?'':' nessuna'}">${t||'Nessuna'}</span></button>`;};
 
 // ---------- andata e ritorno ----------
@@ -199,6 +217,7 @@ $('detrBody').addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
     salva730(T=>{T.figliCarico=n;});const x=$('detrBody').querySelector(`[data-altrefigli="${d}"]`);if(x&&!x.disabled)x.focus({preventScroll:true});}});
 $('detrBody').addEventListener('change',async e=>{const t=e.target,y=anno();
   if(t.dataset.co){const v=salvaColf(t.dataset.co,t.value);t.value=cifra(v);return;}
+  if(t.dataset.ma730){t.value=cifra(salvaMant(t.dataset.ma730,t.value));return;}
   if(t.id==='coBad'){const on=t.checked;if(on&&window.primaSpuntaSan)primaSpuntaSan('I dati sulla salute'); // 03 CB-2: lo stesso avviso delle spese sanitarie, una volta sola
     salva730(T=>{const o=TasseCalc.colfPulita(T.colf)||{on:true};if(on)o.bad=true;else{delete o.bad;delete o.stip;}T.colf=o;});}
   else if(t.id==='coOn'){if(!t.checked){const o=TasseCalc.colfPulita(tasseImp(y).colf);if(o&&Object.keys(o).length>1&&!await conferma(`Togliere colf e badante del ${y}?`,'Togli','danger')){t.checked=true;return;}}

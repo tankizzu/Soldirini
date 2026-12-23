@@ -119,7 +119,7 @@ test.describe('voce 10 · il foglio', () => {
     await page.evaluate(() => { vaiA('cal'); apriGiorno('2026-12-10'); });
     await page.locator('#dayExtra [data-xe]').click(); await page.fill('#irImp', '9'); await page.click('#irSave');
     await expect(page.locator('#dayExtra')).toContainText('9,00 €');
-    expect(await page.evaluate(() => EntrateExtra.TIPI.map(t => t[0]).filter(t => t !== 'assegno'))).toEqual(['restituzione', 'regalo', 'vendita', 'interessi', 'altro']); // «assegno» arriva con la voce 4; «altro» resta l'ultimo
+    expect(await page.evaluate(() => EntrateExtra.TIPI.map(t => t[0]).filter(t => t !== 'assegno'))).toEqual(['restituzione', 'regalo', 'vendita', 'mantenimento', 'interessi', 'altro']); // «assegno» arriva con la voce 4; «altro» resta l'ultimo
     expect(await page.evaluate(() => [EntrateExtra.tipoDi('boh')[0], EntrateExtra.tipoDi()[0]])).toEqual(['altro', 'altro']);
   });
 });

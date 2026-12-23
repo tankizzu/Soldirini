@@ -79,7 +79,7 @@ test.describe('69 · pagina e foglio', () => {
     const { page, errori } = await telefono(browser);
     await expect(page.locator('#per730')).toHaveText('Per il 730 · 2026Nessuna'); await page.click('#per730');
     await expect(page.locator('#p7Tit')).toHaveText('Per il 730 · 2026'); await expect(page.locator('#p7Tot')).toHaveText('0,00 €');
-    await expect(page.locator('#detrBody summary .st')).toHaveText(['Spese sanitarie', 'Altre spese da detrarre', 'Bonus casa a rate', 'Colf e badante', 'Familiari a carico', 'NASpI', 'Fondo pensione']);
+    await expect(page.locator('#detrBody summary .st')).toHaveText(['Spese sanitarie', 'Altre spese da detrarre', 'Bonus casa a rate', 'Colf e badante', 'Familiari a carico', 'Assegno di mantenimento', 'NASpI', 'Fondo pensione']);
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await page.click('#detrBody [data-p7="altre"] summary'); await page.click('[data-altranuova]');
     await expect(page.locator('#altreSave')).toBeDisabled();

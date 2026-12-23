@@ -83,7 +83,7 @@ test.describe('24c.20 · D-180 scelte proprie', () => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => Soldi18.apriFisso(null));
     const chips = page.locator('#fxCats [data-fxc]');
-    expect((await chips.allTextContents()).map(t => t.trim())).toEqual(['🏠 Mutuo', '💳 Rata', '📱 Abbonamento', '💡 Utenze', '• Altro']);
+    expect((await chips.allTextContents()).map(t => t.trim())).toEqual(['🏠 Mutuo', '💳 Rata', '📱 Abbonamento', '💡 Utenze', '🤝 Mantenimento', '• Altro']);
     await expect(page.locator('#fxNome')).toHaveAttribute('placeholder', 'es. Bolletta della luce');
     await expect(page.locator('#fxCats .chip.on')).toHaveCount(0);
     await page.click('#fxCats [data-fxc="altro"]');
@@ -106,7 +106,7 @@ test.describe('24c.20 · D-180 scelte proprie', () => {
     await expect(page.locator('#scModal')).toBeHidden();
     await expect(page.locator('#toast')).toHaveText('✓ Scelta salvata: Netflix.');
     await expect(page.locator('#fxCats .chip.on')).toHaveText('🎵 Netflix');
-    expect((await chips.allTextContents()).map(t => t.trim())).toEqual(['🏠 Mutuo', '💳 Rata', '📱 Abbonamento', '💡 Utenze', '🎵 Netflix', '• Altro']);
+    expect((await chips.allTextContents()).map(t => t.trim())).toEqual(['🏠 Mutuo', '💳 Rata', '📱 Abbonamento', '💡 Utenze', '🤝 Mantenimento', '🎵 Netflix', '• Altro']);
     await expect(page.locator('#fxNome')).toHaveValue('Netflix'); await expect(page.locator('#fxImp')).toHaveValue('12,99'); await expect(page.locator('#fxGiorno')).toHaveValue('15');
     await expect(page.locator('#fxCats [data-scmod]')).toHaveText('✏️ Modifica «Netflix»');
     await expect(page.locator('#fxCats [data-sctogli]')).toHaveText('Togli dalle scelte');

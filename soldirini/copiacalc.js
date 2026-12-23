@@ -41,12 +41,13 @@
   const meseOk = x => typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x);
   function entrataFissa(id, v) {
     const t = x => (Number.isFinite(+x) ? +x : 0);
-    if (v.tipo !== 'assegno' || id !== 'assegno') return null;
+    const mt = v.tipo === 'mantenimento' && !!g.MantCalc && g.MantCalc.ID_OK.test(id); // 74 (voce 9, MA-3 di 03)
+    if (!(v.tipo === 'assegno' && id === 'assegno') && !mt) return null;
     if (v.deleted) return { id, tipo: v.tipo, deleted: true, updatedAt: t(v.updatedAt) };
     const importi = (Array.isArray(v.importi) ? v.importi : []).filter(x => piano(x) && meseOk(x.dal) && typeof x.imp === 'number' && x.imp >= 0 && x.imp < 1e6)
       .map(x => ({ dal: x.dal, imp: x.imp })).slice(-120);
     if (!importi.length) return null;
-    return Object.assign({ id, tipo: v.tipo, importi, created: t(v.created), updatedAt: t(v.updatedAt) }, meseOk(v.al) ? { al: v.al } : {});
+    return Object.assign({ id, tipo: v.tipo, importi, created: t(v.created), updatedAt: t(v.updatedAt) }, meseOk(v.al) ? { al: v.al } : {}, mt && g.MantCalc.pulito(v.mant) ? { mant: g.MantCalc.pulito(v.mant) } : {});
   }
   // ora = l'ora di adesso in millisecondi, da chi chiama; vuoti() = i dati vuoti dell'app (emptyData)
   function pulisci(o, ora, vuoti) {
@@ -66,6 +67,8 @@
         if (k === 'entrateFisse') { const x = entrataFissa(id, v); if (x) m[id] = fix(x); continue; }
         // voce 5 (03 SC-5): solo le scadenze scritte come le scrive l'app; senza scadcalc.js non entrano
         if (k === 'scadenze') { const s = g.ScadCalc ? g.ScadCalc.valida(id, v) : null; if (s) m[id] = fix(s); continue; }
+        // 74 (MA-3): del mantenimento solo per chi è, la parte del coniuge e il sì o no del documento, sulla sua uscita o entrata
+        if ((k === 'fissi' || k === 'entrateExtra') && v.mant !== undefined) { const x = (v.cat || v.tipo) === 'mantenimento' && g.MantCalc ? g.MantCalc.pulito(v.mant) : null; if (x) v.mant = x; else delete v.mant; }
         m[id] = fix(v);
       }
       d[k] = m;
@@ -87,6 +90,7 @@
       if (!piano(T)) continue;
       if (T.altre != null) T.altre = (Array.isArray(T.altre) && g.TasseCalc ? T.altre : []).map(e => g.TasseCalc.altraPulita(e)).filter(e => e && e.id).slice(0, 100);
       if (T.colf != null) { const c = g.TasseCalc ? g.TasseCalc.colfPulita(T.colf) : null; if (c) T.colf = c; else delete T.colf; } // 72 (03 CB-5): due sì e tre importi, niente altro
+      if (T.mant !== undefined) { const x = g.MantCalc ? g.MantCalc.manoPulita(T.mant) : null; if (x) T.mant = x; else delete T.mant; } // 74 (MA-3): due totali
       if (T.figliCarico != null && !(Number.isInteger(T.figliCarico) && T.figliCarico >= 0 && T.figliCarico <= 20)) delete T.figliCarico;
       if (T.figliDis != null && typeof T.figliDis !== 'boolean') delete T.figliDis;
     }

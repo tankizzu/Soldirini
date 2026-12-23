@@ -156,7 +156,7 @@ renderRiepilogo=function(){_renderRie18();
   const notaStimaPen=()=>{if(!anno||penV||!window.Entrate)return '';const y=cur.slice(0,4),o=today().slice(0,7);let t=0;
     for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(ym>o)break;try{const v=Entrate.voce('pen|'+ym);if(v&&v.pr&&!v.ent)t+=+v.pr.imp||0;}catch(e){}}t=r2(t);return t>0?`${eur(t)} stimati: mesi non ancora segnati come entrati`:'';};
   const sAL=stimaAnnoLav(),notaStimaLav=sAL>0?`${eur(sAL)} stimati: mesi non ancora segnati come entrati`:'';
-  const extArr=!anno&&window.Assegno?Assegno.inArrivo(cur):0;
+  const extArr=anno?0:r2((window.Assegno?Assegno.inArrivo(cur):0)+(window.Mant?Mant.inArrivo(cur):0)); // 74: anche il mantenimento
   const entrate=[lavV||lavAnt.length||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',lavAnt.length?notaAnt():lavPrima.length?notaPrima():!lavV&&inArrivo('lav')?notaArrivoLav():notaStimaLav,'dlav'):
       lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):notaStimaPen(),'pen'):
@@ -224,13 +224,17 @@ let fx=null;
 function apriFisso(f){fx=f?clone(f):{id:uid(),cat:'',nome:'',importo:'',giorno:'',dal:today().slice(0,7),al:'',rate:'',nota:''};const isNew=!f;
   $('fxTit').textContent=isNew?'Nuova uscita fissa':'Uscita fissa';$('fxDel').hidden=isNew;
   $('fxNome').value=fx.nome;$('fxImp').value=fx.importo;$('fxGiorno').value=fx.giorno;$('fxDal').value=fx.dal;$('fxRate').value=fx.rate;$('fxAl').value=fx.al;$('fxNota').value=fx.nota||'';
-  $('fxDur').value=fx.rate?'rate':fx.al?'al':'';durata();catChips();riquadroFine(isNew?null:f);$('fxModal').hidden=false;document.body.classList.add('noscroll');}
-function catChips(){$('fxCats').innerHTML=chipsFissi(fx.cat,'fxc');}
+  $('fxDur').value=fx.rate?'rate':fx.al?'al':'';durata();fx.mant=Object.assign({},fx.mant);catChips();riquadroFine(isNew?null:f);$('fxModal').hidden=false;document.body.classList.add('noscroll');}
+// 74 (voce 9): con «Mantenimento» le domande di mant.js e, accanto al nome, l'aiuto di 03 (MA-2)
+const conMant=cat=>cat==='mantenimento'&&!!window.Mant;
+function domandeMant(box,nome,aiuto,cat,m){const on=conMant(cat);if(window.Mant)Mant.monta(box,on?{m,ricevo:false}:null);$(aiuto).hidden=!on;$(nome).placeholder=on?'Mantenimento':'es. Bolletta della luce';}
+function catChips(){$('fxCats').innerHTML=chipsFissi(fx.cat,'fxc');domandeMant('fxMant','fxNome','fxNomeM',fx.cat,fx.mant);}
 function durata(){const d=$('fxDur').value;$('fxRateL').hidden=d!=='rate';$('fxAlL').hidden=d!=='al';}
 function chiudiFisso(){$('fxModal').hidden=true;document.body.classList.remove('noscroll');}
 function salvaFisso(){const nome=$('fxNome').value.trim()||fcat(fx.cat)[2];const imp=num($('fxImp').value);const g=Math.round(numP($('fxGiorno').value));
   if(!(imp>0)){toast('Scrivi l’importo.','err');vaiAlCampo('fxImp');return;}if(!(g>=1&&g<=31)){toast('Scrivi il giorno di addebito (1–31).','err');vaiAlCampo('fxGiorno');return;}
-  const d=$('fxDur').value;fx.cat=fx.cat||'altro';conCopia(fx,fx.cat);Object.assign(fx,{nome,importo:String(r2(imp)),giorno:String(g),dal:$('fxDal').value||today().slice(0,7),rate:d==='rate'?String(Math.round(numP($('fxRate').value))||''):'',al:d==='al'?$('fxAl').value:'',nota:$('fxNota').value.trim(),deleted:false,updatedAt:Date.now()});
+  const em=conMant(fx.cat)?Mant.errore('fxMant',imp):'';if(em){toast(em,'err');vaiAlCampo('fxMantParte');return;}
+  const d=$('fxDur').value;fx.cat=fx.cat||'altro';if(conMant(fx.cat))Mant.scrivi(fx,fx.mant);else delete fx.mant;conCopia(fx,fx.cat);Object.assign(fx,{nome,importo:String(r2(imp)),giorno:String(g),dal:$('fxDal').value||today().slice(0,7),rate:d==='rate'?String(Math.round(numP($('fxRate').value))||''):'',al:d==='al'?$('fxAl').value:'',nota:$('fxNota').value.trim(),deleted:false,updatedAt:Date.now()});
   FX()[fx.id]=fx;changed();chiudiFisso();render();toast('Uscita fissa salvata.');}
 // 24.1 (D-073, D-076; regola D-072; testi di 02): "Termina" con l'ultimo giorno scelto (passato, oggi o futuro; di base oggi).
 // Se l'addebito del mese di quel giorno cade entro quel giorno (29-31: giorno vero del mese, giornoNel), quel mese conta ancora (al = quel mese);
@@ -346,11 +350,11 @@ function bind18(){
 bind18();render();
 window.Soldi18={contiMese,contiAnno,fissi,apriFisso,backupMensile};
 // ---------- v24 (D-060): uscita fissa da "Nuova attività" ----------
-let efCat='';
+let efCat='',efMant={};
 function efPrepara(dates,modifica){const s=$('secFix');if(!s)return;const una=dates.length===1&&!modifica;s.hidden=!una;s.open=false;if(!una)return;
-  efCat='';$('evFixNome').value='';$('evFixImp').value='';$('evFixGiorno').value=String(+dates[0].slice(8));$('evFixDal').value=dates[0].slice(0,7);
+  efCat='';efMant={};$('evFixNome').value='';$('evFixImp').value='';$('evFixGiorno').value=String(+dates[0].slice(8));$('evFixDal').value=dates[0].slice(0,7);
   $('evFixDur').value='';$('evFixRate').value='';$('evFixAl').value='';$('evFixErr').hidden=true;efDurata();efChips();efSum();}
-function efChips(){$('evFixCats').innerHTML=chipsFissi(efCat,'efc');}
+function efChips(){$('evFixCats').innerHTML=chipsFissi(efCat,'efc');domandeMant('evFixMant','evFixNome','evFixNomeM',efCat,efMant);}
 function efDurata(){const d=$('evFixDur').value;$('evFixRateL').hidden=d!=='rate';$('evFixAlL').hidden=d!=='al';}
 function efSum(){const imp=num($('evFixImp').value),g=Math.round(numP($('evFixGiorno').value));$('secFixSum').textContent=imp>0?`${eur(imp)}${g>=1&&g<=31?' · il '+g:''}`:'';
   $('evFixCorto').hidden=!(g>=29&&g<=31);}
@@ -358,10 +362,11 @@ function efSum(){const imp=num($('evFixImp').value),g=Math.round(numP($('evFixGi
 const efCompilata=()=>!$('secFix').hidden&&(num($('evFixImp').value)>0||!!$('evFixNome').value.trim());
 function efErrore(t,id){$('evFixErr').textContent=t;$('evFixErr').hidden=false;$('secFix').open=true;vaiAlCampo(id||'evFixErr');return false;}
 function efValida(){$('evFixErr').hidden=true;const imp=num($('evFixImp').value),g=Math.round(numP($('evFixGiorno').value));
-  if(!(imp>0))return efErrore('Scrivi l’importo.','evFixImp');if(!(g>=1&&g<=31))return efErrore('Scrivi il giorno di addebito (1–31).','evFixGiorno');return true;}
+  if(!(imp>0))return efErrore('Scrivi l’importo.','evFixImp');if(!(g>=1&&g<=31))return efErrore('Scrivi il giorno di addebito (1–31).','evFixGiorno');
+  const em=conMant(efCat)?Mant.errore('evFixMant',imp):'';if(em)return efErrore(em,'evFixMantParte');return true;}
 function efSalva(){const d=$('evFixDur').value;const cat=efCat||'altro';const f={id:uid(),cat,nome:$('evFixNome').value.trim()||fcat(cat)[2],importo:String(r2(num($('evFixImp').value))),giorno:String(Math.round(numP($('evFixGiorno').value))),
   dal:$('evFixDal').value||today().slice(0,7),rate:d==='rate'?String(Math.round(numP($('evFixRate').value))||''):'',al:d==='al'?$('evFixAl').value:'',nota:'',deleted:false,updatedAt:Date.now()};
-  conCopia(f,cat);FX()[f.id]=f;return f;}
+  conCopia(f,cat);if(conMant(cat))Mant.scrivi(f,efMant);FX()[f.id]=f;return f;}
 window.FissaEv={prepara:efPrepara,compilata:efCompilata,valida:efValida,salva:efSalva};
 document.addEventListener('click',e=>{const b=e.target.closest('#evFixCats [data-efc],#evFixCats [data-scmod],#evFixCats [data-sctogli]');if(b)toccaFisso(b,'efc',{cat:()=>efCat,set:k=>{efCat=k;},nome:'evFixNome',imp:'evFixImp',giorno:'evFixGiorno',ridisegna:()=>{efChips();efSum();}});});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#evFix'))efSum();});

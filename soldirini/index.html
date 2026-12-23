@@ -1095,8 +1095,8 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 /* 50 (02 §4): le pastiglie del 730 come le categorie, la scelta piena */
-:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
-:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal,.mantQ) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
+:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal,.mantQ) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
 /* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
 details.cambia34{margin-top:6px}
@@ -1317,6 +1317,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
     <div class="monthbar"><h2>Extra</h2></div>
     <div class="cards" id="rieAssegno"></div>
+    <div class="cards" id="rieMant"></div>
     <div class="cards" id="rieExtra"></div>
     <button type="button" class="srConf" id="extNuovo">Aggiungi un extra</button>
   </section>
@@ -1490,12 +1491,13 @@ details.cambia34>.tuchips{margin-top:4px}
       <p class="sm warn" id="evExVendita" hidden>⚠ Se compri per rivendere o vendi in modo continuativo, questi soldi possono essere tassati: chiedi a un commercialista. L’app non li conta nelle tasse.</p>
       <div class="g2"><label id="evExImpL">Importo €<input id="evExImp" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
         <label id="evExNotaL">Nota (facoltativa)<input id="evExNota" maxlength="60" placeholder="es. parte dell’affitto" autocomplete="off"></label></div>
+      <div class="mantQ" id="evExMant" hidden></div>
       <label class="sansw" for="evExMese" id="evExMeseL" hidden><span class="tx">Arriva ogni mese<small>Ogni mese lo trovi «in arrivo» e tocchi «È entrato».</small></span><input type="checkbox" class="pvsw" role="switch" id="evExMese"></label>
       <p class="sm err" id="evExErr" role="alert" hidden></p><p class="muted sm" id="evExTasse">Non conta per le tasse. Per i compensi di un lavoro usa «Progetti».</p></div></details>
     <details class="card fold sez" id="secFix"><summary><span class="st">💳 Uscita fissa</span><span class="sum" id="secFixSum"></span></summary><div class="fbody" id="evFix">
       <p class="muted sm" style="margin-top:0">Conta nei soldi rimanenti di ogni mese, già dal primo giorno del mese.</p>
-      <div class="tuchips" id="evFixCats"></div>
-      <div class="g2"><label class="s2">Nome<input id="evFixNome" placeholder="es. Bolletta della luce"></label>
+      <div class="tuchips" id="evFixCats"></div><div class="mantQ" id="evFixMant" hidden></div>
+      <div class="g2"><label class="s2">Nome<input id="evFixNome" placeholder="es. Bolletta della luce"><small class="muted sm" id="evFixNomeM" hidden>Non serve il nome dell’altra persona.</small></label>
         <label>Importo €<input id="evFixImp" inputmode="decimal" placeholder="0,00"></label><label>Giorno di addebito<input id="evFixGiorno" type="number" inputmode="numeric" min="1" max="31" placeholder="1–31"></label>
         <label>Da quando la paghi?<input id="evFixDal" type="month"><span class="dalScelte" role="group" aria-label="Da quando la paghi"><button type="button" class="btn ghost sm" data-dalda="evFixDal" data-dal="gen">Da gennaio</button><button type="button" class="btn ghost sm" data-dalda="evFixDal" data-dal="ora">Da questo mese</button></span></label><label>Durata<select id="evFixDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
         <label id="evFixRateL" hidden>Rate<input id="evFixRate" type="number" inputmode="numeric" min="1"></label><label id="evFixAlL" hidden>Fino al mese<input id="evFixAl" type="month"></label></div>
@@ -1805,8 +1807,8 @@ details.cambia34>.tuchips{margin-top:4px}
 </div></div>
 <div class="modal" id="fxModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fxTit">
   <div class="sheethead"><h2 id="fxTit">Uscita fissa</h2><button class="x" id="fxClose" aria-label="Chiudi">×</button></div>
-  <div class="tuchips" id="fxCats"></div>
-  <div class="g2"><label class="s2">Nome<input id="fxNome" placeholder="es. Bolletta della luce"></label>
+  <div class="tuchips" id="fxCats"></div><div class="mantQ" id="fxMant" hidden></div>
+  <div class="g2"><label class="s2">Nome<input id="fxNome" placeholder="es. Bolletta della luce"><small class="muted sm" id="fxNomeM" hidden>Non serve il nome dell’altra persona.</small></label>
     <label>Importo €<input id="fxImp" inputmode="decimal" placeholder="0,00"></label><label>Giorno di addebito<input id="fxGiorno" type="number" inputmode="numeric" min="1" max="31" placeholder="1–31"></label>
     <label>Da quando la paghi?<input id="fxDal" type="month"><span class="dalScelte" role="group" aria-label="Da quando la paghi"><button type="button" class="btn ghost sm" data-dalda="fxDal" data-dal="gen">Da gennaio</button><button type="button" class="btn ghost sm" data-dalda="fxDal" data-dal="ora">Da questo mese</button></span></label><label>Durata<select id="fxDur"><option value="">senza fine</option><option value="rate">numero di rate</option><option value="al">fino al mese</option></select></label>
     <label id="fxRateL" hidden>Rate<input id="fxRate" type="number" inputmode="numeric" min="1"></label><label id="fxAlL" hidden>Fino al mese<input id="fxAl" type="month"></label>
@@ -1983,7 +1985,7 @@ details.cambia34>.tuchips{margin-top:4px}
     <p class="sm warn" id="xeVendita" hidden>⚠ Se compri per rivendere o vendi in modo continuativo, questi soldi possono essere tassati: chiedi a un commercialista. L’app non li conta nelle tasse.</p>
     <div class="g2"><label>Giorno<input id="xeData" type="date"><small class="muted sm" id="xeConta" hidden></small></label><label>Importo €<input id="xeImp" inputmode="decimal" autocomplete="off"></label>
       <label class="s2">Nota (facoltativa)<input id="xeNota" maxlength="60" placeholder="es. parte dell’affitto" autocomplete="off"></label></div>
-    <p class="muted sm">Non conta per le tasse. Per i compensi di un lavoro usa «Progetti».</p></div>
+    <div class="mantQ" id="xeMant" hidden></div><p class="muted sm" id="xeTasse">Non conta per le tasse. Per i compensi di un lavoro usa «Progetti».</p></div>
   <div id="xePProg" hidden>
     <p class="muted sm" id="xePgVuoto" hidden>Nessun progetto ha attività da collegare. Scegli «Entrata extra», oppure segna prima le attività in Progetti.</p>
     <div id="xePgCampi"><label>A cosa si riferisce<select id="xePg"></select></label>
@@ -2003,6 +2005,16 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="muted sm">Non è tassato e non va nel 730. Sostituisce le detrazioni per i figli sotto i 21 anni; dai 21 ai 29 anni tornano, se il figlio è a carico. Per i figli con disabilità tornano dai 21 anni, senza limite.</p>
   <p class="sm err" id="auErr" role="alert" hidden></p>
   <div class="foot"><button class="btn" id="auOk">Salva l’assegno</button></div></div></div>
+<!-- 74 · voce 9: assegno di mantenimento ricevuto (mant.js; 03 MA-1: niente nomi né codici fiscali) -->
+<div class="modal" id="maModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="maTit">
+  <div class="sheethead"><h2 id="maTit">Mantenimento</h2><button class="x" id="maClose" aria-label="Chiudi">×</button></div>
+  <div class="g2"><label>Importo €<input id="maImp" inputmode="decimal" autocomplete="off"></label><label>Da quale mese<input id="maDal" type="month"></label></div>
+  <p class="muted sm">I mesi prima restano com’erano.</p>
+  <div class="mantQ" id="maDom"></div>
+  <button type="button" class="kv rigabtn" id="maFine" aria-expanded="false" aria-controls="maFineBox"><span>Non lo ricevo più<small class="muted">Scegli l’ultimo mese</small></span><b aria-hidden="true">›</b></button>
+  <div id="maFineBox" hidden><label>Ultimo mese<span class="auMese"><input id="maAl" type="month"><i aria-hidden="true">Scegli il mese</i></span></label><button type="button" class="btn danger" id="maDel">Elimina il mantenimento</button></div>
+  <p class="sm err" id="maErr" role="alert" hidden></p>
+  <div class="foot"><button class="btn" id="maOk">Salva il mantenimento</button></div></div></div>
 <!-- 24c.10 (D-147): movimenti della banca da CSV (banca.js); 24c.11 (D-153) anche Excel -->
 <input type="file" id="bcFile" accept=".csv,text/csv,text/comma-separated-values,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div class="modal" id="bcModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bcTit">

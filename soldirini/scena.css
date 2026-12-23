@@ -933,13 +933,13 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 @keyframes copre18{from{transform:translateX(-100%);opacity:0}30%{opacity:1}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.sch18 .vera,.sch18 .r{animation:none}}
 /* ===== voce 4 · assegno unico: sezione nella pagina Extra e foglio (assegno.js) ===== */
-.auOgni,#auFine{min-height:44px}.auOgni small,#auFine small{display:block;font-weight:400}.auOgni{border-bottom:0}
-#auFine>b{align-self:center;transition:transform .2s}#auFine[aria-expanded="true"]>b{transform:rotate(90deg)}
-.auMarzo{margin:10px 0 0}.auCambia,#auDel{min-height:44px}#auDel{margin-top:10px}#auOk{flex:1}
+.auOgni,#auFine,#maFine{min-height:44px}.auOgni small,:is(#auFine,#maFine) small{display:block;font-weight:400}.auOgni{border-bottom:0}
+:is(#auFine,#maFine)>b{align-self:center;transition:transform .2s}:is(#auFine,#maFine)[aria-expanded="true"]>b{transform:rotate(90deg)}
+.auMarzo{margin:10px 0 0}.auCambia,#auDel,#maDel{min-height:44px}:is(#auDel,#maDel){margin-top:10px}:is(#auOk,#maOk){flex:1}
 .auMese{display:block;position:relative}.auMese>i{display:none;position:absolute;left:15px;top:0;bottom:0;align-items:center;font-style:normal;color:var(--mut);pointer-events:none}
 .auMese.vuoto>i{display:flex}.auMese.vuoto>input::-webkit-datetime-edit{opacity:0}
 @media (pointer:fine){.auMese.vuoto:focus-within>i{display:none}.auMese.vuoto>input:focus::-webkit-datetime-edit{opacity:1}} /* col mouse si può anche scrivere */
-@media (prefers-reduced-motion:reduce){#auFine>b{transition:none}}
+@media (prefers-reduced-motion:reduce){:is(#auFine,#maFine)>b{transition:none}}
 
 /* voce 5 · «Prossime scadenze» (prototipo approvato da Ste il 23/12/2026): lista in Tasse, riga nel Riepilogo, foglio con tutte */
 .scad .scr{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left}
@@ -979,7 +979,7 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #v-detr .card.fold>summary .sum.nessuna{color:var(--mut);font-weight:400}
 #v-detr .card.fold>.fbody{padding:0}
 #v-detr .card.fold[open]{padding-bottom:24px}
-#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=casa]{--f:#f2a766}#v-detr [data-p7=colf]{--f:#f3cd5e}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=naspi]{--f:#7fd0ad}#v-detr [data-p7=fondo]{--f:#b7a2e6}
+#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=casa]{--f:#f2a766}#v-detr [data-p7=colf]{--f:#f3cd5e}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=mant]{--f:#a9d86c}#v-detr [data-p7=naspi]{--f:#7fd0ad}#v-detr [data-p7=fondo]{--f:#b7a2e6}
 #v-detr .kv small{display:block;font-weight:400}#v-detr .kv b{white-space:nowrap}
 #v-detr .kv.forte span{color:var(--ink);font-weight:650}
 :is(#v-detr,#altreBody,#famBody,#casaBody) .stepper .btn{min-width:48px;min-height:48px;justify-content:center}
@@ -1015,3 +1015,5 @@ body:not(.kbd):not(.primo-on)[data-tab="cal"] main,body.conTondo:not(.kbd):not(.
   #rieQuad .heroDet>button.hcel>svg.qi,#v-rie .subnav .ico svg.qi{right:-22px;opacity:.35;transform:translateY(calc(-50% + 14px)) rotate(-10deg)}
   #rieQuad .heroDet>button.hcel:active>svg.qi,#v-rie .subnav>button:active .ico svg.qi{transform:translateY(calc(-50% + 14px)) rotate(-18deg) scale(.92)}
 }
+/* ===== 74 · voce 9: domande del mantenimento (mant.js) ===== */
+.mantQ{margin:10px 0 12px}.mantQ>.dom730:first-child{margin-top:4px}:is(#fxNomeM,#evFixNomeM):not([hidden]){display:block;font-weight:400;margin-top:4px}label.maCampo{display:block;margin-top:10px}.mantQ .spcats{gap:8px}

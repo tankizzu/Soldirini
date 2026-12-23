@@ -24,7 +24,7 @@ test.describe('24c.40 · casi di 04 (R-730)', () => {
     const r = S({ lavori: [{ tipo: 'dip', R: 8000, dal: '2026-07-01' }], pensione: { R: 14000 } });
     expect(r.pensione.irpef).toBe(1619.04); expect([r.buste[0].irpef, r.buste[0].ti]).toEqual([854.47, 604.93]);
     expect(r.giorni).toEqual({ lavoro: 184, pensione: 181 });
-    expect(r.detrazioni).toEqual({ c1: 1239.7, c3: 538.56, ult: 504.11, c5: 0, fam: 0, san: 0 }); // 50: familiari e spese sanitarie
+    expect(r.detrazioni).toEqual({ c1: 1239.7, c3: 538.56, ult: 504.11, c5: 0, c5b: 0, fam: 0, san: 0 }); // 50: familiari e spese sanitarie
     expect(r.netta).toBe(2777.63);
     // ⚠ per 04: in busta il cuneo ha la percentuale del reddito rapportato all'anno (L. 207/2024 c. 5, come la stima dello
     // stipendio): 8.000 in 184 giorni → 15.870 → 4,8% = 384,00 (04 scrive 7,1% = 568,00 e +1.477,05)

@@ -12,7 +12,7 @@
   const U = v => g.importoUscita(v);
 
   // ---------- uscite fisse ----------
-  const FCAT = [['netflix', '🎬', 'Netflix'], ['disney', '✨', 'Disney+'], ['mutuo', '🏠', 'Mutuo'], ['rata', '💳', 'Rata'], ['abbonamento', '📱', 'Abbonamento'], ['utenze', '💡', 'Utenze'], ['altro', '•', 'Altro']];
+  const FCAT = [['netflix', '🎬', 'Netflix'], ['disney', '✨', 'Disney+'], ['mutuo', '🏠', 'Mutuo'], ['rata', '💳', 'Rata'], ['abbonamento', '📱', 'Abbonamento'], ['utenze', '💡', 'Utenze'], ['mantenimento', '🤝', 'Mantenimento'], ['altro', '•', 'Altro']]; // 74: mantenimento (voce 9), con le domande di mant.js
   // 24c.20 (D-180): Netflix e Disney+ non sono più tra le scelte pronte; restano in FCAT perché le uscite già salvate si vedano col loro nome
   const FCAT_PRONTE = FCAT.filter(c => !['netflix', 'disney', 'altro'].includes(c[0])), FCAT_ALTRO = FCAT[FCAT.length - 1];
   const fissi = FX => Object.values(FX || {}).filter(f => !f.deleted).sort((a, b) => (+a.giorno || 0) - (+b.giorno || 0) || a.nome.localeCompare(b.nome));

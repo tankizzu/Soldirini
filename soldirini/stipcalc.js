@@ -958,11 +958,11 @@
   // lavori: imponibile fiscale dell'anno (lordo − contributi) di ogni lavoro con il suo tipo di rapporto (non «sport»); dal/al = periodo
   // nell'anno ('AAAA-MM-GG'). progetti: occasionali, «altro» e compensi sportivi oltre la soglia, con le ritenute già fatte.
   // Detrazione della pensione (art. 13 c. 3 e 3-bis TUIR) con il rapporto troncato a 4 decimali (art. 13 c. 6), come nei casi di 04 (P3).
-  function detrPens730(R,g,y){const v=PC().valori(y).detr,ga=giorniAnno(y),f=Math.max(0,Math.min(ga,g))/ga;let d;
+  function detrPens730(R,g,y,base){const v=PC().valori(y).detr,ga=giorniAnno(y),f=Math.max(0,Math.min(ga,g))/ga;let d;
     if(R<=v.s1){d=v.base*f;if(g>0)d=Math.max(d,v.minimo);}
     else if(R<=v.s2)d=(v.fissa+v.var*tronca4((v.s2-R)/(v.s2-v.s1)))*f;
     else if(R<=v.s3)d=v.fissa*tronca4((v.s3-R)/(v.s3-v.s2))*f;else d=0;
-    if(R>v.extraDa&&R<=v.extraA&&g>0)d+=v.extra;return rs(d);}
+    if(!base&&R>v.extraDa&&R<=v.extraA&&g>0)d+=v.extra;return rs(d);}
   // art. 13 c. 5 TUIR: solo prestazioni occasionali (né lavoro né pensione), non rapportata ai giorni
   function detrOcc730(R){if(R<=5500)return 1265;if(R<=28000)return rs(500+765*tronca4((28000-R)/22500));if(R<=50000)return rs(500*tronca4((50000-R)/22000));return 0;}
   // regole del 730 per tipo di rapporto: c1 = detrazione art. 13 c. 1, ult = ulteriore (L. 207/2024 c. 6), cuneo = somma (c. 4),
@@ -1109,8 +1109,10 @@
     let penB=null;if(pen){const g=Math.max(0,pen.p[1]-pen.p[0]+1);penB={R:pen.R,g,irpef:rs(Math.max(0,irpefGrezza(pen.R,y)-(pen.senzaDetrazione?0:detrPens730(pen.R,g,y)+famDi(pen.R,g))))};}
     // 24c.50 · A1 (04 t99 R-A1-7): le somme al 15% restano fuori dal reddito fino a 1.500 € in tutto l'anno; la parte oltre torna a IRPEF
     const tot15=rs(gr.reduce((a,l)=>a+l.b15,0)),oltre15=rs(Math.max(0,tot15-TETTO15)),in15=rs(tot15-oltre15);
+    // 74 (voce 9, conferme di 04): dati.assegno.ric = assegno periodico ricevuto dal coniuge o ex, un reddito (art. 50 lett. i) senza ritenute
+    const assR=rs(Math.max(0,+(dati.assegno||{}).ric||0));
     // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
-    const R=rs(lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15);
+    const R=rs(lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15+assR);
     const gg=f=>unione(lav.filter(f).map(l=>l.p));
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
@@ -1119,9 +1121,14 @@
     const dedF=Math.min(rs(Math.max(0,R-ded)),rs(Math.max(0,+(dati.oneri||{}).fondo||0)));
     // 72 (voce 8): dati.oneri.colf = contributi per colf e badanti pagati dalla famiglia, senza la quota del lavoratore
     const dedC=Math.min(rs(Math.max(0,R-ded-dedF)),COLF730.max,rs(Math.max(0,+(dati.oneri||{}).colf||0)));
-    const imponibile=rs(Math.max(0,R-ded-dedF-dedC)),lorda=rs(irpefGrezza(imponibile,y));
-    const c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
-    const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
+    // 74 (voce 9): dati.oneri.mant = assegno periodico pagato al coniuge o ex (art. 10 c. 1 lett. c)
+    const dedM=Math.min(rs(Math.max(0,R-ded-dedF-dedC)),rs(Math.max(0,+(dati.oneri||{}).mant||0)));
+    const imponibile=rs(Math.max(0,R-ded-dedF-dedC-dedM)),lorda=rs(irpefGrezza(imponibile,y));
+    let c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
+    const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0;let c5=!lav.length&&!pen&&pr.R>0?detrOcc730(R):0;
+    // 74: con l'assegno ricevuto c'è la detrazione dell'art. 13 c. 5-bis (gli importi della pensione, per tutto l'anno e senza i 50 € del c. 3-bis).
+    // Non si somma alle altre dell'art. 13: vale la più alta (04). Cuneo e ulteriore detrazione restano
+    let c5b=assR>0?detrPens730(R,ga,y,true):0;if(c5b>rs(c1+c3+c5))c1=c3=c5=0;else c5b=0;
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
     const fam=familiari730(FAM,R,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
     // 69: affitto (art. 16) prima delle spese, e quello che non trova spazio si rimborsa (c. 1-sexies); le altre spese con le sanitarie
@@ -1130,9 +1137,9 @@
     const A0=LA||casa.limite.length?altre730(LA?LA.lista:[],{y,R,figli:LX.figli,disabile:LX.disabile,casa:casa.limite}):null,AL=LA?A0:null,alt=AL||{affitto:0,tot:0,mutuo21:0};
     const bad=badante730(dati.badante,R); // 72: dati.badante = {spesa, altri: redditi che contano solo per il limite (forfettario)}
     // affitto (art. 16): si confronta con l'imposta meno le sole detrazioni degli artt. 12 e 13 (04, 23/12): l'ulteriore detrazione non conta
-    const spazio=Math.max(0,lorda-c1-c3-c5-fam.tot),affUsato=Math.min(alt.affitto,spazio),affRimborso=rs(alt.affitto-affUsato);
+    const spazio=Math.max(0,lorda-c1-c3-c5-c5b-fam.tot),affUsato=Math.min(alt.affitto,spazio),affRimborso=rs(alt.affitto-affUsato);
     // 73: le rate casa si tolgono per ultime; quello che non trova spazio si perde (non si rimborsa e non passa all'anno dopo)
-    const primaCasa=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-affUsato-san.detr-alt.tot-bad.detr));
+    const primaCasa=rs(Math.max(0,lorda-c1-c3-ult-c5-c5b-fam.tot-affUsato-san.detr-alt.tot-bad.detr));
     casa.fuori=casa.limite.length?rs(casa.limite.reduce((a,c)=>a+c.detr,0)-A0.casa):0;casa.tetto=casa.limite.length?A0.limite:null;delete casa.limite;
     casa.usata=rs(Math.min(rs(casa.tot-casa.fuori),primaCasa));casa.persa=rs(casa.tot-casa.fuori-casa.usata);
     const netta=rs(primaCasa-casa.usata),perso=rs(Math.max(0,san.detr+alt.tot+bad.detr-Math.max(0,spazio-affUsato-ult)));
@@ -1146,7 +1153,7 @@
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
-    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)-dedF-dedC));const A=dati.add||{};
+    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)+assR-dedF-dedC-dedM));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
     const dovuta=netta>0; /* 53 (04 F1): art. 50 c. 3 D.Lgs. 446/1997 e art. 1 c. 4 D.Lgs. 360/1998, senza IRPEF netta niente addizionali */
@@ -1159,10 +1166,10 @@
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,oneri:{inps:ded,fondo:dedF,colf:dedC},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,badante:bad,casa,perso,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,oneri:{inps:ded,fondo:dedF,colf:dedC,mant:dedM},imponibile,lorda,detrazioni:{c1,c3,ult,c5,c5b,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,badante:bad,casa,perso,naspi:NA?{R:rs(+NA.R)}:null,assegno:assR?{R:assR}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
-      separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
+      separati:buste.length+(penB?1:0)+(pr.R>0?1:0)+(assR>0?1:0),
       sost15:{base:in15,imposta:rs(in15*0.15),oltre:oltre15,tot:tot15}, // 24c.50 · A1 // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
   const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};

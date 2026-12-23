@@ -48,7 +48,7 @@
   // X = raccolta730, S = stima730, conta = daFarValere730: con un reddito solo e niente da far valere il 730 è facoltativo
   function dal730(X, S, conta) {
     if (!X || !S || !X.n || !(S.R > 0)) return null;
-    const dom = X.dati.lavori.some(l => l.tipo === 'dom');
+    const dom = X.dati.lavori.some(l => l.tipo === 'dom') || !!X.dati.assegno; // 74: nemmeno sull'assegno del coniuge qualcuno trattiene le tasse
     if (!dom && !conta && (X.n < 2 || S.separati < 2)) return { facoltativo: true, risultato: 0, acconto: null, quando: S.quando };
     return { facoltativo: false, risultato: S.risultato, acconto: S.acconto || null, quando: S.quando };
   }

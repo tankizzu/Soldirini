@@ -37,10 +37,11 @@
   const idMese = (v, ym) => (v.tipo === 'assegno' ? `assegno-${ym}` : `${v.tipo}-${v.id}-${ym}`);
   const fisso = (v, id) => id.startsWith(v.tipo === 'assegno' ? 'assegno-' : `${v.tipo}-${v.id}-`);
   // l'entrata extra che copre il mese: quella con l'id del mese, oppure una scritta a mano con lo stesso tipo che conta in quel mese
+  // (solo l'assegno unico, che è uno: con due mantenimenti un'entrata a mano, per esempio un arretrato, non copre nessuno dei due)
   // (extra = le entrate extra vive: [{id, tipo, mese, data, importo}])
   function arrivato(v, ym, extra) {
     const k = idMese(v, ym), L = Array.isArray(extra) ? extra : [];
-    return L.find(e => e.id === k) || L.find(e => e.tipo === v.tipo && e.mese === ym && !fisso(v, String(e.id))) || null;
+    return L.find(e => e.id === k) || (v.tipo === 'assegno' && L.find(e => e.tipo === v.tipo && e.mese === ym && !fisso(v, String(e.id)))) || null;
   }
   // l'importo ancora in arrivo nel mese, oppure null (mesi futuri, già arrivati, fuori dal periodo)
   function atteso(v, ym, extra, oggiYm) {
@@ -54,9 +55,9 @@
     return `${ym}-${String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate()).padStart(2, '0')}`;
   }
   // x = la voce com'è salvata (o null): nuovo importo dal mese scelto in poi. I mesi prima restano com'erano; se l'assegno era finito
-  // prima, i mesi in mezzo restano senza importo.
-  function conImporto(x, dal, imp, ora) {
-    const viva = x && typeof x === 'object' && !x.deleted, o = viva ? Object.assign({}, x) : { id: ID, tipo: 'assegno', created: ora };
+  // prima, i mesi in mezzo restano senza importo. nuova = {id, tipo} di una voce nuova che non è l'assegno unico (voce 9).
+  function conImporto(x, dal, imp, ora, nuova) {
+    const viva = x && typeof x === 'object' && !x.deleted, o = viva ? Object.assign({}, x) : Object.assign({ id: ID, tipo: 'assegno', created: ora }, nuova);
     const L = viva ? puliti(x.importi).filter(y => y.dal < dal) : [];
     if (viva && ymOk(x.al) && x.al < dal) { if (dopo(x.al) < dal) { for (let i = L.length - 1; i >= 0; i--) if (L[i].dal > x.al) L.splice(i, 1); L.push({ dal: dopo(x.al), imp: 0 }); } delete o.al; }
     L.push({ dal, imp: r2(imp) }); o.importi = L; o.updatedAt = ora; return o;
