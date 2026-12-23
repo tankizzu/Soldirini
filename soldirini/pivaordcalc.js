@@ -177,5 +177,76 @@
     };
   }
 
-  g.PivaOrdCalc = { ALIQ, fattura, TIPI, SOGLIA_BENE, TIPI_SPESA, spesa, costi, spesaPulita, speseVive, trimestre, speseTra, percDi, dateIva, periodoDi, liquidazioni, accontoIva, detrAutonomi, irpefLorda, stima };
+  // ---------- 78 · O4: l'anno intero dell'ordinario (prototipo di 02 approvato da Ste il 23/12; regole 04 §2, §4-§7, §11) ----------
+  // x = {y, oggi, per:'tri'|'mens', fatture:[{data, ivaDebito}] (le note di credito con ivaDebito negativa), spese (voci vive di spesePiva),
+  //      compensi (entrati, senza IVA né bollo), ritenute (trattenute dai clienti nell'anno), prev:'gs'|'cassa', altraPrev, cassa,
+  //      versati (contributi pagati nell'anno, null = stima), impPrec (IRPEF dell'anno prima meno detrazioni e ritenute, base degli
+  //      acconti), redPrec (reddito dell'attività dell'anno prima, per gli acconti INPS), ivaPrec (IVA a debito del saldo annuale
+  //      dell'anno prima, base dell'acconto di dicembre), regPrec ('forf' se l'anno prima era forfettario), primoAnno, add (% delle addizionali), spunte {chiave: true},
+  //      prima (annoOrd dell'anno prima, o null: serve quando mancano i dati scritti)}
+  // Chiavi dei segni «Pagato» (piva.s<anno>): iva1…iva4 (o iva1…iva12), ivaacc, ivares, oi1, oi2, oiu (IRPEF), oc1, oc2 (INPS), osaldo
+  // (saldo dell'anno, pagato l'anno dopo), odich (dichiarazione IVA mandata). Diverse da quelle del forfettario: cambiare regime non le confonde.
+  const scritto = v => v != null && v !== '' && isFinite(+v);
+  const NOMI_MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  function annoOrd(x) {
+    const y = +x.y, sp = x.spunte || {}, prima = x.prima || null, per = x.per === 'mens' ? 'mens' : 'trim', gs = x.prev === 'gs';
+    const S0 = speseTra(x.spese || [], `${y}-01-01`, `${y}-12-31`, n(x.compensi));
+    // IVA: acconto di dicembre (metodo storico) dalla base scritta o dall'anno prima nell'app; liquidazioni con il credito dell'anno prima
+    const baseAcc = scritto(x.ivaPrec) ? +x.ivaPrec : prima ? prima.iva.baseAcconto : 0;
+    const accIva = accontoIva({ base: baseAcc, primoAnno: !!x.primoAnno, regPrec: x.regPrec }); // 04 (rev. 78): forfettario l'anno prima → 0
+    const L = liquidazioni({ y, per, fatture: x.fatture || [], spese: S0.spese.map(s => ({ data: s.data, ivaDetr: spesa(s).ivaDetr })),
+      credPrec: prima ? prima.iva.creditoFinale : 0, acconto: accIva });
+    const DI = dateIva(y, per), N = L.periodi.length, righeIva = [];
+    for (const p of L.periodi) {
+      const ultimo = p.n === N;
+      if (ultimo && accIva > 0) righeIva.push({ k: 'ivaacc', tipo: 'acc', titolo: 'Acconto di dicembre', importo: accIva, data: DI.acconto, base: baseAcc });
+      if (ultimo && L.residui) righeIva.push({ k: 'ivares', tipo: 'res', titolo: 'IVA rimasta sotto 100 €', importo: L.residui.versa, data: L.residui.data });
+      righeIva.push({ k: 'iva' + p.n, tipo: ultimo ? 'saldo' : 'per', n: p.n, titolo: per === 'mens' ? NOMI_MESI[p.n - 1][0].toUpperCase() + NOMI_MESI[p.n - 1].slice(1) + (ultimo ? ' e saldo' : '') : `${p.n}° trimestre${ultimo ? ' e saldo' : ''}`,
+        importo: p.versa, data: p.data, rimandato: p.rimandato, credito: p.saldo < 0 ? R(-p.saldo) : 0, conAcconto: ultimo && accIva > 0 });
+    }
+    for (const r of righeIva) r.pagato = r.importo > 0 && !!sp[r.k];
+    const debito = R(L.periodi.reduce((a, p) => a + p.debito, 0)), detraibile = R(L.periodi.reduce((a, p) => a + p.detraibile, 0));
+    const totIva = R(L.totale + accIva), ivaPagata = R(righeIva.filter(r => r.pagato).reduce((a, r) => a + r.importo, 0));
+    const daVersare = righeIva.filter(r => r.importo > 0 && !r.pagato), prossimo = daVersare.slice().sort((a, b) => a.data.localeCompare(b.data))[0] || null;
+    const iva = { per, righe: righeIva, debito, detraibile, interessi: R(L.periodi.reduce((a, p) => a + p.interessi, 0) + (L.residui ? L.residui.interessi : 0)),
+      totale: totIva, pagata: ivaPagata, ancora: R(totIva - ivaPagata), prossimo, creditoFinale: L.creditoFinale, baseAcconto: L.baseAcconto, acconto: accIva };
+    // contributi pagati nell'anno: quelli scritti; se no, come i contributi di un anno (dell'anno prima, o dal reddito dell'anno prima)
+    let versati = 0, versatiStima = false;
+    if (!x.primoAnno) {
+      if (scritto(x.versati)) versati = +x.versati;
+      else if (gs) { const c = prima && prima.compensi > 0 ? prima.contributi : scritto(x.redPrec) ? P().contributi({ reddito: +x.redPrec, prev: 'gs', altraPrev: x.altraPrev, y: y - 1 }).totale : 0; versati = c; versatiStima = c > 0; }
+      else if (scritto(x.cassa)) { versati = +x.cassa; versatiStima = true; }
+    }
+    const T = stima({ y, compensi: x.compensi, costo: S0.costo, prev: gs ? 'gs' : 'cassa', altraPrev: x.altraPrev, cassa: x.cassa, contribVersati: versati, ritenute: x.ritenute });
+    const add = T.netta > 0 ? R(T.complessivo * Math.max(0, n(x.add)) / 100) : 0;
+    // acconti pagati nell'anno: dai dati scritti dell'anno prima, se no dalla stima dell'anno prima nell'app
+    const D = P().dateImposta(y), acconti = []; let mancano = false;
+    if (!x.primoAnno) {
+      const AI = scritto(x.impPrec) ? P().accontiImposta(+x.impPrec) : prima && prima.compensi > 0 ? prima.dopoIrpef : null;
+      const AC = !gs ? [] : scritto(x.redPrec) ? (r => r ? [r, r] : [])(R(P().contributi({ reddito: +x.redPrec, prev: 'gs', altraPrev: x.altraPrev, y: y - 1 }).totale * 0.4)) : prima && prima.compensi > 0 ? prima.dopoInps : null;
+      if (AI == null || AC == null) mancano = true;
+      for (const a of AI || []) acconti.push({ k: 'oi' + a.n, tipo: 'irpef', titolo: a.n === 'u' ? 'IRPEF · acconto unico' : `IRPEF · ${a.n}° acconto`, importo: a.importo, data: a.n === 1 ? D.saldo : D.secondo });
+      (AC || []).forEach((v, i) => acconti.push({ k: 'oc' + (i + 1), tipo: 'inps', titolo: `INPS · ${i + 1}° acconto`, importo: v, data: i ? D.secondo : D.saldo }));
+      for (const a of acconti) a.pagato = !!sp[a.k];
+    }
+    const giaPagati = R(acconti.filter(a => a.pagato).reduce((t, a) => t + a.importo, 0));
+    const irpefSaldo = R(T.netta - T.ritenute), dovuto = R(irpefSaldo + add + (gs ? T.contributi : 0));
+    const saldoPagato = !!sp.osaldo;
+    const ancora0 = R(dovuto - giaPagati), tuttiAcconti = R(acconti.reduce((t, a) => t + a.importo, 0));
+    const saldo = R(Math.max(0, dovuto - tuttiAcconti)), credito = R(Math.max(0, tuttiAcconti - dovuto)); // il saldo dell'anno si paga l'anno dopo con il 1° acconto
+    const ancora = R(ancora0 - (saldoPagato ? saldo : 0)); // segno «osaldo»: il saldo pagato (Scadenze dell'anno dopo)
+    // acconti per l'anno dopo: IRPEF 100% (rate 50/50 ⚠ ISA), Gestione separata 40% + 40%
+    const D1 = P().dateImposta(y + 1), dopoIrpef = P().accontiImposta(Math.max(0, irpefSaldo)), r40 = gs ? R(T.contributi * 0.4) : 0, dopoInps = r40 ? [r40, r40] : [];
+    const dopo = dopoIrpef.map(a => ({ k: 'oi' + a.n, tipo: 'irpef', titolo: a.n === 'u' ? 'IRPEF · acconto unico' : `IRPEF · ${a.n}° acconto`, importo: a.importo, data: a.n === 1 ? D1.saldo : D1.secondo }))
+      .concat(dopoInps.map((v, i) => ({ k: 'oc' + (i + 1), tipo: 'inps', titolo: `INPS · ${i + 1}° acconto`, importo: v, data: i ? D1.secondo : D1.saldo, perc: 40 })));
+    const totDopo = R(dopo.reduce((t, a) => t + a.importo, 0));
+    return {
+      y, ord: true, compensi: R(n(x.compensi)), costo: S0.costo, spese: S0, redditoLav: T.redditoLav, contributi: gs ? T.contributi : 0, cassa: gs ? 0 : R(n(x.cassa)),
+      versati: R(versati), versatiStima, complessivo: T.complessivo, lorda: T.lorda, detrAut: T.detrAut, detrazione: T.detrazione, netta: T.netta, ritenute: T.ritenute,
+      add, addPerc: n(x.add), dovuto, acconti, giaPagati, ancora, saldo, credito, saldoPagato, mancano, primoAnno: !!x.primoAnno, dopo, dopoIrpef, dopoInps, totDopo,
+      date: { saldo: D1.saldo, secondo: D1.secondo, proroghe: D1.proroghe }, iva, conIva: R(Math.max(0, ancora) + iva.ancora)
+    };
+  }
+
+  g.PivaOrdCalc = { ALIQ, fattura, TIPI, SOGLIA_BENE, TIPI_SPESA, spesa, costi, spesaPulita, speseVive, trimestre, speseTra, percDi, dateIva, periodoDi, liquidazioni, accontoIva, detrAutonomi, irpefLorda, stima, annoOrd };
 })(window);

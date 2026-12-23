@@ -41,13 +41,6 @@
   }
   const conti = p => { const q = periodo(p); return Object.assign(q, O().speseTra(leggi(), q.da, q.a, compensi(q.y))); };
 
-  // ---------- Tasse › «Partita IVA · ordinario» ----------
-  function rigaTasse() {
-    const C = conti('tri'), n = C.spese.length;
-    return (n ? `<div class="kv spaTas"><span>Spese dell’attività<small>${n === 1 ? '1 spesa' : n + ' spese'} da ${C.primo}</small></span><b>contano ${E(C.costo)}</b></div>` : '') +
-      '<button type="button" class="btn ghost spaVedi" data-spa="">Vedi le spese dell’attività</button>';
-  }
-
   // ---------- testi di una spesa ----------
   const pn = p => String(p).replace('.', ','), pct = (p, tutto) => p >= 100 ? tutto : pn(p) + '%';
   function sotto(s) {
@@ -180,5 +173,5 @@
     if ('spaper' in d) { PER = d.spaper === 'anno' ? 'anno' : 'tri'; disegnaLista(); $('spaBody').querySelector(`[data-spaper="${PER}"]`).focus({ preventScroll: true }); }
     else if ('spf' in d) apri(d.spf); else apriLista();
   });
-  window.SpesePiva = { rigaTasse, apriLista, apri, compensi, proRata, conti };
+  window.SpesePiva = { apriLista, apri, compensi, proRata, conti };
 })();

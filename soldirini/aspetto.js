@@ -82,10 +82,9 @@ function tasse(){
   const L=$('tasList'),C=$('tasComm');if(!L)return;const b=L.querySelector('#tasBox');
   // un riquadro nuovo (appena disegnato in #tasList) prende il posto di quello di prima
   if(b){document.querySelectorAll('#v-tas > #tasBox').forEach(x=>x.remove());L.before(b);
-    // con la Partita IVA il riquadro conta solo i compensi fuori dalla partita IVA (02, seconda revisione R2): lo dice, senza somme
-    if(L.querySelector('[data-fold$=":piva"],[data-fid="piva"]')){const t=b.querySelector('small.tit'),v=t.textContent;
-      t.textContent=v==='Da mettere da parte'?v+' per i compensi':v+' sui compensi';
-      b.querySelector(':scope > b').insertAdjacentHTML('afterend','<small class="senza">Senza la Partita IVA, che ha il suo conto qui sotto.</small>');}}
+    // 78 (revisione di 02): niente più «Senza la Partita IVA…» né «per i compensi»: la partita IVA è dentro il totale
+    // (riga «comprende la partita IVA…», forfettario e ordinario)
+  }
   // «Soglie dell'anno» sale prima delle Certificazioni Uniche (nessun ascoltatore di #tasComm la riguarda)
   // «Nessuna» CU in grigio (02, punto 15 della prova generale)
   // 50 (02): il rimborso del 730 in verde, senza segno

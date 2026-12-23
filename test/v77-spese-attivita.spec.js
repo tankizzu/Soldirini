@@ -5,7 +5,9 @@ const { test, expect } = require('./helpers/prova');
 const { nuovoDispositivo } = require('./helpers/app');
 const { OGGI, base, conFattura } = require('./helpers/fatture');
 
-const apriTasse = async page => { await page.evaluate(() => { tab = 'tas'; render(); }); const d = page.locator('#tasList details[data-fold="tas:piva"]'); if (!(await d.evaluate(x => x.open))) await d.locator('summary').click(); return d; };
+// 78 (O4): il pulsante delle spese sta nella scheda «IVA del 2026»; le spese che contano nella scheda «Partita IVA · ordinario»
+const apriTasse = async page => { await page.evaluate(() => { tab = 'tas'; render(); for (const d of document.querySelectorAll('#tasList details[data-fold^="tas:piva"]')) d.open = true; }); return page.locator('#tasList'); };
+const costoTasse = d => d.locator('details[data-fold="tas:piva"] .kv', { hasText: 'Spese dell’attività che contano' });
 const apriFino = (page, sel) => page.evaluate(s => { for (let e = document.querySelector(s); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }, sel);
 const righe = loc => loc.evaluate(t => [...t.querySelectorAll('.kv')].map(r => r.innerText.replace(/\s+/g, ' ').trim()));
 // spese scritte nei dati come le salva l'app (date di novembre e dicembre 2026, oggi è il 19/11/2026)
@@ -85,8 +87,8 @@ test.describe('O3 · Tasse › Partita IVA · ordinario e i fogli delle spese', 
     await expect(d.locator('.spaVedi')).toHaveCount(0);
     await base(page, { conf: { regime: 'ord' } });
     d = await apriTasse(page);
-    await expect(d.locator('p.sm').first()).toHaveText('La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta, e tiene le spese dell’attività.');
-    await expect(d.locator('.spaTas')).toHaveCount(0);
+    await expect(d.locator('details[data-fold="tas:pivaiva"] .spaVedi')).toHaveCount(1);
+    await expect(costoTasse(d)).toHaveCount(0); // senza spese la riga non c'è
     await d.getByRole('button', { name: 'Vedi le spese dell’attività' }).click();
     const m = page.locator('#spaModal');
     await expect(m.locator('#spaTit')).toHaveText('Spese dell’attività');
@@ -124,7 +126,7 @@ test.describe('O3 · Tasse › Partita IVA · ordinario e i fogli delle spese', 
     await expect(m.locator('.sparow')).toHaveText(['Carburante12 nov · Auto · conta 20% del costo · IVA recuperata 40%82,00 €\u00a0›']);
     await expect(m.locator('#spaNew')).toHaveText('Aggiungi una spesa');
     await page.click('#spaClose');
-    await expect(d.locator('.spaTas')).toHaveText('Spese dell’attività1 spesa da ottobrecontano 18,56 €');
+    await expect(costoTasse(d)).toHaveText('Spese dell’attività che contano− 18,56 €');
     const s = await page.evaluate(() => Object.values(D().spesePiva));
     expect(s.map(x => [x.desc, x.data, x.tipo, x.imponibile, x.iva, x.contanti, x.bene])).toEqual([['Carburante', '2026-11-12', 'auto', 82, 18.04, false, false]]);
     // 03 PO-1: niente nell'indirizzo, in localStorage o in sessionStorage
@@ -141,7 +143,7 @@ test.describe('O3 · Tasse › Partita IVA · ordinario e i fogli delle spese', 
     await page.evaluate(() => { D().pagamenti['pa|2026-10|o'] = { pagato: true, data: '2026-10-20', updatedAt: 1 }; D().pagamenti['pa|2026-11|o'] = { pagato: true, data: '2026-11-15', updatedAt: 1 }; changed(); render(); });
     expect(await page.evaluate(() => SpesePiva.compensi(2026))).toBe(1960);
     const d = await apriTasse(page);
-    await expect(d.locator('.spaTas')).toHaveText('Spese dell’attività6 spese da ottobrecontano 109,96 €');
+    await expect(costoTasse(d)).toHaveText('Spese dell’attività che contano− 276,46 €'); // l'anno intero: le 6 da ottobre (109,96 €) e il corso di marzo (166,50 €)
     await d.locator('.spaVedi').click();
     const m = page.locator('#spaModal');
     await expect(m.locator('.spaMese h3')).toHaveText(['Novembre', 'Ottobre']);

@@ -166,7 +166,7 @@ test.describe('33 · Tasse (§2.6)', () => {
     expect(errori).toEqual([]);
   });
 
-  test('revisione di 02: con la Partita IVA il riquadro dice «… per i compensi» e «Senza la Partita IVA…»; senza, come prima', async ({ browser }) => {
+  test('78 (revisione di 02): con la Partita IVA il riquadro non dice più «per i compensi» né «Senza la Partita IVA…», ma «comprende la partita IVA»', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => vaiA('tas'));
     await expect(page.locator('#tasBox small.tit')).toHaveText('Da mettere da parte'); await expect(page.locator('#tasBox small.senza')).toHaveCount(0);
@@ -176,10 +176,9 @@ test.describe('33 · Tasse (§2.6)', () => {
       D().piva = { conf: { attiva: true, regime: 'forf', anno: '2019', att: 'prof', ateco: '', aliq: 15, prev: 'gs', altraPrev: false, rid35: false, updatedAt: ora }, y2026: { versati: 2000, impPrec: 1500, redPrec: 15000, updatedAt: ora } };
       changed(); render(); });
     const tb = page.locator('#v-tas > #tasBox');
-    await expect(tb).toHaveCount(1); await expect(tb.locator('small.tit')).toHaveText(/^(Da mettere da parte per i compensi|Probabile rimborso sui compensi|In pari sui compensi)$/);
-    await expect(tb.locator('small.senza')).toHaveText('Senza la Partita IVA, che ha il suo conto qui sotto.');
-    expect(await tb.locator('small.senza').evaluate(e => getComputedStyle(e).color)).toBe('rgba(255, 255, 255, 0.8)');
-    await page.evaluate(() => render()); await expect(tb.locator('small.senza')).toHaveCount(1); await expect(page.locator('#v-tas #tasBox')).toHaveCount(1); // un solo riquadro e una sola riga a ogni disegno
+    await expect(tb).toHaveCount(1); await expect(tb.locator('small.tit')).toHaveText(/^(Da mettere da parte|Probabile rimborso|In pari)$/);
+    await expect(tb.locator('small.senza')).toHaveCount(0); await expect(tb.locator('small.det', { hasText: 'comprende la partita IVA' })).toHaveText(/^comprende la partita IVA: [\d.,]+ € di imposta e contributi/);
+    await page.evaluate(() => render()); await expect(tb.locator('small.senza')).toHaveCount(0); await expect(page.locator('#v-tas #tasBox')).toHaveCount(1); // un solo riquadro e una sola riga a ogni disegno
     expect(errori).toEqual([]);
   });
 

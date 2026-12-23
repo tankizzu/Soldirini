@@ -16,7 +16,8 @@
     if (!g.Piva || !Piva.attiva()) return null;
     return { anno: Piva.conf().anno, stima: y => { try { return Piva.stimaDi(y); } catch (e) { return null; } }, spunte: Piva.spunte };
   }
-  const elenco = avanti => SC.elenco({ oggi: today(), avanti, irpef: irpefDi, piva: pivaDi(), scadenze: SD(), altre: g.Casa ? [-1, 0, 1].flatMap(n => Casa.scadenze(+today().slice(0, 4) + n)) : [] }); // altre: IMU della voce 6
+  const ordDi = y => { try { return g.Piva && Piva.scadenzeOrd ? Piva.scadenzeOrd(y) : []; } catch (e) { return []; } };
+  const elenco = avanti => SC.elenco({ oggi: today(), avanti, irpef: irpefDi, piva: pivaDi(), scadenze: SD(), altre: [-1, 0, 1].flatMap(n => [...(g.Casa ? Casa.scadenze(+today().slice(0, 4) + n) : []), ...ordDi(+today().slice(0, 4) + n)]) }); // altre: IMU della voce 6, Partita IVA ordinaria (78)
 
   // ---------- righe ----------
   const IC = {
@@ -26,7 +27,7 @@
     doc: '<path class="f" d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
   };
   const FRECCIA = '<svg class="scfr" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-  const icona = t => `<span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" style="--f:rgba(236,143,134,.45)">${IC[t === 'bollo' ? 'auto' : t === 'imu' ? 'casa' : t === '730' || t === 'redditi' ? 'doc' : 'cal']}</svg></span>`;
+  const icona = t => `<span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" style="--f:rgba(236,143,134,.45)">${IC[t === 'bollo' ? 'auto' : t === 'imu' ? 'casa' : t === '730' || t === 'redditi' || t === 'iva' ? 'doc' : 'cal']}</svg></span>`;
   const unita = t => t.replace(/(il |l’)(\d+º?) /g, (x, a, g) => a.replace(' ', '\u00a0') + g + '\u00a0'); // la data va a capo tutta insieme (02, voce 6 N2)
   const testo = (v, o) => { const s = SC.sotto(v, today(), o.anno);
     return `<b>${esc(v.titolo)}</b><small${s.vicina ? ' class="vic"' : ''}>${esc(unita(s.t))}</small>${v.sotto2 ? `<small>${esc(v.sotto2)}</small>` : ''}`; };
@@ -63,13 +64,14 @@
   function rigaFoglio(v) {
     const n = SC.nota(v), pt = v.parti.map(p => `${esc(p.nome)}: ${E(p.importo)}${p.pagata && !v.pagata ? ' (fatto)' : ''}`).join('<br>'); // il dettaglio sta sotto, largo
     const sw = v.segni.length ? `<input type="checkbox" class="pvsw" role="switch" data-sczseg="${esc(v.k)}"${v.pagata ? ' checked' : ''} aria-label="${esc(`Fatto: ${v.titolo}, ${SC.entro(v.data)}`)}">` : '';
-    return `<div class="scr${v.pagata ? ' fatta' : ''}">${icona(v.tipo)}<span class="tx">${testo(v, {})}${v.bollo ? `<button type="button" class="sczmod" data-sczmod="${esc(v.bollo)}" aria-label="Modifica ${esc(v.titolo)}">Modifica</button>` : ''}</span>${cifra(v)}${sw}</div>${pt || n ? `<p class="scdett">${[pt, esc(n)].filter(Boolean).join('<br>')}</p>` : ''}`;
+    return `<div class="scr${v.pagata ? ' fatta' : ''}">${icona(v.tipo)}<span class="tx">${testo(v, {}).replace('</b>', `</b>${v.importo > 0 ? `<span class="scimp sotto">${E(v.importo)}</span>` : ''}`)}${v.bollo ? `<button type="button" class="sczmod" data-sczmod="${esc(v.bollo)}" aria-label="Modifica ${esc(v.titolo)}">Modifica</button>` : ''}</span>${cifra(v)}${sw}</div>${pt || n ? `<p class="scdett">${[pt, esc(n)].filter(Boolean).join('<br>')}</p>` : ''}`;
   }
   function disegna() {
     const L = elenco(); let ym = '', h = '';
     if (!L.length) h = '<p class="scvuoto">Nessuna scadenza in vista. Se hai un’auto, aggiungi il bollo.</p>';
     else { h = '<p class="muted sm scintro">Quando l’hai pagata o mandata, tocca l’interruttore a destra.</p>';
-      for (const v of L) { if (v.data.slice(0, 7) !== ym) { ym = v.data.slice(0, 7); h += `<h3>${mese(ym)}</h3>`; } h += rigaFoglio(v); } }
+      for (const v of L) { if (v.data.slice(0, 7) !== ym) { ym = v.data.slice(0, 7); h += `<h3>${mese(ym)}</h3>`; } h += rigaFoglio(v); }
+      if (L.some(v => v.ord)) h += '<p class="muted sm scintro">Gli importi sono stime e si aggiornano con le fatture e le spese che segni.</p>'; } // 78 (O4)
     $('sczBody').innerHTML = h;
   }
   const libera = () => { if ([...document.querySelectorAll('.modal')].every(m => m.hidden)) document.body.classList.remove('noscroll'); };

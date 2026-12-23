@@ -103,6 +103,8 @@
     if (d.impost.bonusCasa != null) d.impost.bonusCasa = (Array.isArray(d.impost.bonusCasa) && g.TasseCalc ? d.impost.bonusCasa : []).map(b => g.TasseCalc.casaPulita(b)).filter(b => b && b.id).slice(0, 50);
     // O2 (03 O2-1): dell'ordinario solo le scelte conosciute; il resto torna al valore di base di piva.js
     const pc = piano(d.piva) && piano(d.piva.conf) ? d.piva.conf : null;
+    // 78 (O4, come O2-1): l'IVA dell'anno prima scritta nelle Impostazioni, solo un importo valido
+    if (piano(d.piva)) for (const [k, v] of Object.entries(d.piva)) if (/^y\d{4}$/.test(k) && piano(v) && v.ivaPrec != null && !(typeof v.ivaPrec === 'number' && Number.isFinite(v.ivaPrec) && v.ivaPrec >= 0 && v.ivaPrec < 1e7)) delete v.ivaPrec;
     if (pc) {
       if (pc.ivaPer != null && !['tri', 'mens'].includes(pc.ivaPer)) delete pc.ivaPer;
       if (pc.ivaAliq != null && ![22, 10, 5, 4, 'es'].includes(pc.ivaAliq)) delete pc.ivaAliq;

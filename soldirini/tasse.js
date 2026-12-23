@@ -177,7 +177,8 @@ function stimaTasse(y){
   const S=Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15'),dedInps:occAnno(y).tua}));
   // 67 (punto 1): il totale unico, con il forfettario e gli acconti
   let P=null;try{P=window.Piva?Piva.stimaDi(y):null;}catch(e){P=null;}
-  S.P=P;S.daParte=TC.totaleDaParte(S,P);return S;
+  let O=null;try{O=!P&&window.Piva&&Piva.ordDi?Piva.ordDi(y):null;}catch(e){O=null;} // 78 (O4): l'ordinario
+  S.P=P;S.O=O;S.daParte=TC.totaleDaParte(S,P,O);return S;
 }
 
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
@@ -479,15 +480,16 @@ function renderTasse(){
   const y=cur.slice(0,4);$('tasTitle').textContent='Tasse '+y;
   const S=stimaTasse(y);let h='';
   // 33 (restyling R2 §2.6, S8-S9 con i testi di 02): riquadro scuro con il risultato; la scheda di sempre diventa «Come è calcolato», chiusa
-  const pct=S.daParte.tot>0&&S.A.tot.netto?Math.round(S.daParte.tot/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
+  const pct=S.daParte.tot>0&&S.A.tot.netto&&!S.daParte.ord?Math.round(S.daParte.tot/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
   // 67 (punto 1, scelta D1 di Ste del 22/12): il numero grande è il totale unico da mettere da parte (saldo, forfettario, acconti);
   // sotto quanto è per quest'anno e quanto di acconti; la quota INPS occasionale è già trattenuta dal committente e non si somma
   const DP=S.daParte,anno1=+y+1,tit=DP.tot>0?'Da mettere da parte':DP.rimborso>0?'Probabile rimborso':'In pari';
   const dett=[];if(DP.tot>0&&DP.acconti>0&&DP.anno>=0)dett.push(`di cui per il ${y}: <b>${eur(DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`);
   if(DP.anno<0&&DP.acconti>0)dett.push(`rimborso del ${y}: <b>${eur(-DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`); // 04 §1: il rimborso si toglie dal totale
-  if(DP.tot>0&&DP.piva>0)dett.push(`comprende il forfettario: <b>${eur(DP.piva)}</b> di imposta e contributi${DP.versati>0?` (tolti ${eur(DP.versati)} già pagati)`:''}`);
+  if(DP.tot>0&&DP.ord&&DP.piva>0)dett.push(`comprende la partita IVA: <b>${eur(DP.ordIva)}</b> di IVA e <b>${eur(DP.ordAltro)}</b> di IRPEF, addizionali e contributi`); // 78 (O4)
+  else if(DP.tot>0&&DP.piva>0)dett.push(`comprende la partita IVA: <b>${eur(DP.piva)}</b> di imposta e contributi${DP.versati>0?` (tolti ${eur(DP.versati)} già pagati)`:''}`);
   const accIrp=S.accontoNovembre>0?`<small class="det" id="tasAcc">Acconti IRPEF per il ${anno1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:'';
-  h+=`<div class="tasBox" id="tasBox"><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.accCedNovembre>0?`<small class="det" id="tasAccCed">Acconti cedolare per il ${anno1}: ${S.accCedLuglio>0?`<b>${eur(S.accCedLuglio)}</b> a luglio e `:''}<b>${eur(S.accCedNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
+  h+=`<div class="tasBox" id="tasBox"${DP.ord?' data-ord=""':''}><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.accCedNovembre>0?`<small class="det" id="tasAccCed">Acconti cedolare per il ${anno1}: ${S.accCedLuglio>0?`<b>${eur(S.accCedLuglio)}</b> a luglio e `:''}<b>${eur(S.accCedNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
   h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>

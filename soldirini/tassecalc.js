@@ -250,7 +250,9 @@
   // di quest'anno già pagati + acconti per l'anno dopo (IRPEF del 730, imposta sostitutiva, contributi della P.IVA).
   // La quota INPS delle prestazioni occasionali NON entra: la trattiene il committente (si mostra «già trattenuta»).
   // S = stimaTasse, P = PivaCalc.stima dell'anno (o null)
-  function totaleDaParte(S, P) {
+  // 78 (O4): O = stima dell'ordinario (Piva.ordDi): entra l'ancora da pagare dell'anno più l'IVA ancora da versare; gli acconti
+  // dell'anno dopo no (prototipo di 02 approvato da Ste il 23/12, punto 4)
+  function totaleDaParte(S, P, O) {
     const saldo = r2(+S.saldo || 0), accIrpef = r2((+S.accontoLuglio || 0) + (+S.accontoNovembre || 0)), accCed = r2((+S.accCedLuglio || 0) + (+S.accCedNovembre || 0)); // 75: anche gli acconti della cedolare
     let piva = 0, accPiva = 0, versati = 0, dovuto = 0;
     if (P) {
@@ -258,9 +260,11 @@
       versati = r2((P.scadenze || []).filter(s => s.pagato && ['imp', 'inps', 'fis'].includes(s.tipo)).reduce((a, s) => a + (+s.importo || 0), 0));
       piva = r2(Math.max(0, dovuto - versati)); accPiva = r2(+P.totDopo || 0);
     }
+    let ordIva = 0, ordAltro = 0;
+    if (!P && O) { ordIva = r2(Math.max(0, +O.iva.ancora || 0)); ordAltro = r2(Math.max(0, +O.ancora || 0)); piva = r2(ordIva + ordAltro); }
     const anno = r2(saldo + piva), acconti = r2(accIrpef + accCed + accPiva), tot = r2(Math.max(0, anno + acconti));
     // 04 §1: un rimborso si toglie dal totale, ma il totale non va sotto zero; quello che resta è il rimborso probabile, al netto degli acconti
-    return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accCed, accPiva, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
+    return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accCed, accPiva, ord: !!(!P && O), ordIva, ordAltro, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
   }
   g.TasseCalc = { totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, datiAltri, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -957,6 +957,9 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #scadRie .scr{cursor:pointer}
 #sczBody h3{margin:26px 0 12px;font:600 17px var(--font-t)}
 #sczBody .scimp{font-size:16px}
+/* 78 (revisione di 02, R2): sotto i 360 px la cifra va sotto il titolo, così il testo arriva fino all'interruttore */
+#sczBody .scimp.sotto{display:none}
+@media (max-width:359px){#sczBody .scimp.sotto{display:block;margin:1px 0 1px}#sczBody .scr>.scimp{display:none}}
 #sczBody .fatta .srTondo,#sczBody .fatta .tx,#sczBody .fatta .scimp{opacity:.6}
 #sczBody .scdett{margin:4px 0 0 52px;font-size:14px;line-height:1.4;color:var(--mut)}#sczBody .scdett+.scr{margin-top:14px}
 #sczBody .scintro{margin:0 0 14px}

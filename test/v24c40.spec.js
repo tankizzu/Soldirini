@@ -131,8 +131,8 @@ test.describe('24c.40 · cosa non cambia (decisione I, D-117, P10)', () => {
 test.describe('24c.40 · versione e informativa', () => {
   test('versione 24c.40; l’informativa non cambia (nessun dato nuovo: la stima si calcola e non si salva)', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('77');
-    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-77';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('78');
+    const sw = await page.evaluate(async () => (await (await fetch('sw.js')).text())); expect(sw).toContain("const VERSIONE = 'soldirini-78';");
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
     expect(t).toContain('(versione 77)'); // v27: informativa con le fatture; v26: partita IVA expect(t).not.toContain('730');
     expect(errori).toEqual([]);
