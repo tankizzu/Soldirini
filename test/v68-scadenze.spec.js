@@ -74,7 +74,7 @@ test.describe('Voce 5 · Prossime scadenze', () => {
   test('dipendente con un reddito solo: «Se lo fai»; lavoro domestico: si paga con F24', async ({ browser }) => {
     const { page, errori } = await dispositivo(browser);
     await page.evaluate(() => { const l = Stip15.nuovoLavoro('fisso'); l.id = 'lx'; l.nome = 'Ditta Esempio'; l.dal = '2026-01-01'; l.paga = { tipo: 'mensile', importo: '1800', divisore: 168 }; for (const x of [1, 2, 3, 4, 5]) l.settimana[x] = { da: '09:00', a: '17:00', pausa: '60' }; D().lavori = { lx: l }; changed(); vaiA('tas'); });
-    await expect(page.locator('#srBlocchi .scr')).toHaveCount(1); expect(await testi(page)).toContain('Se lo fai, entro il 30 settembre 2027');
+    await expect(page.locator('#srBlocchi .scr')).toHaveCount(1); expect(String(await testi(page)).replace(/\u00a0/g, ' ')).toContain('Se lo fai, entro il 30 settembre 2027');
     await page.evaluate(() => { D().lavori.lx.tipoRapporto = 'dom'; changed(); render(); });
     const t = (await testi(page)).replace(/\u00a0/g, ' '), S = await page.evaluate(() => { const S = StipCalc.stima730(raccolta730('2026').dati); return { q: S.quando, r: S.risultato, a: S.acconto }; });
     expect(S.q).toBe('senza'); expect(t).toContain('Entro il 30 settembre 2027'); expect(t).not.toContain('Se lo fai');

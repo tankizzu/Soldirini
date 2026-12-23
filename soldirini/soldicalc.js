@@ -5,7 +5,7 @@
 // Le usa soldi.js nel sito e le userà l'app nativa (piano F4, report/01-sviluppo-piano-f4-nativa-2026-12-15.md).
 // Servono numeri.js, stimecalc.js ed entratecalc.js prima.
 // x = {FX: D().fissi, R: D().risparmi, stime: {stimeSpese, speseMesi, bancaPeriodi}, spese: spese valide (SpeseCalc.speseDel),
-//      meseSpesa: mese in cui conta una spesa (funzione), oggi: 'AAAA-MM-GG', contiDa: impost().contiDa}
+//      CA: D().case (voce 6), meseSpesa: mese in cui conta una spesa (funzione), oggi: 'AAAA-MM-GG', contiDa: impost().contiDa}
 // I = indice delle entrate per mese (EntrateCalc.indice)
 (function (g) {
   const { pad, r2, meseDopo, addMese } = g.Comuni;
@@ -43,24 +43,26 @@
 
   // ---------- conti del mese: entrate − uscite (D-009, D-067: ogni mese da solo) ----------
   function speseMese(x, ym) { return r2(x.spese.filter(s => x.meseSpesa(s) === ym).reduce((a, s) => a + U(s.importo), 0)); } // 24c.42: importo rovinato = 0
+  const dateImu = () => (g.ScadCalc ? g.ScadCalc.imu : undefined); // le date dell'IMU sono quelle delle scadenze
   function contiMese(x, ym, I) {
     const E = (I || {})[ym] || { lav: 0, pen: 0, prog: 0 };
     const { fAdd, fTot } = fissiMese(x.FX, ym, x.oggi), sp = speseMese(x, ym);
     const prog = r2(E.prog), lav = { v: r2(E.lav), stima: false, ant: E.lavAnt || [], prima: E.lavPrima || [] }, pen = { v: r2(E.pen), stima: false };
     const ext = r2(E.ext || 0); // 24c.13 (D-074): entrate extra del mese; mai nei conti fiscali
+    const aff = r2(E.aff || 0), imu = g.CasaCalc && x.CA ? g.CasaCalc.imuMese(x.CA, ym, dateImu()).tot : 0; // 75 (voce 6): affitto entrato e IMU
     const R = risMese(x.R, ym);
     // 24c.43 (SS-2/SS-3): spese giornaliere contate = il più alto tra stima e segnate (stimecalc.js)
     const S = g.StimeCalc.contiSpese(x.stime || {}, ym, sp);
-    const entrate = r2(prog + lav.v + pen.v + ext + R.preso), usciti = r2(fTot + S.spContate + R.messo);
-    return { prog, lav, pen, ext, fAdd, fTot, fArrivo: r2(fTot - fAdd), sp, spStima: S.spStima, spContate: S.spContate, spDaStima: S.spDaStima, completo: S.completo, risMesso: R.messo, risPreso: R.preso, ris: r2(R.messo - R.preso), entrate, usciti, rimanenti: r2(entrate - usciti) };
+    const entrate = r2(prog + lav.v + pen.v + ext + aff + R.preso), usciti = r2(fTot + S.spContate + imu + R.messo);
+    return { prog, lav, pen, ext, aff, imu, fAdd, fTot, fArrivo: r2(fTot - fAdd), sp, spStima: S.spStima, spContate: S.spContate, spDaStima: S.spDaStima, completo: S.completo, risMesso: R.messo, risPreso: R.preso, ris: r2(R.messo - R.preso), entrate, usciti, rimanenti: r2(entrate - usciti) };
   }
   // vista Anno (E-13 a): anno in corso fino al mese in corso; anni passati tutti i 12 mesi; anni futuri nessun mese.
   // fResto = uscite fisse dei mesi dopo quello in corso, non contate
   function contiAnno(x, y, I) {
-    const T = { prog: 0, lav: 0, pen: 0, ext: 0, risMesso: 0, risPreso: 0, ris: 0, fAdd: 0, fTot: 0, sp: 0, spContate: 0, spDaStima: false, entrate: 0, usciti: 0, rimanenti: 0, fResto: 0, stima: false, penStima: false };
+    const T = { prog: 0, lav: 0, pen: 0, ext: 0, aff: 0, imu: 0, risMesso: 0, risPreso: 0, ris: 0, fAdd: 0, fTot: 0, sp: 0, spContate: 0, spDaStima: false, entrate: 0, usciti: 0, rimanenti: 0, fResto: 0, stima: false, penStima: false };
     const ora = x.oggi.slice(0, 7), oy = +ora.slice(0, 4); const ult = +y < oy ? 12 : +y === oy ? +ora.slice(5) : 0; T.mesi = ult;
     for (let m = 1; m <= ult; m++) {
-      const c = contiMese(x, `${y}-${pad(m)}`, I); for (const k of ['prog', 'ext', 'risMesso', 'risPreso', 'ris', 'fAdd', 'fTot', 'sp', 'spContate', 'entrate', 'usciti', 'rimanenti']) T[k] += c[k]; T.lav += c.lav.v; T.pen += c.pen.v;
+      const c = contiMese(x, `${y}-${pad(m)}`, I); for (const k of ['prog', 'ext', 'aff', 'imu', 'risMesso', 'risPreso', 'ris', 'fAdd', 'fTot', 'sp', 'spContate', 'entrate', 'usciti', 'rimanenti']) T[k] += c[k]; T.lav += c.lav.v; T.pen += c.pen.v;
       if (c.spDaStima) T.spDaStima = true;
     }
     if (+y === oy) for (let m = ult + 1; m <= 12; m++) T.fResto += fissiMese(x.FX, `${y}-${pad(m)}`, x.oggi).fTot;
@@ -75,6 +77,7 @@
     for (const m of Object.keys(I || {})) min(m);
     for (const f of fissi(x.FX)) min(f.dal);
     for (const m of mesiRisparmi(x.R)) min(m);
+    if (g.CasaCalc && x.CA) min(g.CasaCalc.primoMeseImu(x.CA, dateImu()));
     return p;
   }
   const contiDa = x => ymOk(x.contiDa) ? x.contiDa : null;

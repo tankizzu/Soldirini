@@ -1095,8 +1095,8 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 /* 50 (02 §4): le pastiglie del 730 come le categorie, la scelta piena */
-:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal,.mantQ) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
-:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal,.mantQ) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal,#csModal,.mantQ) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
+:is(#detrBody,#altreBody,#casaBody,#famBody,#enModal,#fpModal,#csModal,.mantQ) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
 /* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
 details.cambia34{margin-top:6px}
@@ -1321,6 +1321,12 @@ details.cambia34>.tuchips{margin-top:4px}
     <div class="cards" id="rieExtra"></div>
     <button type="button" class="srConf" id="extNuovo">Aggiungi un extra</button>
   </section>
+  <!-- 75 (voce 6): Casa, aperta dal pulsantone Casa; contenuto in casa.js -->
+  <section id="v-cas" hidden>
+    <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
+    <div class="monthbar"><h2>Casa</h2></div>
+    <div class="cards" id="casBody"></div>
+  </section>
   <section id="v-ris" hidden>
     <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
     <div class="monthbar"><h2>Risparmi</h2></div>
@@ -1358,6 +1364,10 @@ details.cambia34>.tuchips{margin-top:4px}
           <div id="projList"></div><button type="button" class="irAgg" id="projNew"><span class="irPiu" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><path d="M12 5v14M5 12h14"/></svg></span>Aggiungi un progetto</button></div></details>
         <!-- v26 · P1 Partita IVA (02 t91 §1-§2): riquadro chiuso a ogni apertura; contenuto in piva.js -->
         <details class="card fold" id="foldPiva"><summary><span class="st">Partita IVA</span><span class="sum" id="foldPivaSum"></span></summary><div class="fbody" id="pivaBox"></div></details>
+        <!-- 75 (voce 6): le case, con affitto e IMU (casa.js) -->
+        <details class="card fold" id="foldCasa"><summary><span class="st">Casa</span><span class="sum" id="foldCasaSum"></span></summary><div class="fbody">
+          <div id="casList"></div><button type="button" class="irAgg" id="casNew"><span class="irPiu" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><path d="M12 5v14M5 12h14"/></svg></span>Aggiungi una casa</button>
+          <p class="muted sm inota">Se la casa è di più persone, scrivi solo la tua parte. Per la casa dove abiti, di solito l’IMU non si paga.</p></div></details>
         <details class="card fold" id="foldFix"><summary><span class="st">Uscite fisse</span><span class="sum" id="foldFixSum"></span></summary><div class="fbody">
           <div id="fixList"></div><button type="button" class="irAgg" id="fixNew"><span class="irPiu" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" focusable="false"><path d="M12 5v14M5 12h14"/></svg></span>Aggiungi un’uscita fissa</button>
           <p class="muted sm inota">Mutuo, rate, abbonamenti, bollette: contano nei soldi rimanenti di ogni mese, già dal primo giorno del mese.</p></div></details>
@@ -2015,6 +2025,29 @@ details.cambia34>.tuchips{margin-top:4px}
   <div id="maFineBox" hidden><label>Ultimo mese<span class="auMese"><input id="maAl" type="month"><i aria-hidden="true">Scegli il mese</i></span></label><button type="button" class="btn danger" id="maDel">Elimina il mantenimento</button></div>
   <p class="sm err" id="maErr" role="alert" hidden></p>
   <div class="foot"><button class="btn" id="maOk">Salva il mantenimento</button></div></div></div>
+<!-- 75 · voce 6: una casa, con affitto e IMU (casa.js); niente inquilino, indirizzo o codice fiscale -->
+<div class="modal" id="csModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="csTit">
+  <div class="sheethead"><h2 id="csTit">Nuova casa</h2><button class="x" id="csClose" aria-label="Chiudi">×</button></div>
+  <label>Nome<input id="csNome" maxlength="40" autocomplete="off" placeholder="es. Casa al mare" aria-describedby="csNomeN"></label>
+  <p class="muted sm" id="csNomeN">Per esempio «Casa al mare» o «Bilocale»: non serve l’indirizzo.</p>
+  <label class="sansw" for="csAff"><span class="tx">La do in affitto</span><input type="checkbox" class="pvsw" role="switch" id="csAff"></label>
+  <div id="csAffBox" hidden>
+    <div class="g2"><label>Canone al mese €<input id="csCan" inputmode="decimal" autocomplete="off"></label><label>Giorno del pagamento<input id="csGg" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+      <label class="s2" id="csCanDaL" hidden>Nuovo canone da<input id="csCanDa" type="month"><small class="muted csAiuto">I mesi prima restano com’erano.</small></label>
+      <label class="s2">In affitto da<input id="csDal" type="month"></label></div>
+    <p class="sm dom730" id="csConT">Contratto</p><div class="spcats" id="cs-contratto" role="group" aria-labelledby="csConT"></div>
+    <p class="sm dom730" id="csTasT">Come paghi le tasse</p><div class="spcats" id="cs-tassa" role="group" aria-labelledby="csTasT"></div>
+    <p class="muted sm">Trovi tutto nel contratto. Per gli affitti brevi, fino a 30 giorni, l’app non calcola le tasse.</p>
+    <label class="sansw" for="csMor"><span class="tx">Non paga e ho avviato lo sfratto</span><input type="checkbox" class="pvsw" role="switch" id="csMor"></label>
+    <div id="csMorBox" hidden><label>Primo mese non pagato<input id="csMorDal" type="month"></label></div>
+    <button type="button" class="kv rigabtn" id="csFine" aria-expanded="false" aria-controls="csFineBox"><span>Non è più in affitto<small class="muted">Scegli l’ultimo mese</small></span><b aria-hidden="true">›</b></button>
+    <div id="csFineBox" hidden><label>Ultimo mese<span class="auMese"><input id="csAl" type="month"><i aria-hidden="true">Scegli il mese</i></span></label></div>
+  </div>
+  <label class="sansw" for="csImu"><span class="tx">Pago l’IMU</span><input type="checkbox" class="pvsw" role="switch" id="csImu"></label>
+  <div id="csImuBox" hidden><div class="g2"><label><span id="csGiuT">Giugno €</span><input id="csGiu" inputmode="decimal" autocomplete="off"></label><label><span id="csDicT">Dicembre €</span><input id="csDic" inputmode="decimal" autocomplete="off"></label></div></div>
+  <button type="button" class="btn danger" id="csDel" hidden>Elimina la casa</button>
+  <p class="sm err" id="csErr" role="alert" hidden></p>
+  <div class="foot"><button class="btn" id="csOk">Salva la casa</button></div></div></div>
 <!-- 24c.10 (D-147): movimenti della banca da CSV (banca.js); 24c.11 (D-153) anche Excel -->
 <input type="file" id="bcFile" accept=".csv,text/csv,text/comma-separated-values,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div class="modal" id="bcModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bcTit">

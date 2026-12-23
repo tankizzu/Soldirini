@@ -36,9 +36,9 @@ test.describe('74 · conti (04)', () => {
   });
   test('casi C e C2: con il lavoro vale una sola detrazione, la più alta', () => {
     const c = S({ lavori: dip(16000), assegno: { ric: 3600 } });
-    expect([c.lorda, c.detrazioni.c1, c.detrazioni.c5b, c.netta, c.irpefTratt, c.voci, c.risultato, c.acconto.primo, c.acconto.secondo, c.cuneo.spetta, c.ti.spetta]).toEqual([4508, 2678.86, 0, 1829.14, 671.63, { irpef: 1157.51, reg: 90, com: 0 }, 1247.51, 463, 694.51, 768, 0]);
+    expect([c.lorda, c.detrazioni.c1, c.detrazioni.c5b, c.netta, c.irpefTratt, c.voci, c.risultato, c.acconto.primo, c.acconto.secondo, c.cuneo.spetta, c.ti.spetta]).toEqual([4508, 2678.86, 0, 1829.14, 671.63, { irpef: 1157.51, reg: 90, com: 0, ced: 0 }, 1247.51, 463, 694.51, 768, 0]);
     const d = S({ lavori: dip(6000, { dal: '2026-09-01' }), assegno: { ric: 6000 } });
-    expect([d.lorda, d.detrazioni.c1, d.detrazioni.c5b, d.netta, d.irpefTratt, d.voci, d.risultato, d.cuneo, d.ti]).toEqual([2760, 0, 1729.73, 1030.27, 726.55, { irpef: 303.72, reg: 150, com: 0 }, 453.72, { spetta: 288, ricevuto: 288 }, { spetta: 401.1, ricevuto: 401.1 }]);
+    expect([d.lorda, d.detrazioni.c1, d.detrazioni.c5b, d.netta, d.irpefTratt, d.voci, d.risultato, d.cuneo, d.ti]).toEqual([2760, 0, 1729.73, 1030.27, 726.55, { irpef: 303.72, reg: 150, com: 0, ced: 0 }, 453.72, { spetta: 288, ricevuto: 288 }, { spetta: 401.1, ricevuto: 401.1 }]);
   });
   test('occasionali e assegno: la detrazione del c. 5 si calcola sul reddito complessivo, assegno compreso (04)', () => {
     const o = (R, ric) => S({ progetti: { R, rit: 0 }, assegno: ric ? { ric } : null }).detrazioni;

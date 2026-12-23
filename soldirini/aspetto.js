@@ -19,6 +19,7 @@ const P={
   inc:'<circle class="f" cx="12" cy="12" r="8"/><path d="M15 9.5a3.5 3.5 0 1 0 0 5M8 11h5M8 13h5"/>',
   rim:'<path class="f" d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   rit:'<path d="M19 5 5 19"/><circle class="f" cx="7" cy="7" r="2"/><circle class="f" cx="17" cy="17" r="2"/>',
+  cas:'<path class="f" d="M4 11.2 12 4.5l8 6.7V20H4z"/><path d="M2.5 12.5 12 4.5l9.5 8M10 20v-5.5h4V20"/>', // 75 (voce 6)
   fx:'<rect class="f" x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
   cu:'<path class="f" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'};
 const svg=k=>`<svg class="qi" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[k]}</svg>`;
@@ -34,7 +35,7 @@ const T={carta:P.fx,carrello:P.sp,palazzo:P.tas,salv:P.ris,pen:P.pen,
 window.IconaT=k=>`<svg class="icT" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${T[k]||''}</svg>`;
 // pagina della casella → icona e colore (S4 approvato da 02: bianco su ogni colore ≥ 4,5:1)
 // 54 (02 §6): un colore per voce; Rimborsi e Ritenuta hanno il colore dei Progetti, «Entrate extra» e «Entrate da confermare» quello di Extra
-const PAG={ext:['ext','ext'],dlav:['lav','lav'],pen:['pen','pen'],dinc:['pro','pro'],drim:['rim','pro'],drit:['rit','pro'],dsp:['sp','sp'],dfx:['fx','sp'],ris:['ris','ris']};
+const PAG={ext:['ext','ext'],cas:['cas','cas'],dlav:['lav','lav'],pen:['pen','pen'],dinc:['pro','pro'],drim:['rim','pro'],drit:['rit','pro'],dsp:['sp','sp'],dfx:['fx','sp'],ris:['ris','ris']};
 
 function quadrati(){
   const tot=$('rieTot'),q=$('rieQuad');if(!tot||!q)return;

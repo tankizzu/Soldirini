@@ -9,11 +9,11 @@
   const FORMATO = 1, ITER = 600000, ITER_MAX = 5000000, MAX_FILE = 200 * 1024 * 1024, MAX_ESTRATTO = 500 * 1024 * 1024, GG = 864e5;
   const VIETATI = new Set(['__proto__', 'constructor', 'prototype']);
   // parti conosciute di DB.data (V6): le altre si scartano
-  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti', 'entrateFisse', 'scadenze']; // voce 5: scadenze (bollo e segni «Fatto»); voce 4: assegno unico; 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
+  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti', 'entrateFisse', 'scadenze', 'case']; // voce 6: case (affitto e IMU); voce 5: scadenze (bollo e segni «Fatto»); voce 4: assegno unico; 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
   const OGGETTI = ['impost', 'profilo', 'root', 'pensione'];
   // raccolte in cui chi legge salta già le voci "deleted": qui una voce tolta da "Sostituisci tutto" resta come cancellata
   // (domanda 1 di 03, consiglio). Pagamenti, entrate, mesi e file di Drive non hanno questo segno: lì la voce si toglie e basta.
-  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti', 'entrateFisse', 'scadenze'];
+  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti', 'entrateFisse', 'scadenze', 'case'];
   const TIPI = { 'application/pdf': [0x25, 0x50, 0x44, 0x46], 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47] };
   const piano = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const parseSicuro = t => JSON.parse(t, (k, v) => VIETATI.has(k) ? undefined : v);
@@ -67,6 +67,8 @@
         if (k === 'entrateFisse') { const x = entrataFissa(id, v); if (x) m[id] = fix(x); continue; }
         // voce 5 (03 SC-5): solo le scadenze scritte come le scrive l'app; senza scadcalc.js non entrano
         if (k === 'scadenze') { const s = g.ScadCalc ? g.ScadCalc.valida(id, v) : null; if (s) m[id] = fix(s); continue; }
+        // 75 (voce 6): di una casa solo nome, affitto e IMU come li scrive l'app; senza casacalc.js non entrano
+        if (k === 'case') { const c = g.CasaCalc ? g.CasaCalc.pulita(id, v) : null; if (c) m[id] = fix(c); continue; }
         // 74 (MA-3): del mantenimento solo per chi è, la parte del coniuge e il sì o no del documento, sulla sua uscita o entrata
         if ((k === 'fissi' || k === 'entrateExtra') && v.mant !== undefined) { const x = (v.cat || v.tipo) === 'mantenimento' && g.MantCalc ? g.MantCalc.pulito(v.mant) : null; if (x) v.mant = x; else delete v.mant; }
         m[id] = fix(v);
@@ -91,6 +93,7 @@
       if (T.altre != null) T.altre = (Array.isArray(T.altre) && g.TasseCalc ? T.altre : []).map(e => g.TasseCalc.altraPulita(e)).filter(e => e && e.id).slice(0, 100);
       if (T.colf != null) { const c = g.TasseCalc ? g.TasseCalc.colfPulita(T.colf) : null; if (c) T.colf = c; else delete T.colf; } // 72 (03 CB-5): due sì e tre importi, niente altro
       if (T.mant !== undefined) { const x = g.MantCalc ? g.MantCalc.manoPulita(T.mant) : null; if (x) T.mant = x; else delete T.mant; } // 74 (MA-3): due totali
+      if (T.cedPag != null) { const c = g.importoUscita(T.cedPag); if (c > 0) T.cedPag = c; else delete T.cedPag; } // 75: acconti della cedolare già pagati, un importo
       if (T.figliCarico != null && !(Number.isInteger(T.figliCarico) && T.figliCarico >= 0 && T.figliCarico <= 20)) delete T.figliCarico;
       if (T.figliDis != null && typeof T.figliDis !== 'boolean') delete T.figliDis;
     }

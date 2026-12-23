@@ -47,10 +47,10 @@
   // ---------- che cosa dice il 730 (gli stessi casi della scheda «Dichiarazione dell'anno») ----------
   // X = raccolta730, S = stima730, conta = daFarValere730: con un reddito solo e niente da far valere il 730 è facoltativo
   function dal730(X, S, conta) {
-    if (!X || !S || !X.n || !(S.R > 0)) return null;
-    const dom = X.dati.lavori.some(l => l.tipo === 'dom') || !!X.dati.assegno; // 74: nemmeno sull'assegno del coniuge qualcuno trattiene le tasse
-    if (!dom && !conta && (X.n < 2 || S.separati < 2)) return { facoltativo: true, risultato: 0, acconto: null, quando: S.quando };
-    return { facoltativo: false, risultato: S.risultato, acconto: S.acconto || null, quando: S.quando };
+    if (!X || !S || !X.n || !(S.R > 0 || S.affitto)) return null;
+    const dom = X.dati.lavori.some(l => l.tipo === 'dom') || !!X.dati.assegno || !!X.dati.affitto; // 74: nemmeno sull'assegno del coniuge qualcuno trattiene le tasse
+    if (!dom && !conta && (X.n < 2 || S.separati < 2)) return { facoltativo: true, risultato: 0, acconto: null, cedolare: null, quando: S.quando };
+    return { facoltativo: false, risultato: S.risultato, acconto: S.acconto || null, cedolare: S.affitto ? S.affitto.acconto || null : null, conCed: !!(S.affitto && S.affitto.imposta > 0), quando: S.quando }; // 75: la cedolare secca si paga insieme all'IRPEF, con acconti suoi
   }
 
   // ---------- elenco ----------
@@ -75,15 +75,18 @@
       // IRPEF e 730 dei redditi dell'anno prima. Con la Partita IVA non c'è il 730: si paga da sé con F24
       if (dentro(D.saldo) || dentro(D.secondo) || dentro(`${y}-07-31`) || dentro(lavorativo(`${y}-09-30`))) {
         const I = irpef(y - 1), q = I && !conP && I.quando !== 'senza' ? I.quando : '';
-        const saldo = I ? Math.max(0, I.risultato) : 0, A = I && I.acconto;
+        const saldo = I ? Math.max(0, I.risultato) : 0, C = I && I.cedolare, A = I && I.acconto, nIrpef = I && I.conCed ? 'IRPEF e cedolare' : 'IRPEF';
+        const primo = r2((A ? A.primo : 0) + (C ? C.primo : 0)), secondo = r2((A ? A.secondo : 0) + (C ? C.secondo : 0));
         if (I && q) {
-          if (dentro(`${y}-07-31`) && saldo + (A ? A.primo : 0) > 0) out.push({ k: `irpef|${y}-saldo`, tipo: 'saldo', data: `${y}-07-31`, titolo: saldo ? 'Saldo del 730' : 'Primo acconto', importo: r2(saldo + (A ? A.primo : 0)),
-            parti: A && A.primo && saldo ? [{ nome: 'Saldo', importo: saldo }, { nome: 'Primo acconto', importo: A.primo }] : [], trattenuta: q, pagata: false, segni: [] });
-          if (A && A.secondo && dentro(D.secondo)) out.push({ k: `irpef|${y}-2`, tipo: 'acconto', data: D.secondo, titolo: A.primo ? 'Secondo acconto' : 'Acconto unico', importo: A.secondo, parti: [], trattenuta: q, pagata: false, segni: [] });
+          if (dentro(`${y}-07-31`) && saldo + primo > 0) out.push({ k: `irpef|${y}-saldo`, tipo: 'saldo', data: `${y}-07-31`, titolo: saldo ? 'Saldo del 730' : 'Primo acconto', importo: r2(saldo + primo),
+            parti: primo && saldo ? [{ nome: 'Saldo', importo: saldo }, { nome: 'Primo acconto', importo: primo }] : [], trattenuta: q, pagata: false, segni: [] });
+          if (secondo && dentro(D.secondo)) out.push({ k: `irpef|${y}-2`, tipo: 'acconto', data: D.secondo, titolo: primo ? 'Secondo acconto' : 'Acconto unico', importo: secondo, parti: [], trattenuta: q, pagata: false, segni: [] });
         } else if (I) {
-          parte('saldo', D.saldo, 'Saldo IRPEF', saldo, { dove: 'scad', k: `irpef|${y}-saldo` });
+          parte('saldo', D.saldo, 'Saldo ' + nIrpef, saldo, { dove: 'scad', k: `irpef|${y}-saldo` });
           if (A && A.primo) parte('saldo', D.saldo, 'Primo acconto IRPEF', A.primo, { dove: 'scad', k: `irpef|${y}-saldo` });
           if (A) parte('acconto', D.secondo, A.primo ? 'Secondo acconto IRPEF' : 'Acconto unico IRPEF', A.secondo, { dove: 'scad', k: `irpef|${y}-2` });
+          if (C && C.primo) parte('saldo', D.saldo, 'Primo acconto cedolare', C.primo, { dove: 'scad', k: `irpef|${y}-saldo` });
+          if (C) parte('acconto', D.secondo, C.primo ? 'Secondo acconto cedolare' : 'Acconto unico cedolare', C.secondo, { dove: 'scad', k: `irpef|${y}-2` });
         }
         const d730 = lavorativo(`${y}-09-30`);
         if (I && !conP && dentro(d730)) out.push({ k: `730|${y}`, tipo: '730', data: d730, titolo: '730', importo: null, parti: [], facoltativo: I.facoltativo, pagata: fatti.has(`730|${y}`), segni: [{ dove: 'scad', k: `730|${y}` }] });

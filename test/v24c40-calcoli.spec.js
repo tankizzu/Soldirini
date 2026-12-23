@@ -42,7 +42,7 @@ test.describe('24c.40 · casi di 04 (R-730)', () => {
     const r = S({ lavori: [{ tipo: 'dip', R: 20000 }], progetti: { R: 3000, rit: 600 } });
     expect([r.buste[0].irpef, r.buste[0].cuneo, r.netta, r.risultato]).toEqual([1957.79, 960, 1922.33, 324.54]);
     const b = S({ lavori: [{ tipo: 'dip', R: 20000 }], progetti: { R: 3000, rit: 600 }, add: { reg: '1,73', com: '0,80' } });
-    expect(b.voci).toEqual({ irpef: 324.54, reg: 51.9, com: 24 }); expect(b.risultato).toBe(400.44);
+    expect(b.voci).toEqual({ irpef: 324.54, reg: 51.9, com: 24, ced: 0 }); expect(b.risultato).toBe(400.44);
     // senza aliquote: niente addizionali (la frase è nella pagina)
     expect(S({ lavori: [{ tipo: 'dip', R: 20000 }], progetti: { R: 3000, rit: 600 } }).aliquote).toBe(false);
   });
@@ -72,8 +72,8 @@ test.describe('24c.40 · casi di 04 (R-730)', () => {
   test('P9 e P9b · 12 € per ogni imposta: IRPEF +8,40 → 0, regionale 17,30 resta, comunale 8,00 → 0: +17,30', () => {
     // lavoro 20.000 + progetti 1.000 con una ritenuta che lascia l'IRPEF a +8,40 (281,51 − 273,11)
     const r = S({ lavori: [{ tipo: 'dip', R: 20000 }], progetti: { R: 1000, rit: 273.11 }, add: { reg: 1.73, com: 0.8 } });
-    expect(r.calcolato).toEqual({ irpef: 8.4, reg: 17.3, com: 8 });
-    expect(r.voci).toEqual({ irpef: 0, reg: 17.3, com: 0 }); expect(r.risultato).toBe(17.3);
+    expect(r.calcolato).toEqual({ irpef: 8.4, reg: 17.3, com: 8, ced: 0 });
+    expect(r.voci).toEqual({ irpef: 0, reg: 17.3, com: 0, ced: 0 }); expect(r.risultato).toBe(17.3);
     const p9 = S({ lavori: [{ tipo: 'dip', R: 20000 }], progetti: { R: 1000, rit: 273.11 } });
     expect([p9.calcolato.irpef, p9.risultato]).toEqual([8.4, 0]);
     // 12,00 compreso; −12,00 compreso

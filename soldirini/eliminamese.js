@@ -23,7 +23,7 @@ function raccogli(ym){
   const spese=vivi(D().spesePers).filter(([,s])=>RE_D.test(s.data||'')&&meseSpesa(s)===ym).map(([k,s])=>({k,s}));
   const banca=spese.filter(x=>x.s.origine==='banca');
   const entrate=[];
-  for(const [k,r] of Object.entries(D().entrate||{})){if(!/^(lav\|[^|]+|pen)\|\d{4}-\d{2}$/.test(k))continue;const e=Entrate.leggi(r);if(e&&(Entrate.meseConta?Entrate.meseConta(k,e):e.mese)===ym)entrate.push({col:'entrate',k,ym:k.slice(-7),pen:k.startsWith('pen|')});}
+  for(const [k,r] of Object.entries(D().entrate||{})){if(!/^(lav\|[^|]+|aff\|[^|]+|pen)\|\d{4}-\d{2}$/.test(k))continue;const e=Entrate.leggi(r);if(e&&(Entrate.meseConta?Entrate.meseConta(k,e):e.mese)===ym)entrate.push({col:'entrate',k,ym:k.slice(-7),pen:k.startsWith('pen|'),aff:k.startsWith('aff|')});}
   for(const x of (window.EntrateExtra?EntrateExtra.extra():[]))if(x.mese===ym)entrate.push({col:'entrateExtra',k:x.id,data:x.data});
   const turni=vivi(D().turni).filter(([,t])=>RE_D.test(t.data||'')&&t.data.slice(0,7)===ym&&lavVivi.has(t.lid)).map(([k,t])=>({k,t}));
   // attività dei progetti per data dell'attività (04, EM8), insieme al loro pagamento; per progetto: già incassate o no
@@ -47,7 +47,7 @@ const totale=()=>scelte().reduce((a,c)=>a+conto(S.R,c),0);
 function riga(c){const R=S.R,n=conto(R,c),M=monthName(S.ym);
   let nome=RIGHE.find(r=>r[0]===c)[1],sotto='';
   if(c==='sp')sotto=R.banca?`comprese ${R.banca} importate dalla banca`:'';
-  if(c==='en')sotto='stipendio o pensione «È entrato» ed entrate extra';
+  if(c==='en')sotto=R.entrate.some(x=>x.aff)?'stipendio, pensione o affitto «È entrato» ed entrate extra':'stipendio o pensione «È entrato» ed entrate extra';
   if(c==='tu')sotto='anche ferie, permessi e malattia';
   if(c==='at')sotto='ore, compensi e rimborsi del mese';
   // 24c.20: testi definitivi di 02 (tornata 60 §1.1)
@@ -88,7 +88,7 @@ function rigaPrimaDopo(){const x=primaDopo();if(!x)return '';const M=MESI[+S.ym.
 function passo2(){const R=S.R,M=monthName(S.ym),N=totale(),s=new Set(scelte());
   $('emTit').textContent=N===1?`Eliminare 1 voce di ${M}?`:`Eliminare ${N} voci di ${M}?`;
   // seconda riga dell'avviso (02, PROVVISORIA per 04): solo con le entrate e senza le spese, se c'è uno stipendio o una pensione «È entrato»
-  const st=s.has('en')&&!s.has('sp')?R.entrate.find(x=>x.col==='entrate'):null;
+  const st=s.has('en')&&!s.has('sp')?R.entrate.find(x=>x.col==='entrate'&&!x.aff):null;
   const riga2=st?`<br>Togli ${st.pen?'la pensione':'lo stipendio'} di ${MESI[+st.ym.slice(5)-1]} ${st.pen?'segnata entrata':'segnato entrato'}: le spese importate dalla banca prima del suo arrivo tornano a contare nel mese della loro data.`:'';
   // 24c.20: righe dell'avviso di 02 (tornata 60 §2), una .sm per caso, nell'ordine: 1 (attività già incassate) e 4 (torna «in arrivo»).
   // Le righe 2, 3, 5-8 hanno bisogno dei conti rifatti senza le voci: il «prima → dopo» (23 A) c'è dalla 24c.41 (rigaPrimaDopo), le righe ancora no.
@@ -99,12 +99,13 @@ function passo2(){const R=S.R,M=monthName(S.ym),N=totale(),s=new Set(scelte());
   // riga 4: la voce torna «in arrivo» se ha ancora da dove prendere l'importo: per lo stipendio busta, turni o contratto (orario fisso,
   // paga mensile), per la pensione cedolino o profilo. Si guarda nei dati senza chiamare i lettori dell'app, che creano raccolte vuote (24c.18).
   if(s.has('en'))for(const x of R.entrate.filter(x=>x.col==='entrate')){const stesso=x.ym===S.ym,M2=MESI[+x.ym.slice(5)-1];let resta=false;
-    if(x.pen){const c=(D().cedolini||{})[x.ym],p=(D().pensione||{}).profilo;
+    if(x.aff){const q=CasaCalc.leggiChiave(x.k),c=q&&CasaCalc.caseVive(D().case).find(z=>z.id===q.id);resta=!!c&&CasaCalc.canoneDi(c,q.ym)>0&&q.ym>=CasaCalc.daAspettare(c)&&!CasaCalc.moroso(c.affitto,q.ym);}
+    else if(x.pen){const c=(D().cedolini||{})[x.ym],p=(D().pensione||{}).profilo;
       resta=!!(c&&!c.deleted&&!(stesso&&s.has('bu')))||!!(p&&!p.deleted&&String(p.dal||'').slice(0,7)<=x.ym);}
     else{const lid=x.k.split('|')[1],l=(D().lavori||{})[lid];if(l&&!l.deleted){const b=(D().buste||{})[`${lid}|${x.ym}`];
       const tu=Object.values(D().turni||{}).some(t=>t&&!t.deleted&&t.lid===lid&&typeof t.data==='string'&&t.data.startsWith(x.ym));
       resta=!!(b&&!b.deleted&&!(stesso&&s.has('bu')))||(tu&&!(stesso&&s.has('tu')))||l.modo==='fisso'||(l.paga||{}).tipo==='mensile';}}
-    const t=x.pen?`La pensione di ${M2} torna «in arrivo».`:`Lo stipendio di ${M2} torna «in arrivo».`;if(resta&&!righe.includes(t))righe.push(t);}
+    const t=x.aff?`L’affitto di ${M2} torna «in arrivo».`:x.pen?`La pensione di ${M2} torna «in arrivo».`:`Lo stipendio di ${M2} torna «in arrivo».`;if(resta&&!righe.includes(t))righe.push(t);}
   const righeAvv=righe.map(t=>`<span class="sm emriga">${esc(t)}</span>`).join('');
   const imp=s.has('sp')?R.senzaImpronta:0;
   const pdf=s.has('bu')&&conDrive()?pdfDi(R):[];

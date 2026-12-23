@@ -1111,8 +1111,12 @@
     const tot15=rs(gr.reduce((a,l)=>a+l.b15,0)),oltre15=rs(Math.max(0,tot15-TETTO15)),in15=rs(tot15-oltre15);
     // 74 (voce 9, conferme di 04): dati.assegno.ric = assegno periodico ricevuto dal coniuge o ex, un reddito (art. 50 lett. i) senza ritenute
     const assR=rs(Math.max(0,+(dati.assegno||{}).ric||0));
+    // 75 (voce 6, conferme di 04): dati.affitto = {ced, fab, imposta, pagati} (CasaCalc.redditi) = canoni in cedolare secca, reddito dei fabbricati
+    // che entra nell'IRPEF, imposta cedolare dell'anno e acconti già pagati. I canoni in cedolare non sono tassati qui, ma contano in ogni
+    // limite di reddito (art. 3 c. 7 D.Lgs. 23/2011): Rd, non R. La capienza dell'integrativo guarda l'imposta, quindi la cedolare non c'entra
+    const posA=k=>rs(Math.max(0,+(dati.affitto||{})[k]||0)),AF={ced:posA('ced'),fab:posA('fab'),imposta:posA('imposta'),pagati:posA('pagati')};
     // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
-    const R=rs(lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15+assR);
+    const R=rs(lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15+assR+AF.fab),Rd=rs(R+AF.ced);
     const gg=f=>unione(lav.filter(f).map(l=>l.p));
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
@@ -1124,18 +1128,18 @@
     // 74 (voce 9): dati.oneri.mant = assegno periodico pagato al coniuge o ex (art. 10 c. 1 lett. c)
     const dedM=Math.min(rs(Math.max(0,R-ded-dedF-dedC)),rs(Math.max(0,+(dati.oneri||{}).mant||0)));
     const imponibile=rs(Math.max(0,R-ded-dedF-dedC-dedM)),lorda=rs(irpefGrezza(imponibile,y));
-    let c1=lav.length?rs(detrArt13(R)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(R,gPen,y):0;
-    const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0;let c5=!lav.length&&!pen&&pr.R>0?detrOcc730(R):0;
+    let c1=lav.length?rs(detrArt13(Rd)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(Rd,gPen,y):0;
+    const ult=gUlt?rs(ulteriore(Rd)*gUlt/ga):0;let c5=!lav.length&&!pen&&pr.R>0?detrOcc730(Rd):0;
     // 74: con l'assegno ricevuto c'è la detrazione dell'art. 13 c. 5-bis (gli importi della pensione, per tutto l'anno e senza i 50 € del c. 3-bis).
     // Non si somma alle altre dell'art. 13: vale la più alta (04). Cuneo e ulteriore detrazione restano
-    let c5b=assR>0?detrPens730(R,ga,y,true):0;if(c5b>rs(c1+c3+c5))c1=c3=c5=0;else c5b=0;
+    let c5b=assR>0?detrPens730(Rd,ga,y,true):0;if(c5b>rs(c1+c3+c5))c1=c3=c5=0;else c5b=0;
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
-    const fam=familiari730(FAM,R,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
+    const fam=familiari730(FAM,Rd,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
     // 69: affitto (art. 16) prima delle spese, e quello che non trova spazio si rimborsa (c. 1-sexies); le altre spese con le sanitarie
     // 73: le rate dei bonus casa di spese dal 2025 entrano nello stesso limite delle altre spese (art. 16-ter), anche quando la lista delle altre è vuota
     const casa=casa730(dati.casa&&dati.casa.lista,y),LA=dati.altre&&Array.isArray(dati.altre.lista)?dati.altre:null,LX=LA||dati.casa||{};
-    const A0=LA||casa.limite.length?altre730(LA?LA.lista:[],{y,R,figli:LX.figli,disabile:LX.disabile,casa:casa.limite}):null,AL=LA?A0:null,alt=AL||{affitto:0,tot:0,mutuo21:0};
-    const bad=badante730(dati.badante,R); // 72: dati.badante = {spesa, altri: redditi che contano solo per il limite (forfettario)}
+    const A0=LA||casa.limite.length?altre730(LA?LA.lista:[],{y,R:Rd,figli:LX.figli,disabile:LX.disabile,casa:casa.limite}):null,AL=LA?A0:null,alt=AL||{affitto:0,tot:0,mutuo21:0};
+    const bad=badante730(dati.badante,Rd); // 72: dati.badante = {spesa, altri: redditi che contano solo per il limite (forfettario)}
     // affitto (art. 16): si confronta con l'imposta meno le sole detrazioni degli artt. 12 e 13 (04, 23/12): l'ulteriore detrazione non conta
     const spazio=Math.max(0,lorda-c1-c3-c5-c5b-fam.tot),affUsato=Math.min(alt.affitto,spazio),affRimborso=rs(alt.affitto-affUsato);
     // 73: le rate casa si tolgono per ultime; quello che non trova spazio si perde (non si rimborsa e non passa all'anno dopo)
@@ -1144,32 +1148,32 @@
     casa.usata=rs(Math.min(rs(casa.tot-casa.fuori),primaCasa));casa.persa=rs(casa.tot-casa.fuori-casa.usata);
     const netta=rs(primaCasa-casa.usata),perso=rs(Math.max(0,san.detr+alt.tot+bad.detr-Math.max(0,spazio-affUsato-ult)));
     const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.Rt,0));
-    const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
+    const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(Rd,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
     // 70 (04, voce 8 §2; circolare 29/E/2020): fino a 15.000 € la capienza guarda l'imposta sui soli redditi che danno diritto all'integrativo.
     // Compensi occasionali, pensione e oneri deducibili non entrano. Tra 15.000 e 28.000 € conta la lorda vera, già ridotta dagli oneri
     const Rti=rs(lav.filter(l=>REG730[l.tipo].ti).reduce((a,l)=>a+l.Rt,0)+oltre15);
-    const ti=gTi?tiGiusto(R,gTi,ga,lorda,rs(fam.tot+alt.mutuo21+casa.vecchie),irpefGrezza(Rti+in15,y)):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020); 73: e le rate casa di spese fino al 2021
+    const ti=gTi?tiGiusto(Rd,gTi,ga,lorda,rs(fam.tot+alt.mutuo21+casa.vecchie),irpefGrezza(Rti+in15,y)):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020); 73: e le rate casa di spese fino al 2021
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
     const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
-    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)+assR-dedF-dedC-dedM));const A=dati.add||{};
+    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)+assR+AF.fab-dedF-dedC-dedM));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
     const dovuta=netta>0; /* 53 (04 F1): art. 50 c. 3 D.Lgs. 446/1997 e art. 1 c. 4 D.Lgs. 360/1998, senza IRPEF netta niente addizionali */
     const regCalc=reg!=null&&dovuta?rs(senzaAdd*reg/100):0,comCalc=com!=null&&dovuta?rs(senzaAdd*com/100):0;
     const soglia=v=>Math.abs(v)<=SOGLIA730?0:v;
-    const voci={irpef:soglia(irpefCalc),reg:soglia(regCalc),com:soglia(comCalc)};
-    const risultato=rs(voci.irpef+voci.reg+voci.com);
+    const voci={irpef:soglia(irpefCalc),reg:soglia(regCalc),com:soglia(comCalc),ced:soglia(rs(AF.imposta-AF.pagati))};
+    const risultato=rs(voci.irpef+voci.reg+voci.com+voci.ced); // 75: anche la cedolare secca si paga con il 730
     // acconto per l'anno dopo (R-730 §1.7, decisione H): base = IRPEF netta − IRPEF trattenuta − ritenute, senza cuneo e integrativo
     const acconto=acconto730(rs(netta-irpefTratt-pr.rit));
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,oneri:{inps:ded,fondo:dedF,colf:dedC,mant:dedM},imponibile,lorda,detrazioni:{c1,c3,ult,c5,c5b,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,badante:bad,casa,perso,naspi:NA?{R:rs(+NA.R)}:null,assegno:assR?{R:assR}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,Rd,affitto:AF.ced||AF.fab?Object.assign(AF,{saldo:rs(AF.imposta-AF.pagati),acconto:acconto730(AF.imposta)}):null,oneri:{inps:ded,fondo:dedF,colf:dedC,mant:dedM},imponibile,lorda,detrazioni:{c1,c3,ult,c5,c5b,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,badante:bad,casa,perso,naspi:NA?{R:rs(+NA.R)}:null,assegno:assR?{R:assR}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
-      calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
-      separati:buste.length+(penB?1:0)+(pr.R>0?1:0)+(assR>0?1:0),
+      calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc,ced:rs(AF.imposta-AF.pagati)},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
+      separati:buste.length+(penB?1:0)+(pr.R>0?1:0)+(assR>0?1:0)+(AF.ced||AF.fab?1:0),
       sost15:{base:in15,imposta:rs(in15*0.15),oltre:oltre15,tot:tot15}, // 24c.50 · A1 // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
       restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
   const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};

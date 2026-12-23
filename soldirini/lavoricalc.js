@@ -189,11 +189,19 @@
       const k = 'prog|' + x.key;
       out.push({ key: k, tipo: 'prog', t: x.t, ym: x.ym, pid: x.pid, titolo: `${x.t === 'r' ? 'Rimborsi' : 'Compensi'} di ${MESE(x.ym)}`, fonteNome: x.p.nome, pr: { imp: x.imp, fonte: 'calcolo' }, previsto: pr.meseIncasso ? pr.meseIncasso(x.pid, x.ym, x.t) : null, ent: leggiPag(pr, pagamenti(d)[x.key]) });
     }
+    // 75 (voce 6): affitto di una casa propria; i mesi con lo sfratto avviato non si aspettano
+    const K = g.CasaCalc;
+    if (K) for (const c of K.caseVive(d.case)) for (const ym of EC().mesiDa(K.daAspettare(c), fino)) {
+      const canone = K.canoneDi(c, ym), k = K.chiaveAff(c.id, ym), ent = leggi(pr, E[k]); if (!canone || (K.moroso(c, ym) && !ent)) continue;
+      out.push(voceAff(c, ym, k, ent));
+    }
     return out;
   }
+  const voceAff = (c, ym, key, ent) => ({ key, tipo: 'aff', ym, titolo: `Affitto di ${MESE(ym)}`, fonteNome: g.CasaCalc.nomeDi(c), pr: { imp: g.CasaCalc.canoneDi(c, ym) || null, fonte: 'canone' }, ent });
   // una voce per chiave (anche di mesi futuri)
   function voce(pr, key) {
     const d = pr.d;
+    if (/^aff\|/.test(key)) { const K = g.CasaCalc, q = K && K.leggiChiave(key), c = q && K.caseVive(d.case).find(x => x.id === q.id); return c ? voceAff(c, q.ym, key, leggi(pr, EN(d)[key])) : null; } // 75
     const m = /^(lav)\|([^|]+)\|(\d{4}-\d{2})$/.exec(key) || /^(pen)\|(\d{4}-\d{2})$/.exec(key) || /^prog\|([^|]+)\|(\d{4}-\d{2})\|([or])$/.exec(key); if (!m) return null;
     if (m[1] === 'lav') {
       const l = lavoroDi(d, m[2]); if (!l) return null; const ym = m[3]; const p = propostaLav(pr, l, ym) || { imp: null, fonte: null };
@@ -206,7 +214,10 @@
   // indice delle entrate per mese (EntrateCalc.indice) con le proposte di stipendio e pensione; leggere non crea raccolte (v24c17:546)
   function indice(pr) {
     const d = pr.d, B = d.buste;
-    return EC().indice({ E: EN(d), oggi: pr.oggi, lavoroDi: id => lavoroDi(d, id), haBusta: (lid, ym) => !!(B && B[`${lid}|${ym}`]), propostaLav: (l, ym) => propostaLav(pr, l, ym), propostaPen: ym => propostaPen(d, ym), voce: k => voce(pr, k), dovuti: dovutiDi(pr) });
+    const I = EC().indice({ E: EN(d), oggi: pr.oggi, lavoroDi: id => lavoroDi(d, id), haBusta: (lid, ym) => !!(B && B[`${lid}|${ym}`]), propostaLav: (l, ym) => propostaLav(pr, l, ym), propostaPen: ym => propostaPen(d, ym), voce: k => voce(pr, k), dovuti: dovutiDi(pr) });
+    // 75: l'affitto entrato, nel mese della data; il mese lo ha solo se c'è
+    if (g.CasaCalc) for (const [ym, v] of Object.entries(g.CasaCalc.incassi({ CA: d.case, E: EN(d), oggi: pr.oggi }))) (I[ym] || (I[ym] = { lav: 0, pen: 0, prog: 0 })).aff = v;
+    return I;
   }
 
   g.LavoriCalc = {

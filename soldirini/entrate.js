@@ -44,7 +44,7 @@ const {pagaDopo,meseLavoroIn,tfrVoce,mesePaga}=EC; // mesePaga: mese in cui si m
 // tutte le voci fino al mese `fino` compreso
 function voci(fino){crea();return LC.voci(prDi(),fino);}
 // una voce per chiave (anche di mesi futuri)
-function voce(key){if(/^(lav|pen)\|/.test(key))EN();if(/^pen\|/.test(key))pensioneMese(key.slice(4));return LC.voce(prDi(),key);}
+function voce(key){if(/^(lav|pen|aff)\|/.test(key))EN();if(/^pen\|/.test(key))pensioneMese(key.slice(4));return LC.voce(prDi(),key);}
 // 24c.45 (Ste, 07/12/2026): con la busta del mese che ha il netto conta la busta, sempre: anche se lo stipendio era già
 // segnato «Entrato» con la stima o con un'altra cifra (prima restava la cifra segnata e la busta dava solo un avviso, T-S7)
 const {dallaBusta,importoDi}=EC;
@@ -73,8 +73,9 @@ function mostraStato(){const v=aperta;if(!v)return;const P=parole(v),no=stato===
   controlla();}
 const parole=v=>v.tipo==='pen'?{q:'Quanto è entrata',w:'Quando è entrata',si:'Entrata',no:'Non entrata',del:'della pensione'}
   :v.tipo==='prog'?{q:'Quanto è entrato',w:'Quando sono entrati',si:'Entrati',no:'Non entrati',del:v.t==='r'?'dei rimborsi':'dei compensi'}
-  :{q:'Quanto è entrato',w:'Quando è entrato',si:'Entrato',no:'Non entrato',del:'dello stipendio'};
+  :{q:'Quanto è entrato',w:'Quando è entrato',si:'Entrato',no:'Non entrato',del:v.tipo==='aff'?'dell’affitto':'dello stipendio'};
 function notaImporto(v){const f=v.pr.fonte;
+  if(v.tipo==='aff')return 'Il canone del contratto. Correggilo se in banca è diverso.'; // 75
   if(v.tipo==='lav'){if(f==='busta')return v.pr.imp!=null?'Netto della busta. Per cambiarlo, correggi la busta.':'Nella busta salvata manca il netto: scrivi quanto è entrato in banca, oppure completa la busta.';if(f==='stima')return 'Stima: correggila con quello che vedi in banca.';
     if(f==='lordo')return 'C’è solo il lordo: il netto lo trovi sull’estratto conto.';return 'Scrivi quanto è entrato in banca.';}
   if(v.tipo==='pen')return f==='cedolino'?'Proposto dal netto del cedolino. Correggilo se in banca è diverso.':'Stima: correggila con quello che vedi in banca.';
@@ -154,7 +155,7 @@ function rigaInArrivo(v,ora,rie){const vecchia=mesiTra(v.ym,ora)>2,f=v.pr.fonte;
 // 24c.49 · S1 (02, D-257): con più di 2 voci vecchie (più di 2 mesi) una riga sola le raccoglie, con [Controlla]; le voci si aprono sotto.
 // La riga aperta resta aperta dopo «È entrato» (raccAperte), finché le voci vecchie sono più di 2
 const raccAperte=new Set();
-const PAROLE_RACC={lav:['stipendi','entrati'],pen:['pensioni','entrate'],prog:['compensi','entrati']};
+const PAROLE_RACC={lav:['stipendi','entrati'],pen:['pensioni','entrate'],prog:['compensi','entrati'],aff:['affitti','entrati']};
 function righeInArrivo(L,ora,id,rie){
   // 33 (revisione R2 di 02, punto 2): nel Riepilogo al massimo 2 righe (le più vecchie, con l'avviso), poi «Altri {N} in arrivo» che si apre al suo posto
   if(rie){if(L.length<=2)return L.map(v=>rigaInArrivo(v,ora,true)).join('');const n=L.length-2,aperta=raccAperte.has(id),piu=`Altri ${n} in arrivo`;
@@ -183,7 +184,9 @@ function renderInArrivo(){
   // (prima solo nella pagina Lavoro dipendente / Pensione); stesse righe e stesso pulsante. Non contano finché non si tocca «È entrato»
   const SP=[...di('lav'),...di('pen')],chi=SP.every(v=>v.tipo==='pen')?'Pensione in arrivo':SP.some(v=>v.tipo==='pen')?'Stipendio e pensione in arrivo':SP.length>1?'Stipendi in arrivo':'Stipendio in arrivo';
   const stip=SP.length?`<section class="card inarr insub" aria-labelledby="inStT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inStT">${chi}</b><small>${somma(SP)} · conta nei soldi rimanenti quando tocchi «È entrato»</small></span></div>${righeInArrivo(SP,ora,'st',true)}</section>`:'';
-  box.innerHTML=stip+(P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora,'cmp',true)}</section>`:'');
+  // 75 (voce 6): l'affitto in arrivo, con lo stesso «È entrato»
+  const AF=di('aff'),aff=AF.length?`<section class="card inarr insub" aria-labelledby="inAffT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inAffT">${AF.length>1?'Affitti':'Affitto'} in arrivo</b><small>${somma(AF)} · conta nei soldi rimanenti quando tocchi «È entrato»</small></span></div>${righeInArrivo(AF,ora,'aff',true)}</section>`:'';
+  box.innerHTML=stip+aff+(P.length?`<section class="card inarr insub" aria-labelledby="inCmpT"><div class="inhead"><span class="ico">${CLESSIDRA}</span><span class="tx"><b id="inCmpT">Compensi non ancora entrati</b><small>${somma(P)} in tutto · non contati nei soldi rimanenti</small></span></div>${righeInArrivo(P,ora,'cmp',true)}</section>`:'');
   for(const [b,L,id] of [[lav,di('lav'),'inLavT'],[pen,di('pen'),'inPenT']])if(b)b.innerHTML=L.length?`<section class="card inarr" aria-labelledby="${id}"><h3 id="${id}">In arrivo <small class="muted">· non contato nei soldi rimanenti</small></h3>${righeInArrivo(L,ora,id)}</section>`:'';}
 
 // ---------- primo avvio della v24 (E-10, D-051, D-071) ----------

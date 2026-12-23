@@ -11,7 +11,7 @@ const R=ScenaRie;let box=null;const $=id=>document.getElementById(id)||(box&&box
 const ARG=[
   {t:'rie',nome:'Tutto',forma:'onde',dici:v=>v<0?'Sei sotto di':'Restano',val:C=>C.rimanenti},
   {t:'dlav',nome:'Lavoro',forma:'anelli',dici:()=>'Stipendio netto',val:C=>typeof C.lav==='number'?C.lav:C.lav.v},
-  {t:'dsp',nome:'Spese',forma:'fiamme',dici:()=>'Spese',val:C=>C.fTot+C.spContate},
+  {t:'dsp',nome:'Spese',forma:'fiamme',dici:()=>'Spese',val:C=>C.fTot+C.spContate+C.imu},
   {t:'dinc',nome:'Progetti',forma:'monete',dici:()=>'Entrati',val:C=>C.prog+C.ext},
   {t:'tas',nome:'Tasse',forma:'sole',dici:()=>'',val:null}];
 const ARGT=Object.fromEntries(ARG.map(a=>[a.t,a]));
@@ -21,7 +21,10 @@ const pv=x=>typeof x==='number'?x:x&&x.v||0;
 const INT=[
   {t:'pen',nome:'Pensione',forma:'nessuna',c:'#7fd0ad',dici:()=>'Pensione',val:C=>pv(C.pen),se:()=>!!(window.LavoriCalc&&LavoriCalc.profilo(D()))},
   {t:'ris',nome:'Risparmi',forma:'nessuna',c:'#a9d86c',dici:v=>v<0?'Presi dai risparmi':'Risparmi',val:C=>C.ris||0},
-  {t:'ext',nome:'Extra',forma:'nessuna',c:'#f3a5c8',dici:()=>'Extra',val:C=>C.ext||0}];
+  {t:'ext',nome:'Extra',forma:'nessuna',c:'#f3a5c8',dici:()=>'Extra',val:C=>C.ext||0},
+  // 75 (voce 6): Casa, con l'affitto entrato (senza affitto, l'IMU del periodo); il resto della pagina è in casa.js
+  {t:'cas',nome:'Casa',forma:'nessuna',c:'#dcbf95',dici:()=>conAffitto()?'Affitto entrato':'IMU',val:C=>conAffitto()?C.aff:C.imu}];
+function conAffitto(){return !!window.Casa&&(!Casa.vive().length||Casa.vive().some(c=>c.affitto&&(c.affitto.on||(c.affitto.canoni||[]).length)));}
 for(const i of INT)ARGT[i.t]=i;
 const interna=t=>INT.some(i=>i.t===t);
 // l'argomento della pagina aperta, se ha la scena
@@ -80,7 +83,7 @@ function aggiorna(da){
       // revisione 02 (C2, C3): si confronta solo se il mese prima ha un movimento di questo argomento; uguale = «Come a novembre»
       if(CP&&mosso(a.t,CP)){const d=r2(v-r2(a.val(CP)));scarto=d===0?'Come a '+MESI[m>0?m-1:11]:(d>0?'+':'−')+'\u00a0'+eur(Math.abs(d)).replace(/\s/g,'\u00a0')+' rispetto a '+MESI[m>0?m-1:11];}
       // 61 (tela 10-11, revisione 02 C2): Risparmi ed Extra «Nel 2026: …» sotto la cifra
-      if(a.t==='ris'||a.t==='ext')scarto='Nel '+y+': '+eur(r2(S.reduce((p,c)=>p+c,0))).replace(/\s/g,'\u00a0');
+      if(a.t==='ris'||a.t==='ext'||a.t==='cas')scarto='Nel '+y+': '+eur(r2(S.reduce((p,c)=>p+c,0))).replace(/\s/g,'\u00a0');
       const mx=Math.max(...S.map(x=>Math.max(0,x)));liv=mx>0?Math.max(0,v)/mx:0;}
     dici=a.dici(v)+(rieMode==='anno'?' nel '+y:'');}
   $('srQTesto').textContent=a.t==='tas'?y:anno?'Anno '+y:nomeMese(m)+' '+y;$('srQuando').classList.toggle('soloAnno',a.t==='tas'); // 61 (T1): in Tasse solo «2026»
@@ -100,7 +103,7 @@ function aggiorna(da){
 }
 // il mese ha almeno un movimento di questo argomento? (revisione 02, C3)
 function mosso(t,C){const l=typeof C.lav==='number'?C.lav:C.lav&&C.lav.v;
-  return t==='rie'?!!(C.entrate||C.usciti):t==='dlav'?!!l:t==='dsp'?!!(C.fTot||C.spContate):t==='pen'?!!pv(C.pen):t==='ris'?!!C.ris:t==='ext'?!!C.ext:!!(C.prog||C.ext);}
+  return t==='rie'?!!(C.entrate||C.usciti):t==='dlav'?!!l:t==='dsp'?!!(C.fTot||C.spContate||C.imu):t==='cas'?!!C.aff:t==='pen'?!!pv(C.pen):t==='ris'?!!C.ris:t==='ext'?!!C.ext:!!(C.prog||C.ext);}
 // frase-risultato (02 §4): le cifre in grassetto, mai a capo; una parte a zero non si scrive (revisione 02, C1)
 const B=v=>`<b>${eur(Math.abs(v)).replace(/\s/g,'\u00a0')}</b>`;
 function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:anno?'Nel '+y:'A '+MESI[m];let C=null;
@@ -111,10 +114,11 @@ function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:
       :`${quando} ${e?`sono entrati ${B(e)}`:'non ci sono ancora entrate'} e ${u?`sono usciti ${B(u)}`:'non ci sono ancora uscite'}.${e?` ${C.rimanenti<0?'Sei sotto di':'Restano'} ${B(C.rimanenti)}.`:''}`; // 57 (02): senza entrate il resto ripeterebbe le uscite
     barre=[['Entrati',e],['Usciti',u]];} // 68 (02): «Entrate» non è più il nome di un totale
   else if(a.t==='dlav'&&C){const l=typeof C.lav==='number'?C.lav:C.lav.v;f=l?`${quando} lo stipendio netto è ${B(l)}.`:`${quando} non è ancora entrato uno stipendio.`;}
-  else if(a.t==='dsp'&&C){const x=C.fTot,g=C.spContate;
-    f=!x&&!g?`${quando} non ci sono ancora uscite.`:!x?`${quando} sono usciti ${B(g)} di spese giornaliere.`:!g?`${quando} sono usciti ${B(x)} di uscite fisse.`
+  else if(a.t==='dsp'&&C){const x=C.fTot,g=C.spContate,i=C.imu;
+    f=i?`${quando} sono usciti ${B(x+g+i)}: ${[x&&`${B(x)} di uscite fisse`,g&&`${B(g)} di spese giornaliere`,`${B(i)} di IMU`].filter(Boolean).join(', ')}.`:!x&&!g?`${quando} non ci sono ancora uscite.`:!x?`${quando} sono usciti ${B(g)} di spese giornaliere.`:!g?`${quando} sono usciti ${B(x)} di uscite fisse.`
       :`${quando} sono usciti ${B(x+g)}: ${B(x)} di uscite fisse e ${B(g)} di spese giornaliere.`;barre=[['Uscite fisse',C.fTot],['Spese giornaliere',C.spContate]];}
   else if(a.t==='dinc'&&C){const V=window.VALORI_RIE||{};const pr=C.prog,ex=C.ext;f=(!pr&&!ex?`${quando} non ci sono ancora entrate dai progetti.`:`${quando} sono entrati ${B(pr+ex)} ${!ex?'dai progetti':!pr?'dalle entrate extra':'dai progetti e dalle entrate extra'}.`)+(V.dinc?` In arrivo: ${B(V.dinc)}.`:'');if(C.ext)barre=[['Progetti',C.prog],['Entrate extra',C.ext]];}
+  else if(a.t==='cas'&&C)f=!conAffitto()?(C.imu?`${quando} l’IMU è ${B(C.imu)}.`:`${quando} non c’è IMU da pagare.`):C.aff?`${quando} è entrato l’affitto: ${B(C.aff)}.`:`${quando} non è ancora entrato l’affitto.`;
   else if(a.t==='tas')f=v>0?`${quando} metti da parte ${B(v)} per le tasse.`:v<0?`${quando} avrai probabilmente un rimborso di ${B(v)}.`:`${quando} sei in pari con le tasse.`;
   // 60 (S5): in Tutto niente frase né barre sotto la scena: le barre vanno in «Entrate e uscite», dopo i pulsantoni
   const tutto=a.t==='rie';if(tutto)f='';box.querySelector('.sotto').hidden=tutto;
@@ -129,6 +133,7 @@ function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:
 const IC={
   fissi:'<rect class="f" x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M15 14.2a3 3 0 1 1-1-2.2M14.2 10.6l-.2 1.6 1.6.2"/>',
   giorn:'<path class="f" d="M5 8h14l-1 12H6z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
+  imu:'<path class="f" d="M4 11.2 12 4.5l8 6.7V20H4z"/><path d="M2.5 12.5 12 4.5l9.5 8M10 20v-5.5h4V20"/>',
   ore:'<circle class="f" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   busta:'<path class="f" d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 15.5h6"/>',
   cal:'<rect class="f" x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'};
@@ -142,7 +147,7 @@ const barre2=(tit,L,cls='')=>{const mx=Math.max(...L.map(b=>Math.abs(b[1])))||1;
   return `<div class="srBlocco ${cls}">${tit?`<h2>${tit}</h2>`:''}<div class="barre sfum">${L.map(([n,x,c],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i};--c:${c}"><span class="pista"><i data-senza-cascata></i><span class="n">${esc(n)}</span></span><b>${E(x)}</b></div>`).join('')}</div></div>`;};
 const nomeM=m=>MESI[m];
 function blocchi(a,C,y,m){const anno=rieMode==='anno';
-  if(a.t==='dsp'&&C)return righe([['fissi','var(--k2)','Uscite fisse',E(C.fTot),false,'fx'],['giorn','#f6a47c','Spese giornaliere',E(C.spContate),false,'giorn']]);
+  if(a.t==='dsp'&&C)return righe([['fissi','var(--k2)','Uscite fisse',E(C.fTot),false,'fx'],['giorn','#f6a47c','Spese giornaliere',E(C.spContate),false,'giorn'],...(C.imu?[['imu','#dcbf95','IMU',E(C.imu),false,'imu']]:[])]);
   if(a.t==='dlav')return lavoro(y,m,anno,C);
   if(a.t==='dinc'&&C)return progetti(C,y,anno);
   if(a.t==='tas')return tasseB(y);
@@ -211,6 +216,7 @@ function tasseB(y){let h='';
 // 62 (N1, scelta di Ste del 21/12): «Uscite fisse» apre la sua sezione (la riga doppia sotto è tolta), «Spese giornaliere» scorre all'elenco
 document.addEventListener('click',e=>{const b=e.target.closest('[data-srsez]');if(!b)return;const dove=R.fermo.matches?'instant':'smooth';
   if(b.dataset.srsez==='fx'){const d=document.querySelector('#rieFix details');if(!d){$('rieFixVuoto')?.scrollIntoView({behavior:dove,block:'center'});return;}d.open=!d.open;b.setAttribute('aria-expanded',String(d.open));if(d.open)d.scrollIntoView({behavior:dove,block:'start'});}
+  else if(b.dataset.srsez==='imu')vaiA('cas');
   else document.getElementById('spGiorn')?.scrollIntoView({behavior:dove,block:'start'});});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-srvai]');if(b){const x=$(b.dataset.srvai);if(x)x.click();}});
 document.addEventListener('click',e=>{if(!e.target.closest('#extNuovo')||typeof openEv!=='function')return;openEv([today().startsWith(cur)?today():cur+'-01']);

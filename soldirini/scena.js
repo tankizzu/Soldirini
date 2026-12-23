@@ -13,6 +13,7 @@ const RIGHE=[
   [/^pensione/i,'<path d="M7 3h10v3a5 5 0 0 1-5 5.5A5 5 0 0 1 7 6zM7 21h10v-3a5 5 0 0 0-5-5.5A5 5 0 0 0 7 18z" fill="#7fd0ad"/><path d="M5 3h14M5 21h14"/>','Cedolino e pensione futura'],
   [/^progetti/i,'<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="#7fc4ec"/><path d="M3 11h18"/>','Squadre e collaborazioni, rimborsi'],
   [/^partita iva/i,'<path d="M6 3h8l4 4v14H6z" fill="#f3cd5e"/><path d="M14 3v4h4M14.5 11.5a3 3 0 1 0 0 4.5M9.5 13h4M9.5 14.6h4"/>','Regime, fatture e clienti'],
+  [/^casa/i,'<path d="M4 11.2 12 4.5l8 6.7V20H4z" fill="#dcbf95"/><path d="M2.5 12.5 12 4.5l9.5 8M10 20v-5.5h4V20"/>','Affitti che incassi e IMU'], // 75 (voce 6)
   [/^uscite fisse/i,'<rect x="3" y="6" width="18" height="12.5" rx="2.5" fill="#f6a47c"/><path d="M3 10h18M7 15h4"/>','Mutuo, rate, abbonamenti, bollette'],
   [/^account/i,'<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 18z" fill="#cfe0ee"/>','Google Drive, i tuoi dati, la firma'],
   [/^aspetto/i,'<circle cx="12" cy="12" r="8.5" fill="#cfe0ee"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" fill-opacity=".75"/>','Tema, feste, inizio dei conti'],

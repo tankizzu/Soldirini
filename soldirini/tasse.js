@@ -183,7 +183,7 @@ function stimaTasse(y){
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
 // Raccoglie i redditi dell'anno già nell'app (lavori, pensione, progetti); non salva niente. null = nessuna stima: un solo reddito (P2,
 // D-117), a meno che ci sia un lavoro domestico (la famiglia non trattiene l'IRPEF, R-730 §1.1)
-function dati730(y){const X=raccolta730(y);return X.n<2&&!X.dati.lavori.some(l=>l.tipo==='dom')&&!X.dati.assegno?null:{dati:X.dati,solo:X.n<2,cu:X.cu};}
+function dati730(y){const X=raccolta730(y);return X.n<2&&!X.dati.lavori.some(l=>l.tipo==='dom')&&!X.dati.assegno&&!X.dati.affitto?null:{dati:X.dati,solo:X.n<2,cu:X.cu};}
 // 24c.56 (A1, 04 R-DP-1): i redditi dell'anno nell'app anche quando c'è un reddito solo (serve a «Quanto mettere da parte»)
 // ---------- 24c.66 · M4: le CU collegate entrano nella stima del 730 (04, consegne/04-cu-nel-730.md, R-CU-1…11) ----------
 const cuN=TC.cuN;
@@ -205,8 +205,11 @@ function raccolta730(y){
   const CA=cuAut730(y).map(x=>Object.assign({},x,{nomi:x.pids.map(pid=>prog(pid).nome)}));
   const sportL=lavoriSport(y,null).reduce((a,v)=>a+(+v.lordo||0),0);
   const v730=voci730(y);let rifExtra=0;if(v730.colf&&v730.colf.stip>0)try{const P=window.Piva?Piva.stimaDi(y):null;rifExtra=P?+P.imponibile||0:0;}catch(e){} // 72: il reddito forfettario, tolti i contributi versati (04: L. 190/2014 c. 64 e 75), conta nel limite dei 40.000 €
-  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,rifExtra,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730,dedInps:occAnno(y).tua});
+  return TC.raccolta730({y,L,Pn,CD,extra,per,CA,sportL,rifExtra,soglia:soglia('sport15'),addMano:tasseImp(y).add,v730,dedInps:occAnno(y).tua,affitto:affitto730(y)});
 }
+// 75 (voce 6): affitto incassato dell'anno (canoni per competenza) e acconti della cedolare già pagati, scritti dall'utente in Casa
+function affitto730(y){if(!window.CasaCalc)return null;const T=CasaCalc.redditi(D().case,+y);return T.canoni?Object.assign(T,{pagati:Math.max(0,leggiNumero(tasseImp(y).cedPag,true)||0)}):null;}
+window.affitto730=affitto730;
 // 50 · voci del 730 dell'anno (spese sanitarie segnate + tasse[anno]): solo numeri e scelte (03 FA-1, SA-1)
 function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0},fondo730(y),impost().bonusCasa,y,mant730(y));} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
 function fondo730(y){const f=(D().fondi||{})[y];return f&&!f.deleted&&window.PenCalc&&PenCalc.fondo730?PenCalc.fondo730(f,+y):null;} // 70: fondo pensione dell'anno
@@ -226,9 +229,11 @@ function card730(y){
   const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
   const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
   let h=`<div class="card" data-fid="730" data-sum="${R>0?'da pagare '+eur(R):R<0?'rimborso '+eur(-R):'in pari'}"><h3>Dichiarazione dell’anno (stima)</h3>
-    <p class="muted sm" style="margin-top:0">${D7.solo&&D7.dati.assegno?'Sull’assegno del coniuge nessuno trattiene le tasse: il conto si fa con il 730.':D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le voci che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
+    <p class="muted sm" style="margin-top:0">${S.affitto&&S.separati<3?'Sull’affitto che incassi nessuno trattiene le tasse: il conto si fa con il 730.':D7.solo&&D7.dati.assegno?'Sull’assegno del coniuge nessuno trattiene le tasse: il conto si fa con il 730.':D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le voci che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
   h+=kv(`Redditi del ${y}`,eur(S.R));
   if(S.assegno)h+=`<div class="kv" id="tasMantR"><span class="muted">di cui assegno dal coniuge</span><b style="font-weight:500">${eur(S.assegno.R)}</b></div>`; // 74
+  if(S.affitto&&S.affitto.fab>0)h+=`<div class="kv" id="tasAffF"><span class="muted">di cui affitto della casa</span><b style="font-weight:500">${eur(S.affitto.fab)}</b></div>`; // 75
+  if(S.affitto&&S.affitto.ced>0)h+=`<div class="kv" id="tasAffC"><span class="muted">Affitto con la cedolare secca, tassato a parte</span><b style="font-weight:500">${eur(S.affitto.ced)}</b></div>`;
   if(S.oneri&&S.oneri.inps>0)h+=`<div class="kv"><span class="muted">meno la tua quota INPS delle prestazioni occasionali (rigo E21)</span><b style="font-weight:500">− ${eur(S.oneri.inps)}</b></div>`; // 52
   if(S.oneri&&S.oneri.fondo>0)h+=`<div class="kv" id="tasFondo"><span class="muted">meno quello che hai versato al fondo dal tuo conto</span><b style="font-weight:500">− ${eur(S.oneri.fondo)}</b></div>`; // 70
   if(S.oneri&&S.oneri.colf>0)h+=`<div class="kv" id="tasColf"><span>Contributi colf e badante<small class="muted" style="display:block;font-weight:400">si tolgono dal reddito</small></span><b>− ${eur(S.oneri.colf)}</b></div>`; // 72
@@ -260,11 +265,14 @@ function card730(y){
   if(conAdd&&S.aliquote){if(D7.dati.add.unica)h+=kv('Addizionali sui redditi senza addizionali in busta',`+ ${eur(S.calcolato.reg)}`);
     else{if(S.calcolato.reg)h+=kv('Addizionale regionale',`+ ${eur(S.calcolato.reg)}`);if(S.calcolato.com)h+=kv('Addizionale comunale',`+ ${eur(S.calcolato.com)}`);}
     h+=`<p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>`;} // 24c.50 · M4 (04 t99 R-M4-1, 02 T99-33)
+  if(S.affitto&&S.affitto.imposta>0){h+=kv('Cedolare secca sull’affitto',`+ ${eur(S.affitto.imposta)}`);if(S.affitto.pagati>0)h+=kv('Acconti della cedolare già pagati',`− ${eur(S.affitto.pagati)}`);} // 75
   h+=kv(R>0?'Da pagare col 730 (stima)':R<0?'Da avere col 730 (stima)':'Col 730 (stima)',R?eur(Math.abs(R)):'niente da pagare né da avere','big');
   if(S.perso>0&&S.R>0)h+=`<p class="muted sm" id="tasPerso">Le tue tasse sono già a zero: ${eur(S.perso)} di detrazioni non si possono recuperare.</p>`; // 69
   // decisione H: l'acconto in una riga a parte, sotto il risultato
-  if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo<br>e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`,'acc2'); // 67.1: due rate su due righe, se no a 390 px la scritta a sinistra va a capo lettera per lettera
-  const zero=[['irpef','IRPEF'],['reg',D7.dati.add.unica?'addizionali':'addizionale regionale'],['com','addizionale comunale']].filter(([k])=>S.calcolato[k]&&!S.voci[k]).map(([,t])=>t);
+  if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo<br>e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`,'acc2');
+  {const a=S.affitto&&S.affitto.acconto;if(a)h+=kv(`Acconto della cedolare per il ${y1} (stima)`,a.primo?`${eur(a.primo)} con il saldo<br>e ${eur(a.secondo)} a novembre`:`${eur(a.secondo)} a novembre`,'acc2');} // 75
+  // 67.1: due rate su due righe, se no a 390 px la scritta a sinistra va a capo lettera per lettera
+  const zero=[['irpef','IRPEF'],['reg',D7.dati.add.unica?'addizionali':'addizionale regionale'],['com','addizionale comunale'],['ced','cedolare secca']].filter(([k])=>S.calcolato[k]&&!S.voci[k]).map(([,t])=>t);
   if(zero.length)h+=`<p class="muted sm">Fino a 12 € per ogni imposta il 730 non fa pagare e non rimborsa: ${zero.join(', ')} a 0.</p>`;
   if(R>0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Si paga in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Si paga dalla pensione, in genere da agosto o settembre ${y1}.`:`Senza un datore di lavoro che fa il conguaglio, si paga con il modello F24.`}</p>`;
   else if(R<0)h+=`<p class="muted sm">${S.quando==='lavoro'?`Arriva in busta, in genere da luglio ${y1}.`:S.quando==='pensione'?`Arriva con la pensione, in genere da agosto o settembre ${y1}.`:`Arriva dall’Agenzia delle Entrate, in genere da dicembre ${y1}.`}</p>`;
@@ -274,14 +282,15 @@ function card730(y){
   // 24c.50 · A1 (04 t99 R-A1-7, 02 T99-13): più datori con il 15% oltre il tetto di 1.500 € in tutto l'anno
   if(S.sost15&&S.sost15.oltre>0)h+=`<div class="note"><b>Il 15% vale fino a 1.500 € in tutto l’anno.</b><br><span class="sm">I datori l’hanno applicato su ${eur(S.sost15.tot)}: la parte in più, ${eur(S.sost15.oltre)}, va a IRPEF nel 730.</span></div>`;
   const ri=r2(S.netta-S.irpefTratt-S.ritProgetti);
-  if(ri>12||S.restituisce)h+=`<div class="note"><b>Con questo risultato la dichiarazione va presentata.</b>${D7.solo?'':'<br><span class="sm">Hai avuto più redditi nell’anno e nessun datore li ha sommati: le tasse trattenute non bastano.</span>'}</div>`;
+  if(S.affitto)h+=`<div class="note"><b>L’affitto va scritto nel 730.</b><br><span class="sm">Quadro B, terreni e fabbricati. Porta il contratto.</span></div>`; // 75
+  else if(ri>12||S.restituisce)h+=`<div class="note"><b>Con questo risultato la dichiarazione va presentata.</b>${D7.solo?'':'<br><span class="sm">Hai avuto più redditi nell’anno e nessun datore li ha sommati: le tasse trattenute non bastano.</span>'}</div>`;
   else if(ri>10.33)h+=`<div class="note"><b>La dichiarazione va presentata, anche se con questo importo non paghi niente.</b><br><span class="sm">Sotto 12 € non si paga, ma la dichiarazione serve lo stesso.</span></div>`;
   else if(R<0)h+=`<div class="note neutra"><b>Non sei obbligato, ma ti conviene presentarla per avere il rimborso di ${eur(-R)}.</b></div>`;
   if(ri>10.33||S.restituisce||R<0)h+=`<p class="muted sm">È una stima: per presentarla puoi usare il 730 precompilato o chiedere al CAF o al commercialista.</p>`;
   if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
   h+=window.Piva?Piva.rigaC75():''; // v26 (domanda 40, c. 75)
   h+=`<p class="muted sm"><button type="button" class="linkbtn" data-apri730>Aggiungi altre voci per il 730 ›</button></p>`;
-  h+=`<p class="muted sm">È una stima con le regole generali: non comprende altri redditi, come gli affitti che incassi. Il risultato vero è quello del 730.</p></div>`;
+  h+=`<p class="muted sm">È una stima con le regole generali: non comprende altri redditi${S.affitto?'':', come gli affitti che incassi e non hai aggiunto'}. Il risultato vero è quello del 730.</p></div>`;
   return h;
 }
 // ---------- 50 · «Per il 730 · anno» (bozza 02 §2): spese sanitarie, familiari a carico, NASpI. Solo numeri e scelte (03) ----------
@@ -478,7 +487,7 @@ function renderTasse(){
   if(DP.anno<0&&DP.acconti>0)dett.push(`rimborso del ${y}: <b>${eur(-DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`); // 04 §1: il rimborso si toglie dal totale
   if(DP.tot>0&&DP.piva>0)dett.push(`comprende il forfettario: <b>${eur(DP.piva)}</b> di imposta e contributi${DP.versati>0?` (tolti ${eur(DP.versati)} già pagati)`:''}`);
   const accIrp=S.accontoNovembre>0?`<small class="det" id="tasAcc">Acconti IRPEF per il ${anno1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:'';
-  h+=`<div class="tasBox" id="tasBox"><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
+  h+=`<div class="tasBox" id="tasBox"><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.accCedNovembre>0?`<small class="det" id="tasAccCed">Acconti cedolare per il ${anno1}: ${S.accCedLuglio>0?`<b>${eur(S.accCedLuglio)}</b> a luglio e `:''}<b>${eur(S.accCedNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
   h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
@@ -492,6 +501,7 @@ function renderTasse(){
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     ${S.conguaglio?`<div class="kv" id="tasCong"><span>Conguaglio stimato di lavoro e pensione<small class="muted" style="display:block;font-weight:400">come nella dichiarazione qui sotto</small></span><b>${S.conguaglio>0?'+ ':'− '}${eur(Math.abs(S.conguaglio))}</b></div>`:''}
+    ${S.affitto?`<div class="kv" id="tasAff"><span>Tasse sull’affitto<small class="muted" style="display:block;font-weight:400">quello che l’affitto cambia nella dichiarazione</small></span><b>${S.affitto>0?'+ ':'− '}${eur(Math.abs(S.affitto))}</b></div>`:''}
     ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese da detrarre, bonus casa, colf e badante, mantenimento, fondo pensione, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile rimborso'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
     ${S.ded>0?`<div class="kv"><span>Contributi INPS, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}: già trattenuta dal committente, non è nel totale</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
@@ -501,7 +511,7 @@ function renderTasse(){
     <p class="muted sm">${S.daApp?'La stima usa i lavori e la pensione che hai segnato in Soldirini, gli stessi della dichiarazione qui sotto.':S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.'}</p>
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
     ${window.Piva?Piva.rigaC75():''}
-    <p class="muted sm">${S.unico&&(S.voci730||S.conguaglio||!S.daApp)?'È il risultato della dichiarazione qui sotto, con le voci che hai scritto. Cambia con le spese che segnerai più avanti. Verifica con il commercialista.'
+    <p class="muted sm">${S.unico&&(S.voci730||S.conguaglio||S.affitto||!S.daApp)?'È il risultato della dichiarazione qui sotto, con le voci che hai scritto. Cambia con le spese che segnerai più avanti. Verifica con il commercialista.'
       :S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)

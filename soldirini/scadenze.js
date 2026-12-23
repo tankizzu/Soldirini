@@ -16,7 +16,7 @@
     if (!g.Piva || !Piva.attiva()) return null;
     return { anno: Piva.conf().anno, stima: y => { try { return Piva.stimaDi(y); } catch (e) { return null; } }, spunte: Piva.spunte };
   }
-  const elenco = avanti => SC.elenco({ oggi: today(), avanti, irpef: irpefDi, piva: pivaDi(), scadenze: SD() });
+  const elenco = avanti => SC.elenco({ oggi: today(), avanti, irpef: irpefDi, piva: pivaDi(), scadenze: SD(), altre: g.Casa ? [-1, 0, 1].flatMap(n => Casa.scadenze(+today().slice(0, 4) + n)) : [] }); // altre: IMU della voce 6
 
   // ---------- righe ----------
   const IC = {
@@ -27,8 +27,9 @@
   };
   const FRECCIA = '<svg class="scfr" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   const icona = t => `<span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" style="--f:rgba(236,143,134,.45)">${IC[t === 'bollo' ? 'auto' : t === 'imu' ? 'casa' : t === '730' || t === 'redditi' ? 'doc' : 'cal']}</svg></span>`;
+  const unita = t => t.replace(/(il |l’)(\d+º?) /g, (x, a, g) => a.replace(' ', '\u00a0') + g + '\u00a0'); // la data va a capo tutta insieme (02, voce 6 N2)
   const testo = (v, o) => { const s = SC.sotto(v, today(), o.anno);
-    return `<b>${esc(v.titolo)}</b><small${s.vicina ? ' class="vic"' : ''}>${esc(s.t)}</small>${v.sotto2 ? `<small>${esc(v.sotto2)}</small>` : ''}`; };
+    return `<b>${esc(v.titolo)}</b><small${s.vicina ? ' class="vic"' : ''}>${esc(unita(s.t))}</small>${v.sotto2 ? `<small>${esc(v.sotto2)}</small>` : ''}`; };
   const cifra = v => v.importo > 0 ? `<span class="scimp">${E(v.importo)}</span>` : '';
   const riga = v => `<div class="scr">${icona(v.tipo)}<span class="tx">${testo(v, { anno: true })}</span>${cifra(v)}</div>`;
 
@@ -79,6 +80,7 @@
     const v = elenco().find(x => x.k === k); if (!v) return; const now = Date.now(), anni = {};
     for (const s of v.segni) {
       if (s.dove === 'piva') { const a = anni[s.anno] || (anni[s.anno] = Piva.spunte(s.anno)); if (si) a[s.k] = true; else delete a[s.k]; }
+      else if (s.dove === 'altre') { if (g.Casa) Casa.segnaImu(s.k, si); } // 75: l'IMU tiene il suo segno nella casa
       else if (s.dove === 'scad') { const id = 'fatto|' + s.k; SD(true)[id] = si ? { id, data: today(), updatedAt: now } : { id, deleted: true, updatedAt: now }; }
     }
     for (const [a, x] of Object.entries(anni)) Piva.salvaSpunte(+a, x);

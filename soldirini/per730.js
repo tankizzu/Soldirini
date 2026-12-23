@@ -194,7 +194,7 @@ function anteprima(){const e=ed,y=anno(),ok=pronta(e);$('altreSave').disabled=!o
       if(!o.detr&&e.tipo==='vet')h+=`<p class="muted sm">Sotto ${eur(V.vetFranchigia)} non c’è detrazione.</p>`;
       if(o.dentro!=null&&o.dentro<o.conta)h+=`<p class="muted sm">Con il tuo reddito c’è un limite alle spese: di questa contano ${eur(o.dentro)}.</p>`;}}
   $('altreAnt').innerHTML=h;}
-function apri(id){const y=anno(),x=id?lista(y).find(l=>l.id===id):null;if(id&&!x)return;let alto=false;try{alto=StipCalc.stima730(raccolta730(y).dati).R>75000;}catch(e){}
+function apri(id){const y=anno(),x=id?lista(y).find(l=>l.id===id):null;if(id&&!x)return;let alto=false;try{alto=StipCalc.stima730(raccolta730(y).dati).Rd>75000;}catch(e){}
   ed=x?Object.assign({},x,{testo:x.imp?eur(x.imp).replace(/\s*€$/,''):'',alto}):{id:uid(),tipo:'',imp:0,mesi:12,meta:false,nuova:true,alto};
   $('altreTit').textContent=x?TIPI[x.tipo]:'Spesa da detrarre';disegna();$('altreModal').hidden=false;document.body.classList.add('noscroll');}
 function chiudi(){$('altreModal').hidden=true;ed=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
@@ -245,7 +245,7 @@ function casaDisegna(){const e=cs,y=+anno();let h=dom('Che bonus è')+`<div clas
   $('casaBody').innerHTML=h;$('casaErr').hidden=true;$('casaSave').disabled=!e.tipo;casaAlta();}
 function casaAlta(){const m=$('casaAlta');if(!m)return;const v=TasseCalc.itNumParse(cs.testo),t=CASA_ALTA[cs.tipo],su=!!t&&v>t;m.hidden=!su;m.textContent=su?'È una cifra alta per una rata: controlla di non aver scritto tutta la spesa.':'';}
 function apriCasa(id){const y=+anno(),x=id?(Array.isArray(impost().bonusCasa)?impost().bonusCasa:[]).map(b=>TasseCalc.casaPulita(b)).find(b=>b&&b.id===id):null;if(id&&!x)return;
-  let alto=false;try{alto=StipCalc.stima730(raccolta730(String(y)).dati).R>75000;}catch(e){}
+  let alto=false;try{alto=StipCalc.stima730(raccolta730(String(y)).dati).Rd>75000;}catch(e){}
   cs=x?Object.assign({},x,{anni:x.fino-y+1,testo:cifra(x.rata),tipo0:x.tipo,alto}):{id:'',tipo:'',anni:10,testo:'',spesa:'',alto};
   casaDisegna();$('casaDel').hidden=!x;$('casaModal').hidden=false;document.body.classList.add('noscroll');}
 function chiudiCasa(){$('casaModal').hidden=true;cs=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}

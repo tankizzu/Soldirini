@@ -52,7 +52,7 @@
     // v26: senza i progetti «Partita IVA» · 24c.66 (R-CU-10): senza i progetti coperti da una CU, più le ritenute delle CU
     const prRit = r2(x.per.filter(t => t.cat !== 'piva' && !coperti.has(t.pid)).reduce((a, t) => a + (+t.rit || 0), 0) + CA.reduce((a, c) => a + c.rit, 0) + (+L.ritSport || 0));
     const n = L.lavori.length + (Pn ? 1 : 0) + (prR > 0 ? 1 : 0);
-    const cuTutti = cuNomi.length > 0 && L.lavori.every(l => l.cu) && !Pn && !(prSenza > 0);
+    const cuTutti = cuNomi.length > 0 && L.lavori.every(l => l.cu) && !Pn && !(prSenza > 0) && !x.affitto;
     const add = Pn && (String(Pn.add.reg ?? '').trim() || String(Pn.add.com ?? '').trim()) ? { reg: Pn.add.reg, com: Pn.add.com, unica: false } : { reg: x.addMano, com: null, unica: true };
     // 50 · voci del 730 scritte dall'utente (piano 01-sviluppo-piano-730-voci): x.v730 = per730(tasse[anno], spese sanitarie segnate)
     const V = x.v730 || null, naspi = V && V.naspi ? V.naspi : null, pag = V && V.mant ? +V.mant.pag || 0 : 0, ric = V && V.mant ? +V.mant.ric || 0 : 0;
@@ -61,10 +61,11 @@
     const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit, ded }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
       familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi, altre: V ? V.altre || null : null,
       oneri: V && (V.fondo > 0 || V.colf && V.colf.ded > 0 || pag > 0) ? Object.assign({}, V.fondo > 0 ? { fondo: V.fondo } : {}, V.colf && V.colf.ded > 0 ? { colf: V.colf.ded } : {}, pag > 0 ? { mant: pag } : {}) : null, //  70, 72, 74: oneri deducibili scritti dall'utente (fondo pensione, contributi di colf e badanti, assegno al coniuge)
+      affitto: x.affitto && (x.affitto.ced > 0 || x.affitto.fab > 0) ? { ced: x.affitto.ced, fab: x.affitto.fab, imposta: x.affitto.imposta, pagati: +x.affitto.pagati || 0 } : null, // 75 (voce 6): affitto incassato (CasaCalc.redditi) e acconti cedolare già pagati
       assegno: ric > 0 ? { ric } : null, // 74: assegno ricevuto dal coniuge, un reddito senza ritenute
       casa: V ? V.casa || null : null, // 73: rate dei bonus casa
       badante: V && V.colf && V.colf.stip > 0 ? { spesa: V.colf.stip, altri: Math.max(0, +x.rifExtra || 0) } : null }; // 72: detrazione 19%; rifExtra = reddito forfettario, conta solo per il limite di 40.000 € (04 §5)
-    return { dati, n: n + (naspi ? 1 : 0) + (ric > 0 ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
+    return { dati, n: n + (naspi ? 1 : 0) + (ric > 0 ? 1 : 0) + (dati.affitto ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
   // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, altre spese, fondo pensione, NASpI)?
@@ -73,6 +74,8 @@
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
   // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
   //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15), dedInps (52, senza X)}
+  // 75: il reddito scritto a mano (o preso da una CU) come lavoro di tutto l'anno: serve a stimare quanto cambia con l'affitto
+  const datiAltri = (y, R, add) => ({ y: +y, lavori: [{ id: 'altri', tipo: 'dip', R, dal: null, al: null }], pensione: null, progetti: { R: 0, rit: 0 }, add });
   function stimaTasse(x) {
     const y = x.y, X = x.X; const by = { occasionale: 0, sportivo: 0, altro: 0 };
     for (const t of x.per) by[t.cat] = r2(by[t.cat] + t.lordo);
@@ -94,20 +97,24 @@
     // «voci del 730» (B − B0, l'effetto vero: R1). Le addizionali sono quelle del 730 (R3). Il 730 si usa anche senza lavoro né
     // pensione quando ci sono voci del 730 (R2), ma non con un reddito scritto a mano o da CU che il 730 dell'app non conosce.
     const voci = X && X.dati ? TC_voci(X.dati) : false;
+    // 75: la cedolare secca ha i suoi acconti per l'anno dopo, con le stesse soglie dell'IRPEF (04)
+    const accCed = S => { const a = S.affitto && S.affitto.acconto; return { accCedLuglio: a ? a.primo : 0, accCedNovembre: a ? a.secondo : 0 }; };
     const unico = (A, base) => {
-      if (!X || !SC || !SC.stima730 || !(X.dati.lavori.length || X.dati.pensione || voci)) return Object.assign(base, { saldo: A, saldoApp: A, conguaglio: 0, voci730: 0, unico: false, accontoLuglio: 0, accontoNovembre: 0 });
+      if (!X || !SC || !SC.stima730 || !(X.dati.lavori.length || X.dati.pensione || voci || X.dati.affitto)) return Object.assign(base, { saldo: A, saldoApp: A, conguaglio: 0, voci730: 0, affitto: 0, unico: false, accontoLuglio: 0, accontoNovembre: 0, accCedLuglio: 0, accCedNovembre: 0 });
       // il risultato prima della regola dei 12 € per imposta (la scheda del 730 la spiega): niente righe di pochi euro che si annullano
-      const crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com);
-      const R0 = SC.stima730(Object.assign({}, X.dati, SENZA_VOCI)), R = voci ? SC.stima730(X.dati) : R0, B0 = crudo(R0), B = crudo(R);
+      const crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com + S.calcolato.ced);
+      // 75: B0 = senza voci e senza affitto, B1 = con le voci, B = con tutto; l'affitto (cedolare, IRPEF e detrazioni che si riducono) ha la sua riga
+      const aff = !!X.dati.affitto, dV = Object.assign({}, X.dati, { affitto: null });
+      const R0 = SC.stima730(Object.assign({}, dV, SENZA_VOCI)), R1 = voci ? SC.stima730(dV) : R0, R = aff ? SC.stima730(X.dati) : R1, B0 = crudo(R0), B1 = crudo(R1), B = crudo(R);
       // 53 (04, ok di Ste 17/12): quando la base IRPEF lo richiede si pagano anche gli acconti IRPEF dell'anno dopo (40% a luglio e 60% a novembre,
       // o tutto a novembre sotto 257,52 €): riga a parte, non sommata al saldo
       const acc = R.acconto || null; /* 04: l'acconto dipende dalla base IRPEF, non dal saldo: c'è anche quando il saldo è a credito */
-      return Object.assign(base, { saldo: B, saldoApp: A, conguaglio: r2(B0 - A), voci730: r2(B - B0), unico: true,
-        accontoLuglio: acc ? acc.primo : 0, accontoNovembre: acc ? acc.secondo : 0 });
+      return Object.assign(base, { saldo: B, saldoApp: A, conguaglio: r2(B0 - A), voci730: r2(B1 - B0), affitto: r2(B - B1), unico: true,
+        accontoLuglio: acc ? acc.primo : 0, accontoNovembre: acc ? acc.secondo : 0, ...accCed(R) });
     };
     if (X && (X.dati.lavori.length || X.dati.pensione) && SC && SC.stima730) {
       const netto = S => S.netta - S.cuneo.spetta - S.ti.spetta;
-      const XA = Object.assign({}, X.dati, SENZA_VOCI); // il conto di prima (A) resta senza le voci del 730
+      const XA = Object.assign({}, X.dati, SENZA_VOCI, { affitto: null }); // il conto di prima (A) resta senza le voci del 730
       const senza = SC.stima730(Object.assign({}, XA, { progetti: { R: 0, rit: 0, ded: 0 } }));
       const con = X.dati.progetti.R > 0 ? SC.stima730(XA) : senza;
       const irp = imp > 0 ? r2(netto(con) - netto(senza)) : 0, add = imp > 0 ? addP : 0;
@@ -118,7 +125,15 @@
     const irpL = r2(irpef(altri + imp - ded, y) - irpef(altri, y)); const detr = !altri && imp > 0 && SC && SC.detrOcc730 ? r2(Math.min(irpL, SC.detrOcc730(imp))) : 0;
     const irp = r2(irpL - detr); const add = detr && !irp ? 0 : addP;
     const base = { by, altri, daApp: false, daCU: !!dip.length, sportEcc, imp, ded, irpL, detr, irp, add, rit, mesiRest };
-    if (altri > 0) return Object.assign(base, { saldo: r2(irp + add - rit), saldoApp: r2(irp + add - rit), conguaglio: 0, voci730: 0, unico: false, accontoLuglio: 0, accontoNovembre: 0 });
+    if (altri > 0) {
+      // 75: reddito scritto a mano o preso da una CU: l'affitto si conta sopra quel reddito, trattato come lavoro di tutto l'anno (stima)
+      const AF = X && X.dati.affitto && SC && SC.stima730 ? X.dati.affitto : null; let aff = 0, ac = { accCedLuglio: 0, accCedNovembre: 0 }, acI = [0, 0];
+      if (AF) {
+        const conto = a => SC.stima730(Object.assign(datiAltri(y, altri, X.dati.add), { affitto: a }));
+        const S0 = conto(null), S1 = conto(AF), v = S => S.calcolato.irpef + S.calcolato.reg + S.calcolato.com + S.calcolato.ced; aff = r2(v(S1) - v(S0)); ac = accCed(S1); if (S1.acconto) acI = [S1.acconto.primo, S1.acconto.secondo];
+      }
+      return Object.assign(base, { saldo: r2(irp + add - rit + aff), saldoApp: r2(irp + add - rit), conguaglio: 0, voci730: 0, affitto: aff, unico: false, accontoLuglio: acI[0], accontoNovembre: acI[1], ...ac });
+    }
     return unico(r2(irp + add - rit), base);
   }
 
@@ -236,16 +251,16 @@
   // La quota INPS delle prestazioni occasionali NON entra: la trattiene il committente (si mostra «già trattenuta»).
   // S = stimaTasse, P = PivaCalc.stima dell'anno (o null)
   function totaleDaParte(S, P) {
-    const saldo = r2(+S.saldo || 0), accIrpef = r2((+S.accontoLuglio || 0) + (+S.accontoNovembre || 0));
+    const saldo = r2(+S.saldo || 0), accIrpef = r2((+S.accontoLuglio || 0) + (+S.accontoNovembre || 0)), accCed = r2((+S.accCedLuglio || 0) + (+S.accCedNovembre || 0)); // 75: anche gli acconti della cedolare
     let piva = 0, accPiva = 0, versati = 0, dovuto = 0;
     if (P) {
       dovuto = r2((+P.imposta || 0) + (P.contributi ? +P.contributi.totale || 0 : 0));
       versati = r2((P.scadenze || []).filter(s => s.pagato && ['imp', 'inps', 'fis'].includes(s.tipo)).reduce((a, s) => a + (+s.importo || 0), 0));
       piva = r2(Math.max(0, dovuto - versati)); accPiva = r2(+P.totDopo || 0);
     }
-    const anno = r2(saldo + piva), acconti = r2(accIrpef + accPiva), tot = r2(Math.max(0, anno + acconti));
+    const anno = r2(saldo + piva), acconti = r2(accIrpef + accCed + accPiva), tot = r2(Math.max(0, anno + acconti));
     // 04 §1: un rimborso si toglie dal totale, ma il totale non va sotto zero; quello che resta è il rimborso probabile, al netto degli acconti
-    return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accPiva, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
+    return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accCed, accPiva, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
   }
-  g.TasseCalc = { totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
+  g.TasseCalc = { totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, datiAltri, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

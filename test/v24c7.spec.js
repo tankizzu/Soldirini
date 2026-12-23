@@ -26,6 +26,7 @@ const TESTO = new Set([
   'scoNome', // 24c.25 (D-181): nome del negozio letto dallo scontrino
   'vlDove', // 24c.43 (D-188 n. 14): «Dove» della spesa arrivata da un link o da Condividi
   'bolNome', // voce 5: nome del veicolo nel foglio «Bollo auto»
+  'csNome', // voce 6: nome della casa
 ]);
 const SALTA = ['checkbox', 'radio', 'date', 'month', 'time', 'color', 'file', 'hidden', 'range', 'search', 'email', 'password', 'button', 'submit'];
 const campi = page => page.evaluate(SALTA => [...document.querySelectorAll('input')].filter(i => !SALTA.includes(i.type)).map(i => {

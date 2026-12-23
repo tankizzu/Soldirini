@@ -39,7 +39,7 @@ window.fissiDel=ym=>SC.fissiDel(FX(),ym);
 const salvaToglie=()=>true;
 // dati per soldicalc.js: letti a ogni conto (le spese valide e il mese in cui contano da attivita.js, all'avvio forse non ancora caricato)
 const X=()=>({FX:FX(),R:D().risparmi||{},stime:{stimeSpese:D().stimeSpese||{},speseMesi:D().speseMesi||{},bancaPeriodi:D().bancaPeriodi||{}},
-  spese:window.spesePersonali?spesePersonali(()=>true):[],meseSpesa:s=>meseSpesa(s),oggi:today(),contiDa:impost().contiDa});
+  CA:D().case,spese:window.spesePersonali?spesePersonali(()=>true):[],meseSpesa:s=>meseSpesa(s),oggi:today(),contiDa:impost().contiDa});
 const IDX0=()=>window.Entrate?Entrate.indice():{}; // all'avvio entrate.js può non essere ancora caricato
 const contiMese=(ym,IDX)=>SC.contiMese(X(),ym,IDX||IDX0());
 // 24c.66 · M4 (scelta di Ste dell'11/12/2026, «Riga a parte, non contano»): nella vista Anno i totali delle CU dell'anno in una riga
@@ -100,12 +100,12 @@ renderRiepilogo=function(){_renderRie18();
   // 24c.17 (02, tornata 55 §1.1 e §2.3): "Spese" senza nota, con l'aria-label delle due parti; "Messi da parte" oppure "Presi dai risparmi"
   const perL=anno?'nel '+cur.slice(0,4):'a '+MESI[+cur.slice(5)-1];
   // 24c.43 (02 t85 §1): spese giornaliere contate; con la stima l'etichetta «stima» e l'aria-label di 02
-  const spT=r2(C.fTot+C.spContate),stimaE=C.spDaStima?' <span class="stima">stima</span>':'';
-  const spL=C.spDaStima?`Spese ${anno?'del '+y:'di '+MESI[+cur.slice(5)-1]}: ${eur(spT)}, stimate.${C.fTot?` Uscite fisse ${eur(C.fTot)},`:''} spese giornaliere ${eur(C.spContate)} stimate. Apri le spese.`
-    :`Spese ${perL}: ${eur(spT)}.${[['Uscite fisse',C.fTot],['spese giornaliere',C.spContate]].filter(x=>x[1]).map(x=>` ${x[0]} ${eur(x[1])}`).join(',')}. Apri le spese.`;
+  const spT=r2(C.fTot+C.spContate+C.imu),stimaE=C.spDaStima?' <span class="stima">stima</span>':'';
+  const spL=C.spDaStima?`Spese ${anno?'del '+y:'di '+MESI[+cur.slice(5)-1]}: ${eur(spT)}, stimate.${C.fTot?` Uscite fisse ${eur(C.fTot)},`:''} spese giornaliere ${eur(C.spContate)} stimate${C.imu?`, IMU ${eur(C.imu)}`:''}. Apri le spese.`
+    :`Spese ${perL}: ${eur(spT)}.${[['Uscite fisse',C.fTot],['spese giornaliere',C.spContate],['IMU',C.imu]].filter(x=>x[1]).map(x=>` ${x[0]} ${eur(x[1])}`).join(',')}. Apri le spese.`;
   const preso=C.risPreso>C.risMesso,risT=preso?'Presi dai risparmi':'Messi da parte',risV=eur(Math.abs(C.ris));
   const risN=preso?(C.risMesso?`messi da parte ${eur(C.risMesso)}`:''):(C.risPreso?`prelevati ${eur(C.risPreso)}`:'');
-  const uscite=[C.spContate||C.fTot?cella('Spese',eur(spT)+stimaE,'','','dsp',spL):null,
+  const uscite=[C.spContate||C.fTot||C.imu?cella('Spese',eur(spT)+stimaE,'','','dsp',spL):null,
     // 24c.14 (D-169): solo con la scelta accesa e se nel periodo c'è qualcosa
     C.risMesso||C.risPreso?cella(risT,risV,'',risN,'ris',`${risT} ${perL}: ${risV}${risN?', '+risN:''}. Apri i risparmi.`):null].filter(Boolean);
   // 24c.1 (02, tornata 27 §3): casella a 0,00 € che c'è solo per una voce in arrivo → nota "stipendio/pensione in arrivo", senza importo
@@ -157,6 +157,8 @@ renderRiepilogo=function(){_renderRie18();
     for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(ym>o)break;try{const v=Entrate.voce('pen|'+ym);if(v&&v.pr&&!v.ent)t+=+v.pr.imp||0;}catch(e){}}t=r2(t);return t>0?`${eur(t)} stimati: mesi non ancora segnati come entrati`:'';};
   const sAL=stimaAnnoLav(),notaStimaLav=sAL>0?`${eur(sAL)} stimati: mesi non ancora segnati come entrati`:'';
   const extArr=anno?0:r2((window.Assegno?Assegno.inArrivo(cur):0)+(window.Mant?Mant.inArrivo(cur):0)); // 74: anche il mantenimento
+  const cellaCasa=()=>{const V=window.CasaCalc?CasaCalc.caseVive(D().case):[];if(!V.length)return null;const af=C.aff||V.some(c=>c.affitto&&c.affitto.on),att=anno||cur!==ora?0:attesa('aff',ora);
+    return cella('Casa',(af?'':'IMU ')+eur(af?C.aff:C.imu),'',att?`${eur(att)} <br>in arrivo`:af&&C.imu?'IMU '+eur(C.imu):'','cas');};
   const entrate=[lavV||lavAnt.length||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',lavAnt.length?notaAnt():lavPrima.length?notaPrima():!lavV&&inArrivo('lav')?notaArrivoLav():notaStimaLav,'dlav'):
       lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):notaStimaPen(),'pen'):
@@ -165,6 +167,8 @@ renderRiepilogo=function(){_renderRie18();
     // 24c.13 (D-074): entrate extra del periodo
     // voce 4: con l'assegno unico in arrivo la casella c'è anche a 0,00 €, con la nota (non conta finché non è «È entrato»)
     C.ext||extArr?cella('Entrate extra',eur(C.ext),'',extArr?`${eur(extArr)} <br>in arrivo`:'','ext'):null, // 61 (tela 11): la pagina Extra
+    // 75 (voce 6): «Casa» se c'è almeno una casa; con l'affitto la cifra entrata, se no l'IMU del periodo
+    cellaCasa(),
     // 24c.58 (Ste, 10/12/2026): «Ancora da incassare» non c'è più nel riquadro (la pagina resta). Restano le entrate della lista
     // movimenti da riconoscere (D-165), solo se ce ne sono: non contano finché l'utente non sceglie cosa sono, non devono perdersi
     nConf?cella('Entrate da confermare',eur(r2(EntrateExtra.daConf().reduce((a,x)=>a+(leggiNumero(x.importo)??0),0))),'',nConf===1?'1 entrata, non conta ancora':`${nConf} entrate, non contano ancora`,'dinc'):null, /* T58-5 di 02 */
@@ -193,7 +197,7 @@ renderRiepilogo=function(){_renderRie18();
       <div class="kv big"><span>Totale</span><b>${s(T)}</b></div><p class="muted sm">${fraseRimasti(cur)}</p>${rigaStimaCatena(cur)}</div></div>`);
     foldify($('rieRim'),'rie');}}
   // 24b.1 (D-098, 02 §2): la testata di ogni pagina mostra lo stesso importo della sua casella
-  window.VALORI_RIE={dfx:C.fTot,dsp:spT,fx:C.fTot,sp:C.spContate,spStima:C.spDaStima,dlav:lavV,pen:penV,drim:tot.rimb,drit:tot.rit,dinc:daInc,inc:anno?r2(tot.netto+tot.rimb):0,mesi:C.mesi};
+  window.VALORI_RIE={dfx:C.fTot,dsp:spT,fx:C.fTot,sp:C.spContate,imu:C.imu,spStima:C.spDaStima,dlav:lavV,pen:penV,drim:tot.rimb,drit:tot.rit,dinc:daInc,inc:anno?r2(tot.netto+tot.rimb):0,mesi:C.mesi};
   // uscite fisse del mese (D-065: "Uscite fisse" ovunque; righe "addebitata il N" / "addebito il N")
   // 67 (prova di Ste del 22/12, punto 6): ogni uscita dice per quanti mesi conta nell'anno e da quando (un affitto segnato a dicembre
   // conta solo a dicembre: prima sembrava «600 € all'anno»)
