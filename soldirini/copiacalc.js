@@ -9,11 +9,11 @@
   const FORMATO = 1, ITER = 600000, ITER_MAX = 5000000, MAX_FILE = 200 * 1024 * 1024, MAX_ESTRATTO = 500 * 1024 * 1024, GG = 864e5;
   const VIETATI = new Set(['__proto__', 'constructor', 'prototype']);
   // parti conosciute di DB.data (V6): le altre si scartano
-  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti']; // 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
+  const RACCOLTE = ['pagamenti', 'progetti', 'eventi', 'mesi', 'files', 'cu', 'lavori', 'turni', 'buste', 'cedolini', 'spesePers', 'risparmi', 'fondi', 'fissi', 'entrate', 'gcal', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'stimeSpese', 'speseMesi', 'bancaPeriodi', 'piva', 'fatture', 'clienti', 'entrateFisse', 'scadenze']; // voce 5: scadenze (bollo e segni «Fatto»); voce 4: assegno unico; 24c.43 (D-188 n. 14): stime, mesi completi, periodi delle liste; 24c.20 (D-180): scelte proprie; 24c.12 (P1 di 03): impronte dei movimenti della banca; 24c.13 (D-074, D-165)
   const OGGETTI = ['impost', 'profilo', 'root', 'pensione'];
   // raccolte in cui chi legge salta già le voci "deleted": qui una voce tolta da "Sostituisci tutto" resta come cancellata
   // (domanda 1 di 03, consiglio). Pagamenti, entrate, mesi e file di Drive non hanno questo segno: lì la voce si toglie e basta.
-  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti'];
+  const CON_CANCELLATE = ['eventi', 'progetti', 'lavori', 'turni', 'buste', 'cedolini', 'fissi', 'spesePers', 'cu', 'fondi', 'risparmi', 'bancaImpronte', 'entrateExtra', 'daConfermare', 'scelte', 'fatture', 'clienti', 'entrateFisse', 'scadenze'];
   const TIPI = { 'application/pdf': [0x25, 0x50, 0x44, 0x46], 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47] };
   const piano = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const parseSicuro = t => JSON.parse(t, (k, v) => VIETATI.has(k) ? undefined : v);
@@ -37,6 +37,17 @@
     if ((passo === 1 || passo === -1) && (/^[0-9]+$/.test(p) || /^[a-z]+$/i.test(p)) && cod.every((x, i) => !i || x - cod[i - 1] === passo)) return 'facile';
     return '';
   }
+  // assegno unico: la voce ripulita, oppure null se non è leggibile (chi aggiunge un tipo aggiunge qui i suoi campi)
+  const meseOk = x => typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x);
+  function entrataFissa(id, v) {
+    const t = x => (Number.isFinite(+x) ? +x : 0);
+    if (v.tipo !== 'assegno' || id !== 'assegno') return null;
+    if (v.deleted) return { id, tipo: v.tipo, deleted: true, updatedAt: t(v.updatedAt) };
+    const importi = (Array.isArray(v.importi) ? v.importi : []).filter(x => piano(x) && meseOk(x.dal) && typeof x.imp === 'number' && x.imp >= 0 && x.imp < 1e6)
+      .map(x => ({ dal: x.dal, imp: x.imp })).slice(-120);
+    if (!importi.length) return null;
+    return Object.assign({ id, tipo: v.tipo, importi, created: t(v.created), updatedAt: t(v.updatedAt) }, meseOk(v.al) ? { al: v.al } : {});
+  }
   // ora = l'ora di adesso in millisecondi, da chi chiama; vuoti() = i dati vuoti dell'app (emptyData)
   function pulisci(o, ora, vuoti) {
     if (!piano(o)) throw errore('rovinato');
@@ -51,6 +62,10 @@
         if (k === 'eventi' && !v.deleted && (typeof v.data !== 'string' || typeof v.pid !== 'string')) continue;
         // impronte: solo codici SHA-256 (64 caratteri 0-9a-f) con {updatedAt} ed eventualmente deleted, niente altro
         if (k === 'bancaImpronte') { if (!/^[0-9a-f]{64}$/.test(id)) continue; m[id] = fix({ updatedAt: Number.isFinite(+v.updatedAt) ? +v.updatedAt : 0, ...(v.deleted ? { deleted: true } : {}) }); continue; }
+        // voce 4 (AU-1 di 03): importi del mese; solo i campi conosciuti, al massimo 120 importi
+        if (k === 'entrateFisse') { const x = entrataFissa(id, v); if (x) m[id] = fix(x); continue; }
+        // voce 5 (03 SC-5): solo le scadenze scritte come le scrive l'app; senza scadcalc.js non entrano
+        if (k === 'scadenze') { const s = g.ScadCalc ? g.ScadCalc.valida(id, v) : null; if (s) m[id] = fix(s); continue; }
         m[id] = fix(v);
       }
       d[k] = m;

@@ -452,7 +452,7 @@ body.nascondi :is(.hero b,.hero .rim b,.kv b,details.fold>summary .sum,#daySum b
 .grid.swl{animation:swl .26s ease-out}.grid.swr{animation:swr .26s ease-out}
 @keyframes swl{from{opacity:.2;transform:translateX(40px)}to{opacity:1;transform:none}}@keyframes swr{from{opacity:.2;transform:translateX(-40px)}to{opacity:1;transform:none}}
 .ev.fx{opacity:.9}
-#fxModal,#obModal,#mvModal,#xeModal,#spModal{z-index:60} /* 24c.14: #xeModal anche sopra il giorno aperto; 24c.15: #spModal */
+#fxModal,#obModal,#mvModal,#irModal,#xeModal,#spModal{z-index:60} /* 24c.14: #xeModal anche sopra il giorno aperto; 24c.15: #spModal */
 /* 24c.15 (D-171): "Già segnato in questo giorno" (02, tornata 57): righe come .sprow, solo "Modifica" si tocca */
 .gia{padding:12px 14px;margin:12px 0 16px}.gia .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px}.gia .hd h3{margin:0}.gia .hd span{font-size:13px;color:var(--mut);white-space:nowrap}
 .gia .rg{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 0;border-top:1px dashed var(--line)}.gia .hd+.rg{border-top:0}.gia .rg.nuova{animation:apri calc(280ms*var(--t)) cubic-bezier(.2,.8,.2,1) both}
@@ -1316,6 +1316,7 @@ details.cambia34>.tuchips{margin-top:4px}
   <section id="v-ext" hidden>
     <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
     <div class="monthbar"><h2>Extra</h2></div>
+    <div class="cards" id="rieAssegno"></div>
     <div class="cards" id="rieExtra"></div>
     <button type="button" class="srConf" id="extNuovo">Aggiungi un extra</button>
   </section>
@@ -1377,6 +1378,7 @@ details.cambia34>.tuchips{margin-top:4px}
         <details class="subfold" id="accProm"><summary><span class="irico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="f" d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg></span>Promemoria</summary><p class="muted sm" style="margin-top:0">I promemoria funzionano anche con Google Calendar spento.</p>
           <div class="stack">
             <label class="check"><input type="checkbox" id="promem"> Avvisami delle attività da confermare</label>
+            <label class="check"><input type="checkbox" id="promScad"> Avvisami delle scadenze: 7 giorni prima e il giorno stesso</label>
             <div class="g2"><label>Alle ore<select id="oraProm"><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select></label><div style="align-self:end"><button class="btn ghost sm" id="icsBtn">Aggiungi al calendario del telefono</button></div></div>
             <p class="muted sm" style="margin:0">Questo avviso arriva solo se apri Soldirini dopo l’orario scelto (o, ad app installata, quando Chrome decide di controllare: di solito una volta al giorno, non a un’ora precisa). Per avvisi puntuali ad app chiusa attiva <b>Google Calendar</b> qui sopra e scegli “Avvisami prima di ogni attività”.</p></div>
         </details>
@@ -1480,12 +1482,13 @@ details.cambia34>.tuchips{margin-top:4px}
     <details class="card fold sez" id="secSpese"><summary><span class="st">🛒 Spese giornaliere</span><span class="sum" id="secSpeseSum"></span></summary><div class="fbody" id="evSpP"></div></details>
     <!-- 24c.13 (D-074): entrata extra da qui, testi di 02 (mockup D-072, schermata 20); extra.js -->
     <details class="card fold sez" id="secExtra"><summary><span class="st">🪙 Entrata extra</span><span class="sum" id="secExtraSum"></span></summary><div class="fbody" id="evEx">
-      <p class="muted sm" style="margin-top:0">Soldi entrati una volta sola: una restituzione, un regalo, una vendita. Conta nei soldi rimanenti del mese di questo giorno.</p>
+      <p class="muted sm" style="margin-top:0" id="evExIntro">Soldi entrati una volta sola: una restituzione, un regalo, una vendita. Conta nei soldi rimanenti del mese di questo giorno.</p>
       <div class="tuchips" id="evExTipi"></div>
       <p class="sm warn" id="evExVendita" hidden>⚠ Se compri per rivendere o vendi in modo continuativo, questi soldi possono essere tassati: chiedi a un commercialista. L’app non li conta nelle tasse.</p>
-      <div class="g2"><label>Importo €<input id="evExImp" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-        <label>Nota (facoltativa)<input id="evExNota" maxlength="60" placeholder="es. parte dell’affitto" autocomplete="off"></label></div>
-      <p class="sm err" id="evExErr" role="alert" hidden></p><p class="muted sm">Non conta per le tasse. Per i compensi di un lavoro usa «Progetti».</p></div></details>
+      <div class="g2"><label id="evExImpL">Importo €<input id="evExImp" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+        <label id="evExNotaL">Nota (facoltativa)<input id="evExNota" maxlength="60" placeholder="es. parte dell’affitto" autocomplete="off"></label></div>
+      <label class="sansw" for="evExMese" id="evExMeseL" hidden><span class="tx">Arriva ogni mese<small>Ogni mese lo trovi «in arrivo» e tocchi «È entrato».</small></span><input type="checkbox" class="pvsw" role="switch" id="evExMese"></label>
+      <p class="sm err" id="evExErr" role="alert" hidden></p><p class="muted sm" id="evExTasse">Non conta per le tasse. Per i compensi di un lavoro usa «Progetti».</p></div></details>
     <details class="card fold sez" id="secFix"><summary><span class="st">💳 Uscita fissa</span><span class="sum" id="secFixSum"></span></summary><div class="fbody" id="evFix">
       <p class="muted sm" style="margin-top:0">Conta nei soldi rimanenti di ogni mese, già dal primo giorno del mese.</p>
       <div class="tuchips" id="evFixCats"></div>
@@ -1823,6 +1826,16 @@ details.cambia34>.tuchips{margin-top:4px}
     <div><label>Giorno<input id="mvData" type="date" aria-describedby="mvDataErr mvConta"></label><p class="sm err" id="mvDataErr" role="alert" hidden></p><p class="muted sm" id="mvConta" style="margin:4px 0 0" hidden></p></div>
     <label class="s2" id="mvObL">Obiettivo (facoltativo)<select id="mvOb"></select></label><label class="s2">Nota<input id="mvNota"></label></div>
   <div class="foot"><button class="btn danger" id="mvDel">Elimina</button><button class="btn ghost" id="mvAnn">Annulla</button><button class="btn" id="mvSave">Segna come messi da parte</button></div></div></div>
+<!-- voce 10 (Ste, 23/12/2026): interessi netti del conto deposito, dei BTP e dei fondi (risparmi.js) -->
+<div class="modal" id="irModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="irTit">
+  <div class="sheethead"><h2 id="irTit">Interessi ricevuti</h2><button class="x" id="irClose" aria-label="Chiudi">×</button></div>
+  <p class="irlab" id="irFontiL">Da dove arrivano</p><div class="tuchips" id="irFonti" role="group" aria-labelledby="irFontiL"></div>
+  <div class="g2"><div><label>Importo netto (€)<input id="irImp" inputmode="decimal" placeholder="es. 12,40" autocomplete="off" aria-describedby="irImpErr"></label><p class="sm err" id="irImpErr" role="alert" hidden></p></div>
+    <div><label>Giorno<input id="irData" type="date" aria-describedby="irDataErr"></label><p class="sm err" id="irDataErr" role="alert" hidden></p></div></div>
+  <p class="irlab" id="irDoveL">Dove sono adesso</p><div class="irdove" id="irDove" role="group" aria-labelledby="irDoveL"><button type="button" data-ird="ris"><b>Rimasti nei risparmi</b><small>Il mese non cambia</small></button><button type="button" data-ird="conto"><b>Arrivati sul conto</b><small id="irMese"></small></button></div>
+  <label>Nota (facoltativa)<input id="irNota" maxlength="60" autocomplete="off"></label>
+  <p class="muted sm" style="margin:12px 0 0">Scrivi la cifra arrivata davvero, già senza tasse. Con una banca o un broker esteri chiedi al CAF: di solito vanno dichiarati.</p>
+  <div class="foot"><button class="btn danger" id="irDel" hidden>Elimina</button><button class="btn" id="irSave">Salva gli interessi</button></div></div></div>
 <div class="modal" id="enModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="enTit">
   <div class="sheethead"><h2 id="enTit">Entrato</h2><button class="x" id="enClose" aria-label="Chiudi">×</button></div>
   <p class="muted sm" id="enSub" style="margin-top:0"></p>
@@ -1961,6 +1974,16 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="muted sm" id="xePNo" hidden></p>
   <p class="sm err" id="xeErr" role="alert" hidden></p>
   <div class="foot"><button class="btn danger" id="xeDel" hidden>Elimina</button><button class="btn ghost" id="xeAnn">Annulla</button><button class="btn" id="xeOk" disabled>Salva l’entrata</button></div></div></div>
+<!-- voce 4: assegno unico (assegno.js); testi fiscali confermati da 04 -->
+<div class="modal" id="auModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="auTit">
+  <div class="sheethead"><h2 id="auTit">Assegno unico</h2><button class="x" id="auClose" aria-label="Chiudi">×</button></div>
+  <div class="g2"><label>Importo €<input id="auImp" inputmode="decimal" autocomplete="off"></label><label>Da quale mese<input id="auDal" type="month"></label></div>
+  <p class="muted sm">I mesi prima restano com’erano. Se l’assegno è diviso tra i genitori, scrivi solo la tua parte. Senza ISEE nuovo, da marzo ricevi il minimo.</p>
+  <button type="button" class="kv rigabtn" id="auFine" aria-expanded="false" aria-controls="auFineBox"><span>Non lo prendo più<small class="muted">Scegli l’ultimo mese</small></span><b aria-hidden="true">›</b></button>
+  <div id="auFineBox" hidden><label>Ultimo mese<span class="auMese"><input id="auAl" type="month"><i aria-hidden="true">Scegli il mese</i></span></label><button type="button" class="btn danger" id="auDel">Elimina l’assegno unico</button></div>
+  <p class="muted sm">Non è tassato e non va nel 730. Sostituisce le detrazioni per i figli sotto i 21 anni; dai 21 ai 29 anni tornano, se il figlio è a carico. Per i figli con disabilità tornano dai 21 anni, senza limite.</p>
+  <p class="sm err" id="auErr" role="alert" hidden></p>
+  <div class="foot"><button class="btn" id="auOk">Salva l’assegno</button></div></div></div>
 <!-- 24c.10 (D-147): movimenti della banca da CSV (banca.js); 24c.11 (D-153) anche Excel -->
 <input type="file" id="bcFile" accept=".csv,text/csv,text/comma-separated-values,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div class="modal" id="bcModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bcTit">

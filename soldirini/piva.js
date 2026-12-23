@@ -426,5 +426,5 @@
     $('pjModal').addEventListener('click', e => { if (e.target.id === 'pjPivaVai') vaiImpostazioni(); });
   }
   bind(); sommario();
-  g.Piva = { conf, attiva, completa, stimaDi, incassi, redditoDipPrima, rigaC75, vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
+  g.Piva = { conf, attiva, completa, stimaDi, incassi, redditoDipPrima, rigaC75, spunte, salvaSpunte: (y, v) => salvaVoce('s' + y, { v }), vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
 })(window);

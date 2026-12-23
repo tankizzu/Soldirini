@@ -156,13 +156,15 @@ renderRiepilogo=function(){_renderRie18();
   const notaStimaPen=()=>{if(!anno||penV||!window.Entrate)return '';const y=cur.slice(0,4),o=today().slice(0,7);let t=0;
     for(let m=1;m<=12;m++){const ym=`${y}-${pad(m)}`;if(ym>o)break;try{const v=Entrate.voce('pen|'+ym);if(v&&v.pr&&!v.ent)t+=+v.pr.imp||0;}catch(e){}}t=r2(t);return t>0?`${eur(t)} stimati: mesi non ancora segnati come entrati`:'';};
   const sAL=stimaAnnoLav(),notaStimaLav=sAL>0?`${eur(sAL)} stimati: mesi non ancora segnati come entrati`:'';
+  const extArr=!anno&&window.Assegno?Assegno.inArrivo(cur):0;
   const entrate=[lavV||lavAnt.length||(lavori().length&&conVoce('lav'))?cella('Lavoro dipendente',eur(lavV),'',lavAnt.length?notaAnt():lavPrima.length?notaPrima():!lavV&&inArrivo('lav')?notaArrivoLav():notaStimaLav,'dlav'):
       lavP!=null?cella('Lavoro dipendente',eur(lavP),'',np.n,'dlav',np.full?np.full+' Apri il lavoro.':`Lavoro dipendente, ${perP}: ${eur(lavP)}, ${np.a}. Apri il lavoro.`):null,
     penV||conVoce('pen')?cella('Pensione',eur(penV),'',!penV&&inArrivo('pen')?(attesa('pen',ora)?`${eur(attesa('pen',ora))} in arrivo`:'pensione in arrivo'):notaStimaPen(),'pen'):
       penP!=null?cella('Pensione',eur(penP),'','pensione prevista','pen'):null,
     anno&&r2(tot.netto+tot.rimb)?cella('Compensi dei progetti',eur(r2(tot.netto+tot.rimb)),'','entrati e previsti','dinc'):null, /* 53 (prova di Ste): prima «Incassato dai progetti», ma comprende anche i previsti */ // 02 (Decisione 3): "Mese per mese (incassi)"
     // 24c.13 (D-074): entrate extra del periodo
-    C.ext?cella('Entrate extra',eur(C.ext),'','','ext'):null, // 61 (tela 11): la pagina Extra
+    // voce 4: con l'assegno unico in arrivo la casella c'è anche a 0,00 €, con la nota (non conta finché non è «È entrato»)
+    C.ext||extArr?cella('Entrate extra',eur(C.ext),'',extArr?`${eur(extArr)} <br>in arrivo`:'','ext'):null, // 61 (tela 11): la pagina Extra
     // 24c.58 (Ste, 10/12/2026): «Ancora da incassare» non c'è più nel riquadro (la pagina resta). Restano le entrate della lista
     // movimenti da riconoscere (D-165), solo se ce ne sono: non contano finché l'utente non sceglie cosa sono, non devono perdersi
     nConf?cella('Entrate da confermare',eur(r2(EntrateExtra.daConf().reduce((a,x)=>a+(leggiNumero(x.importo)??0),0))),'',nConf===1?'1 entrata, non conta ancora':`${nConf} entrate, non contano ancora`,'dinc'):null, /* T58-5 di 02 */

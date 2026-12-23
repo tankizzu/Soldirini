@@ -1,7 +1,8 @@
 'use strict';
 // ================= Soldirini 24c.13 · Entrate extra (D-074, D-078) ed "Entrate da confermare" (D-165) =================
 // Dati (sincronizzati: mergeData li unisce voce per voce per updatedAt; le voci tolte restano con deleted:true, D-105, D-164):
-//   entrateExtra{id} = {id, data 'AAAA-MM-GG', importo > 0, tipo 'restituzione'|'regalo'|'vendita'|'altro', nota (≤ 60),
+//   entrateExtra{id} = {id, data 'AAAA-MM-GG', importo > 0, tipo 'restituzione'|'regalo'|'vendita'|'interessi'|'assegno'|'altro', nota (≤ 60),
+//                       fonte? 'deposito'|'btp'|'fondo'|'altro' (solo gli interessi, risparmi.js),
 //                       meseConto? (D-152), origine? 'banca', created, updatedAt, deleted?}
 //   daConfermare{id} = {id, data (data valuta del movimento), importo > 0, nome (chi manda il bonifico, già pulito, ≤ 60),
 //                       meseConto, impronta (SHA-256 della riga, come bancaImpronte), origine 'banca', created, updatedAt}
@@ -14,8 +15,9 @@ const EX=()=>D().entrateExtra||(D().entrateExtra={});
 const DC=()=>D().daConfermare||(D().daConfermare={});
 const EN=()=>D().entrate||(D().entrate={}); // 59: «È entrato» dello stipendio da una notifica
 // tipi e testi di 02 (mockup D-072, schermata 20)
-const TIPI=[['restituzione','↩️','Restituzione'],['regalo','🎁','Regalo'],['vendita','🏷️','Vendita'],['altro','•','Altro']];
-const tipoDi=t=>TIPI.find(x=>x[0]===t)||TIPI[3];
+const TIPI=[['restituzione','↩️','Restituzione'],['regalo','🎁','Regalo'],['vendita','🏷️','Vendita'],['interessi','📈','Interessi'],['assegno','👶','Assegno unico'],['altro','•','Altro']]; // assegno: voce 4, il mese ha l'id fisso assegno-AAAA-MM (assegnocalc.js)
+const ALTRO=TIPI[TIPI.length-1];
+const tipoDi=t=>TIPI.find(x=>x[0]===t)||ALTRO;
 const impOk=v=>typeof v==='number'&&isFinite(v)&&v>0&&v<1e8;
 const dOk=d=>Entrate.dataValida(d);
 const gmA=d=>`${d.slice(8)}/${d.slice(5,7)}/${d.slice(0,4)}`;
@@ -32,7 +34,7 @@ const VENDITA='⚠ Se compri per rivendere o vendi in modo continuativo, questi 
 // ---------- lettura prudente (03: i dati che arrivano da Drive non sono fidati) ----------
 function extra(){const out=[];
   for(const [id,x] of Object.entries(EX())){if(!x||typeof x!=='object'||x.deleted||!dOk(x.data)||x.data>today()||!impOk(x.importo))continue;
-    out.push({id,data:x.data,importo:x.importo,tipo:tipoDi(x.tipo)[0],nota:testo(x.nota),meseConto:x.meseConto,mese:meseContoDi(x.data,x.meseConto)});}
+    out.push({id,data:x.data,importo:x.importo,tipo:tipoDi(x.tipo)[0],...(x.tipo==='interessi'?{fonte:['deposito','btp','fondo'].includes(x.fonte)?x.fonte:'altro'}:{}),nota:testo(x.nota),meseConto:x.meseConto,mese:meseContoDi(x.data,x.meseConto)});}
   return out.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);}
 function daConf(){const out=[];
   for(const [id,x] of Object.entries(DC())){if(!x||typeof x!=='object'||x.deleted||!dOk(x.data)||!impOk(x.importo))continue;
@@ -50,7 +52,7 @@ Entrate.indice=function(){const I=_indice();
 function righeConf(L){return L.map(x=>`<div class="ir"><span class="tx"><b class="dcchi">${esc(chiDi(x))}</b><small>${gmA(x.data)} · dalla lista movimenti</small></span><b class="imp">${eur(x.importo)}</b>`+
     `<button type="button" class="btn sm ghost" data-dc="${esc(x.id)}" aria-label="Scegli cos’è l’entrata di ${eur(x.importo)} del ${gmA(x.data)}">Scegli</button></div>`).join('');}
 function righeExtra(L){return L.map(x=>{const t=tipoDi(x.tipo);
-  return `<div class="ir"><span class="tx"><b><span aria-hidden="true">${t[1]}</span> ${t[2]}</b><small>${gmA(x.data)}${x.nota?' · '+esc(x.nota):''}${x.mese!==x.data.slice(0,7)?` · conta in ${esc(MESI[+x.mese.slice(5)-1])}`:''}</small></span>`+
+  return `<div class="ir"><span class="tx"><b><span aria-hidden="true">${t[1]}</span> ${t[2]}</b><small>${gmA(x.data)}${x.tipo==='interessi'&&x.fonte&&window.Risparmi?' · '+esc(Risparmi.nomeFonte(x.fonte)):''}${x.nota?' · '+esc(x.nota):''}${x.mese!==x.data.slice(0,7)?` · conta in ${esc(MESI[+x.mese.slice(5)-1])}`:''}</small></span>`+
     `<b class="imp">${eur(x.importo)}</b><button type="button" class="btn sm ghost" data-xe="${esc(x.id)}" aria-label="Modifica l’entrata extra di ${eur(x.importo)} del ${gmA(x.data)}">Modifica</button></div>`;}).join('');}
 function renderPagina(){const bc=$('rieConf'),bx=$('rieExtra');if(!bc||!bx)return;
   const C=daConf();
@@ -116,6 +118,8 @@ function proposta(p,P){if(!p)return;let s=p.scelta,t='';const v=p.voce;
       const ins=p.insieme&&p.insieme.map(x=>({k:x.key.slice(5),imp:x.imp}));
       if(ins&&ins.every(x=>P.some(d=>d.key===x.k))){F.insieme=ins;t=`Sembrano compensi e rimborsi di ${monthName(v.ym)} del progetto «${v.fonteNome}»: si segnano entrati tutti e due.`;}
       else t=`Sembra ${v.t==='r'?'il rimborso':'il compenso'}: ${v.titolo} del progetto «${v.fonteNome}».`;}else s='extra';}
+  // voce 4: stesso importo dell'assegno unico in arrivo → «Entrata extra» con il tipo già scelto
+  if(s==='extra'&&p.tipo==='assegno'){F.tipo='assegno';F.ymAss=v.ym;t=`Sembra l’assegno unico di ${monthName(v.ym)}.`;}
   if(s==='extra'&&!t)t='Non sembra uno stipendio né un compenso: scegli tu cos’è.';
   // P2 di 04: una voce simile è già entrata in quei giorni, ma con un altro importo o un altro giorno
   if(p.altro&&(s==='stip'||s==='prog'))t+=` Il ${gmA(p.altro.data).slice(0,5)} hai già segnato ${p.altro.importo!=null?eur(p.altro.importo)+' ':''}in «${p.altro.voce.titolo}»: sono altri soldi?`;
@@ -154,7 +158,12 @@ const mc=(v,data)=>data===v.data&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v.meseConto||''
 function togliConf(id,esito){DC()[id]={id,deleted:true,esito,updatedAt:Date.now()};} // senza nome, importo e data (03)
 function salva(){if(!F)return;const v=F.voce,now=Date.now();let msg='';
   if(F.scelta==='extra'){const x=letti('xeData','xeImp');if(!x)return;const nota=testo($('xeNota').value);
-    const id=F.modo==='ex'?F.id:uid();const prima=F.modo==='ex'?EX()[id]:null;
+    // voce 4: un assegno unico prende l'id del mese ancora in arrivo; se il mese segnato diventa un altro tipo, la voce cambia id
+    // e il mese torna in arrivo
+    const via=F.modo==='ex'&&/^assegno-\d{4}-\d{2}$/.test(F.id)&&F.tipo!=='assegno';
+    const prima=F.modo==='ex'?EX()[F.id]:null;
+    const id=F.modo==='ex'&&!via?F.id:(F.tipo==='assegno'&&window.Assegno&&Assegno.idLibero(x.data,F.ymAss))||uid();
+    if(via)EX()[F.id]={id:F.id,deleted:true,updatedAt:now};
     EX()[id]={id,data:x.data,...mc(v,x.data),importo:x.importo,tipo:F.tipo,nota,...(prima&&prima.origine||F.modo!=='ex'?{origine:'banca'}:{}),created:prima&&prima.created||now,updatedAt:now};
     if(F.modo==='dc')togliConf(F.id,'extra');msg=F.modo==='ex'?'✓ Entrata extra salvata.':`✓ Entrata extra salvata: conta in ${MESI[+meseContoDi(x.data,EX()[id].meseConto).slice(5)-1]}.`;}
   else if(F.scelta==='prog'){const k=$('xePg').value,d=pagabili().find(x=>x.key===k);if(!d)return errore('Scegli a cosa si riferisce.');
@@ -180,8 +189,9 @@ function daNotifica(e,fatto){const EB=window.EntrataBancaCalc;if(!EB||!e||!(e.im
   const viste=new Set(),V=[];
   for(const m of [ym,prima])for(const v of Entrate.voci(m))if(!viste.has(v.key)&&['lav','pen','prog'].includes(v.tipo)){viste.add(v.key);V.push(v);}
   const voci=V.map(v=>({key:v.key,tipo:v.tipo,t:v.t,nome:v.fonteNome,imp:v.pr&&typeof v.pr.imp==='number'?v.pr.imp:null,ym:v.ym,mp:window.EntrateCalc?EntrateCalc.mesePaga(v):v.ym,ent:v.ent?{data:v.ent.data,importo:typeof v.ent.importo==='number'?v.ent.importo:null}:null,titolo:v.titolo,fonteNome:v.fonteNome}));
+  if(window.Assegno)voci.push(...Assegno.perBanca(ym)); // voce 4: solo il mese dell'entrata
   const prop=EB.proponi({imp:e.imp,data:e.data,chi:e.chi||''},voci,extra().map(x=>({data:x.data,importo:x.importo})));
-  const stip=voci.filter(v=>v.tipo!=='prog');
+  const stip=voci.filter(v=>v.tipo==='lav'||v.tipo==='pen');
   apri('nb',null,{voce:{data:e.data,importo:e.imp,nome:e.chi||''},prop,stip,fatto});}
 // stessa conferma dell'eliminazione di una spesa giornaliera (02, tornata 53 §1.6)
 // 24c.53 (Ste, 09/12): la voce resta intera nel cestino per 30 giorni; poi resta solo il segno (svuotaVecchi in tasse.js, D-105, D-164)
@@ -212,21 +222,30 @@ function vai(){document.querySelectorAll('.dcnote').forEach(e=>e.remove());vaiA(
 // ---------- 🪙 Entrata extra in Nuova attività (come l'uscita fissa, soldi.js FissaEv) ----------
 let exTipo='restituzione',exData='';
 function exPrepara(dates,modifica){const s=$('secExtra');if(!s)return;const una=dates.length===1&&!modifica;s.hidden=!una;s.open=false;if(!una)return;
-  exTipo='restituzione';exData=dates[0];$('evExImp').value='';$('evExNota').value='';$('evExErr').hidden=true;exChips();exSum();}
+  exTipo='restituzione';exData=dates[0];$('evExImp').value='';$('evExNota').value='';$('evExErr').hidden=true;$('evExMese').checked=!(window.Assegno&&Assegno.voce());exChips();exSum();}
 function exChips(){$('evExTipi').innerHTML=TIPI.map(t=>`<button type="button" class="chip ${exTipo===t[0]?'on':''}" data-ext="${t[0]}" aria-pressed="${exTipo===t[0]}">${t[1]} ${t[2]}</button>`).join('');
-  $('evExVendita').hidden=exTipo!=='vendita';}
+  $('evExVendita').hidden=exTipo!=='vendita';
+  // voce 4: con «Assegno unico» cambiano le frasi e, al posto della nota, c'è «Arriva ogni mese»
+  const as=exTipo==='assegno';$('evExMeseL').hidden=!as;$('evExNotaL').hidden=as;$('evExImpL').classList.toggle('s2',as);
+  $('evExIntro').textContent=as?AS_INTRO:EX_INTRO;$('evExTasse').textContent=as?AS_TASSE:NOTA_TASSE;}
+const EX_INTRO=$('evExIntro').textContent,AS_INTRO='L’importo che l’INPS versa a te. Lo vedi sul sito dell’INPS o nel bonifico.';
+const AS_TASSE='Non è tassato e non va nel 730. Sostituisce le detrazioni per i figli sotto i 21 anni.';
+const mensile=()=>exTipo==='assegno'&&$('evExMese').checked&&!!window.Assegno;
 function exSum(){const imp=leggiNumero($('evExImp').value);$('secExtraSum').textContent=imp>0?'+ '+eur(imp):'';}
 const exCompilata=()=>!!$('secExtra')&&!$('secExtra').hidden&&(leggiNumero($('evExImp').value)>0||!!$('evExNota').value.trim());
 function exErrore(t,id){$('evExErr').textContent=t;$('evExErr').hidden=false;$('secExtra').open=true;vaiAlCampo(id||'evExErr');return false;}
 function exValida(){$('evExErr').hidden=true;const imp=leggiNumero($('evExImp').value,true);
-  if(!(imp>0))return exErrore('Scrivi l’importo.','evExImp');if(!dOk(exData))return exErrore('Scrivi la data.');if(exData>today())return exErrore(FUTURO);return true;}
-function exSalva(){const id=uid(),now=Date.now();EX()[id]={id,data:exData,importo:r2(leggiNumero($('evExImp').value,true)),tipo:exTipo,nota:testo($('evExNota').value),created:now,updatedAt:now};return id;}
+  if(!(imp>0))return exErrore('Scrivi l’importo.','evExImp');if(!dOk(exData))return exErrore('Scrivi la data.');if(exData>today()&&!mensile())return exErrore(FUTURO);return true;}
+function exSalva(){const now=Date.now(),imp=r2(leggiNumero($('evExImp').value,true));
+  if(mensile()){Assegno.salvaMensile(exData.slice(0,7),imp);return 'assegno';} // il mese si segna poi con «È entrato» (D-009)
+  const as=exTipo==='assegno',id=as&&window.Assegno&&Assegno.idLibero(exData)||uid();
+  EX()[id]={id,data:exData,importo:imp,tipo:exTipo,nota:as?'':testo($('evExNota').value),created:now,updatedAt:now};return id;}
 window.ExtraEv={prepara:exPrepara,compilata:exCompilata,valida:exValida,salva:exSalva};
 
 function bind(){
   document.addEventListener('click',e=>{const t=e.target;
     const a=t.closest('[data-dc]');if(a){apri('dc',a.dataset.dc);return;}
-    const b=t.closest('[data-xe]');if(b){apri('ex',b.dataset.xe);return;}
+    const b=t.closest('[data-xe]');if(b){const id=b.dataset.xe;if(window.Risparmi&&extra().some(x=>x.id===id&&x.tipo==='interessi'))Risparmi.apriInteressi(id,'conto');else apri('ex',id);return;}
     if(t.closest('[data-dcvai]')){vai();return;}
     const c=t.closest('[data-xt]');if(c&&F){F.tipo=c.dataset.xt;aggiorna();return;}
     const d=t.closest('[data-ext]');if(d){exTipo=d.dataset.ext;exChips();}});

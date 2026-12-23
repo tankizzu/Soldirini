@@ -23,6 +23,9 @@ const base = page => page.evaluate(() => {
   const l = Stip15.nuovoLavoro('fisso'); l.nome = 'Ditta Esempio'; l.dal = '2026-01-01'; D().lavori[l.id] = l;
   const fx = (nome, importo) => ({ id: uid(), cat: 'utenze', nome, importo, giorno: '5', dal: '2026-10', al: '', rate: '', nota: '', updatedAt: 1 });
   const a = fx('Luce', '40'), b = fx('Streaming', '12.99'); D().fissi = { [a.id]: a, [b.id]: b };
+  // server (00, 23/12): la domanda del primo avvio della v24 («No, li segno io») può arrivare tardi con la prima sincronizzazione
+  // e coprire i pulsanti: la risposta c'è già, come per chi ha risposto una volta
+  D().entrate = D().entrate || {}; D().entrate['v24|risposta'] = { risposta: 'no', updatedAt: 1 };
   DB.meta.skipWelcome = true; changed(); render(); return { lid: l.id, luce: a.id, stream: b.id };
 });
 const righe = page => page.locator('#bcList .bcrow').evaluateAll(R => R.map(r => ({
@@ -185,7 +188,7 @@ test.describe('24c.12', () => {
     // 24c.13 (D-165): il nome di chi manda il bonifico si salva solo per le entrate da confermare (v24c13.spec.js)
     expect(pr).toContain('né i nomi di chi riceve un tuo bonifico.'); // 24c.14: testo definitivo di 03 (v24c14.spec.js)
     expect(pr).toContain('Se la causale di un tuo bonifico contiene un nome, puoi cambiarla prima di importare.');
-    expect(pr).toMatch(/versione (24c\.\d+|2[6-9]|[345]\d)/);
+    expect(pr).toMatch(/versione (24c\.\d+|2[6-9]|[345]\d|6\d\.\d)/);
     expect(errori).toEqual([]);
   });
 

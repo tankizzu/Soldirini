@@ -61,7 +61,7 @@ test.describe('62 · N2 icone a tratto nei titoli', () => {
     expect(await ic.locator('.f').first().evaluate(e => getComputedStyle(e).fillOpacity)).toBe('0.6');
     await expect(page.locator('#rieSpese')).toContainText('☕');
     await page.evaluate(() => { D().risparmi = {}; changed(); vaiA('ris'); });
-    await expect(page.locator('#risBody > details.fold > summary .st svg.icT')).toHaveCount(4);
+    await expect(page.locator('#risBody > details.fold > summary .st svg.icT')).toHaveCount(5);
     expect(errori).toEqual([]);
   });
 });

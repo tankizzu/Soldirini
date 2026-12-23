@@ -584,7 +584,7 @@ function applyTema(){const t=impost().tema,r=document.documentElement;
 const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · franchigia contributiva INPS'};
 const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: franchigia contributiva INPS'};
 function renderImpost(){
-  const I=impost();$('tema').value=I.tema||'auto';$('promem').checked=!!I.promemoria;$('festeCal').checked=I.festeCal!==false; // 24c.8 (D-144): accesa di partenza
+  const I=impost();$('tema').value=I.tema||'auto';$('promem').checked=!!I.promemoria;$('promScad').checked=!!I.promScadenze;$('festeCal').checked=I.festeCal!==false; // 24c.8 (D-144): accesa di partenza
   $('contiDa').value=/^\d{4}-(0[1-9]|1[0-2])$/.test(I.contiDa||'')?I.contiDa:''; // 24c.12 (D-157)
   $('soglieEd').innerHTML=I.soglie.map((s,i)=>`<label>${esc(SOGLIA_CORTA[s.id]&&(s.nome===SOGLIA_NOME[s.id]||s.nome==='Prestazioni occasionali · contributi INPS')?SOGLIA_CORTA[s.id]:s.nome)}<input inputmode="decimal" data-sg="${i}" value="${numAttr(s.limite)}"></label>`).join('');
 }

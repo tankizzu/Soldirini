@@ -346,7 +346,7 @@ saveEv=async function(){
   if(sp.length){const now=Date.now();let i=0;for(const d of dates)for(const x of sp){const id=uid();SP()[id]=Object.assign({id,data:d,created:now+i++,updatedAt:now},x);}
     parti.push(sp.length===1?'1 spesa':`${sp.length} spese`);}
   if(fx){FissaEv.salva();parti.push('uscita fissa');}
-  if(xe){ExtraEv.salva();parti.push('entrata extra');}
+  if(xe)parti.push(ExtraEv.salva()==='assegno'?'assegno unico, in arrivo':'entrata extra'); // voce 4
   if(st||sp.length||fx||xe){changed();render();}
   if(parti.length>1||!progOn)toast('Salvato: '+parti.join(', ')+'.');
 };

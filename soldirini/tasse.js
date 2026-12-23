@@ -617,29 +617,39 @@ async function renderSicurezza(){const c=lockCfg();const box=$('sicBox');if(!box
     :`<p class="muted sm">Proteggi i tuoi dati se qualcuno usa il telefono: Soldirini chiede il PIN quando la apri.</p><button class="btn sm" id="pinSet">Imposta PIN</button>`;}
 
 // ---------- promemoria ----------
+// voce 5: le scadenze da avvisare (solo data, codice del tipo e quante; 03 SC-1), se la casella è accesa
+function scadenzeAvviso(avanti=15){try{return impost().promScadenze&&window.Scadenze?Scadenze.perAvviso(avanti):[];}catch(e){return [];}}
 function promemoriaDati(){const I=impost();const t=today();const fino=ymd(new Date(Date.now()+8*864e5));
-  return {on:!!I.promemoria,ora:I.oraPromemoria||'21:00',eventi:eventiDel(e=>e.stato==='previsto'&&e.data>=t&&e.data<=fino,true).map(e=>({data:e.data,testo:`${etichetta(e)} · ${prog(e.pid)?.nome||''}`}))};}
+  return {on:!!I.promemoria,scad:scadenzeAvviso(),ora:I.oraPromemoria||'21:00',eventi:eventiDel(e=>e.stato==='previsto'&&e.data>=t&&e.data<=fino,true).map(e=>({data:e.data,testo:`${etichetta(e)} · ${prog(e.pid)?.nome||''}`}))};}
 async function aggiornaPromemoriaCache(){try{if(!('caches' in window))return;const c=await caches.open('promemoria-soldirini');await c.put('promemoria.json',new Response(JSON.stringify(promemoriaDati()),{headers:{'Content-Type':'application/json'}}));}catch(e){}}
 async function registraPeriodico(on){try{const reg=await navigator.serviceWorker?.ready;if(!reg||!('periodicSync' in reg))return false;
   if(!on){await reg.periodicSync.unregister('soldirini-promemoria');return true;}
   const st=await navigator.permissions.query({name:'periodic-background-sync'});if(st.state!=='granted')return false;
   await reg.periodicSync.register('soldirini-promemoria',{minInterval:4*3600*1000});return true;}catch(e){return false;}}
 promemoria=async function(){
-  const I=impost();if(!I.promemoria||!('Notification' in window)||Notification.permission!=='granted')return;
+  const I=impost();if(!(I.promemoria||I.promScadenze)||!('Notification' in window)||Notification.permission!=='granted')return;
   const [hh,mm]=(I.oraPromemoria||'21:00').split(':').map(Number);const n=new Date();if(n.getHours()*60+n.getMinutes()<hh*60+mm)return;
+  await promemoriaScadenze();if(!I.promemoria)return;
   const L=eventiDel(e=>e.stato==='previsto'&&e.data===today(),true);if(!L.length)return;
   const k='soldirini-notif-'+today();try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1');}catch(e){}
   const body=L.map(e=>etichetta(e)+' · '+(prog(e.pid)?.nome||'')).join('\n')+'\nL’hai fatta? Tocca per confermare.';
   try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)reg.showNotification('Soldirini',{body,icon:'soldirini-tonda-192.png',tag:'conferma-'+today()});else new Notification('Soldirini',{body,icon:'soldirini-tonda-192.png'});}catch(e){}
 };
+// lo stesso segno del service worker (nella cache dei promemoria): un avviso solo per scadenza e per giorno
+async function promemoriaScadenze(){const o=today(),SC=window.ScadCalc;if(!SC)return;try{await SC.pulisci(await caches.open('promemoria-soldirini'),o);}catch(e){}
+  for(const s of SC.diOggi(scadenzeAvviso(),o)){try{const c=await caches.open('promemoria-soldirini'),k=`notificato-scad-${s.data}-${o}`;if(await c.match(k))continue;await c.put(k,new Response('1'));
+    const reg=await navigator.serviceWorker?.getRegistration(),x={body:SC.avviso(s,o),icon:'soldirini-tonda-192.png',tag:`scadenza-${s.data}`};if(reg)await reg.showNotification('Soldirini',Object.assign(x,{data:{apri:'./?tab=tas'}}));else new Notification('Soldirini',x);}catch(e){}}}
 function icsPromemoria(){
   const I=impost();const ora=(I.oraPromemoria||'21:00').replace(':','')+'00';const t=today();
-  const L=eventiDel(e=>e.stato==='previsto'&&e.data>=t,true).slice(0,200);if(!L.length){toast('Non ci sono attività previste da ricordare.','err');return;}
+  const L=eventiDel(e=>e.stato==='previsto'&&e.data>=t,true).slice(0,200),SX=scadenzeAvviso(365);if(!L.length&&!SX.length){toast('Non ci sono attività previste né scadenze da ricordare.','err');return;}
   const esc2=s=>String(s).replace(/[,;\\]/g,m=>'\\'+m).replace(/\n/g,'\\n');const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   const ev=L.map(e=>{const d=e.data.replace(/-/g,'');const fine=String(+ora.slice(0,2)).padStart(2,'0')+String(+ora.slice(2,4)+15).padStart(2,'0')+'00';
     return ['BEGIN:VEVENT',`UID:${e.id}@soldirini`,`DTSTAMP:${st}`,`DTSTART:${d}T${ora}`,`DTEND:${d}T${+ora.slice(2,4)+15<60?fine:ora}`,`SUMMARY:${esc2('Soldirini: '+etichetta(e)+' – confermi?')}`,`DESCRIPTION:${esc2((prog(e.pid)?.nome||'')+'. Apri Soldirini e conferma se l’hai fatta.')}`,'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0M',`DESCRIPTION:${esc2('Confermi '+etichetta(e)+'?')}`,'END:VALARM','END:VEVENT'].join('\r\n');});
+  // voce 5: anche le scadenze, solo tipo e data (03 SC-7), con l'avviso 7 giorni prima e il giorno stesso
+  for(const s of SX){const d=s.data.replace(/-/g,''),t2=ScadCalc.avviso(s,ScadCalc.piuGiorni(s.data,-30)).replace(/, tra 30 giorni/,'');
+    ev.push(['BEGIN:VEVENT',`UID:scadenza-${d}@soldirini`,`DTSTAMP:${st}`,`DTSTART:${d}T${ora}`,`DTEND:${d}T${ora}`,`SUMMARY:${esc2('Soldirini: '+t2)}`,...['-P7D','PT0M'].flatMap(x=>['BEGIN:VALARM','ACTION:DISPLAY',`TRIGGER:${x}`,`DESCRIPTION:${esc2(t2)}`,'END:VALARM']),'END:VEVENT'].join('\r\n'));}
   download(new TextEncoder().encode(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Soldirini//IT','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n')),'Soldirini promemoria.ics','text/calendar');
-  toast(`Promemoria per ${L.length} attività previste: apri il file per aggiungerli al calendario.`);
+  toast(`Promemoria per ${[L.length?`${L.length} attività previste`:'',SX.length?(SX.length===1?'1 scadenza':`${SX.length} scadenze`):''].filter(Boolean).join(' e ')}: apri il file per aggiungerli al calendario.`);
 }
 
 // ---------- estensioni di interfaccia ----------
@@ -738,7 +748,9 @@ function bind5(){
   $('lockForgot').onclick=async()=>{if(await conferma('Per sbloccare senza PIN esco dall’account su questo dispositivo: i dati restano sul tuo Drive e tornano quando rientri.','Esci e sblocca','danger')){localStorage.removeItem(LOCKK);sblocca();try{logout();}catch(e){}}};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)nascostoDa=Date.now();else if(lockCfg()&&!bloccato&&nascostoDa&&Date.now()-nascostoDa>60000)blocca();});
   $('oraProm').onchange=()=>{const I=impost();I.oraPromemoria=$('oraProm').value;I.updatedAt=Date.now();changed();aggiornaPromemoriaCache();toast('Orario dei promemoria salvato');};
-  $('promem').addEventListener('change',()=>setTimeout(async()=>{const ok=await registraPeriodico($('promem').checked);if($('promem').checked&&ok)toast('Promemoria attivi anche ad app chiusa (quando il telefono lo permette).');aggiornaPromemoriaCache();},300));
+  $('promem').addEventListener('change',()=>setTimeout(async()=>{const ok=await registraPeriodico($('promem').checked||!!impost().promScadenze);if($('promem').checked&&ok)toast('Promemoria attivi anche ad app chiusa (quando il telefono lo permette).');aggiornaPromemoriaCache();},300));
+  $('promScad').onchange=async()=>{const I=impost(),b=$('promScad');if(b.checked&&'Notification' in window&&Notification.permission!=='granted'){const r=await Notification.requestPermission();if(r!=='granted'){b.checked=false;toast('Il telefono non ha dato il permesso per le notifiche.','err');return;}}
+    I.promScadenze=b.checked;I.updatedAt=Date.now();changed();aggiornaPromemoriaCache();registraPeriodico(b.checked||!!I.promemoria);toast(b.checked?'Ti avviso 7 giorni prima e il giorno stesso.':'Avvisi delle scadenze spenti');};
   $('icsBtn').onclick=icsPromemoria;
 }
 

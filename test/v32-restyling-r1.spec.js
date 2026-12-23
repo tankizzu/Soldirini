@@ -48,9 +48,13 @@ test.describe('32 · testata (§2.1)', () => {
 
   test('modifiche da inviare: pallino giallo; tocco: la nuvola gira, poi verde con la spunta ~1,4 s e il toast «Sincronizzato»', async ({ browser }) => {
     const { page, errori } = await telefono(browser, MUOVE);
-    await page.evaluate(() => { clearTimeout(syncTimer); DB.meta.seq++; renderSync(); });
-    expect(await nuvola(page)).toMatchObject({ n: 'ok', testo: '1 da inviare', pallino: true });
-    expect(await stile(page, '#sync .pallino', 'backgroundColor')).toBe('rgb(224, 169, 58)');
+    // server (00, 23/12): prima si aspetta che la sincronizzazione dell'avvio sia finita, poi niente parte da sola
+    await page.waitForFunction(() => !syncing);
+    // il giro di ogni 60 s (app.js) manda le modifiche da solo: sul runner lento può cadere qui, quindi stato e colore si leggono
+    // nello stesso momento in cui nasce la modifica da inviare
+    const s0 = await page.evaluate(() => { clearTimeout(syncTimer); DB.meta.seq++; renderSync(); const e = $('sync'), p = e.querySelector('.pallino');
+      return { n: e.dataset.nuvola, testo: e.textContent, pallino: !!p, colore: p ? getComputedStyle(p).backgroundColor : '' }; });
+    expect(s0).toEqual({ n: 'ok', testo: '1 da inviare', pallino: true, colore: 'rgb(224, 169, 58)' });
     // mentre sincronizza: classe busy, frecce che girano
     await page.evaluate(() => { window.__stati = []; new MutationObserver(() => window.__stati.push($('sync').dataset.nuvola)).observe($('sync'), { attributes: true, attributeFilter: ['data-nuvola'] }); });
     await page.evaluate(() => { tab = 'rie'; render(); }); // 60 (N3): nel Calendario la nuvola non c'è
@@ -67,6 +71,8 @@ test.describe('32 · testata (§2.1)', () => {
 
   test('gli altri stati hanno la loro nuvola: barrata (solo sul telefono, offline), gialla (pausa), rossa (errore) e al tocco il testo nel toast', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
+    // server (00, 23/12): una sincronizzazione dell'avvio che finisce dopo toglierebbe l'errore finto prima del tocco
+    await page.waitForFunction(() => !syncing); await page.evaluate(() => clearTimeout(syncTimer));
     await page.evaluate(() => { DB.meta.drivePausa = true; renderSync(); });
     expect(await nuvola(page)).toMatchObject({ n: 'giallo', testo: 'Drive in pausa' });
     await expect.poll(() => stile(page, '#sync', 'color')).toBe('rgb(143, 100, 0)'); // 02, revisione R1: #8f6400 nel chiaro
@@ -140,10 +146,10 @@ test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
     await page.evaluate(() => { vaiA('cal'); vaiA('rie'); });
     const c = await page.evaluate(() => { const L = [...document.querySelectorAll('#v-rie.cascata .cards > *')].slice(0, 3); return L.map(e => [getComputedStyle(e).animationDuration, getComputedStyle(e).animationDelay]); });
     if (c.length) { expect(c[0][0]).toBe('0.294s'); if (c[1]) expect(c[1][1]).toBe('0.042s'); }
-    await page.evaluate(() => { syncing = true; renderSync(); });
-    expect(await stile(page, '#sync .frecce', 'animationName')).toBe('r1gira');
-    expect(await stile(page, '#sync svg', 'animationName')).toBe('r1nuvola');
-    await page.evaluate(() => { syncing = false; renderSync(); });
+    // server (00, 23/12): la sincronizzazione vera della prova può finire in mezzo e spegnere la nuvola: si legge lo stile nello
+    // stesso momento in cui si accende (getComputedStyle calcola subito), senza lasciare spazio fra le due cose
+    expect(await page.evaluate(() => { syncing = true; renderSync(); const n = s => getComputedStyle(document.querySelector(s)).animationName;
+      const r = [n('#sync .frecce'), n('#sync svg')]; syncing = false; renderSync(); return r; })).toEqual(['r1gira', 'r1nuvola']);
     expect(await page.evaluate(() => [getComputedStyle(document.documentElement).scrollbarWidth, getComputedStyle(document.body).scrollbarWidth])).toEqual(['none', 'none']);
     const prem = await page.evaluate(() => { for (const s of document.styleSheets) for (const r of s.cssRules) if (r.selectorText && r.selectorText.startsWith('button:active:not(:disabled)') && r.style.transform === 'scale(0.97)') return r.style.transform; });
     expect(prem).toBe('scale(0.97)');
@@ -153,10 +159,9 @@ test.describe('32 · barra in basso (§2.2) e animazioni (§3)', () => {
   test('«Riduci movimento» spegne tutto: barra che si stringe, nuvola che gira, cascata', async ({ browser }) => {
     const { page, errori } = await telefono(browser); // nuovoDispositivo accende «Riduci movimento»
     expect((await stile(page, 'nav.tabs', 'transitionDuration')).split(', ').every(x => x === '0.001s')).toBe(true);
-    await page.evaluate(() => { syncing = true; renderSync(); });
-    expect(await stile(page, '#sync .frecce', 'animationDuration')).toBe('0.001s');
-    expect(await stile(page, '#sync svg', 'animationDuration')).toBe('0.001s');
-    await page.evaluate(() => { syncing = false; renderSync(); });
+    // server (00, 23/12): come sopra, accesa e letta nello stesso momento
+    expect(await page.evaluate(() => { syncing = true; renderSync(); const n = s => getComputedStyle(document.querySelector(s)).animationDuration;
+      const r = [n('#sync .frecce'), n('#sync svg')]; syncing = false; renderSync(); return r; })).toEqual(['0.001s', '0.001s']);
     expect(errori).toEqual([]);
   });
 });

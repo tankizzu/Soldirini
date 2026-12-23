@@ -21,13 +21,19 @@
   };
   const ULTIMO = Math.max(...Object.keys(VALORI).map(Number));
   function valori(y) { y = +y; const v = VALORI[y] || VALORI[Math.min(y, ULTIMO)] || VALORI[ULTIMO]; return Object.assign({ anno: VALORI[y] ? y : ULTIMO, vecchi: !VALORI[y] && y > ULTIMO }, v); }
+  // una scadenza di sabato, di domenica o in una festa nazionale va al primo giorno lavorativo dopo (DL 330/1994 art. 6 c. 8; 04 §4 del
+  // 22/12, consegne/04-conferme-voce5-scadenze.md). Le feste sono quelle di stipcalc.js (con San Francesco dal 2026), senza patroni.
+  function lavorativo(iso) {
+    const d = new Date(iso + 'T12:00:00Z'); let s = iso;
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || g.StipCalc.festivo(s)) { d.setUTCDate(d.getUTCDate() + 1); s = d.toISOString().slice(0, 10); }
+    return s;
+  }
   // date dell'imposta di un anno: 2026 dal DL 89/2026; gli altri «30/6 e 30/11, salvo proroghe» (04 §3)
-  function dateImposta(y) { y = +y; const v = VALORI[y]; return v ? { saldo: v.saldo, secondo: v.secondo, proroghe: false } : { saldo: `${y}-06-30`, secondo: `${y}-11-30`, proroghe: true }; }
+  function dateImposta(y) { y = +y; const v = VALORI[y]; return v ? { saldo: v.saldo, secondo: v.secondo, proroghe: false } : { saldo: lavorativo(`${y}-06-30`), secondo: lavorativo(`${y}-11-30`), proroghe: true }; }
   // rate fisse INPS: 2026 da Edotto; dopo, 16/5, 20/8, 16/11 e 16/2 dell'anno dopo spostate al primo giorno lavorativo (⚠, 04 §3)
   function rateFisse(y) {
     y = +y; if (VALORI[y]) return VALORI[y].rateFisse.slice();
-    const lav = s => { const d = new Date(s + 'T12:00:00'); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
-    return [`${y}-05-16`, `${y}-08-20`, `${y}-11-16`, `${y + 1}-02-16`].map(lav);
+    return [`${y}-05-16`, `${y}-08-20`, `${y}-11-16`, `${y + 1}-02-16`].map(lavorativo);
   }
 
   // ---------- attività: 6 voci (05 §6, 04 §1.3). Il codice ATECO è solo una nota: non sceglie la voce (D-188 n. 18, domanda 38) ----------
@@ -126,5 +132,5 @@
     };
   }
 
-  g.PivaCalc = { VALORI, valori, dateImposta, rateFisse, ATTIVITA, attivita, imposta, contributi, accontiImposta, conMaggiorazione, scadenze, stima };
+  g.PivaCalc = { VALORI, valori, lavorativo, dateImposta, rateFisse, ATTIVITA, attivita, imposta, contributi, accontiImposta, conMaggiorazione, scadenze, stima };
 })(window);

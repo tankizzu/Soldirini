@@ -32,6 +32,8 @@
   // - progetti: importo uguale al centesimo = 4; nome in comune con il progetto = 2 (come i bonifici di banca.js)
   function punti(e, v) {
     const atteso = typeof v.imp === 'number' && v.imp > 0 ? v.imp : null;
+    // voce 4 · assegno unico: solo lo stesso importo al centesimo; con «INPS» in chi manda vince anche sulla pensione
+    if (v.tipo === 'ass') return atteso != null && cent(atteso) === cent(e.imp) ? (/\binps\b/i.test(e.chi || '') ? 7 : 4) : 0;
     if (v.tipo === 'prog') return (atteso != null && cent(atteso) === cent(e.imp) ? 4 : 0) + (nomeComune(e.chi, v.nome) ? 2 : 0);
     const vicino = atteso != null && Math.abs(e.imp - atteso) <= Math.max(1, atteso * 0.10);
     // P1 di 04: il nome da solo vale se l'importo è tra la metà e una volta e mezza dell'atteso (o se l'atteso manca):
@@ -43,7 +45,7 @@
 
   // La proposta per un'entrata (la persona sceglie sempre: niente si salva da qui).
   // e = {imp, data 'AAAA-MM-GG', chi}
-  // voci = [{key, tipo 'lav'|'pen'|'prog', t?, nome, imp (atteso) | null, ym, mp? (mese in cui si paga, EntrateCalc.mesePaga),
+  // voci = [{key, tipo 'lav'|'pen'|'prog'|'ass', t?, nome, imp (atteso) | null, ym, mp? (mese in cui si paga, EntrateCalc.mesePaga),
   //   ent: {data, importo?} | null}] (Entrate.voci fino al mese dell'entrata)
   // A parità di punti vince la voce che si paga proprio nel mese dell'entrata, poi una già da pagare, poi la più recente
   // (lo stipendio di novembre pagato il 10 dicembre non si scambia con quello di dicembre).
@@ -51,7 +53,7 @@
   // → {scelta 'stip'|'prog'|'extra'|'no', key | null, gia: {key, data} | null, doppia: {data, importo} | null, voce | null,
   //    insieme: [{key, imp}, {key, imp}] | null (compensi + rimborsi pagati insieme), altro: {key, data, importo, voce} | null}
   function proponi(e, voci, extra) {
-    const V = (Array.isArray(voci) ? voci : []).filter(v => v && typeof v.key === 'string' && ['lav', 'pen', 'prog'].includes(v.tipo));
+    const V = (Array.isArray(voci) ? voci : []).filter(v => v && typeof v.key === 'string' && ['lav', 'pen', 'prog', 'ass'].includes(v.tipo));
     const ymE = String(e && e.data || '').slice(0, 7);
     const quando = v => { const mp = typeof v.mp === 'string' ? v.mp : v.ym || ''; return mp === ymE ? 0 : mp < ymE ? 1 : 2; };
     const C = V.map(v => ({ v, p: punti(e, v), insieme: null }));
@@ -73,6 +75,7 @@
     if (stessa) return fine(stessa);
     const presa = vicine[0];
     if (presa && (!libera || presa.p > libera.p)) return fine(presa);
+    if (libera && libera.v.tipo === 'ass') return { scelta: 'extra', tipo: 'assegno', key: libera.v.key, gia: null, doppia: null, voce: libera.v, insieme: null, altro: null };
     if (libera) return { scelta: libera.v.tipo === 'prog' ? 'prog' : 'stip', key: libera.v.key, gia: null, doppia: null, voce: libera.v, insieme: libera.insieme,
       altro: presa ? { key: presa.v.key, data: presa.v.ent.data, importo: typeof presa.v.ent.importo === 'number' ? presa.v.ent.importo : null, voce: presa.v } : null };
     // entrata extra con lo stesso importo nei 2 giorni prima o dopo: forse è già scritta

@@ -21,10 +21,11 @@ const TESTO = new Set([
   'cuComm', 'cuCaus', 'wTit',
   'data-li=nome', 'data-pf=nome', 'data-lk=nota', 'data-tm=nome', 'tnNome', 'spPNota', 'data-x=altroDesc', 'data-x=tariffaData',
   'data-k=icona', 'data-k=nome', 'data-k=sigla',
-  'evExNota', 'xeNota', // 24c.13 (D-074): nota dell'entrata extra
+  'evExNota', 'xeNota', 'irNota', // 24c.13 (D-074): nota dell'entrata extra
   'spmNota', // 24c.15 (D-171): nota della spesa giornaliera nella sua finestra
   'scoNome', // 24c.25 (D-181): nome del negozio letto dallo scontrino
   'vlDove', // 24c.43 (D-188 n. 14): «Dove» della spesa arrivata da un link o da Condividi
+  'bolNome', // voce 5: nome del veicolo nel foglio «Bollo auto»
 ]);
 const SALTA = ['checkbox', 'radio', 'date', 'month', 'time', 'color', 'file', 'hidden', 'range', 'search', 'email', 'password', 'button', 'submit'];
 const campi = page => page.evaluate(SALTA => [...document.querySelectorAll('input')].filter(i => !SALTA.includes(i.type)).map(i => {

@@ -18,13 +18,13 @@ const dati = page => page.evaluate(() => {
   changed(); vaiA('ris'); });
 const sezioni = page => page.locator('#risBody > details.fold');
 const sezione = (page, t) => page.locator('#risBody > details.fold', { has: page.locator('summary', { hasText: t }) });
-const TITOLI = ['Metti da parte o preleva', 'Obiettivi', 'Andamento 2026', 'Movimenti']; // 24c.20: icone di 02 (tornata 62 §4); 62 (N2): icone a tratto
+const TITOLI = ['Metti da parte o preleva', 'Obiettivi', 'Interessi ricevuti', 'Andamento 2026', 'Movimenti']; // 24c.20: icone di 02 (tornata 62 §4); 62 (N2): icone a tratto
 
 test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () => {
-  test('aprendo la pagina: quattro sezioni chiuse, nell\'ordine di sempre; il riquadro in alto resta visibile; "Andamento" ha il totale dell\'anno nel titolo', async ({ browser }) => {
+  test('aprendo la pagina: cinque sezioni chiuse, nell\'ordine di sempre; il riquadro in alto resta visibile; "Andamento" ha il totale dell\'anno nel titolo', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await dati(page);
-    await expect(sezioni(page)).toHaveCount(4);
+    await expect(sezioni(page)).toHaveCount(5);
     expect(await page.locator('#risBody > details.fold > summary .st').allTextContents()).toEqual(TITOLI);
     expect(await page.evaluate(() => [...document.querySelectorAll('#risBody details')].filter(d => d.open).length)).toBe(0);
     // 61 (tela 10): la cifra del mese sta nella scena, il riquadro in alto è nascosto (resta nel codice per il sito senza scena)
@@ -57,11 +57,11 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     await expect(sezione(page, 'Metti da parte')).toHaveAttribute('open', '');
     await page.evaluate(() => new Promise(r => setTimeout(r, 50))); // l'evento toggle arriva dopo il tocco (come tocca() in helpers/app.js)
     await page.evaluate(() => render());
-    expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false]);
+    expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false, false]);
     // un movimento dalla sezione aperta
     await page.click('#rsMv'); await expect(page.locator('#mvImp')).toBeFocused(); await page.locator('#mvImp').fill('20'); await page.locator('#mvData').fill('2026-12-19'); await page.click('#mvSave');
     await expect(page.locator('#mvModal')).toBeHidden();
-    expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false]);
+    expect(await page.evaluate(() => [...document.querySelectorAll('#risBody > details.fold')].map(d => d.open))).toEqual([true, true, false, false, false]);
     // altra pagina e ritorno: tutte chiuse (D-010)
     await page.evaluate(() => vaiA('rie'));
     await page.evaluate(() => vaiA('ris'));
@@ -71,7 +71,7 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     await page.reload();
     await page.waitForFunction(() => window.Risparmi && Archivio.avviata);
     await page.evaluate(() => vaiA('ris'));
-    await expect(sezioni(page)).toHaveCount(4);
+    await expect(sezioni(page)).toHaveCount(5);
     expect(await page.evaluate(() => [...document.querySelectorAll('#risBody details')].filter(d => d.open).length)).toBe(0);
     expect(await page.evaluate(() => [!!DB.meta.fold, Object.keys(localStorage).filter(k => /fold|sez/i.test(k))])).toEqual([false, []]);
     expect(errori).toEqual([]);
@@ -96,10 +96,10 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     expect(errori).toEqual([]);
   });
 
-  test('pagina vuota (nessun obiettivo, nessun movimento): quattro sezioni chiuse con le frasi di sempre', async ({ browser }) => {
+  test('pagina vuota (nessun obiettivo, nessun movimento): cinque sezioni chiuse con le frasi di sempre', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => { D().risparmi = {}; changed(); vaiA('ris'); });
-    await expect(sezioni(page)).toHaveCount(4);
+    await expect(sezioni(page)).toHaveCount(5);
     await expect(sezione(page, 'Obiettivi')).toContainText('Nessun obiettivo per ora.'); // 24c.20: testi definitivi di 02
     await expect(sezione(page, 'Movimenti')).toContainText('Non hai ancora segnato niente.');
     await expect(sezione(page, 'Andamento').locator('summary .sum')).toHaveText('0,00 €');

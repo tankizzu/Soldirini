@@ -200,15 +200,13 @@ function progetti(C,y,anno){const per={};const P=anno?y:cur;
   const L=Object.values(per).filter(x=>x.v).sort((a,b)=>b.v-a.v).map(x=>[x.n,x.v,'#7fc4ec']);
   if(C.ext)L.push(['Entrate extra',C.ext,'#f3a5c8']);
   return L.length?barre2('Per progetto',L):'';}
-// Tasse (T2): le soglie dei compensi che ci sono, poi le scadenze degli acconti che la pagina già calcola
+// Tasse (T2): le soglie dei compensi che ci sono, poi le prossime scadenze
 function tasseB(y){let h='';
   try{const NOMI={occ5:'occasionali',sport15:'sportivi',sport5:'sportivi (INPS)'};
     for(const s of soglieAnno(y).filter(s=>(s.usato||s.arrivo)&&s.limite)){const oltre=s.usato>s.limite;
       h+=barre2(`Soglia dei ${eur(s.limite).replace(/,00\s*€$/,'\u00a0€')} ${NOMI[s.id]||''}`.trim(),[['Incassato',s.usato,'#ec8f86'],oltre?['Oltre',r2(s.usato-s.limite),'#ec8f86']:['Ancora',r2(s.limite-s.usato),'#ec8f86']],'srSoglia');}}catch(e){/* niente soglie */}
-  try{const S=stimaTasse(y),R2=[];const y1=+y+1;
-    if(S.accontoLuglio>0)R2.push(['Primo acconto',`A luglio ${y1} · ${E(S.accontoLuglio)}`]);
-    if(S.accontoNovembre>0)R2.push(['Secondo acconto',`A novembre ${y1} · ${E(S.accontoNovembre)}`]);
-    if(R2.length)h+=`<div class="srBlocco srScad"><h2>Scadenze</h2>${R2.map(([t,d])=>`<div class="srT">${ico('cal','rgba(236,143,134,.45)')}<span class="tx"><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>`;}catch(e){/* niente scadenze */}
+  // voce 5: al posto degli acconti dell'anno dopo, la lista «Prossime scadenze» (scadenze.js), da oggi in poi
+  try{if(window.Scadenze)h+=Scadenze.blocco();}catch(e){/* niente scadenze */}
   return h;}
 // 62 (N1, scelta di Ste del 21/12): «Uscite fisse» apre la sua sezione (la riga doppia sotto è tolta), «Spese giornaliere» scorre all'elenco
 document.addEventListener('click',e=>{const b=e.target.closest('[data-srsez]');if(!b)return;const dove=R.fermo.matches?'instant':'smooth';
@@ -253,7 +251,7 @@ tondo.onclick=()=>{if(history.state&&history.state.sub)history.back();else vaiA(
 function posta(){const a=argDi(tab),sec=a&&$('v-'+tab);document.body.classList.toggle('conTondo',!!a&&interna(a.t));
   document.querySelectorAll('.conScena').forEach(s=>{if(s!==sec)s.classList.remove('conScena');});
   if(!sec)return false;sec.classList.add('conScena');if(box.parentElement!==sec||sec.firstElementChild!==box)sec.prepend(box);
-  const gr=$('rieGriglia');if(gr){if(dg.nextElementSibling!==gr)gr.before(dg);if(gr.nextElementSibling!==eu)gr.after(eu);}
+  const gr=$('rieGriglia');if(gr){if(dg.nextElementSibling!==gr)gr.before(dg);if(gr.nextElementSibling!==eu)gr.after(eu);if(tab==='rie'&&window.Scadenze)try{Scadenze.rigaRiepilogo(dg);}catch(e){/* niente riga */}}
   // con la P.IVA le fatture stanno in fondo a Progetti (02)
   const fb=$('fatBody'),fv=$('faVai');if(fb){const piva=fv&&!fv.hidden;const posto=tab==='dinc'&&piva?$('v-dinc'):$('v-fat');if(posto&&fb.parentElement!==posto)posto.append(fb);}
   return true;}

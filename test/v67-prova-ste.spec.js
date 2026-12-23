@@ -2,7 +2,7 @@
 // regole di 04 in consegne/04-regole-correzioni-prova-2026-12-22.md, scelte D1-D4 di Ste del 22/12). I 12 casi di regressione di Ste.
 // Solo dati inventati (D-089). Orologio fisso: 22 dicembre 2026.
 const { test, expect } = require('./helpers/prova');
-const { nuovoDispositivo } = require('./helpers/app');
+const { nuovoDispositivo, ferma } = require('./helpers/app');
 const F = require('./helpers/fatture');
 
 const OGGI = '2026-12-22T10:00:00+01:00';
@@ -308,8 +308,9 @@ test.describe('9 · tipo di compenso, introduzione e azzeramento (scelta D4)', (
 test.describe('10 · messaggio dopo aver tolto la pensione', () => {
   test('progetto salvato e poi pensione tolta: il messaggio parla della pensione, non del progetto', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
-    await conDati(page, H => { D().pensione = D().pensione || {}; D().pensione.profilo = { lordoMese: '1000', dal: '2020-01', deleted: false, updatedAt: 1 }; vaiA('pro'); openProj(); });
-    await page.fill('#pjNome', 'Committente A'); await page.click('#pjSave');
+    await conDati(page, H => { D().pensione = D().pensione || {}; D().pensione.profilo = { lordoMese: '1000', dal: '2020-01', deleted: false, updatedAt: 1 }; D().entrate['v24|risposta'] = { risposta: 'no', updatedAt: 1 }; vaiA('pro'); openProj(); });
+    // server (00, 23/12): il foglio del progetto sale con un'animazione: si tocca Salva solo a pagina ferma; la domanda della v24 ha già la risposta
+    await ferma(page); await page.fill('#pjNome', 'Committente A'); await page.click('#pjSave');
     await expect(page.locator('#toast')).toHaveText('Progetto creato');
     await page.evaluate(() => Pensione.apriProfilo());
     await page.click('#penDel'); await page.locator('#dlgBtns button', { hasText: 'Togli' }).click();
