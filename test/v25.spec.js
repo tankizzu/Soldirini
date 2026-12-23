@@ -143,6 +143,7 @@ test.describe('v25 · primo avvio, telefono nuovo', () => {
   });
 
   test('V8-V12, V17: tutto il percorso «solo telefono» senza mai contattare Google; prima copia proposta; consiglio dei turni', async ({ browser }) => {
+    test.slow(); // server (00, 23/12): sul runner lento la prova supera i 60 s
     const { page, errori, google } = await telefono(browser);
     await finoA(page, 'copia');
     await expect(page.locator('#primo h2')).toHaveText('Una cosa importante: la copia di sicurezza');

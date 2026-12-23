@@ -11,7 +11,12 @@ async function telefono(browser) {
   const d = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: '2026-12-12T10:00:00+01:00', telefono: true });
   await d.page.waitForFunction(() => window.Veloce && Archivio.avviata); await dopoAvvio(d.page); return d;
 }
-const apri = async (page, q) => { await page.goto(BASE + q); await page.waitForFunction(() => window.Veloce && Archivio.avviata); };
+// server (00, 23/12): la pagina pulisce subito l'indirizzo, e sul runner lento il goto può finire con ERR_ABORTED anche se la
+// pagina si apre bene. Si accetta solo quell'errore e poi si aspetta l'avvio come sempre: tutte le verifiche dopo restano uguali.
+const apri = async (page, q) => {
+  await page.goto(BASE + q).catch(e => { if (!/ERR_ABORTED/.test(e.message)) throw e; });
+  await page.waitForLoadState('domcontentloaded'); await page.waitForFunction(() => window.Veloce && Archivio.avviata);
+};
 // tutto quello che la pagina tiene in memoria sul telefono, come testo: localStorage, sessionStorage e IndexedDB
 const memorie = page => page.evaluate(async () => {
   const out = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];

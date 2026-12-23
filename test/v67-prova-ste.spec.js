@@ -11,9 +11,17 @@ const OGGI = '2026-12-22T10:00:00+01:00';
 // apre le sezioni chiuse che contengono `sel` (come i tocchi sui titoli nelle Impostazioni)
 const apriFino = (page, sel) => page.evaluate(s => { for (let e = document.querySelector(s); e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true; }, sel);
 
+// Server (00, 23/12): dopo conDati il sito può ancora creare raccolte vuote (es. entrate:{}) al primo disegno, e sul runner
+// lento arriva tardi. Il «prima» si legge solo quando i dati sono fermi: due letture uguali a 500 ms di distanza.
+async function fermi(page, leggi) {
+  let a = await page.evaluate(leggi);
+  for (let i = 0; i < 40; i++) { await page.waitForTimeout(500); const b = await page.evaluate(leggi); if (b === a) return b; a = b; }
+  throw new Error('i dati non si fermano');
+}
 async function conDati(page, fn, arg) {
   return page.evaluate(([src, a]) => {
-    DB.data = emptyData(); DB.meta.seq = (DB.meta.seq || 0) + 1;
+    // server (00, 23/12): entrate:{} c'è subito, come la crea il sito alla prima lettura (EN() di entrate.js, extra.js, banca.js)
+    DB.data = emptyData(); DB.data.entrate = {}; DB.meta.seq = (DB.meta.seq || 0) + 1;
     const H = {
       progetto(nome, extra = {}) { const p = nuovoProgetto(); p.nome = nome; p.ore.attivo = true; p.ore.categoria = 'occasionale'; p.ore.ritenuta = 20; Object.assign(p, extra); D().progetti[p.id] = p; return p; },
       compenso(p, data, lordo, pagato) {
@@ -248,7 +256,7 @@ test.describe('9 · tipo di compenso, introduzione e azzeramento (scelta D4)', (
   test('«Rivedi l’introduzione» nelle Impostazioni: tre pagine da leggere, poi Chiudi; i dati non cambiano', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
     await conDati(page, H => { H.progetto('Committente A'); DB.meta.salva = 'telefono'; DB.meta.guadagni = { col: true }; vaiA('pro'); });
-    const prima = await page.evaluate(() => JSON.stringify([D(), DB.meta.salva, DB.meta.guadagni, DB.meta.accettazione, DB.meta.primoFatto]));
+    const prima = await fermi(page, () => JSON.stringify([D(), DB.meta.salva, DB.meta.guadagni, DB.meta.accettazione, DB.meta.primoFatto]));
     await apriFino(page, '#impRivedi'); await page.click('#impRivedi');
     const R = page.locator('#paRivedi');
     await expect(R).toBeVisible();
@@ -267,7 +275,7 @@ test.describe('9 · tipo di compenso, introduzione e azzeramento (scelta D4)', (
   test('«Azzera tutti i dati»: Annulla non cambia niente; poi copia automatica, seconda conferma e telefono vuoto', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
     await conDati(page, H => { const A = H.progetto('Committente A'); H.compenso(A, '2026-06-05', 300, null); DB.meta.copia = { password: false }; persist(); vaiA('pro'); });
-    const prima = await page.evaluate(() => JSON.stringify(D()));
+    const prima = await fermi(page, () => JSON.stringify(D()));
     await apriFino(page, '#azzApri'); await page.click('#azzApri');
     await expect(page.locator('#dlgMsg')).toContainText('Azzerare tutti i dati?');
     await page.locator('#dlgBtns button', { hasText: 'Annulla' }).click();
@@ -288,7 +296,7 @@ test.describe('9 · tipo di compenso, introduzione e azzeramento (scelta D4)', (
   test('«Azzera tutti i dati» con Google Drive collegato: niente si cancella, prima si esce dall\'account', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
     await conDati(page, H => { H.progetto('Committente A'); DB.meta.account = { email: 'prova@example.com' }; vaiA('pro'); });
-    const prima = await page.evaluate(() => JSON.stringify(D()));
+    const prima = await fermi(page, () => JSON.stringify(D()));
     await apriFino(page, '#azzApri'); await page.click('#azzApri');
     await expect(page.locator('#dlgMsg')).toContainText('Prima esci dall’account Google');
     await page.locator('#dlgBtns button').first().click();

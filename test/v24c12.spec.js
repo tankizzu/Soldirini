@@ -96,6 +96,7 @@ test.describe('24c.12', () => {
   });
 
   test('MB5, MB6, MB18, MB12, MB14: reso sulla carta, abbonamento con la carta, addebito di uguale importo, pensione, data insolita', async ({ browser }) => {
+    test.slow(); // server (00, 23/12): sul runner lento la prova supera i 60 s
     const { page, errori } = await telefono(browser);
     const id = await base(page);
     await page.evaluate(() => { D().pensione = { profilo: { lordoMese: '1200', dal: '2020-01', updatedAt: 1 } }; changed(); });
