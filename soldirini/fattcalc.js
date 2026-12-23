@@ -10,7 +10,29 @@
   // ---------- totali (04 §1.1, R-ARR: ogni riga arrotondata al centesimo, rivalsa una volta sul compenso) ----------
   // regole = {rivalsa: bool, bollo: bool (a carico del cliente)}; prev = 'gs'|'art'|'com'|'cassa'; pf = pro-forma
   function importoRiga(r) { return r2((+r.q || 0) * (+r.prezzo || 0)); }
+  // Ordinario (O2, regole.regime 'ord'): IVA, ritenuta del 20% su compenso + rivalsa, cliente pubblico (split) e inversione contabile
+  // come PivaOrdCalc.fattura (04 §1, §6); il bollo solo sulle fatture senza IVA sopra 77,47 (mai con IVA, reverse o split, 04 del
+  // 23/12). In più: iva, aliq, ivaDebito, ritenuta, ricevuto (= quello che arriva in banca, lo usa Fatture.incasso).
+  const ALIQ_ORD = [22, 10, 5, 4];
+  // aliq 0 senza esente né inversione = «Senza IVA» scelto senza il perché (solo in bozza: prima del documento si chiede)
+  function regoleOrd(R) {
+    const I = R && typeof R.iva === 'object' && R.iva ? R.iva : {};
+    const esente = I.esente === 'n18' || I.esente === 'n20' ? I.esente : '', reverse = !esente && I.reverse === true;
+    return { aliq: esente || reverse ? 0 : ALIQ_ORD.includes(+I.aliq) || +I.aliq === 0 ? +I.aliq : 22, esente, split: !esente && !reverse && I.split === true, reverse };
+  }
+  function totaliOrd(righe, regole, prev, pf) {
+    const compenso = r2((righe || []).reduce((a, r) => a + importoRiga(r), 0));
+    const rivalsa = prev === 'gs' && !!regole.rivalsa ? r2(compenso * RIVALSA / 100) : 0, imponibile = r2(compenso + rivalsa);
+    const I = regoleOrd(regole), iva = r2(imponibile * I.aliq / 100);
+    const dovuto = !!I.esente && cent(imponibile) > SOGLIA_BOLLO, bollo = dovuto && !!regole.bollo ? BOLLO : 0;
+    // 04 (come per la 52): il bollo riaddebitato al cliente entra nella base della ritenuta; la rivalsa INPS 4% sì (il contributo integrativo delle casse no: oggi con la cassa non c'è rivalsa)
+    const ritenuta = regole.ritenuta ? r2((imponibile + bollo) * 20 / 100) : 0, totale = r2(imponibile + iva + bollo);
+    const ricevuto = r2(totale - ritenuta - (I.split ? iva : 0));
+    return { compenso, rivalsa, imponibile, aliq: I.aliq, iva, ivaDebito: I.split || I.reverse ? 0 : iva, bollo, totale, ritenuta, ricevuto, daIncassare: ricevuto,
+      bolloDaVersare: dovuto && !pf ? BOLLO : 0, bolloDovuto: dovuto };
+  }
   function totali(righe, regole, prev, pf) {
+    if (regole && regole.regime === 'ord') return totaliOrd(righe, regole, prev, pf);
     const compenso = r2((righe || []).reduce((a, r) => a + importoRiga(r), 0));
     const conRivalsa = prev === 'gs' && !!(regole && regole.rivalsa);
     const rivalsa = conRivalsa ? r2(compenso * RIVALSA / 100) : 0;
@@ -122,7 +144,7 @@
   // P3: per i file allegati «/», «\», spazio e «.» diventano «-» prima (03 t95 §C.1: «13/2026» → «13-2026»)
   const numeroAll = s => numeroFile(String(s ?? '').replace(/[\/\\ .]+/g, '-')).replace(/^-+|-+$/g, '');
 
-  g.FattCalc = { r2, importoRiga, totali, dataValida, piuGiorni, entro12, contaNumero, prossimoNumero, prossimoPF, controlla, buchi, mancanti,
+  g.FattCalc = { r2, importoRiga, totali, regoleOrd, ALIQ_ORD, dataValida, piuGiorni, entro12, contaNumero, prossimoNumero, prossimoPF, controlla, buchi, mancanti,
     testo, pivaOk, cfOk, ibanPulito, ibanOk, ibanCorto, capOk, provOk, nazOk, numeroFile, numeroAll, chiaveNum, contaDoc, SOGLIA_BOLLO: 77.47, BOLLO,
     contaNC, prossimoNC, mancantiNC, notaDoppia, notaTotale, bolloNotaDovuto, scadenzaTS, cent };
 })(window);

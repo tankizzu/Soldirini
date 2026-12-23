@@ -81,6 +81,8 @@
       }));
       const R = obj(r.regole) ? r.regole : {};
       const regole = { rivalsa: R.rivalsa === true, bollo: R.bollo !== false, prev: ['gs', 'art', 'com', 'cassa'].includes(R.prev) ? R.prev : 'gs' };
+      // O2: fattura dell'ordinario (IVA, ritenuta). Senza regime salvato resta del forfettario (le fatture di prima).
+      if (!all && R.regime === 'ord') Object.assign(regole, { regime: 'ord', iva: FC().regoleOrd(R), ritenuta: R.ritenuta === true });
       const pf = tipoDoc === 'pro-forma';
       // totali salvati (03 F24, specifica §2.7): non si ricalcolano; solo se rovinati si rifanno dalle righe e dalle regole salvate
       const calc = FC().totali(righe, regole, regole.prev, pf), S = obj(r.totali) ? r.totali : null;
@@ -93,10 +95,14 @@
         const tot = FC().r2(v('totale')), rit = FC().r2(trattenute.reduce((a, x) => a + x.importo, 0)), ric = v('ricevuto');
         totAll = { compenso: FC().r2(v('compenso') || 0), rivalsa: FC().r2(v('rivalsa') || 0), imponibile: FC().r2((v('compenso') || 0) + (v('rivalsa') || 0)), bollo: FC().r2(v('bollo') || 0),
           totale: tot, ritenuta: rit, ricevuto: ric != null && ric > 0 && ric <= tot ? FC().r2(ric) : FC().r2(tot - rit) > 0 ? FC().r2(tot - rit) : tot,
-          bolloDaVersare: v('bolloDaVersare') > 0 ? FC().BOLLO : 0, bolloDovuto: v('bolloDaVersare') > 0, rivalsaNome: T(S.rivalsaNome, 40) };
+          bolloDaVersare: v('bolloDaVersare') > 0 ? FC().BOLLO : 0, bolloDovuto: v('bolloDaVersare') > 0, rivalsaNome: T(S.rivalsaNome, 40), ...(v('iva') > 0 ? { iva: FC().r2(v('iva')) } : {}) };
         totAll.daIncassare = totAll.ricevuto;
       }
-      const totali = totAll || (S && ['compenso', 'rivalsa', 'imponibile', 'bollo', 'totale', 'bolloDaVersare'].every(k => Number.isFinite(+S[k]))
+      const ord = regole.regime === 'ord', kOrd = ord ? ['iva', 'ritenuta', 'ricevuto'] : [];
+      const totali = totAll || (ord && S && ['compenso', 'rivalsa', 'imponibile', 'bollo', 'totale', 'bolloDaVersare', ...kOrd].every(k => Number.isFinite(+S[k]))
+        ? { compenso: +S.compenso, rivalsa: +S.rivalsa, imponibile: +S.imponibile, aliq: regole.iva.aliq, iva: +S.iva, ivaDebito: regole.iva.split || regole.iva.reverse ? 0 : +S.iva, bollo: +S.bollo, totale: +S.totale,
+          ritenuta: +S.ritenuta, ricevuto: +S.ricevuto, daIncassare: +S.ricevuto, bolloDaVersare: +S.bolloDaVersare, bolloDovuto: +S.bolloDaVersare > 0 || (pf && +S.bollo > 0) || !!S.bolloDovuto } : null)
+        || (!ord && S && ['compenso', 'rivalsa', 'imponibile', 'bollo', 'totale', 'bolloDaVersare'].every(k => Number.isFinite(+S[k]))
         ? { compenso: +S.compenso, rivalsa: +S.rivalsa, imponibile: +S.imponibile, bollo: +S.bollo, totale: +S.totale, daIncassare: +S.totale, bolloDaVersare: +S.bolloDaVersare, bolloDovuto: +S.bolloDaVersare > 0 || (pf && +S.bollo > 0) || !!S.bolloDovuto, ritenuta: 0 } : calc);
       const C = obj(r.cliente) ? r.cliente : {};
       const dataIncasso = FC().dataValida(r.dataIncasso) && r.dataIncasso <= today() ? r.dataIncasso : '';

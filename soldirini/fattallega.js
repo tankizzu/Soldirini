@@ -36,11 +36,16 @@
   const CONTRIBUTI = (v, f) => `⚠ In questa fattura il cliente ha trattenuto ${eur(v)} di contributi ${f}. Se non sai come contano, chiedi al commercialista.`;
   const SANITARI = 'Questa fattura elettronica è intestata a una persona. Per le prestazioni sanitarie alle persone la fattura elettronica non va fatta: se è una prestazione sanitaria, chiedi al commercialista come sistemarla.';
   const REGIME = 'In questa fattura il regime non è quello forfettario: controlla con il commercialista.';
+  // O2 (prototipo di 02): profilo dell'ordinario
+  const REGIME_ORD = '⚠ Questa fattura è del regime forfettario (RF19), ma in Impostazioni la tua partita IVA è nell’ordinario. Se hai cambiato regime quest’anno va bene così. Se no, controlla le Impostazioni o chiedi al commercialista.';
+  const RICEVUTO_ORD = 'Quello che è arrivato in banca.';
+  const ordP = () => !!(g.Piva && g.Piva.conf().regime === 'ord');
   const CONTROLLA = '⚠ Controlla: nel file questo valore non si legge. Scrivilo tu.';
   const GRIGIA_TOT = 'Si salva il numero qui sopra. Se non è quello giusto, correggilo prima di salvare.';
   const RICEVUTO_NOTA = 'Totale meno ritenuta: sono i soldi arrivati. Contano nei soldi del mese; nella stima delle tasse conta il totale.';
-  const avvisiTrattenute = L => (L || []).map(r => `<div class="note fzrit" role="note">${esc(r.tipo === 'RT01' || r.tipo === 'RT02' ? RITENUTA(r.importo) : CONTRIBUTI(r.importo, g.FattXml.FONDI[r.tipo]))}</div>`).join('');
-  const etTratt = r => r.tipo === 'RT01' || r.tipo === 'RT02' ? 'Ritenuta d’acconto trattenuta dal cliente' : `Contributi ${g.FattXml.FONDI[r.tipo]} trattenuti dal cliente`;
+  // O2: nell'ordinario la ritenuta è normale (sta già nei totali): l'avviso «Con il regime forfettario…» solo nel forfettario
+  const avvisiTrattenute = L => (L || []).filter(r => !(ordP() && (r.tipo === 'RT01' || r.tipo === 'RT02'))).map(r => `<div class="note fzrit" role="note">${esc(r.tipo === 'RT01' || r.tipo === 'RT02' ? RITENUTA(r.importo) : CONTRIBUTI(r.importo, g.FattXml.FONDI[r.tipo]))}</div>`).join('');
+  const etTratt = r => r.tipo === 'RT01' || r.tipo === 'RT02' ? (ordP() ? 'Ritenuta d’acconto' : 'Ritenuta d’acconto trattenuta dal cliente') : `Contributi ${g.FattXml.FONDI[r.tipo]} trattenuti dal cliente`;
 
   // ---------- dati dell'utente ----------
   const fatt = () => Object.assign({ piva: '', iban: '' }, (D().piva || {}).fatt || {});
@@ -102,7 +107,7 @@
     const testa = new Uint8Array(await file.slice(0, 16).arrayBuffer()), t = g.FattXml.tipoTesta(testa);
     if (file.size > g.FattXml.MB5) throw new g.FattXml.Rifiuto(t === 'pdf' ? 'E4' : t === 'zip' ? 'E2' : t === 'altro' ? (/\.pdf$/i.test(file.name) ? 'E4' : 'E3') : 'E3');
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const opz = { piva: pivaUtente(), oggi: today(), sanitaria: sanitaria() };
+    const opz = { piva: pivaUtente(), oggi: today(), sanitaria: sanitaria(), regime: ordP() ? 'ord' : 'forf' };
     if (!opz.piva && t !== 'pdf' && t !== 'zip' && t !== 'altro') { ATTESA = { nome: file.name, size: file.size, bytes }; ERRF = null; return 'E14'; }
     const r = g.FattXml.leggiFile(bytes, opz, file.name);
     return Object.assign(r, { nome: file.name, size: file.size });
@@ -116,7 +121,7 @@
     const P = D().piva || (D().piva = {}); P.fatt = Object.assign({}, fatt(), { piva: v, updatedAt: Date.now() }); changed();
     const a = ATTESA; ATTESA = null;
     let r = null, cod = null;
-    try { r = Object.assign(g.FattXml.leggiFile(a.bytes, { piva: v, oggi: today(), sanitaria: sanitaria() }, a.nome), { nome: a.nome, size: a.size }); } catch (x) { cod = x instanceof g.FattXml.Rifiuto ? x.cod : 'E7'; }
+    try { r = Object.assign(g.FattXml.leggiFile(a.bytes, { piva: v, oggi: today(), sanitaria: sanitaria(), regime: ordP() ? 'ord' : 'forf' }, a.nome), { nome: a.nome, size: a.size }); } catch (x) { cod = x instanceof g.FattXml.Rifiuto ? x.cod : 'E7'; }
     if (cod) return errore(cod, null);
     ridisegnaPagina(); dopoLettura(r, null);
   });
@@ -192,8 +197,9 @@
   const totaleOra = () => { const v = leggiNum(X.totale); return Number.isFinite(v) ? v : null; };
   const trattenute = () => X.modo === 'xml' ? X.d.trattenute : (() => { const v = leggiNum(X.ritenuta); return Number.isFinite(v) && v > 0 ? [{ tipo: 'RT01', importo: FC().r2(v) }] : []; })();
   const ritenutaOra = () => FC().r2(trattenute().reduce((a, r) => a + r.importo, 0));
-  const ricevutoCalc = () => { const t = totaleOra(); return t == null ? null : FC().r2(t - ritenutaOra()); };
-  const ricevutoOra = () => { if (!ritenutaOra()) return totaleOra(); const v = leggiNum(X.ricevuto); return X.ricMano ? (Number.isFinite(v) ? v : null) : ricevutoCalc(); };
+  const ivaSplit = () => X.modo === 'xml' && X.d.split ? X.d.iva : 0;
+  const ricevutoCalc = () => { const t = totaleOra(); return t == null ? null : FC().r2(t - ritenutaOra() - ivaSplit()); };
+  const ricevutoOra = () => { if (!ritenutaOra() && !ivaSplit()) return totaleOra(); const v = leggiNum(X.ricevuto); return X.ricMano ? (Number.isFinite(v) ? v : null) : ricevutoCalc(); };
   const compensoOra = () => FC().r2((X.righe || []).filter(r => !r.bollo).reduce((a, r) => { const q = leggiNum(r.q, 8), p = leggiNum(r.prezzo, 8, true); return a + (Number.isFinite(q) && Number.isFinite(p) ? FC().r2(q * p) : 0); }, 0));
   const errP = id => `<p class="sm err pverr" id="${id}Err" role="alert"${X.err[id] ? '' : ' hidden'}>${esc(X.err[id] || '')}</p>`;
   const warn = (id, t) => `<p class="sm faavv" id="${id}">${esc(t)}</p>`;
@@ -269,6 +275,8 @@
       h += `<div class="kv"><span>Compenso</span><b id="fzComp">${eur(compensoOra())}</b></div>`;
       if (X.d.rivalsa) h += `<div class="kv"><span>${esc(X.d.rivalsaNome)}</span><b>${eur(X.d.rivalsa)}</b></div>`;
       if (X.d.bollo) h += `<div class="kv"><span>Imposta di bollo</span><b>${eur(X.d.bollo)}</b></div>`;
+      if (ordP()) h += X.d.iva ? `<div class="kv"><span>${X.d.aliqIva != null ? `IVA ${String(X.d.aliqIva).replace('.', ',')}%` : 'IVA'}</span><b>${eur(X.d.iva)}</b></div>`
+        : '<div class="kv"><span>IVA</span><span class="sm muted">non applicata</span></div>';
     }
     h += `<label for="fzTot" class="fzbig">Totale</label><input id="fzTot" inputmode="decimal" autocomplete="off" value="${esc(X.totale)}" aria-describedby="fzTotErr fzTotW"${X.totBad ? ' class="fzbad"' : ''}>${errP('fzTot')}`;
     if (xml && X.totBad) h += warn('fzTotW', CONTROLLA);
@@ -277,9 +285,10 @@
       <label for="fzRiv">Rivalsa INPS</label><input id="fzRiv" inputmode="decimal" autocomplete="off" value="${esc(X.rivalsa)}" aria-describedby="fzRivErr">${errP('fzRiv')}
       <div class="fasw"><span class="tx"><span>C’è il bollo da 2 €</span></span><input type="checkbox" class="pvsw" role="switch" id="fzBollo"${X.bollo ? ' checked' : ''} aria-label="C’è il bollo da 2 €"></div>
       <label for="fzRit">Ritenuta d’acconto trattenuta dal cliente</label><input id="fzRit" inputmode="decimal" autocomplete="off" value="${esc(X.ritenuta)}" aria-describedby="fzRitErr">${errP('fzRit')}</details>`;
-    if (rit) {
+    if (rit || ivaSplit()) {
+      if (xml && ivaSplit()) h += `<div class="kv"><span>IVA che versa il cliente</span><b>− ${eur(X.d.iva)}</b></div>`;
       if (xml) h += T.map(r => `<div class="kv"><span>${esc(etTratt(r))}</span><b>− ${eur(r.importo)}</b></div>`).join('');
-      h += `<label for="fzRic" class="fzbig">Ricevuto</label><input id="fzRic" inputmode="decimal" autocomplete="off" value="${esc(X.ricMano ? X.ricevuto : mostra(ricevutoCalc()))}" aria-describedby="fzRicErr fzRicNota">${errP('fzRic')}<p class="sm muted" id="fzRicNota">${RICEVUTO_NOTA}</p>`;
+      h += `<label for="fzRic" class="fzbig">Ricevuto</label><input id="fzRic" inputmode="decimal" autocomplete="off" value="${esc(X.ricMano ? X.ricevuto : mostra(ricevutoCalc()))}" aria-describedby="fzRicErr fzRicNota">${errP('fzRic')}<p class="sm muted" id="fzRicNota">${ordP() ? RICEVUTO_ORD : RICEVUTO_NOTA}</p>`;
       const pa = xml && X.d.pagAvviso;
       if (pa) h += warn('fzPagW', `⚠ Controlla l’importo ricevuto: nel file c’è scritto ${mostra(pa.file)} da pagare, ma totale meno ritenuta fa ${mostra(pa.calc)}.`) +
         `<div class="fapills" role="group" aria-label="Importo ricevuto">${[pa.calc, pa.file].map(v => `<button type="button" class="fapill${X.pillola === v ? ' on' : ''}" data-fzpill="${v}" aria-pressed="${X.pillola === v}">${eur(v)}</button>`).join('')}</div>`;
@@ -289,7 +298,7 @@
       const ric = ricevutoOra(), pr = P.ricevutoPF;
       if (ric != null && Math.abs(ric - pr) > 0.005) h += warn('fzPfW', `⚠ Controlla: il pro-forma ${FX().nome(P)} era di ${eur(pr)}, questa fattura è di ${eur(ric)}${rit ? ' ricevuti' : ''}.`) + '<p class="sm muted">Se il cliente ha pagato un’altra cifra, dopo il salvataggio correggila nel pro-forma, con «Correggi l’importo».</p>';
     }
-    if (xml && X.d.regimeAvviso) h += warn('fzRegW', REGIME);
+    if (xml && X.d.regimeAvviso) h += warn('fzRegW', ordP() ? REGIME_ORD : REGIME);
     return `<div class="card facard" id="fzTotCard"><h3>Totali</h3>${h}</div>` + avvisiTrattenute(T);
   }
   function htmlPagamento() {
@@ -362,7 +371,7 @@
     if (id === 'fzTot') { const v = leggiNum(X.totale); return v == null || v === 0 ? 'Scrivi il totale della fattura.' : !Number.isFinite(v) ? 'Scrivi un importo, per esempio 960 o 960,50.' : v < 0 ? 'Il totale di questa fattura è zero o meno: non porta soldi in entrata, quindi non si può importare.' : ''; }
     if (id === 'fzRiv') { const v = leggiNum(X.rivalsa); return v == null || Number.isFinite(v) ? '' : 'Scrivi un importo, per esempio 960 o 960,50.'; }
     if (id === 'fzRit') { const v = leggiNum(X.ritenuta); if (v == null) return ''; if (!Number.isFinite(v)) return 'Scrivi un importo, per esempio 960 o 960,50.'; const t = totaleOra(); return t != null && v >= t ? 'La ritenuta deve essere meno del totale.' : ''; }
-    if (id === 'fzRic') { if (!ritenutaOra()) return ''; const v = ricevutoOra(); const t = totaleOra(); return v == null || !(v > 0) ? 'Scrivi l’importo ricevuto.' : t != null && v > t ? 'Il ricevuto non può essere più del totale.' : ''; }
+    if (id === 'fzRic') { if (!ritenutaOra() && !ivaSplit()) return ''; const v = ricevutoOra(); const t = totaleOra(); return v == null || !(v > 0) ? 'Scrivi l’importo ricevuto.' : t != null && v > t ? 'Il ricevuto non può essere più del totale.' : ''; }
     if (id === 'fzInc') { if (!X.pagata) return ''; return FC().dataValida(X.dataInc) && X.dataInc <= today() ? '' : 'Scegli un giorno fino a oggi.'; }
     let m = /^fz([QP])(\d+)$/.exec(id); if (m) { const r = X.righe[+m[2]] || {}; const v = m[1] === 'Q' ? leggiNum(r.q, 8) : leggiNum(r.prezzo, 8, true); return v == null ? 'Scrivi un importo, per esempio 960 o 960,50.' : Number.isFinite(v) ? '' : 'Scrivi un importo, per esempio 960 o 960,50.'; }
     return '';
@@ -400,7 +409,7 @@
       id, tipoDoc: 'fattura', acconto: xml ? !!X.acconto : false, numTesto: n, numero: /^\d{1,6}$/.test(n) && +n > 0 ? +n : null, serie: '', anno: +X.data.slice(0, 4), data: X.data,
       cliente: Object.assign(c, { id: cid }), pid: X.pid || '', mesi: [...(X.mesi || [])].sort(), righe,
       regole: { rivalsa: riv > 0, bollo: bollo > 0, prev: (g.Piva && g.Piva.conf().prev) || 'gs' },
-      totali: { compenso: xml ? compensoOra() : FC().r2(tot - riv - bollo), rivalsa: riv, rivalsaNome: xml ? X.d.rivalsaNome : riv ? 'Rivalsa INPS' : '', bollo, totale: tot, ritenuta: FC().r2(T.reduce((a, r) => a + r.importo, 0)), ricevuto: ric, bolloDaVersare: bollo > 0 ? FC().BOLLO : 0 },
+      totali: { compenso: xml ? compensoOra() : FC().r2(tot - riv - bollo), rivalsa: riv, rivalsaNome: xml ? X.d.rivalsaNome : riv ? 'Rivalsa INPS' : '', bollo, totale: tot, ritenuta: FC().r2(T.reduce((a, r) => a + r.importo, 0)), ricevuto: ric, bolloDaVersare: bollo > 0 ? FC().BOLLO : 0, ...(xml && X.d.iva ? { iva: X.d.iva } : {}) },
       trattenute: T.map(r => ({ tipo: r.tipo, importo: r.importo })), stato: B ? B.stato : 'emessa', dataIncasso: B ? B.dataIncasso || '' : '',
       allegato: X.file ? { tipo: X.file.tipo, ...(B && B.allegato && B.allegato.id ? { id: B.allegato.id, link: B.allegato.link } : {}) } : X.tieni || null,
       allDaCaricare: !!X.file || (!!X.tieni && !!(B && B.allDaCaricare))

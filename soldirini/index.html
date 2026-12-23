@@ -45,6 +45,13 @@
 .fapivau{margin-top:10px}.fanum{display:flex;align-items:center;gap:6px}.fanum input{flex:1;min-width:0}.fapt{font-weight:650;margin:0 0 6px}.fapills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .farg{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}.fargh{display:flex;justify-content:space-between;align-items:flex-end}.fargh .x{width:44px;height:44px}.faimp{margin:4px 0 0;text-align:right}
 .fasw{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:6px 0;border-bottom:1px dashed var(--line);cursor:pointer}.fasw .tx{display:flex;flex-direction:column;min-width:0}.fasw small{color:var(--mut);font-size:12.5px;font-weight:400}.fasolo{color:var(--mut)}
+/* O2 ordinario (prototipo 02): pillole dell'IVA, «Altro» che si apre, importo della ritenuta su una riga anche a 320 */
+#faTot .faiva{margin:6px 0 4px;border:0;padding:0}#faTot .faiva legend{font-weight:650;font-size:14px;padding:0;margin-bottom:8px}
+#faTot .fasw .tx>span>b{white-space:nowrap}
+#faTot details.faaltro>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;list-style:none;cursor:pointer;font-weight:650}
+#faTot details.faaltro>summary::-webkit-details-marker{display:none}
+#faTot details.faaltro>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+#faTot details.faaltro[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 /* v30 · P5 Partita IVA (02 t98): scarto, note di credito, carta, estero, Sistema TS; stessi colori e componenti (nessun colore nuovo) */
 #ncModal{z-index:58}#ncBody label:not(.paopt):not(.pvpill):not(.fasw):not(.fapill){display:block;margin-top:8px;font-weight:650;font-size:14px}#ncBody .pverr{margin:4px 0 0}#ncBody input.bad,#ncBody .bad{border-color:var(--err)}
 #ncBody .lnk,#faBody .lnk{background:none;border:0;padding:0;font:inherit;font-weight:650;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}

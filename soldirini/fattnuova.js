@@ -47,7 +47,7 @@
       numero: base && base.numero && !FX().pf(base) ? String(base.numero) : '', data: base && base.data ? base.data : P ? P.dataIncasso : today(),
       entro: base ? base.pagamentoEntro : '', mesi: new Set(src ? src.mesi : []),
       righe: src ? src.righe.map(r => ({ desc: r.desc, q: String(r.q).replace('.', ','), prezzo: mostra(r.prezzo), ...(r.ym ? { ym: r.ym } : {}) })) : [],
-      regole: src ? { rivalsa: src.regole.rivalsa, bollo: src.regole.bollo } : { rivalsa: c.prev === 'gs' && c.rivalsa !== false, bollo: c.bollo !== false },
+      regole: src ? regoleDa(src.regole) : regoleNuove(c), altro: false, ritToccata: !!src,
       scartata: !!(base && FX().scartata(base)), sporco: false, err: {}, picker: false, cerca: '', pivaU: pivaUtente()
     };
     if (!E.cid && E.pid) { const cl = FX().clienti().find(x => x.pid === E.pid); if (cl) E.cid = cl.id; }
@@ -56,12 +56,27 @@
     $('faTitle').textContent = base ? (base.stato === 'bozza' ? (FX().pf(base) ? 'Bozza di pro-forma' : 'Bozza di fattura') : 'Correggi la ' + FX().nome(base)) : 'Nuova fattura';
     DET = null; disegna(); apriModal();
   }
+  // O2: regole di una fattura dell'ordinario (IVA, ritenuta, cliente pubblico, inversione contabile). Una fattura salvata senza regime resta
+  // del forfettario anche se dopo le Impostazioni passano all'ordinario (e il contrario).
+  const regoleDa = R => R.regime === 'ord' ? { regime: 'ord', rivalsa: R.rivalsa, bollo: R.bollo, iva: Object.assign({}, R.iva), ritenuta: !!R.ritenuta } : { rivalsa: R.rivalsa, bollo: R.bollo };
+  // 02/04: la ritenuta c'è solo se il cliente ha la partita IVA (azienda o professionista); con le persone private e l'estero no
+  const ritDef = (c, cl) => c.ritenuta !== false && (!cl || cl.tipo === 'azienda');
+  function regoleNuove(c, cl) {
+    const r = { rivalsa: c.prev === 'gs' && c.rivalsa !== false, bollo: c.bollo !== false };
+    if (c.regime !== 'ord') return r;
+    const es = String(c.ivaAliq) === 'es';
+    return Object.assign(r, { regime: 'ord', iva: { aliq: es ? 0 : FC().ALIQ_ORD.includes(+c.ivaAliq) ? +c.ivaAliq : 22, esente: es ? (c.esente === 'n20' ? 'n20' : c.esente === 'n18' ? 'n18' : '') : '', split: false, reverse: false }, ritenuta: ritDef(c, cl) });
+  }
+  const ord = () => E.regole.regime === 'ord';
   const mostra = v => v == null || v === '' ? '' : (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const leggiQ = s => { s = String(s ?? '').trim(); if (!s) return null; if (!/^\d{1,6}([.,]\d{1,2})?$/.test(s)) return NaN; return +s.replace(',', '.'); };
   const leggiPrezzo = s => { const r = PV().leggiImporto(s); return r.vuoto ? null : r.err ? NaN : r.v; };
   const righeNum = () => E.righe.map(r => ({ desc: FC().testo(r.desc, 200), q: Number.isFinite(leggiQ(r.q)) ? leggiQ(r.q) : E.tipo === 'carta' && leggiQ(r.q) === null ? 1 : 0, prezzo: Number.isFinite(leggiPrezzo(r.prezzo)) ? leggiPrezzo(r.prezzo) : 0, ...(r.ym ? { ym: r.ym } : {}) }));
   const prev = () => conf().prev || 'gs';
-  const totaliOra = () => FC().totali(righeNum(), E.regole, prev(), E.tipo === 'pf');
+  // «Senza IVA» scelto senza il perché: i conti sono quelli dell'esente (il bollo è uguale per n. 18 e n. 20), il perché si chiede prima del documento
+  const senzaPerche = () => ord() && !E.regole.iva.reverse && !E.regole.iva.esente && +E.regole.iva.aliq === 0;
+  const regoleConti = () => senzaPerche() ? Object.assign({}, E.regole, { iva: Object.assign({}, E.regole.iva, { esente: 'n18' }) }) : E.regole;
+  const totaliOra = () => FC().totali(righeNum(), regoleConti(), prev(), E.tipo === 'pf');
   const annoOra = () => E.tipo === 'pf' ? +today().slice(0, 4) : FC().dataValida(E.data) ? +E.data.slice(0, 4) : +today().slice(0, 4);
   const pfNumero = () => E.base && FX().pf(E.base) && E.base.numero ? E.base.numero : FC().prossimoPF(FX().tutte(), annoOra());
   const clienteOra = () => (E.cid && FX().cliente(E.cid)) || (E.clienteCopia && E.clienteCopia.nome ? E.clienteCopia : null);
@@ -71,6 +86,7 @@
   // con un paziente la domanda T2 non c'è: la fattura è su carta (un'impresa o un ente fa la fattura elettronica come gli altri)
   function tipoDaCliente() {
     if (E.daPF || (E.base && E.base.stato !== 'bozza')) return;
+    if (ord() && !E.ritToccata) E.regole.ritenuta = ritDef(conf(), clienteOra());
     if (perPaziente()) {
       if (E.tipo !== 'carta') { E.tipo = 'carta'; if (!E.righe.length) E.righe.push({ desc: 'Prestazione sanitaria', q: '', prezzo: '' }); if (!String(E.numero).trim()) E.numero = String(FC().prossimoNumero(FX().vive(), annoOra())); }
     } else if (E.tipo === 'carta') E.tipo = null;
@@ -159,8 +175,46 @@
     h += `<div class="acts"><button type="button" class="btn ghost sm" data-fariga="">+ Aggiungi riga</button></div>${errP('faRighe')}`;
     return h + '</div>';
   }
+  // O2 (prototipo di 02): totali dell'ordinario
+  const NORMA = { n18: 'art. 10 n. 18', n20: 'art. 10 n. 20' };
+  function htmlTotaliOrd(t, c) {
+    const pf = E.tipo === 'pf', gs = prev() === 'gs', I = E.regole.iva, def = regoleNuove(c, clienteOra()), dI = def.iva || {};
+    const solo = (on, d) => on !== d ? '<small class="fasolo">Solo per questa fattura.</small>' : '';
+    const sw = (k, testo, sotto, on, d, aria) => `<div class="fasw"><span class="tx"><span>${testo}</span>${sotto ? `<small>${sotto}</small>` : ''}${solo(on, d)}</span><input type="checkbox" class="pvsw" role="switch" data-fareg="${k}"${on ? ' checked' : ''} aria-label="${aria}"></div>`;
+    const nonEs = !I.reverse;
+    let h = `<div class="kv"><span>Compenso</span><b>${eur(t.compenso)}</b></div>`;
+    if (gs) h += sw('rivalsa', `Rivalsa INPS 4% · <b>${eur(t.rivalsa)}</b>`, '', E.regole.rivalsa, c.rivalsa !== false, 'Rivalsa INPS 4%');
+    h += `<div class="kv"><span>Imponibile</span><b>${eur(t.imponibile)}</b></div>`;
+    if (nonEs) {
+      const cur = I.esente || +I.aliq === 0 ? 'es' : String(I.aliq);
+      h += `<fieldset class="pvfs faiva"><legend>IVA</legend><div class="pvpills">${[22, 10, 5, 4].map(a => `<label class="pvpill"><input type="radio" name="faIva" value="${a}"${cur === String(a) ? ' checked' : ''}><span>${a}%</span></label>`).join('')}<label class="pvpill"><input type="radio" name="faIva" value="es"${cur === 'es' ? ' checked' : ''}><span>Senza IVA</span></label></div></fieldset>`;
+      if (cur === 'es' && !(dI.esente && I.esente === dI.esente)) h += `<fieldset class="pvfs" aria-describedby="faEsenteErr"><legend>Perché è senza IVA?</legend><div class="pvlista">
+        <label class="paopt pvopt"><input type="radio" name="faEsente" value="n18"${I.esente === 'n18' ? ' checked' : ''}><span><b>Prestazioni sanitarie</b><small>Medici, psicologi, fisioterapisti e altre professioni sanitarie. Art. 10 n. 18.</small></span></label>
+        <label class="paopt pvopt"><input type="radio" name="faEsente" value="n20"${I.esente === 'n20' ? ' checked' : ''}><span><b>Formazione e insegnamento</b><small>Corsi e lezioni riconosciuti. Art. 10 n. 20.</small></span></label></div>${errP('faEsente')}</fieldset>`;
+    }
+    // 02 N1: etichetta «IVA» e a destra il perché, senza trattino
+    h += I.reverse ? '<div class="kv"><span>IVA</span><b>inversione contabile</b></div>'
+      : I.esente || +I.aliq === 0 ? `<div class="kv"><span>IVA</span><b>esente${I.esente ? ' · ' + NORMA[I.esente] : ''}</b></div>` : `<div class="kv"><span>IVA ${t.aliq}%</span><b>${eur(t.iva)}</b></div>`;
+    if (t.bolloDovuto) {
+      const on = E.regole.bollo;
+      h += `<div class="fasw"><span class="tx">${on ? `<span>${pf ? 'Imposta di bollo (sarà sulla fattura)' : 'Imposta di bollo'} · <b>${eur(2)}</b></span><small>a carico del cliente</small>`
+        : `<span>Imposta di bollo · la paghi tu · <b>—</b></span>${pf ? '' : '<small>Non è nel totale. Conta nei bolli del trimestre.</small>'}`}${solo(on, c.bollo !== false)}</span>
+        <input type="checkbox" class="pvsw" role="switch" data-fareg="bollo"${on ? ' checked' : ''} aria-label="Bollo a carico del cliente"></div>`;
+    }
+    h += `<div class="kv"><span>Totale fattura</span><b>${eur(t.totale)}</b></div>`;
+    h += sw('ritenuta', `Ritenuta d’acconto 20% · <b>${E.regole.ritenuta ? '− ' + eur(t.ritenuta) : '—'}</b>`,
+      E.regole.ritenuta ? 'La trattiene il cliente e la versa allo Stato per te: conta come tasse già pagate.' : 'Spenta: con le persone private non c’è.', E.regole.ritenuta, def.ritenuta, 'Ritenuta d’acconto 20%');
+    if (I.split) h += `<div class="kv"><span>IVA che versa il cliente</span><b>− ${eur(t.iva)}</b></div>`;
+    h += `<div class="kv big"><span>Ti arrivano in banca</span><b>${eur(t.ricevuto)}</b></div>`;
+    const aperto = E.altro || I.split || I.reverse;
+    h += `<details class="faaltro"${aperto ? ' open' : ''}><summary>Altro: cliente pubblico e casi rari</summary>
+      ${sw('split', 'Cliente pubblico (scissione dei pagamenti)', 'Scuole, Comuni, ASL: l’IVA la versa il cliente allo Stato, non a te.', !!I.split, false, 'Cliente pubblico (scissione dei pagamenti)')}
+      ${sw('reverse', 'Inversione contabile', 'Solo in pochi casi, per esempio alcuni lavori in edilizia. Se non sei sicuro, chiedi al commercialista.', !!I.reverse, false, 'Inversione contabile')}</details>`;
+    return h;
+  }
   function htmlTotali() {
     if (!E.tipo) return '';
+    if (ord()) return `<div class="card facard" id="faTot"><h3>Totali</h3>${htmlTotaliOrd(totaliOra(), conf())}${estero() ? '<p class="sm muted" id="faEsteroOrd">Cliente estero: chiedi al commercialista come fare la fattura nell’ordinario.</p><p class="sm muted">Tutto in euro. Se il cliente paga in un’altra moneta, alla data in cui entrano scrivi gli euro arrivati.</p>' : ''}</div>`;
     const t = totaliOra(), c = conf(), pf = E.tipo === 'pf', gs = prev() === 'gs';
     const solo = (on, def) => on !== def ? '<small class="fasolo">Solo per questa fattura.</small>' : '';
     let h = `<div class="kv"><span>Compenso</span><b>${eur(t.compenso)}</b></div>`;
@@ -203,17 +257,18 @@
     if (id === 'faData') { if (E.scartata) return ''; if (!FC().dataValida(E.data)) return 'Scegli la data della fattura.'; return E.data > today() ? 'La data della fattura non può essere dopo oggi.' : ''; }
     let m = /^faQ(\d+)$/.exec(id); if (m) { const v = leggiQ((E.righe[+m[1]] || {}).q); return v === null || Number.isFinite(v) ? '' : 'Scrivi una quantità, per esempio 1 o 1,5.'; }
     m = /^faP(\d+)$/.exec(id); if (m) { const v = leggiPrezzo((E.righe[+m[1]] || {}).prezzo); return v === null || Number.isFinite(v) ? '' : 'Scrivi un importo, per esempio 960 o 960,50.'; }
+    if (id === 'faEsente') return senzaPerche() ? 'Scegli una voce.' : '';
     if (id === 'faRighe') return righeNum().some(r => FC().importoRiga(r) > 0) ? '' : 'Aggiungi almeno una riga con un importo.';
     return '';
   }
   function segna(id) { const e = errore(id); E.err[id] = e; const p = $(id + 'Err'), el = $(id); if (p) { p.textContent = e; p.hidden = !e; } if (el) { el.setAttribute('aria-invalid', e ? 'true' : 'false'); el.classList.toggle('bad', !!e); } return e; }
   function controllaTutto() {
-    const ids = ['faCli', ...(pivaUtente() ? [] : ['faPivaU']), 'faTipo', ...(E.tipo === 'copia' || E.tipo === 'carta' ? ['faNum', 'faData'] : []), ...E.righe.flatMap((r, i) => ['faQ' + i, 'faP' + i]), 'faRighe'];
+    const ids = ['faCli', ...(pivaUtente() ? [] : ['faPivaU']), 'faTipo', ...(E.tipo === 'copia' || E.tipo === 'carta' ? ['faNum', 'faData'] : []), ...E.righe.flatMap((r, i) => ['faQ' + i, 'faP' + i]), 'faRighe', ...(senzaPerche() ? ['faEsente'] : [])];
     let primo = null; for (const id of ids) if (segna(id) && !primo) primo = id;
     // T13: un compenso in una sola fattura (i dati possono essere cambiati da un altro telefono)
     if (!primo && E.pid) { const occ = FX().mesiOccupati(E.pid, new Set([E.id, E.daPF, E.base && E.base.collegata].filter(Boolean))), p = prog(E.pid);
       for (const ym of E.mesi) if (occ[ym]) { E.err.faRighe = `I compensi di ${meseNome(ym)} di ${p ? p.nome : ''} sono già nella fattura ${FX().nome(occ[ym])}.`; segnaTesto('faRighe'); primo = 'faRighe'; break; } }
-    if (primo) { const el = $(primo) || $(primo + 'Err') || (primo === 'faTipo' ? $('faBody').querySelector('input[name=faTipo]') : null); if (el) { el.focus && el.focus(); el.scrollIntoView && el.scrollIntoView({ block: 'center' }); } return false; }
+    if (primo) { const el = $(primo) || $(primo + 'Err') || (primo === 'faTipo' ? $('faBody').querySelector('input[name=faTipo]') : primo === 'faEsente' ? $('faBody').querySelector('input[name=faEsente]') : null); if (el) { el.focus && el.focus(); el.scrollIntoView && el.scrollIntoView({ block: 'center' }); } return false; }
     return true;
   }
   function segnaTesto(id) { const p = $(id + 'Err'); if (p) { p.textContent = E.err[id]; p.hidden = !E.err[id]; } }
@@ -226,7 +281,7 @@
     const o = Object.assign({}, vecchio, {
       id: E.id || uid(), tipoDoc: pfx ? 'pro-forma' : E.tipo === 'carta' ? 'fattura-carta' : 'copia-cortesia', serie: pfx ? 'PF' : '', stato,
       cliente: c ? Object.assign(FX().pulisciCliente(c), { id: E.cid || c.id || '' }) : { id: '' }, pid: E.pid || '', mesi, righe,
-      regole: { rivalsa: prev() === 'gs' && !!E.regole.rivalsa, bollo: !!E.regole.bollo, prev: prev() }, totali: t
+      regole: Object.assign({ rivalsa: prev() === 'gs' && !!E.regole.rivalsa, bollo: !!E.regole.bollo, prev: prev() }, ord() ? { regime: 'ord', iva: FC().regoleOrd(E.regole), ritenuta: !!E.regole.ritenuta } : {}), totali: t
     });
     if (pfx) { o.numero = stato === 'bozza' ? (vecchio.numero || null) : pfNumero(); o.data = stato === 'bozza' && !vecchio.numero ? '' : (vecchio.stato && vecchio.stato !== 'bozza' ? vecchio.data : today()); o.anno = o.data ? +o.data.slice(0, 4) : annoOra(); o.pagamentoEntro = FC().dataValida(E.entro) ? E.entro : ''; }
     else if (!E.scartata) { const n = +String(E.numero).trim(); o.numero = Number.isInteger(n) && n > 0 && n < 1e6 ? n : null; o.data = FC().dataValida(E.data) ? E.data : ''; o.anno = annoOra(); }
@@ -285,6 +340,25 @@
   const BOLLO_EL = 'Imposta di bollo assolta in modo virtuale sull’originale elettronico.', BOLLO_EL_EN = 'Stamp duty paid virtually on the electronic original.';
   const SDI_EST = 'I dati di questa fattura sono comunicati al Sistema di Interscambio italiano (art. 1, c. 3-bis, D.Lgs. 127/2015).', SDI_EST_EN = 'The data of this invoice are reported to the Italian Exchange System (SdI).';
   const ASSOLTA = 'Imposta di bollo assolta sull’originale';
+  // O2: diciture dell'ordinario per PDF e copia (04, 23/12). «Ti arrivano in banca» resta solo a schermo; sul documento «Netto a pagare».
+  const ORD = { n18: 'Operazione esente IVA ai sensi dell’art. 10, comma 1, n. 18, DPR 633/1972', n20: 'Operazione esente IVA ai sensi dell’art. 10, comma 1, n. 20, DPR 633/1972',
+    split: 'Scissione dei pagamenti, art. 17-ter DPR 633/1972', reverse: 'Inversione contabile, art. 17, comma 6, DPR 633/1972',
+    rit: 'Ritenuta d’acconto 20% ai sensi dell’art. 25 DPR 600/1973', riv: 'Rivalsa INPS 4% ai sensi dell’art. 1, comma 212, L. 662/1996' };
+  const ordF = f => !!(f.regole && f.regole.regime === 'ord');
+  function dicOrd(f) {
+    const I = f.regole.iva || {}, t = f.totali;
+    return [...(I.esente ? [ORD[I.esente]] : []), ...(I.split ? [ORD.split] : []), ...(I.reverse ? [ORD.reverse] : []), ...(t.ritenuta ? [ORD.rit] : []), ...(t.rivalsa ? [ORD.riv] : [])];
+  }
+  // righe dei totali di una pro-forma o copia di cortesia: [etichetta, importo]; fin = riga in grassetto; dopo = ritenuta e netto (solo ordinario)
+  function righeTot(f) {
+    const t = f.totali, pfx = f.tipoDoc === 'pro-forma', bollo = t.bollo ? [[pfx ? 'Imposta di bollo (sarà sulla fattura)' : 'Imposta di bollo', t.bollo]] : [];
+    const fin = [pfx ? 'Totale richiesto' : 'Totale', t.totale];
+    if (!ordF(f)) return { tot: [['Compenso', t.compenso], ...(t.rivalsa ? [['Rivalsa INPS 4%', t.rivalsa]] : []), ...bollo], fin, dopo: [] };
+    const I = f.regole.iva || {};
+    const tot = [['Compenso', t.compenso], ...(t.rivalsa ? [['Rivalsa INPS 4%', t.rivalsa]] : []), ['Imponibile', t.imponibile], ...(t.iva ? [[`IVA ${t.aliq}%`, t.iva]] : []), ...bollo];
+    const dopo = [...(t.ritenuta ? [['Ritenuta d’acconto 20%', -t.ritenuta]] : []), ...(I.split && t.iva ? [['IVA che versa il cliente', -t.iva]] : [])];
+    return { tot, fin: [pfx ? 'Totale richiesto' : 'Totale fattura', t.totale], dopo: dopo.length ? [...dopo, ['Netto a pagare', t.ricevuto]] : [] };
+  }
   const nuovi = f => FX().nota(f) || FX().carta(f) || (f.tipoDoc === 'copia-cortesia' && f.cliente && f.cliente.tipo === 'estero');
   const n2m = v => (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
   const menoN = v => '− ' + n2m(Math.abs(v)), menoE = v => menoN(v) + ' €';
@@ -306,7 +380,7 @@
       m.righe = L.map(r => su ? [r.desc, String(r.q).replace('.', ','), menoN(FC().importoRiga(r))] : [r.desc, menoN(FC().importoRiga(r))]);
       m.totali = [...(!su ? [[['Compenso'], menoE(t.compenso)]] : []), ...(t.rivalsa ? [[['Rivalsa INPS 4%'], menoE(t.rivalsa)]] : [])];
       m.fin = [['Totale'], menoE(t.totale)];
-      m.dic = [[su ? REG : T5[0]], ...(su ? [[CARTA]] : t.bolloDaVersare ? [[BOLLO_EL]] : [])];
+      m.dic = [...(ordF(f) ? dicOrd(f).map(x => [x]) : [[su ? REG : T5[0]]]), ...(su ? [[CARTA]] : t.bolloDaVersare ? [[BOLLO_EL]] : [])];
       if (su && t.bolloDovuto) m.marca = o.copia ? 'copia' : 'orig';
       return m;
     }
@@ -315,9 +389,9 @@
       m.titolo = [`Fattura n. ${num} del ${gm(f.data)}`];
       m.cols = [{ t: ['Descrizione'], w: 0.5 }, { t: ['Sedute'], w: 0.12, al: 'r' }, { t: ['Prezzo'], w: 0.19, al: 'r' }, { t: ['Importo'], w: 0.19, al: 'r' }];
       m.righe = f.righe.map(r => [r.desc, String(r.q).replace('.', ','), n2r(r.prezzo), n2r(FC().importoRiga(r))]);
-      m.totali = [[['Compenso'], eur(t.compenso)], ...(t.rivalsa ? [[['Rivalsa INPS 4%'], eur(t.rivalsa)]] : []), ...(t.bollo ? [[['Rimborso imposta di bollo'], eur(t.bollo)]] : [])];
+      m.totali = [[['Compenso'], eur(t.compenso)], ...(t.rivalsa ? [[['Rivalsa INPS 4%'], eur(t.rivalsa)]] : []), ...(t.iva ? [[[`IVA ${t.aliq}%`], eur(t.iva)]] : []), ...(t.bollo ? [[['Rimborso imposta di bollo'], eur(t.bollo)]] : [])];
       m.fin = [['Totale'], eur(t.totale)];
-      m.dic = [[REG], [CARTA], ...(em.iban ? [['Pagamento: bonifico su ' + ibanGruppi(em.iban)]] : [])];
+      m.dic = [...(ordF(f) ? dicOrd(f).map(x => [x]) : [[REG]]), [CARTA], ...(em.iban ? [['Pagamento: bonifico su ' + ibanGruppi(em.iban)]] : [])];
       if (t.bolloDovuto) m.marca = o.copia ? 'copia' : 'orig';
       return m;
     }
@@ -326,9 +400,9 @@
     m.cols = [{ t: ['Descrizione', en ? 'Description' : ''], w: 0.76 }, { t: ['Compenso', en ? 'Fee' : ''], w: 0.24, al: 'r' }];
     m.righe = f.righe.map(r => [r.desc, n2r(FC().importoRiga(r))]);
     m.totali = [[['Compenso', en ? 'Fee' : ''], eur(t.compenso)], ...(t.rivalsa ? [[['Rivalsa INPS 4%', en ? 'INPS social security surcharge 4%' : ''], eur(t.rivalsa)]] : []),
-      ...(t.bollo ? [[['Rimborso imposta di bollo', en ? 'Stamp duty reimbursement' : ''], eur(t.bollo)]] : [])];
+      ...(t.iva ? [[[`IVA ${t.aliq}%`, en ? `VAT ${t.aliq}%` : ''], eur(t.iva)]] : []), ...(t.bollo ? [[['Rimborso imposta di bollo', en ? 'Stamp duty reimbursement' : ''], eur(t.bollo)]] : [])];
     m.fin = [['Totale', en ? 'Total' : ''], eur(t.totale)];
-    m.dic = [[REG, en ? REG_EN : ''], ...(t.bolloDaVersare ? [[BOLLO_EL, en ? BOLLO_EL_EN : '']] : []), [SDI_EST, en ? SDI_EST_EN : ''], ...(c.dicitura ? [[c.dicitura]] : []), ...(em.iban ? [['Pagamento: bonifico su ' + ibanGruppi(em.iban)]] : [])];
+    m.dic = [...(ordF(f) ? dicOrd(f).map(x => [x]) : [[REG, en ? REG_EN : '']]), ...(t.bolloDaVersare ? [[BOLLO_EL, en ? BOLLO_EL_EN : '']] : []), [SDI_EST, en ? SDI_EST_EN : ''], ...(c.dicitura ? [[c.dicitura]] : []), ...(em.iban ? [['Pagamento: bonifico su ' + ibanGruppi(em.iban)]] : [])];
     return m;
   }
   function docModello(f, em, o) {
@@ -350,9 +424,10 @@
     const idCl = idCliente(c);
     const n2 = v => (+v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
     const righe = f.righe.map(r => `<tr><td>${esc(r.desc)}</td><td class="r">${esc(String(r.q).replace('.', ','))}</td><td class="r">${n2(r.prezzo)}</td><td class="r">${n2(FC().importoRiga(r))}</td></tr>`).join('');
-    const tot = [['Compenso', t.compenso], ...(t.rivalsa ? [['Rivalsa INPS 4%', t.rivalsa]] : []), ...(t.bollo ? [[pfx ? 'Imposta di bollo (sarà sulla fattura)' : 'Imposta di bollo', t.bollo]] : [])]
-      .map(([a, b]) => `<div><span>${a}</span><span>${eur(b)}</span></div>`).join('') + `<div class="fin"><span>${pfx ? 'Totale richiesto' : 'Totale'}</span><span>${eur(t.totale)}</span></div>`;
-    const dic = [...T5, ...(!pfx && t.bollo ? [T4] : []), ...(em.iban ? ['Pagamento: bonifico su ' + ibanGruppi(em.iban)] : [])].map(x => `<p>${esc(x)}</p>`).join('');
+    const RT = righeTot(f), v = b => b < 0 ? menoE(b) : eur(b);
+    const tot = RT.tot.map(([a, b]) => `<div><span>${esc(a)}</span><span>${v(b)}</span></div>`).join('') + `<div class="fin"><span>${esc(RT.fin[0])}</span><span>${eur(RT.fin[1])}</span></div>`
+      + RT.dopo.map(([a, b], i) => `<div${i === RT.dopo.length - 1 ? ' class="fin"' : ''}><span>${esc(a)}</span><span>${v(b)}</span></div>`).join('');
+    const dic = [...(ordF(f) ? dicOrd(f) : T5), ...(!pfx && t.bollo ? [T4] : []), ...(em.iban ? ['Pagamento: bonifico su ' + ibanGruppi(em.iban)] : [])].map(x => `<p>${esc(x)}</p>`).join('');
     return `<div class="a4 fadoc" aria-label="${pfx ? 'Pro-forma' : 'Copia di cortesia'} ${esc(num)}"><div class="tipo${pfx ? ' pf' : ''}">${pfx ? T6 : T3}</div>
       <div class="testa4"><div><h2>${pfx ? 'Pro-forma ' + esc(num) : 'Fattura n. ' + esc(num)}</h2>${esc(em.nome)}${riga2(em) ? ' · ' + esc(riga2(em)) : ''}<br>${[em.cf ? 'C.F. ' + esc(em.cf) : '', em.piva ? 'P.IVA ' + esc(em.piva) : ''].filter(Boolean).join(' · ')}</div>
       <div class="boxes"><div class="box"><small>Data</small>${gm(f.data)}</div>${pfx && f.pagamentoEntro ? `<div class="box"><small>Pagamento entro il</small>${gm(f.pagamentoEntro)}</div>` : ''}</div></div>
@@ -541,9 +616,16 @@
   $('faModal').addEventListener('change', e => {
     if (!E) return; const t = e.target; E.sporco = true;
     if (t.name === 'faTipo') { leggiTutto(); E.tipo = t.value; E.err.faTipo = ''; disegna(); $('faBody').querySelector(`input[name=faTipo][value="${t.value}"]`)?.focus(); return; }
-    if (t.dataset.fareg) { E.regole[t.dataset.fareg] = t.checked; aggiornaTotali(); $('faBody').querySelector(`[data-fareg="${t.dataset.fareg}"]`)?.focus(); return; }
+    if (t.dataset.fareg) { const k = t.dataset.fareg;
+      if (k === 'split' || k === 'reverse') { E.regole.iva = Object.assign({}, E.regole.iva, { [k]: t.checked }); if (t.checked) { E.altro = true; if (k === 'reverse') E.regole.iva.split = false; else E.regole.iva.reverse = false; } }
+      else { E.regole[k] = t.checked; if (k === 'ritenuta') E.ritToccata = true; }
+      aggiornaTotali(); $('faBody').querySelector(`[data-fareg="${k}"]`)?.focus(); return; }
+    if (t.name === 'faIva') { const v = t.value, I = E.regole.iva, dI = regoleNuove(conf()).iva || {};
+      E.regole.iva = Object.assign({}, I, v === 'es' ? { aliq: 0, esente: dI.esente || '' } : { aliq: +v, esente: '' }); aggiornaTotali(); $('faBody').querySelector(`input[name=faIva][value="${v}"]`)?.focus(); return; }
+    if (t.name === 'faEsente') { E.regole.iva = Object.assign({}, E.regole.iva, { esente: t.value }); E.err.faEsente = ''; aggiornaTotali(); $('faBody').querySelector(`input[name=faEsente][value="${t.value}"]`)?.focus(); return; }
     if (t.id === 'faData') { leggiTutto(); disegna('faData'); return; }
   });
+  $('faModal').addEventListener('toggle', e => { if (E && e.target.classList && e.target.classList.contains('faaltro')) E.altro = e.target.open; }, true);
   $('faModal').addEventListener('focusout', e => {
     if (!E) return; const id = e.target.id; if (!id) return; leggiTutto();
     if (['faNum', 'faData', 'faPivaU'].includes(id) || /^fa[QP]\d+$/.test(id)) { segna(id); if (id === 'faNum' || id === 'faData') { const a = $('faAvv'); if (a) a.innerHTML = avvisiNumero(); const c = $('faCartaAvv'); if (c) c.innerHTML = avvisoCarta(); } }
@@ -563,5 +645,5 @@
   pjBox.addEventListener('click', e => { if (e.target.id !== 'pjFattura') return; const id = pe.p.id; if (typeof closeProj === 'function') closeProj(); nuova({ pid: id }); });
 
   g.FattNuova = { nuova, apri: dettaglio, dettaglio, docHtml, emittente, scelta, chiediScarto, apriModal, mostra, chiudi: chiudiModal, stato: () => ({ E, DET }), ridisegna: () => { if (DET) disegnaDet(); },
-    TESTI: { T3, T4, T5, T6, REG, REG_EN, CARTA, BOLLO_EL, BOLLO_EL_EN, SDI_EST, SDI_EST_EN, ASSOLTA }, riga2, idCliente, ibanGruppi, modello, nuovi };
+    TESTI: { T3, T4, T5, T6, REG, REG_EN, CARTA, BOLLO_EL, BOLLO_EL_EN, SDI_EST, SDI_EST_EN, ASSOLTA, ORD }, riga2, idCliente, ibanGruppi, modello, nuovi, righeTot, dicOrd, ordF };
 })(window);

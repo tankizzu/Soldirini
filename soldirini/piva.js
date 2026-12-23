@@ -14,7 +14,8 @@
 (function (g) {
   const PC = () => g.PivaCalc;
   const P = () => D().piva || (D().piva = {});
-  const CONF0 = { attiva: false, regime: 'forf', anno: '', att: '', ateco: '', aliq: 15, prev: '', altraPrev: null, rid35: false, rivalsa: true, bollo: true, sanitaria: false };
+  const CONF0 = { attiva: false, regime: 'forf', anno: '', att: '', ateco: '', aliq: 15, prev: '', altraPrev: null, rid35: false, rivalsa: true, bollo: true, sanitaria: false,
+    ivaPer: 'tri', ivaAliq: 22, esente: '', ritenuta: true, cassaAnno: null };
   const conf = () => Object.assign({}, CONF0, P().conf || {});
   const datiAnno = y => Object.assign({ versati: null, impPrec: null, redPrec: null }, P()['y' + y] || {});
   const spunte = y => Object.assign({}, (P()['s' + y] || {}).v || {});
@@ -100,7 +101,8 @@
       <div class="acts"><button type="button" class="btn" id="pvAccendi">Accendi la partita IVA</button></div>`;
     let h = `<section class="pvsch" aria-labelledby="pvT1"><h4 id="pvT1">La tua attività</h4>
       <label>Regime<select id="pvRegime"><option value="forf"${c.regime !== 'ord' ? ' selected' : ''}>Forfettario</option><option value="ord"${c.regime === 'ord' ? ' selected' : ''}>Ordinario</option></select></label>`;
-    if (c.regime === 'ord') return h + `<p class="sm muted">Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.</p></section>` + bottoni();
+    const anno = `<label for="pvAnno">In che anno hai aperto la partita IVA?</label><input id="pvAnno" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(c.anno || '')}" aria-describedby="pvAnnoErr">${errP('pvAnno')}`;
+    if (c.regime === 'ord') return h + anno + `</section>` + rigaProgetti() + htmlOrd(c) + perLeFatture(c) + bottoni(); // 02 N3: i progetti anche nell'ordinario
     h += `<label for="pvAnno">In che anno hai aperto la partita IVA?</label><input id="pvAnno" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(c.anno || '')}" aria-describedby="pvAnnoErr">${errP('pvAnno')}
       <fieldset class="pvfs" aria-describedby="pvAttErr"><legend>Che attività fai?</legend><div class="pvlista">${PC().ATTIVITA.map(a => radio('pvAtt', a.id, c.att, esc(a.nome), '', a.coef + '%')).join('')}</div>${errP('pvAtt')}</fieldset>
       <p class="sm muted">Esempi: programmatore (62.01) → Altre attività 67%; grafico (74.10) → Professioni 78%; idraulico (43.22) → Costruzioni 86%.</p>
@@ -143,6 +145,37 @@
     if (chiediCu(y) || (F._cuP1 || '') !== '') h += `<section class="pvsch" id="pvCu"><label for="pvCuP1">Quanto dice il punto 1 della tua Certificazione Unica ${y}?</label><input id="pvCuP1" inputmode="decimal" autocomplete="off" value="${esc(F._cuP1 || '')}" aria-describedby="pvCuP1Nota pvCuP1Err">${errP('pvCuP1')}<p class="sm muted" id="pvCuP1Nota">Se il lavoro è finito entro il 31/12/${y - 1}, non conta: lascia vuoto.</p></section>`;
     return h + perLeFatture(c) + bottoni();
   }
+  // ---------- O2: impostazioni dell'ordinario (prototipo di 02 approvato da Ste il 23/12) ----------
+  function htmlOrd(c) {
+    const es = String(c.ivaAliq) === 'es';
+    let h = `<section class="pvsch" aria-labelledby="pvTI"><h4 id="pvTI">IVA</h4>
+      <fieldset class="pvfs"><legend>Ogni quanto versi l’IVA?</legend><div class="pvpills">${pill('pvIvaPer', 'tri', c.ivaPer === 'mens' ? 'mens' : 'tri', 'Ogni 3 mesi')}${pill('pvIvaPer', 'mens', c.ivaPer === 'mens' ? 'mens' : 'tri', 'Ogni mese')}</div>
+      <p class="sm muted">Quasi tutti i professionisti la versano ogni 3 mesi, con l’1% in più. Ogni mese serve solo sopra 800.000 € di compensi o se l’hai scelto.</p></fieldset>
+      <fieldset class="pvfs"><legend>Che IVA metti di solito in fattura?</legend><div class="pvpills">${[22, 10, 5, 4].map(a => pill('pvIvaAliq', a, c.ivaAliq, a + '%')).join('')}${pill('pvIvaAliq', 'es', c.ivaAliq, 'Senza IVA')}</div>
+      <p class="sm muted" id="pvIvaNota">${es ? 'Senza IVA metti il bollo da 2 € sulle fatture sopra 77,47 €.' : 'Per quasi tutti i professionisti è il 22%. Puoi cambiarla nella singola fattura.'}</p></fieldset>`;
+    if (es) h += `<fieldset class="pvfs" aria-describedby="pvEsenteErr"><legend>Perché è senza IVA?</legend><div class="pvlista">
+      ${radio('pvEsente', 'n18', c.esente, 'Prestazioni sanitarie', 'Medici, psicologi, fisioterapisti e altre professioni sanitarie. Art. 10 n. 18.')}
+      ${radio('pvEsente', 'n20', c.esente, 'Formazione e insegnamento', 'Corsi e lezioni riconosciuti. Art. 10 n. 20.')}</div>${errP('pvEsente')}
+      <p class="sm muted">Se non sei sicuro, chiedi al commercialista.</p></fieldset>`;
+    const rit = c.ritenuta === false ? 'no' : 'si';
+    h += `</section><section class="pvsch" aria-labelledby="pvTR"><h4 id="pvTR">Ritenuta d’acconto</h4>
+      <fieldset class="pvfs"><legend>I tuoi clienti di solito trattengono il 20% di ritenuta?</legend><div class="pvpills">${pill('pvRit', 'si', rit, 'Sì')}${pill('pvRit', 'no', rit, 'No')}</div>
+      <p class="sm muted">Succede quando il cliente è un’azienda o un professionista: trattiene il 20% e lo versa allo Stato per te. Con le persone private no. Puoi cambiarla nella singola fattura.</p></fieldset></section>`;
+    h += `<section class="pvsch" aria-labelledby="pvT2"><h4 id="pvT2">Contributi</h4>
+      <fieldset class="pvfs" aria-describedby="pvPrevErr"><legend>A chi paghi i contributi?</legend><div class="pvlista">
+      ${radio('pvPrev', 'gs', c.prev, 'Gestione separata INPS', 'Professionisti senza una cassa propria.')}
+      ${radio('pvPrev', 'cassa', c.prev, 'Cassa professionale', 'Avvocati, psicologi, ingegneri, medici e altri iscritti a un albo con una cassa propria.')}</div>${errP('pvPrev')}</fieldset>`;
+    if (c.prev === 'gs') {
+      const prop = c.altraPrev == null && (haLavoro() || haPensione());
+      const val = c.altraPrev == null ? (prop ? 'si' : '') : c.altraPrev ? 'si' : 'no';
+      h += `<fieldset class="pvfs"><legend>Hai anche la pensione o un’altra previdenza obbligatoria, per esempio con un lavoro dipendente?</legend>
+        <div class="pvpills">${pill('pvAltra', 'si', val, 'Sì')}${pill('pvAltra', 'no', val, 'No')}</div>
+        <p class="sm muted">Con il sì i contributi sono al 24% invece del 26,07%.</p>${prop ? `<p class="sm muted" id="pvProposta">Proposto perché in Soldirini hai anche ${haLavoro() ? 'lo stipendio' : 'la pensione'}.</p>` : ''}</fieldset>`;
+    }
+    if (c.prev === 'cassa') h += `<label for="pvCassa">Quanto paghi alla cassa in un anno? (€)</label><input id="pvCassa" inputmode="decimal" autocomplete="off" value="${esc(F._cassa)}" aria-describedby="pvCassaNota pvCassaErr">${errP('pvCassa')}
+      <p class="sm muted" id="pvCassaNota">Lo trovi nei bollettini o nel sito della tua cassa. Soldirini lo toglie dal reddito, senza calcolarlo.</p>`;
+    return h + `</section><div class="pvsch" id="pvOrdNota"><p style="margin:0"><b>La stima delle tasse dell’ordinario arriva dopo.</b> Per ora Soldirini prepara le fatture con IVA e ritenuta. IVA da versare, IRPEF e contributi arrivano nelle prossime versioni, con le spese dell’attività.</p></div>`;
+  }
   // ---------- P2 (v27): scheda «Per le fatture» (02 t93 §2; 03 t93 F7-F9: IBAN facoltativo, controllato, accorciato a campo chiuso) ----------
   const fatt = () => Object.assign({ piva: '', iban: '' }, P().fatt || {});
   const ibanVisto = () => F._ibanAperto || !F._iban || !PF().ibanOk(F._iban) ? F._iban : PF().ibanCorto(F._iban);
@@ -156,7 +189,7 @@
       <label for="pvIban">IBAN (facoltativo)</label><input id="pvIban" maxlength="42" autocomplete="off" autocapitalize="characters" value="${esc(ibanVisto())}" aria-describedby="pvIbanNota pvIbanErr">${errP('pvIban')}
       <p class="sm muted" id="pvIbanNota">Lo stampo in fondo a fatture e pro-forma. Resta solo nei tuoi dati.</p>
       ${c.prev === 'gs' ? sw('pvRiv', 'Rivalsa INPS 4% a carico del cliente', 'Si aggiunge al compenso. Puoi spegnerla in una singola fattura.', c.rivalsa !== false) : ''}
-      ${sw('pvBollo', 'Bollo da 2 € a carico del cliente', 'Si aggiunge alle fatture sopra 77,47 €. Puoi spegnerlo in una singola fattura.', c.bollo !== false)}
+      ${sw('pvBollo', 'Bollo da 2 € a carico del cliente', c.regime === 'ord' ? 'Solo sulle fatture senza IVA sopra 77,47 €. Puoi spegnerlo in una singola fattura.' : 'Si aggiunge alle fatture sopra 77,47 €. Puoi spegnerlo in una singola fattura.', c.bollo !== false)}
       ${sw('pvSan', 'Attività sanitaria verso pazienti', 'Per i pazienti Soldirini prepara la fattura su carta. Le prestazioni sanitarie alle persone non vanno in fattura elettronica.', c.sanitaria === true)}
       ${notaPin(c)}</section>`;
   }
@@ -181,7 +214,7 @@
   }
   function nuovoF() {
     const c = conf(), d = datiAnno(Y());
-    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec), _cuP1: mostraImp(d.cuP1), _piva: fatt().piva || '', _iban: fatt().iban || '', _ibanAperto: false }); errori = {};
+    F = Object.assign(c, { _versati: mostraImp(d.versati), _impPrec: mostraImp(d.impPrec), _redPrec: mostraImp(d.redPrec), _cuP1: mostraImp(d.cuP1), _piva: fatt().piva || '', _iban: fatt().iban || '', _ibanAperto: false, _cassa: mostraImp(c.cassaAnno) }); errori = {};
     F._base = base(); F._sporco = false;
   }
   // impronta dei dati da cui è nato il modulo: se arrivano dati nuovi (sincronizzazione, copia) e l'utente non ha toccato niente,
@@ -203,6 +236,11 @@
     if (q('[name=pvPrev]')) F.prev = r('pvPrev') || '';
     if (q('[name=pvAltra]')) { const a = r('pvAltra'); F.altraPrev = a === 'si' ? true : a === 'no' ? false : F.altraPrev; }
     if (q('[name=pvRid]')) F.rid35 = r('pvRid') === 'si';
+    if (q('[name=pvIvaPer]')) F.ivaPer = r('pvIvaPer') === 'mens' ? 'mens' : 'tri';
+    if (q('[name=pvIvaAliq]')) { const a = r('pvIvaAliq'); F.ivaAliq = a === 'es' ? 'es' : +a || 22; }
+    if (q('[name=pvEsente]')) F.esente = r('pvEsente') || '';
+    if (q('[name=pvRit]')) F.ritenuta = r('pvRit') !== 'no';
+    if (q('#pvCassa')) F._cassa = q('#pvCassa').value;
     for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec'], ['pvCuP1', '_cuP1']]) if (q('#' + id)) F[k] = q('#' + id).value;
     if (q('#pvPiva')) F._piva = q('#pvPiva').value.trim();
     if (q('#pvIban') && q('#pvIban').value !== PF().ibanCorto(F._iban)) F._iban = q('#pvIban').value.trim();
@@ -237,13 +275,21 @@
       for (const [id, k] of [['pvVersati', '_versati'], ['pvImpPrec', '_impPrec'], ['pvRedPrec', '_redPrec'], ['pvCuP1', '_cuP1']]) if ($(id) && leggiImporto(c[k]).err) errori[id] = 'Scrivi un importo, per esempio 2910 o 2910,50.';
       for (const id of ['pvPiva', 'pvIban']) if ($(id)) { const e = erroreFatt(id); if (e) errori[id] = e; }
     }
-    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvCuP1', 'pvPiva', 'pvIban'];
+    else {
+      if (c.anno && !annoOk(c.anno)) errori.pvAnno = `Scrivi l’anno con 4 cifre, fino al ${annoOggi()}.`;
+      if (!['gs', 'cassa'].includes(c.prev)) errori.pvPrev = 'Scegli una voce.';
+      if (String(c.ivaAliq) === 'es' && !['n18', 'n20'].includes(c.esente)) errori.pvEsente = 'Scegli una voce.';
+      if ($('pvCassa') && leggiImporto(c._cassa).err) errori.pvCassa = 'Scrivi un importo, per esempio 2910 o 2910,50.';
+      for (const id of ['pvPiva', 'pvIban']) if ($(id)) { const e = erroreFatt(id); if (e) errori[id] = e; }
+    }
+    const ordine = ['pvAnno', 'pvAtt', 'pvPrev', 'pvEsente', 'pvCassa', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvCuP1', 'pvPiva', 'pvIban'];
     const primo = ordine.find(k => errori[k]);
-    if (primo) { if (primo === 'pvIban') F._ibanAperto = true; disegna('__'); const el = primo === 'pvAtt' || primo === 'pvPrev' ? $('pivaBox').querySelector(`input[name="${primo}"]`) : $(primo); if (el) el.focus(); return; }
+    if (primo) { if (primo === 'pvIban') F._ibanAperto = true; disegna('__'); const el = primo === 'pvAtt' || primo === 'pvPrev' || primo === 'pvEsente' ? $('pivaBox').querySelector(`input[name="${primo}"]`) : $(primo); if (el) el.focus(); return; }
     // la proposta del 24% vale come risposta solo se resta scelta (si salva quello che si legge, 02 §2.5)
     if (c.prev === 'gs' && c.altraPrev == null && $('pivaBox').querySelector('input[name=pvAltra][value=si]:checked')) c.altraPrev = true;
     const v = {}; for (const k of Object.keys(CONF0)) v[k] = c[k];
     v.attiva = true; v.aliq = +c.aliq === 5 ? 5 : 15; v.sanitaria = c.sanitaria === true;
+    if (c.regime === 'ord') { if (String(c.ivaAliq) !== 'es') v.esente = ''; if (c.prev === 'cassa') { v.cassaAnno = leggiImporto(c._cassa).v; v.rivalsa = false; } }
     P().conf = Object.assign({}, v, { updatedAt: Date.now() });
     if ($('pvVersati') || $('pvImpPrec')) {
       const d = { versati: leggiImporto(c._versati).v, impPrec: leggiImporto(c._impPrec).v, redPrec: $('pvRedPrec') ? leggiImporto(c._redPrec).v : datiAnno(Y()).redPrec };
@@ -265,7 +311,7 @@
   function rigaProgetti() {
     const L = progetti().filter(p => catOf(p) === 'piva'), altri = progetti().filter(p => catOf(p) !== 'piva');
     return `<div class="pvpjrow" id="pvProgetti"><p class="sm" style="margin:0"><b>Progetti della partita IVA: ${L.length}</b>${L.length ? ` · ${L.map(p => esc(p.nome)).join(', ')}` : ''}</p>
-      <p class="sm muted" style="margin:2px 0 0">${L.length ? 'I loro compensi contano nella stima del forfettario.' : 'Nessun progetto collegato: i loro compensi contano nell’IRPEF, non nel forfettario.'}</p>
+      <p class="sm muted" style="margin:2px 0 0">${L.length ? (conf().regime === 'ord' ? 'I loro compensi contano come entrate della partita IVA.' : 'I loro compensi contano nella stima del forfettario.') : 'Nessun progetto collegato: i loro compensi contano nell’IRPEF, non nel forfettario.'}</p>
       ${altri.length ? `<div class="acts"><button type="button" class="btn ghost sm" id="pvCollega">Collega progetti</button></div>` : ''}</div>`;
   }
   function spegni() { const c = conf(); c.attiva = false; salvaVoce('conf', c); F = null; toast('Partita IVA spenta: i dati restano, li ritrovi se la riaccendi.'); disegna(); render(); }
@@ -297,8 +343,8 @@
   const dIt2 = s => { const [a, m, d] = s.split('-'); return `${+d}/${+m}/${a}`; };
   function schedeTasse(y) {
     const c = conf(); if (!c.attiva) return '';
-    const tit = `<h3>Partita IVA · forfettario<span class="stima">stima</span></h3>`;
-    if (c.regime === 'ord') return `<div class="card" data-fid="piva" data-sum="—">${tit.replace('<span class="stima">stima</span>', '')}<p class="sm" style="margin:0">Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.</p></div>`;
+    const tit = `<h3>Partita IVA · ${c.regime === 'ord' ? 'ordinario' : 'forfettario'}<span class="stima">stima</span></h3>`; // O2: col profilo ordinario non «forfettario»
+    if (c.regime === 'ord') return `<div class="card" data-fid="piva" data-sum="—">${tit.replace('<span class="stima">stima</span>', '')}<p class="sm" style="margin:0">La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta.</p></div>`;
     if (!completa(c)) return `<div class="card" data-fid="piva" data-sum="⚠ Da completare"><h3>Partita IVA · forfettario</h3><p class="sm" style="margin-top:0">Per la stima servono il tipo di attività, a chi paghi i contributi e l’anno di apertura.</p>
       <div class="acts"><button type="button" class="btn" data-pvvai="">Completa i dati</button></div></div>`;
     const S = stimaDi(y); const kv = (a, b, cl = '', descr = '') => `<div class="kv ${cl}"${descr ? ` aria-describedby="${descr}"` : ''}><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;
@@ -406,14 +452,15 @@
       else if (id === 'pvApriPin') { const s = $('sicBox'); if (s) { s.scrollIntoView({ block: 'center' }); (s.querySelector('#pinSet') || s.querySelector('button'))?.focus(); } }
       else if (id === 'pvTuoiDati') { const d = $('accDati'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); $('pf-cognome')?.focus(); } }
     });
-    box.addEventListener('input', e => { if (F) F._sporco = true; const id = e.target.id; if (errori[id] && ['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'].includes(id)) controllaCampo(id); }); // l'errore va via appena il campo è giusto
+    box.addEventListener('input', e => { if (F) F._sporco = true; const id = e.target.id; if (errori[id] && ['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban', 'pvCassa'].includes(id)) controllaCampo(id); }); // l'errore va via appena il campo è giusto
     box.addEventListener('change', e => {
       const t = e.target; if (F) F._sporco = true; leggiForm();
       if (t.id === 'pvSan') { const n = $('pvPinNota'); if (n) n.outerHTML = notaPin(F); }
-      if (t.id === 'pvRegime' || ['pvPrev', 'pvAliq', 'pvAtt', 'pvAltra'].includes(t.name)) { if (t.name === 'pvAtt') errori.pvAtt = ''; if (t.name === 'pvPrev') errori.pvPrev = ''; if (t.name === 'pvAltra') $('pvProposta')?.remove(); if (t.id === 'pvRegime' || t.name !== 'pvAtt') disegna(); else { const p = $('pvAttErr'); if (p) p.hidden = true; } }
+      if (t.name === 'pvEsente') { errori.pvEsente = ''; const p = $('pvEsenteErr'); if (p) p.hidden = true; }
+      if (t.id === 'pvRegime' || ['pvPrev', 'pvAliq', 'pvAtt', 'pvAltra', 'pvIvaAliq'].includes(t.name)) { if (t.name === 'pvAtt') errori.pvAtt = ''; if (t.name === 'pvPrev') errori.pvPrev = ''; if (t.name === 'pvAltra') $('pvProposta')?.remove(); if (t.id === 'pvRegime' || t.name !== 'pvAtt') disegna(); else { const p = $('pvAttErr'); if (p) p.hidden = true; } }
     });
     // l'anno cambia solo le parti che dipendono da lui: niente ridisegno di tutto mentre il dito tocca un'altra scelta
-    box.addEventListener('focusout', e => { const t = e.target; if (!['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban'].includes(t.id)) return;
+    box.addEventListener('focusout', e => { const t = e.target; if (!['pvAnno', 'pvVersati', 'pvImpPrec', 'pvRedPrec', 'pvPiva', 'pvIban', 'pvCassa'].includes(t.id)) return;
       const ok = controllaCampo(t.id); leggiForm(); if (t.id === 'pvAnno' && ok) aggiornaParti();
       if (t.id === 'pvIban' && F) { F._ibanAperto = !ok; if (ok && PF().ibanOk(F._iban)) t.value = PF().ibanCorto(F._iban); } });
     // IBAN intero solo mentre si scrive (03 F9: a campo chiuso è accorciato)

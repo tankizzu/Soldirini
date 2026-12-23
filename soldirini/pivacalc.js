@@ -16,7 +16,8 @@
       com: { fisso: 4611.64, aliq: 24.48, aliq2: 25.48 },
       maternita: 7.44,                                         // resta intera con la riduzione del 35% (consiglio di 05, ⚠ S3b)
       rateFisse: ['2026-05-18', '2026-08-20', '2026-11-16', '2027-02-16'], // ✓ sec. Edotto 10/02/2026
-      saldo: '2026-07-20', saldoMagg: '2026-08-20', secondo: '2026-11-30' // DL 89/2026: 20/7, o 20/8 con lo 0,80% (04, 22/12)
+      saldo: '2026-07-20', saldoMagg: '2026-08-20', secondo: '2026-11-30', // DL 89/2026: 20/7, o 20/8 con lo 0,80% (04, 22/12)
+      magg: 0.8                                                // maggiorazione del saldo pagato nei 30 giorni dopo (solo 2026, DL 89/2026)
     }
   };
   const ULTIMO = Math.max(...Object.keys(VALORI).map(Number));
@@ -78,8 +79,10 @@
     if (base < 206) return [{ n: 'u', importo: base }];
     const a = R(base / 2); return [{ n: 1, importo: a }, { n: 2, importo: R(base - a) }];
   }
-  // A1b: dopo la data del saldo, entro 30 giorni, +0,80%
-  const conMaggiorazione = x => R((+x || 0) * 1.008);
+  // A1b: dopo la data del saldo, entro 30 giorni, +0,80% nel 2026 (DL 89/2026); negli altri anni la regola è +0,40% (04, 22/12).
+  // Senza anno vale l'ultimo anno conosciuto, come prima della 71.
+  const maggiorazione = y => { const v = VALORI[y == null ? ULTIMO : +y]; return v && v.magg != null ? v.magg : 0.4; };
+  const conMaggiorazione = (x, y) => R((+x || 0) * (1 + maggiorazione(y) / 100));
 
   // ---------- scadenze dell'anno y (§1.6) ----------
   // d: {prev, altraPrev, rid35, impPrec, redPrec, primoAnno}; voce: {k, tipo, titolo, importo, data}
@@ -132,5 +135,5 @@
     };
   }
 
-  g.PivaCalc = { VALORI, valori, lavorativo, dateImposta, rateFisse, ATTIVITA, attivita, imposta, contributi, accontiImposta, conMaggiorazione, scadenze, stima };
+  g.PivaCalc = { VALORI, valori, lavorativo, dateImposta, rateFisse, ATTIVITA, attivita, imposta, contributi, accontiImposta, maggiorazione, conMaggiorazione, scadenze, stima };
 })(window);

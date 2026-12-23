@@ -99,6 +99,15 @@
     }
     // 73 (03 BC-2): bonus casa a rate, solo tipo, rata e anni conosciuti, al massimo 50
     if (d.impost.bonusCasa != null) d.impost.bonusCasa = (Array.isArray(d.impost.bonusCasa) && g.TasseCalc ? d.impost.bonusCasa : []).map(b => g.TasseCalc.casaPulita(b)).filter(b => b && b.id).slice(0, 50);
+    // O2 (03 O2-1): dell'ordinario solo le scelte conosciute; il resto torna al valore di base di piva.js
+    const pc = piano(d.piva) && piano(d.piva.conf) ? d.piva.conf : null;
+    if (pc) {
+      if (pc.ivaPer != null && !['tri', 'mens'].includes(pc.ivaPer)) delete pc.ivaPer;
+      if (pc.ivaAliq != null && ![22, 10, 5, 4, 'es'].includes(pc.ivaAliq)) delete pc.ivaAliq;
+      if (pc.esente != null && !['', 'n18', 'n20'].includes(pc.esente)) delete pc.esente;
+      if (pc.ritenuta != null && typeof pc.ritenuta !== 'boolean') delete pc.ritenuta;
+      if (pc.cassaAnno !== undefined && pc.cassaAnno !== null && !(typeof pc.cassaAnno === 'number' && Number.isFinite(pc.cassaAnno) && pc.cassaAnno >= 0 && pc.cassaAnno < 1e7)) delete pc.cassaAnno;
+    }
     if (Array.isArray(o.storico)) d.storico = o.storico.filter(x => piano(x) && typeof x.id === 'string' && Number.isFinite(+x.t)).slice(-400);
     return d;
   }

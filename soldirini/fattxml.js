@@ -148,7 +148,11 @@
       return { tipo: t, importo: r2(v) };
     });
     const ritenuta = r2(trattenute.reduce((a, r) => a + r.importo, 0));
-    const ricevuto = totale == null ? null : r2(totale - ritenuta);
+    // O2: IVA del riepilogo (aliquota unica o «miste»), scissione dei pagamenti (EsigibilitaIVA S: l'IVA la versa il cliente)
+    const ivaTot = ab(r2(RIP.reduce((a, r) => a + imp2(txt(r, 'Imposta')), 0)));
+    const aliqs = [...new Set(RIP.filter(r => imp2(txt(r, 'Imposta')) !== 0).map(r => dec28(txt(r, 'AliquotaIVA'))).filter(ok).map(v => +v.toFixed(2)))];
+    const split = RIP.some(r => String(txt(r, 'EsigibilitaIVA') ?? '').trim() === 'S') && ivaTot > 0;
+    const ricevuto = totale == null ? null : r2(totale - ritenuta - (split ? ivaTot : 0));
     if (!nc && ricevuto != null && !(ricevuto > 0)) throw new Rifiuto('E7'); // X5, XI27e
     let pagamento = null, pagN = 0, pagBad = false;
     for (const dp of figli(b, 'DatiPagamento')) for (const x of figli(dp, 'DettaglioPagamento')) {
@@ -177,7 +181,9 @@
       righe: righe.map(r => ({ desc: r.desc, q: r.q, prezzo: r.prezzo, importo: r.importo, qBad: r.qBad, pBad: r.pBad, bollo: r.bollo })),
       compenso, rivalsa, rivalsaNome: rivalsa ? rivalsaNome || 'Rivalsa INPS' : '', bollo, bolloVirtuale: bollo > 0, cassaBad,
       riepilogo, totaleFile: ok(tf) ? r2(tf) : null, totale, totAvviso, trattenute, ritenuta, ricevuto, pagamento, pagAvviso,
-      regimeAvviso: regime !== 'RF19', sanitario: !!opz.sanitaria && !cl.conPiva && cl.c.tipo === 'persona',
+      iva: ivaTot, aliqIva: aliqs.length === 1 ? aliqs[0] : null, split, regime,
+      // O2: con il profilo dell'ordinario l'avviso è per la fattura del forfettario (RF19); con il forfettario per ogni altro regime
+      regimeAvviso: opz.regime === 'ord' ? regime === 'RF19' : regime !== 'RF19', sanitario: !!opz.sanitaria && !cl.conPiva && cl.c.tipo === 'persona',
       allegati: figli(b, 'Allegati').length, bad
     };
   }

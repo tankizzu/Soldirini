@@ -163,15 +163,17 @@
     y -= 14;
 
     // totali (02 §7): il bollo pagato dal professionista (F4) non c'è sul documento
-    const tot = [['Compenso', t.compenso], ...(t.rivalsa ? [['Rivalsa INPS 4%', t.rivalsa]] : []), ...(t.bollo ? [[pfx ? 'Imposta di bollo (sarà sulla fattura)' : 'Imposta di bollo', t.bollo]] : [])];
-    const tw = 250, tx = ML + W - tw; spazio(tot.length * 16 + 24);
-    for (const [a, b] of tot) { testo(a, tx + 6, y - 11, R, 9.5); destra(e2(b), tx + tw - 6, y - 11, R, 9.5); y -= 16; }
-    rett(tx, y - 20, tw, 20, { color: col(FONDO), borderColor: col(NERO), borderWidth: 1 });
-    testo(pfx ? 'Totale richiesto' : 'Totale', tx + 6, y - 14, B, 10.5, NERO); destra(e2(t.totale), tx + tw - 6, y - 14, B, 10.5, NERO);
-    y -= 38;
+    // O2: con l'ordinario anche imponibile e IVA, poi ritenuta e «Netto a pagare» (04, 23/12)
+    const RT = FN().righeTot(f), ev = b => b < 0 ? '- ' + e2(-b) : e2(b);
+    const tw = 250, tx = ML + W - tw; spazio((RT.tot.length + RT.dopo.length) * 16 + 48);
+    const fin = ([a, b]) => { rett(tx, y - 20, tw, 20, { color: col(FONDO), borderColor: col(NERO), borderWidth: 1 }); testo(a, tx + 6, y - 14, B, 10.5, NERO); destra(ev(b), tx + tw - 6, y - 14, B, 10.5, NERO); y -= 24; };
+    for (const [a, b] of RT.tot) { testo(a, tx + 6, y - 11, R, 9.5); destra(ev(b), tx + tw - 6, y - 11, R, 9.5); y -= 16; }
+    fin(RT.fin);
+    RT.dopo.forEach((r, i) => { if (i === RT.dopo.length - 1) fin(r); else { testo(r[0], tx + 6, y - 11, R, 9.5); destra(ev(r[1]), tx + tw - 6, y - 11, R, 9.5); y -= 16; } });
+    y -= 14;
 
     // diciture: T5 (forfettario); T4 solo con il bollo sulla copia di cortesia; pagamento se c'è l'IBAN
-    const dic = [...T.T5, ...(!pfx && t.bollo ? [T.T4] : []), ...(em.iban ? ['Pagamento: bonifico su ' + FN().ibanGruppi(em.iban)] : [])];
+    const dic = [...(FN().ordF(f) ? FN().dicOrd(f) : T.T5), ...(!pfx && t.bollo ? [T.T4] : []), ...(em.iban ? ['Pagamento: bonifico su ' + FN().ibanGruppi(em.iban)] : [])];
     for (const d of dic) { const l = avvolgi(d, R, 8.5, W); spazio(l.length * 11 + 4); l.forEach(s => { testo(s, ML, y, R, 8.5, [0.2, 0.2, 0.2]); y -= 11; }); y -= 4; }
     }
 

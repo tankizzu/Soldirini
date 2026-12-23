@@ -213,13 +213,14 @@ test.describe('v26 · «La mia partita IVA» in Impostazioni', () => {
     expect(await page.evaluate(() => [D().piva.conf.altraPrev, D().piva.y2026])).toEqual([true, undefined]);
   });
 
-  test('Ordinario: solo la frase; «Spegni» non cancella e non chiede conferma', async ({ browser }) => {
+  // O2 (71 provvisorio): l'ordinario non è più «solo la frase»: ha le sue sezioni (v71-piva-ord-fatture) e la nota sulla stima che arriva dopo
+  test('Ordinario: le sezioni dell’ordinario con la nota; «Spegni» non cancella e non chiede conferma', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { ora: OGGI });
     await conConf(page);
     await apriImpostazioni(page);
     await page.selectOption('#pvRegime', 'ord');
-    await expect(page.locator('#pivaBox')).toContainText('Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.');
-    await expect(page.locator('#pvAnno')).toHaveCount(0);
+    await expect(page.locator('#pvOrdNota')).toContainText('La stima delle tasse dell’ordinario arriva dopo.');
+    await expect(page.locator('#pvAnno')).toHaveValue('2019');
     await page.selectOption('#pvRegime', 'forf'); await expect(page.locator('#pvAnno')).toHaveValue('2019');
     await page.click('#pvSpegni');
     await expect(page.locator('#toast')).toHaveText('Partita IVA spenta: i dati restano, li ritrovi se la riaccendi.');
@@ -316,7 +317,7 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     // ordinario
     await conConf(page, { ...LAURA, regime: 'ord' }, null); await apriTasse(page);
     st = await apriFold(page, 'piva');
-    await expect(st).toContainText('Per il regime ordinario la stima non c’è ancora: chiedi al commercialista.');
+    await expect(st).toContainText('La stima delle tasse dell’ordinario arriva dopo. Per ora Soldirini prepara le fatture con IVA e ritenuta.'); // O2 (02, scelta 3)
     await expect(page.locator('#tasList [data-fold="tas:pivaacc"]')).toHaveCount(0);
   });
 

@@ -1,0 +1,152 @@
+'use strict';
+// ================= 71 · P.IVA in regime ORDINARIO, solo calcoli (O1), senza schermate =================
+// Regole: consegne/04-regole-piva-ordinaria-2026-12-22.md (§1-§9, risposte §11-§12) e piano report/01-sviluppo-piano-piva-ordinaria-2026-12-22.md.
+// Primo caso coperto: professionista in Gestione separata (o con cassa: solo importo scritto), contabilità semplificata, per cassa.
+// Funzioni pure come pivacalc.js: ricevono i dati e restituiscono numeri; niente DOM, niente D(), niente salvataggi, niente console.
+// Arrotondamento R-ARR (r2 di numeri.js) riga per riga. È una stima: le schermate dicono sempre «verifica con il commercialista».
+(function (g) {
+  const R = x => g.Comuni.r2(x);
+  const P = () => g.PivaCalc;
+  const n = x => +x || 0;
+
+  // ---------- IVA delle fatture (04 §1, §6) ----------
+  const ALIQ = [22, 10, 5, 4, 0];
+  const RIVALSA = 4, RITENUTA = 20, BOLLO = 2, SOGLIA_BOLLO = 77.47;
+  // f: {compenso, rivalsa:bool (4% della Gestione separata), aliq, esente:''|'n18'|'n20', split:bool, reverse:bool, ritenuta:bool}
+  // ritenuta 20% su compenso + rivalsa; netto in banca = imponibile + IVA − ritenuta (split: senza IVA); bollo 2 € solo sulle esenti
+  // sopra 77,47 (sulle fatture con IVA non c'è). L'IVA dello split e del reverse non è a debito di chi fattura.
+  function fattura(f) {
+    const compenso = R(n(f.compenso)), rivalsa = f.rivalsa ? R(compenso * RIVALSA / 100) : 0, imponibile = R(compenso + rivalsa);
+    const aliq = f.esente || f.reverse ? 0 : (ALIQ.includes(+f.aliq) ? +f.aliq : 22);
+    const iva = R(imponibile * aliq / 100);
+    const bollo = f.esente && imponibile > SOGLIA_BOLLO ? BOLLO : 0;
+    const ritenuta = f.ritenuta ? R(imponibile * RITENUTA / 100) : 0;
+    const totale = R(imponibile + iva + bollo);
+    const daIncassare = R(totale - ritenuta - (f.split ? iva : 0));
+    return { compenso, rivalsa, imponibile, aliq, iva, ivaDebito: f.split || f.reverse ? 0 : iva, bollo, ritenuta, totale, daIncassare };
+  }
+
+  // ---------- spese dell'attività (04 §3, §11 punti 2-3) ----------
+  // s: {tipo:'lavoro'|'auto'|'tel'|'vitto'|'altro', perc (solo altro), imponibile, iva, contanti:bool, taxi:bool (taxi o NCC), bene:bool}
+  // L'IVA che non si detrae diventa costo con la stessa percentuale. Vitto e alloggio: IVA 0, costo 75% (il tetto del 2% dei
+  // compensi è sull'anno, in costi()). Alberghi, ristoranti, taxi e NCC pagati in contanti: costo 0 (L. 207/2024 c. 81).
+  // Beni sopra 516,46 €: ammortamento, costo 0 nella stima e avviso.
+  const TIPI = { lavoro: [100, 100], auto: [40, 20], tel: [50, 80], vitto: [0, 75] };
+  const SOGLIA_BENE = 516.46;
+  function spesa(s) {
+    const imp = R(n(s.imponibile)), iva = R(n(s.iva));
+    const [pIva, pCosto] = s.tipo === 'altro' ? [Math.min(100, Math.max(0, n(s.perc))), Math.min(100, Math.max(0, n(s.perc)))] : (TIPI[s.tipo] || TIPI.lavoro);
+    const ivaDetr = R(iva * pIva / 100);
+    const avvisi = [];
+    let costo = R((imp + iva - ivaDetr) * pCosto / 100);
+    if (s.contanti && (s.tipo === 'vitto' || s.taxi)) { costo = 0; avvisi.push('contanti'); }
+    if (s.bene && imp > SOGLIA_BENE) { costo = 0; avvisi.push('ammortamento'); }
+    return { ivaDetr, costo, vitto: s.tipo === 'vitto' ? costo : 0, avvisi };
+  }
+  // somma dell'anno: il vitto conta al massimo il 2% dei compensi incassati
+  function costi(spese, compensi) {
+    let ivaDetr = 0, costo = 0, vitto = 0; const avvisi = new Set();
+    for (const s of spese || []) { const x = spesa(s); ivaDetr += x.ivaDetr; costo += x.costo - x.vitto; vitto += x.vitto; x.avvisi.forEach(a => avvisi.add(a)); }
+    const tettoVitto = R(n(compensi) * 2 / 100), vittoUsato = R(Math.min(vitto, tettoVitto));
+    if (vitto > tettoVitto) avvisi.add('tettoVitto');
+    return { ivaDetr: R(ivaDetr), costo: R(costo + vittoUsato), vitto: R(vitto), vittoUsato, tettoVitto, avvisi: [...avvisi] };
+  }
+
+  // ---------- liquidazioni IVA (04 §2, §11 punti 4-5) ----------
+  // soglie (04 §2 corretto il 23/12): i versamenti periodici sotto 100 € passano al periodo dopo (D.Lgs. 1/2024 art. 9, che cambia
+  // l'art. 1 c. 4 DPR 100/1998), ma quello che si è accumulato fino a novembre (mensili) o al 3° trimestre va pagato entro il 16/12;
+  // il saldo annuale si versa solo sopra 10,33 €. Per i mensili la soglia di 10,33 vale per dicembre, che chiude l'anno.
+  const SOGLIA_VERS = 100, SOGLIA_SALDO = 10.33, SOGLIA_ACC = 103.29, ACC = 88, INT_TRIM = 1;
+  // date dell'anno y: trimestrali 16/5, 20/8, 16/11 e saldo 16/3 dell'anno dopo; mensili il 16 del mese dopo; acconto 27/12;
+  // residui sotto 100 € il 16/12. Tutte spostate al primo giorno lavorativo (2026: 18/5 e 28/12; 2027: 17/5).
+  function dateIva(y, per) {
+    y = +y; const L = d => P().lavorativo(d), pad = x => String(x).padStart(2, '0');
+    const periodi = per === 'mens'
+      ? Array.from({ length: 12 }, (_, i) => i < 11 ? L(`${y}-${pad(i + 2)}-16`) : L(`${y + 1}-01-16`))
+      : [L(`${y}-05-16`), L(`${y}-08-20`), L(`${y}-11-16`), L(`${y + 1}-03-16`)];
+    return { periodi, residui: L(`${y}-12-16`), acconto: L(`${y}-12-27`), dichiarazione: L(`${y + 1}-04-30`) };
+  }
+  // periodo di una data: trimestre 1-4 o mese 1-12
+  const periodoDi = (iso, per) => { const m = +String(iso).slice(5, 7); return per === 'mens' ? m : Math.ceil(m / 3); };
+  // d: {y, per:'trim'|'mens', fatture:[{data, ivaDebito}], spese:[{data, ivaDetr}], credPrec, acconto (versato a dicembre)}
+  // Per ogni periodo: debito − detraibile + resto del periodo prima (credito o importo sotto 100 €). I trimestrali pagano l'1% su
+  // quanto versano (sull'acconto no: l'1% del saldo annuale si calcola dopo averlo tolto, 04 del 23/12). L'acconto di dicembre si
+  // toglie dall'ultimo periodo (saldo annuale dei trimestrali, dicembre dei mensili).
+  function liquidazioni(d) {
+    const y = +d.y, per = d.per === 'mens' ? 'mens' : 'trim', N = per === 'mens' ? 12 : 4, D = dateIva(y, per);
+    const deb = Array(N).fill(0), det = Array(N).fill(0);
+    for (const f of d.fatture || []) if (String(f.data).slice(0, 4) === String(y)) deb[periodoDi(f.data, per) - 1] += n(f.ivaDebito);
+    for (const s of d.spese || []) if (String(s.data).slice(0, 4) === String(y)) det[periodoDi(s.data, per) - 1] += n(s.ivaDetr);
+    const conInt = x => per === 'trim' ? R(x * INT_TRIM / 100) : 0;
+    let resto = -R(n(d.credPrec)), residui = null; const out = [];
+    for (let i = 0; i < N; i++) {
+      const ultimo = i === N - 1;
+      if (ultimo && resto > 0) { // residui sotto 100 € accumulati: entro il 16/12
+        const interessi = conInt(resto); residui = { saldo: resto, interessi, versa: R(resto + interessi), data: D.residui }; resto = 0;
+      }
+      let saldo = R(deb[i] - det[i] + resto);
+      if (ultimo) saldo = R(saldo - n(d.acconto));
+      let versa = 0, interessi = 0, rimandato = 0;
+      if (ultimo ? saldo > SOGLIA_SALDO : saldo >= SOGLIA_VERS) { interessi = conInt(saldo); versa = R(saldo + interessi); resto = 0; }
+      else if (saldo > 0) { rimandato = ultimo ? 0 : saldo; resto = ultimo ? 0 : saldo; }
+      else resto = saldo;
+      // mensili: dicembre sotto i 100 € non si paga il 16/1 ma con il saldo annuale, il 16/3 (04 del 23/12, ⚠ ricavato dalla regola)
+      const data = ultimo && per === 'mens' && versa > 0 && saldo < SOGLIA_VERS ? P().lavorativo(`${y + 1}-03-16`) : D.periodi[i];
+      out.push({ n: i + 1, debito: R(deb[i]), detraibile: R(det[i]), saldo, interessi, versa, rimandato, data });
+    }
+    const ultimo = out[N - 1];
+    return {
+      per, periodi: out, residui, totale: R(out.reduce((a, p) => a + p.versa, 0) + (residui ? residui.versa : 0)), creditoFinale: resto < 0 ? R(-resto) : 0,
+      // base dell'acconto dell'anno dopo: il debito del saldo annuale senza l'1% e prima di togliere l'acconto (04 §11 punto 4)
+      baseAcconto: R(Math.max(0, ultimo.saldo + n(d.acconto)))
+    };
+  }
+  // acconto IVA di dicembre col metodo storico: 88% della base; niente nel primo anno, se l'anno prima era forfettario, se la base
+  // è a credito o zero, se l'acconto è sotto 103,29
+  function accontoIva({ base, primoAnno, regPrec }) {
+    if (primoAnno || regPrec === 'forf') return 0;
+    const a = R(Math.max(0, n(base)) * ACC / 100);
+    return a < SOGLIA_ACC ? 0 : a;
+  }
+
+  // ---------- IRPEF (04 §4) ----------
+  // detrazione per lavoro autonomo (art. 13 c. 5 TUIR), rapporto troncato alla 4ª cifra (c. 6, 04 del 23/12), + 50 € con reddito
+  // complessivo tra 11.000 e 17.000 (c. 5-ter, ⚠ 04)
+  const tronca4 = x => Math.floor(x * 1e4 + 1e-9) / 1e4;
+  function detrAutonomi(Rc) {
+    Rc = Math.max(0, n(Rc)); let d;
+    if (Rc <= 5500) d = 1265; else if (Rc <= 28000) d = 500 + 765 * tronca4((28000 - Rc) / 22500); else if (Rc <= 50000) d = 500 * tronca4((50000 - Rc) / 22000); else d = 0;
+    if (Rc > 11000 && Rc <= 17000) d += 50;
+    return R(d);
+  }
+  function irpefLorda(Rc, y) { let t = 0, prev = 0; for (const [lim, al] of g.PenCalc.valori(y).scaglioni) { if (Rc > prev) t += (Math.min(Rc, lim) - prev) * al / 100; prev = lim; } return R(t); }
+
+  // ---------- stima dell'anno y (04 §4-§7, caso di prova §9) ----------
+  // d: {y, compensi (incassati, senza IVA), costo (deducibile, da costi()), altriRedditi, detrAltra (detrazione di lavoro dipendente o
+  //     pensione dello stesso anno: se ce n'è una si prende solo la più alta), contribVersati (versati nell'anno, si deducono),
+  //     prev:'gs'|'cassa', altraPrev, cassa (contributi alla cassa scritti), ritenute (subite nell'anno), primoAnno}
+  function stima(d) {
+    const y = +d.y;
+    const redditoLav = R(n(d.compensi) - n(d.costo));
+    const contributi = d.prev === 'gs' ? P().contributi({ reddito: Math.max(0, redditoLav), prev: 'gs', altraPrev: d.altraPrev, y }).totale : R(n(d.cassa));
+    const complessivo = R(Math.max(0, redditoLav + n(d.altriRedditi) - n(d.contribVersati)));
+    const lorda = irpefLorda(complessivo, y);
+    const detrAut = detrAutonomi(complessivo), detrAltra = R(n(d.detrAltra));
+    const detrazione = Math.max(detrAut, detrAltra), usata = detrAut >= detrAltra && detrAut > 0 ? 'aut' : detrAltra > 0 ? 'altra' : '';
+    const netta = R(Math.max(0, lorda - detrazione));
+    const saldo = R(netta - n(d.ritenute));
+    // acconti per l'anno dopo: IRPEF 100% dell'imposta netta meno ritenute (rate 50/50 ⚠ ISA), Gestione separata 80% in 40 + 40
+    const accIrpef = P().accontiImposta(Math.max(0, saldo)).map(a => ({ n: a.n, importo: a.importo }));
+    const r40 = d.prev === 'gs' ? R(contributi * 0.4) : 0;
+    const accInps = r40 ? [{ n: 1, importo: r40 }, { n: 2, importo: r40 }] : [];
+    const D = P().dateImposta(y + 1);
+    return {
+      y, redditoLav, contributi, complessivo, lorda, detrAut, detrazione, usata, netta, ritenute: R(n(d.ritenute)),
+      saldo: Math.max(0, saldo), credito: saldo < 0 ? R(-saldo) : 0, accIrpef, accInps,
+      date: { saldo: D.saldo, secondo: D.secondo },
+      irap: false // le persone fisiche non la pagano dal 2022 (L. 234/2021): la schermata lo scrive
+    };
+  }
+
+  g.PivaOrdCalc = { ALIQ, fattura, TIPI, spesa, costi, dateIva, periodoDi, liquidazioni, accontoIva, detrAutonomi, irpefLorda, stima };
+})(window);
