@@ -70,14 +70,14 @@ test.describe('51 · principio di cassa per i progetti', () => {
     await expect(page.locator('#enPrevMesi [data-enmese]')).toHaveText(['Dicembre 2026', 'Gennaio 2027', 'Febbraio 2027', 'Marzo 2027']);
     await page.click('#enPrevMesi [data-enmese="2027-01"]'); await page.click('#enSave');
     await expect(page.locator('#enModal')).toBeHidden();
-    await expect(page.locator('#toast')).toHaveText('Previsti per gennaio 2027: contano nel 2027.');
+    await expect(page.locator('#toast')).toHaveText('In arrivo a gennaio 2027: contano nel 2027.');
     expect(await page.evaluate(() => { const g = D().pagamenti['corsi|2026-11|o']; return [g.pagato, g.data, g.prevista]; })).toEqual([false, '', '2027-01']);
     // riaperta: «Non ancora arrivati» e il mese scelto; tolto il mese e salvato, il mese previsto sparisce
     await page.evaluate(() => Entrate.apri('prog|corsi|2026-11|o'));
     await expect(page.locator('#enStato [data-enst="no"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#enPrevMesi .chip.on')).toHaveText('Gennaio 2027');
     await page.click('#enPrevMesi [data-enmese="2027-01"]'); await page.click('#enSave');
-    await expect(page.locator('#toast')).toHaveText('Tolto il mese previsto.');
+    await expect(page.locator('#toast')).toHaveText('Tolto il mese di arrivo.');
     expect(await page.evaluate(() => 'prevista' in D().pagamenti['corsi|2026-11|o'])).toBe(false);
     // «Sono entrati» salva la data come prima
     await page.evaluate(() => Entrate.apri('prog|corsi|2026-11|o')); await page.click('#enSave');
@@ -102,14 +102,14 @@ test.describe('51 · principio di cassa per i progetti', () => {
     await base(page, [['2026-10', 800]], { 'corsi|2026-10|o': { pagato: false, data: '', prevista: '2026-11' } });
     await page.evaluate(() => { vaiA('rie'); render(); });
     const riga = page.locator('#rieIn .ir').filter({ hasText: 'Compensi di' }).first();
-    await expect(riga).toContainText('⚠ Previsti per novembre 2026: sono arrivati?');
+    await expect(riga).toContainText('⚠ In arrivo a novembre 2026: sono arrivati?');
     await expect(riga).not.toContainText('previsti a');
     await page.evaluate(() => vaiA('inc')).catch(() => {});
-    expect(await page.evaluate(() => document.querySelector('[data-pag="corsi|2026-10|o"]')?.closest('.due')?.textContent || '')).toContain('⚠ Previsti per novembre 2026: sono arrivati?');
+    expect(await page.evaluate(() => document.querySelector('[data-pag="corsi|2026-10|o"]')?.closest('.due')?.textContent || '')).toContain('⚠ In arrivo a novembre 2026: sono arrivati?');
     await page.evaluate(() => vaiA('rie'));
     // la finestra lo chiede e parte da «Sono entrati»
     await riga.locator('[data-en]').click();
-    await expect(page.locator('#enPrevPass')).toHaveText('Erano previsti per novembre 2026: sono arrivati? Se sì, scrivi quando. Se no, scegli un altro mese.');
+    await expect(page.locator('#enPrevPass')).toHaveText('Erano in arrivo a novembre 2026: sono arrivati? Se sì, scrivi quando. Se no, scegli un altro mese.');
     await expect(page.locator('#enStato [data-enst="si"]')).toHaveAttribute('aria-pressed', 'true');
     // non ancora: si sposta il mese (solo da questo in poi)
     await page.click('#enStato [data-enst="no"]');
@@ -171,7 +171,7 @@ test.describe('51 · regola del 12 gennaio per i progetti sportivi (scelta di St
     await page.evaluate(() => Entrate.apri('prog|sp|2026-12|o')); await page.click('#enStato [data-enst="no"]');
     await expect(page.locator('#enPrevSport')).toBeVisible();
     await page.click('#enPrevMesi [data-enmese="2027-01"]'); await page.click('#enSave');
-    await expect(page.locator('#toast')).toHaveText('Previsti per gennaio 2027: contano nel 2026.');
+    await expect(page.locator('#toast')).toHaveText('In arrivo a gennaio 2027: contano nel 2026.');
     await page.evaluate(() => Entrate.apri('prog|oc|2026-12|o')); await page.click('#enStato [data-enst="no"]');
     await expect(page.locator('#enPrevSport')).toBeHidden();
     expect(errori).toEqual([]);

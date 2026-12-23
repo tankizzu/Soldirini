@@ -773,14 +773,19 @@ function openEv(dates,e){
   $('evSub').textContent=dates.length>1?dates.map(x=>parseYmd(x).getDate()).join(', ')+' '+MESI[d.getMonth()]:'';
   $('evModal').hidden=false;document.body.classList.add('noscroll');
 }
+// 68 (spec di 02 §3): Allenamento, Partita e Amichevole solo per i progetti con compensi sportivi; gli altri vedono Lavoro · Altro.
+// Le attività già salvate restano come sono (se una è già «Allenamento», il suo tipo resta e si vede).
+const TIPI_SPORT=new Set(['allenamento','partita','amichevole']);
+const conSport=p=>!!(p&&p.ore&&p.ore.categoria==='sportivo');
+function tipoDi(p,t){return !conSport(p)&&TIPI_SPORT.has(t)?'lavoro':t;}
 function defaultsEv(p){
-  return {pid:p.id,tipo:p.def?.tipo||(p.rimborso.attivo?'allenamento':'lavoro'),titolo:'',squadra:'',rimborso:!!p.rimborso.attivo,luogoId:p.rimborso.luoghi[0]?.id||'',luogo:p.rimborso.luoghi[0]?.nome||'',km:p.rimborso.luoghi[0]?.km??'',
+  return {pid:p.id,tipo:tipoDi(p,p.def?.tipo||(conSport(p)?'allenamento':'lavoro')),titolo:'',squadra:'',rimborso:!!p.rimborso.attivo,luogoId:p.rimborso.luoghi[0]?.id||'',luogo:p.rimborso.luoghi[0]?.nome||'',km:p.rimborso.luoghi[0]?.km??'',
     ore:!!p.ore.attivo,fasce:p.ore.attivo?clone(p.ore.fasce.slice(0,1)).map(f=>({da:f.da,a:f.a,id:f.id})):[],oreMan:null,fisso:p.def&&p.def.fisso>0?p.def.fisso:null, /* v25: compenso «a volta» dell'inserimento rapido */tariffa:p.ore.tariffa,rit:p.ore.ritenuta,note:''};
 }
 function fillEv(e){
   md.e=e;const p=prog(e.pid);
   $('evProj').innerHTML=progetti().map(x=>`<button type="button" class="pchip ${x.id===e.pid?'on':''}" data-pid="${esc(x.id)}" style="--c:${colOk(x.colore)}"><i></i>${esc(x.nome)}</button>`).join('');
-  document.querySelectorAll('#evTipo button').forEach(b=>b.classList.toggle('on',b.dataset.t===e.tipo));
+  document.querySelectorAll('#evTipo button').forEach(b=>{b.classList.toggle('on',b.dataset.t===e.tipo);b.hidden=TIPI_SPORT.has(b.dataset.t)&&!conSport(p)&&!TIPI_SPORT.has(e.tipo);});
   const lab={allenamento:'Squadra (se diversa dal solito)',partita:'Avversario',amichevole:'Avversario',lavoro:'Descrizione',altro:'Descrizione'}[e.tipo];
   $('evTitoloL').textContent=lab;
   $('evTitolo').value=e.tipo==='allenamento'?(e.squadra||''):(e.titolo||'');
@@ -886,11 +891,14 @@ function openProj(id){
   renderLuoghi();renderLogo();
   $('pjO-tariffa').value=p.ore.tariffa||'';$('pjO-ritenuta').value=p.ore.ritenuta;
   renderPjFasce();
-  $('pjTipo').value=p.def?.tipo||'allenamento';
+  $('pjTipo').value=p.def?.tipo||(conSport(p)?'allenamento':'lavoro');tipiPj();
   $('pjDel').hidden=!id;
   togglePj();
   chiudiSezioni($('pjModal'));$('pjModal').hidden=false;document.body.classList.add('noscroll');
 }
+// 68: nel progetto il «Tipo di attività proposto» sportivo si vede solo con i compensi sportivi (o se è già quello scelto)
+function tipiPj(){const sel=$('pjTipo'),cat=$('pjCat');if(!sel)return;const sp=cat&&cat.value==='sportivo';for(const o of sel.options)o.hidden=TIPI_SPORT.has(o.value)&&!sp&&o.value!==sel.value;}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='pjCat')setTimeout(tipiPj);});
 function togglePj(){$('pjRimbBox').hidden=!$('pjRimb').checked;$('pjOreBox').hidden=!$('pjOre').checked;avvTariffa();}
 // 24c.59 (M1): con il rimborso km acceso e la tariffa vuota (o 0) i km valgono 0 €: lo diciamo sotto il campo
 function avvTariffa(){$('pjR-tarAvv').hidden=!($('pjRimb').checked&&!(+String($('pjR-tariffa').value).replace(',','.')));}
@@ -959,7 +967,7 @@ function bind(){
   // finestra attività
   $('evClose').onclick=()=>closeEvUtente();$('evModal').addEventListener('click',e=>{if(e.target.id==='evModal')closeEvUtente();});
   $('evProj').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b)return;const cur0=readEv();const p=prog(b.dataset.pid);
-    const n=defaultsEv(p);if(md.tipoSet)n.tipo=cur0.tipo;n.titolo=cur0.titolo;n.squadra=cur0.squadra;n.note=cur0.note;fillEv(n);});
+    const n=defaultsEv(p);if(md.tipoSet)n.tipo=tipoDi(p,cur0.tipo);n.titolo=cur0.titolo;n.squadra=cur0.squadra;n.note=cur0.note;fillEv(n);});
   $('evTipo').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const x=readEv();
     if(x.tipo==='allenamento'&&b.dataset.t!=='allenamento'){x.titolo='';}x.tipo=b.dataset.t;md.tipoSet=true;fillEv(x);$('evTitolo').focus();});
   $('evRimb').onchange=()=>{$('evRimbBox').hidden=!$('evRimb').checked;calcEv();};

@@ -35,7 +35,7 @@ test.describe('55 · stile Scena S2', () => {
     const sc = page.locator('#scenaRie');
     await expect(sc).toBeVisible();
     expect(await page.evaluate(() => document.getElementById('v-rie').firstElementChild.id)).toBe('scenaRie');
-    for (const [t, dici] of [['rie', /^(Restano|Sei sotto di)$/], ['dlav', /^Stipendio netto$/], ['dsp', /^Spese$/], ['dinc', /^Incassato$/]]) {
+    for (const [t, dici] of [['rie', /^(Restano|Sei sotto di)$/], ['dlav', /^Stipendio netto$/], ['dsp', /^Spese$/], ['dinc', /^Entrati$/]]) {
       await page.click(`#scenaRie [data-arg=${t}]`);
       expect(await page.evaluate(() => tab)).toBe(t);
       expect(await page.evaluate(t => document.getElementById('scenaRie').parentElement.id, t)).toBe('v-' + t);

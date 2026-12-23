@@ -241,7 +241,7 @@ test.describe('v30 · nota di credito dall’app (NC1-NC7, C2)', () => {
   test('«L’ho salvata per sbaglio» sulla nota: conferma, la nota va nel cestino e la fattura torna da incassare', async () => {
     const n = await notaDi(page, 'f17');
     await det(page, n.id); await page.click('[data-fd="ntogli"]');
-    await expect(page.locator('#dlgMsg')).toContainText('Togliere la nota N2 da Soldirini? La fattura 17/2026 torna da incassare.');
+    await expect(page.locator('#dlgMsg')).toContainText('Togliere la nota N2 da Soldirini? La fattura 17/2026 torna in arrivo.');
     await page.click('#dlgBtns button:has-text("Togli la nota")');
     await expect(page.locator('#toast')).toHaveText('Nota tolta da Soldirini: la recuperi dal cestino per 30 giorni.');
     expect(await page.evaluate(id => [D().fatture[id].deleted, Fatture.annullata(Fatture.fattura('f17'))], n.id)).toEqual([true, false]);
@@ -307,7 +307,7 @@ test.describe('v30 · nota da XML (XN1-XN6, XP6-XP11)', () => {
     await expect(page.locator('#fzErr .err-t')).toHaveText('Questa fattura non è stata emessa con la tua partita IVA: non si può importare. Se è la fattura di un fornitore, conservala: serve per legge, ma non cambia i calcoli di Soldirini.');
     await expect(page.locator('#ncModal')).toBeHidden();
     await allega(page, xml({ td: 'TD04', righe: [{ desc: 'a', q: '1.00', prezzo: '0.00', tot: '0.00' }], riepilogo: [{ imp: '0.00', iva: '0.00' }], totale: '0.00' }));
-    await expect(page.locator('#fzErr .err-t')).toHaveText('Il totale di questa fattura è zero o meno: non è un incasso, quindi non si può importare.');
+    await expect(page.locator('#fzErr .err-t')).toHaveText('Il totale di questa fattura è zero o meno: non porta soldi in entrata, quindi non si può importare.');
     expect(await tutteNote(page)).toBe(0);
   });
 
@@ -666,7 +666,7 @@ for (const sito of [null, ...PRIMA]) test(`v30 · XP12: un telefono con la versi
 // ======================= 10 · cosa non cambia =======================
 test('v30 · versione 30, FORMATO_DATI 2, CSP uguale; senza partita IVA niente di nuovo; informativa con carta, note e Sistema TS', async ({ browser }) => {
   const { ctx, page, errori } = await nuovoDispositivo(browser, { ora: OGGI_P4 });
-  expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, $('ncModal').hidden, !!document.querySelector('#pvSan, #fatBody .fats, #fatBody .fatsr')])).toEqual([2, '67.2', true, false]);
+  expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, $('ncModal').hidden, !!document.querySelector('#pvSan, #fatBody .fats, #fatBody .fatsr')])).toEqual([2, '68', true, false]);
   await page.evaluate(() => { tab = 'pro'; render(); }); await expect(page.locator('#pvSan')).toHaveCount(0);
   const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
   expect(html).toContain(`content="default-src 'self'`);

@@ -135,7 +135,7 @@ test.describe('34 · Calendario (§2.4, D3)', () => {
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(300);
     const fondo = await page.evaluate(() => { const r = $('calGiorno').getBoundingClientRect(), u = document.querySelector('#grid [data-day="2027-01-31"]').getBoundingClientRect();
       const piu = [...document.querySelectorAll('button')].find(b => b.offsetParent && getComputedStyle(b).position === 'fixed' && b.textContent.trim() === '+'), bar = document.querySelector('nav.tabs,#tabs,.tabbar');
-      return { res: r.bottom, ultima: u.bottom, piu: piu ? piu.getBoundingClientRect().top : innerHeight, bar: bar ? bar.getBoundingClientRect().top : innerHeight, pad: parseFloat(getComputedStyle($('v-cal')).paddingBottom) }; });
+      return { res: r.bottom, ultima: u.bottom, piu: piu ? piu.getBoundingClientRect().top : innerHeight, bar: bar ? bar.getBoundingClientRect().top : innerHeight, pad: parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom) }; }); // 68 (02 §1): lo spazio in fondo è di main (164 px), non più di #v-cal
     expect(fondo.pad).toBeGreaterThanOrEqual(148);
     expect(fondo.res).toBeLessThanOrEqual(fondo.piu); expect(fondo.res).toBeLessThanOrEqual(fondo.bar);
     expect(fondo.ultima).toBeLessThanOrEqual(fondo.piu);

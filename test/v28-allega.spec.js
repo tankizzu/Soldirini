@@ -19,8 +19,8 @@ const ERR = {
   E9: 'Questo file non sembra un PDF: forse è rovinato. Scaricalo di nuovo dal tuo programma e riprova.',
   E10: 'Questa fattura non è in euro: non si può importare. Puoi scrivere tu i dati, con gli importi in euro.',
   E11: 'Questa fattura non è stata emessa con la tua partita IVA: non si può importare. Se è la fattura di un fornitore, conservala: serve per legge, ma non cambia i calcoli di Soldirini.',
-  E12: 'Questo tipo di documento non si può importare: non è un incasso.',
-  E13: 'Il totale di questa fattura è zero o meno: non è un incasso, quindi non si può importare.',
+  E12: 'Questo tipo di documento non si può importare: non porta soldi in entrata.',
+  E13: 'Il totale di questa fattura è zero o meno: non porta soldi in entrata, quindi non si può importare.',
   E14: 'Per controllare che la fattura sia tua serve la tua partita IVA.'
 };
 const RIT = v => `⚠ In questa fattura il cliente ha trattenuto una ritenuta d’acconto di ${v} €. Con il regime forfettario di solito non si applica: chiedi al cliente la certificazione della ritenuta (di solito la CU) e al commercialista come recuperarla.`;
@@ -213,7 +213,7 @@ test.describe('v28 · allegare una fattura (02 t95)', () => {
     await salvata(page);
     await expect(page.locator('#toast')).toHaveText('✓ Fattura 13/2026 salvata.');
     await expect(page.locator('#faTitle')).toHaveText('Fattura 13/2026');
-    await expect(page.locator('#faBody .kv > span:first-child')).toHaveText(['Data', 'Tipo', 'Totale', 'Ritenuta d’acconto', 'Da incassare']);
+    await expect(page.locator('#faBody .kv > span:first-child')).toHaveText(['Data', 'Tipo', 'Totale', 'Ritenuta d’acconto', 'In arrivo']);
     await expect(page.locator('#faBody .kv.big b')).toHaveText('800,00 €');
     await expect(page.locator('#faBody .fafile')).toContainText('Fattura 13-2026.xml');
     await expect(page.locator('#faBody [data-fd="scaricaxml"]')).toHaveText('Scarica il file');
@@ -352,7 +352,7 @@ test.describe('v28 · allegare una fattura (02 t95)', () => {
     await expect(page.locator('#fzRic')).toHaveValue('800,00');
     await salvata(page);
     await expect(page.locator('#toast')).toHaveText('✓ Fattura 30/2026 salvata.');
-    await expect(page.locator('#faBody .kv > span:first-child')).toHaveText(['Data', 'Tipo', 'Totale', 'Ritenuta d’acconto', 'Da incassare']);
+    await expect(page.locator('#faBody .kv > span:first-child')).toHaveText(['Data', 'Tipo', 'Totale', 'Ritenuta d’acconto', 'In arrivo']);
     await expect(page.locator('#faBody .kv').nth(1)).toContainText('PDF allegato');
     await expect(page.locator('#faBody .fafile [data-fd]')).toHaveText(['Invia al cliente', 'Apri il PDF']);
     expect(await page.evaluate(async () => { const f = Fatture.vive()[0], x = await soldiriniFile.fget('fattx|' + f.id); return [x.nome, x.tipo, f.totali.ricevuto, (await FattPdf.blob(f.id)).nome]; })).toEqual(['Fattura 30-2026.pdf', 'application/pdf', 800, 'Fattura 30-2026.pdf']);
@@ -584,7 +584,7 @@ test.describe('v28 · file allegati su Drive e nella copia di sicurezza', () => 
 test.describe('v28 · cosa non cambia', () => {
   test('chi non ha la partita IVA non vede niente di nuovo; FORMATO_DATI resta 2; CSP uguale; versione 31 (dalla P5 la 30)', async ({ browser }) => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
-    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '67.2', false, true]);
+    expect(await page.evaluate(() => [window.SOLDIRINI_CONFIG.FORMATO_DATI, APP_VERSIONE, !!document.querySelector('#faAllegaBtn'), $('fzModal').hidden])).toEqual([2, '68', false, true]);
     const html = await page.evaluate(async () => (await (await fetch('index.html')).text()));
     expect(html).toContain(`content="default-src 'self'`);
     const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));

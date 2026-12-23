@@ -99,7 +99,7 @@ function apriMens(x){preparaMens();const m=x.mens&&typeof x.mens==='object'?x.me
 function notaMens(){const v=$('lvMens').value;const c=C.SP.CONTRATTI.find(x=>x.id===v);const altro=v==='altro';
   $('lvMensAltro').hidden=!altro;$('lvMensMeseBox').hidden=!(altro&&$('lvMens14').value==='si');
   const testo=$('lvContratto').value.trim();let t='';
-  if(c)t=c.m14?`Tredicesima a dicembre; quattordicesima${c.meta?' (metà)':''} a ${MESI[c.m14-1]}.`:'Tredicesima a dicembre; quattordicesima non prevista.';
+  if(c)t=c.m14?`Tredicesima a dicembre; quattordicesima${c.meta?' (metà)':''} a ${MESI[c.m14-1]}.`:'Tredicesima a dicembre; quattordicesima: non c’è.';
   else if(!v)t=testo&&!C.SP.contrattoDaNome(testo)?'Il contratto che hai caricato non è nell’elenco. Scegli «Altro contratto» e scrivi tu tredicesima e quattordicesima.':'La stima di dicembre non comprende la tredicesima. Scegli il contratto, oppure carica il contratto in «Compila dai documenti».';
   $('lvMensNota').textContent=t;$('lvMensNota').hidden=!t;$('lvMensAuto').hidden=!(lv.mensAuto&&v===lv.mensAuto);}
 // nome del contratto letto o scritto: propone la voce solo se l'utente non ha già scelto lui
@@ -658,13 +658,13 @@ function rigaCassaKv(M){const x=M&&M.cassa;if(!x||!(x.ore>0))return '';return `<
 function rigaCassa(l,M){const x=M&&M.cassa;if(!x||!(x.ore>0))return '';const uno=x.ore===1;const n=uno?'1 ora':`${nOre(x.ore)} ore`;
   return `<p class="muted sm">Comprende ${n} di cassa integrazione, ${uno?'pagata':'pagate'} ${x.alMax?'dall’INPS fino al massimo del mese':'all’80%'} (<span class="tnum">${eur(x.tolto)}</span> in meno).</p>`+
     '<p class="muted sm">Se la cassa te la paga direttamente l’INPS, i soldi possono arrivare qualche mese dopo.</p>';}
-const NOME_STIMA={dom:'Stipendio previsto (senza tasse)',cococo:'Compenso previsto',stag:'Indennità prevista',sport:'Compenso previsto'};
+const NOME_STIMA={dom:'Stipendio stimato (senza tasse)',cococo:'Compenso stimato',stag:'Indennità stimata',sport:'Compenso stimato'};
 const NOME_CARD={cococo:'collaborazione',stag:'stage',sport:'sport dilettantistico',dom:'lavoro domestico'};
 // 24c.35 (02, revisione dei testi §8): frase della stima e pulsante della busta per tipo; gli altri tipi restano come prima
 const NOTA_STIMA={stag:'È una stima: l’indennità vera è quella del cedolino.',cococo:'È una stima: il compenso vero è quello del cedolino o della ricevuta.',sport:'È una stima: il compenso vero è quello della ricevuta.'};
 const BTN_BUSTA={stag:'Carica il cedolino',cococo:'Carica cedolino o ricevuta',sport:'Carica la ricevuta'};
 function righeStima(l,ym,S){if(!S)return '';const A=S.aff;const p=t=>`<p class="muted sm">${t}</p>`;const mese=esc(monthName(ym));const out=[];
-  const tp=C.tipoRapportoDi(l);out.push(`<div class="kv"><span>${NOME_STIMA[tp]||'Stipendio previsto'}</span><b>${eur(S.totale)}</b></div>`+rigaCassaKv(S.M)+
+  const tp=C.tipoRapportoDi(l);out.push(`<div class="kv"><span>${NOME_STIMA[tp]||'Stipendio stimato'}</span><b>${eur(S.totale)}</b></div>`+rigaCassaKv(S.M)+
     (S.b15>0?`<div class="kv"><span>Maggiorazioni al 15%</span><b>${eur(S.b15)}</b></div><div class="kv"><span>Imposta sostitutiva 15%</span><b>${eur(S.sost15)}</b></div>`:'')); // 24c.50 · A1 (02 T99-12)
   if(tp==='dom')out.push(p('Le tasse di questo lavoro si pagano con la dichiarazione dei redditi: la famiglia non le trattiene.'));
   if(S.sport){const x=S.sport,sg=`${nf(x.soglia,0)} €`;out.push(p(x.dopo<=x.soglia?`Mancano <span class="tnum">${eur(x.soglia-x.dopo)}</span> alla soglia di ${sg} dell’anno.`:`Hai superato i ${sg} dell’anno: da qui la stima toglie anche le tasse.`));}

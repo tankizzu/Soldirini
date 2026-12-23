@@ -67,7 +67,7 @@ for (const t of ['light', 'dark']) {
       // 33 (S3): nel Riepilogo la testa resta per il lettore di schermo (aria-labelledby) ma non si vede: la riga parla da sola
       expect((await sc.locator('.inhead').boundingBox()).width).toBeLessThanOrEqual(1);
       const riga = sc.locator('.ir').first();
-      await expect(riga.locator('.tx b')).toHaveText('Compensi di ottobre'); await expect(riga.locator('.tx small')).toHaveText('96,00 € · Squadra · previsti a ottobre'); // "previsti a" c'era già: resta; 33 (S3): l'importo apre la riga piccola
+      await expect(riga.locator('.tx b')).toHaveText('Compensi di ottobre'); await expect(riga.locator('.tx small')).toHaveText('96,00 € · Squadra · in arrivo a ottobre'); // "previsti a" c'era già: resta; 33 (S3): l'importo apre la riga piccola
       await expect(riga.locator('.imp')).toHaveText('96,00 €');
       const b = riga.locator('button');
       await expect(b).toHaveText('Entrati'); await expect(b).toHaveAttribute('aria-label', 'Segna come entrati i compensi di ottobre, Squadra');

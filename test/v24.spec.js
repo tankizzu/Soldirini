@@ -166,7 +166,7 @@ test.describe('v24 · finestra "È entrato" e "In arrivo"', () => {
       D().eventi[id] = { id, pid: p.id, data: '2026-10-12', tipo: 'altro', titolo: '', ore: true, fasce: [], fisso: '375', rimborso: false, spese: [], created: 1, updatedAt: 1 }; changed(); return `${p.id}|2026-10|o`; });
     await vaiRie(page);
     const riga = page.locator('#rieIn .ir').filter({ hasText: 'Compensi di ottobre' });
-    await expect(riga.locator('small').first()).toHaveText('300,00 € · Squadra · previsti a novembre'); await expect(riga.locator('.imp')).toHaveText('300,00 €'); // 33 (S3): l'importo apre la riga piccola
+    await expect(riga.locator('small').first()).toHaveText('300,00 € · Squadra · in arrivo a novembre'); await expect(riga.locator('.imp')).toHaveText('300,00 €'); // 33 (S3): l'importo apre la riga piccola
     await riga.locator('button').click();
     await expect(page.locator('#enImpNota')).toContainText('La data decide anche l’anno per le tasse.');
     await page.locator('#enSave').click();
@@ -423,7 +423,7 @@ test.describe('v24 · primo avvio (E-10, D-051, D-071)', () => {
     expect(r.slice(3)).toEqual([1500, tasse, 'si']);
     // T-M5 (D-071): i compensi di settembre non segnati restano in arrivo, previsti a ottobre
     await vaiRie(page);
-    await expect(page.locator('#rieIn .ir').filter({ hasText: 'Compensi di settembre' })).toContainText('previsti a ottobre');
+    await expect(page.locator('#rieIn .ir').filter({ hasText: 'Compensi di settembre' })).toContainText('in arrivo a ottobre');
     expect(await page.evaluate(() => contiMese('2026-10').prog)).toBe(0);
     await page.reload(); await pronto(page); await page.waitForTimeout(1200);
     await expect(page.locator('#dlg')).toBeHidden(); // T-M3

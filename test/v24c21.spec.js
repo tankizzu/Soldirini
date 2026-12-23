@@ -39,7 +39,7 @@ test.describe('24c.21 · «Tredicesima e quattordicesima» nel lavoro', () => {
     expect(await frase('farmacie')).toBe('Tredicesima a dicembre; quattordicesima a luglio.');
     expect(await frase('logistica')).toBe('Tredicesima a dicembre; quattordicesima a luglio.');
     expect(await frase('coopsociali')).toBe('Tredicesima a dicembre; quattordicesima (metà) a giugno.');
-    expect(await frase('metalmeccanici')).toBe('Tredicesima a dicembre; quattordicesima non prevista.');
+    expect(await frase('metalmeccanici')).toBe('Tredicesima a dicembre; quattordicesima: non c’è.');
     await expect(page.locator('#lvMensAuto')).toBeHidden();
     await expect(page.locator('#lvMensAltro')).toBeHidden();
     // contratto scritto ma non nell'elenco, menu vuoto
@@ -75,9 +75,9 @@ test.describe('24c.21 · «Tredicesima e quattordicesima» nel lavoro', () => {
     await expect(page.locator('#lvMensNota')).toBeHidden();
     await expect(page.locator('#lvMensMeseBox')).toBeHidden();
     await expect(page.locator('#lvMensAltro')).toContainText('La tredicesima si vede nella busta di dicembre, la quattordicesima in quella del mese in cui la ricevi.');
-    await expect(page.locator('#lvMensAltro')).toContainText('Se la tredicesima te la paga la Cassa Edile (edilizia, operai), scegli «Non prevista»: non è nella busta.');
-    expect(await page.locator('#lvMens13 option').allTextContents()).toEqual(['Scegli', 'Prevista, a dicembre', 'Non prevista']);
-    expect(await page.locator('#lvMens14 option').allTextContents()).toEqual(['Scegli', 'Non prevista', 'Prevista']);
+    await expect(page.locator('#lvMensAltro')).toContainText('Se la tredicesima te la paga la Cassa Edile (edilizia, operai), scegli «Non c’è»: non è nella busta.');
+    expect(await page.locator('#lvMens13 option').allTextContents()).toEqual(['Scegli', 'In arrivo a dicembre', 'Non c’è']);
+    expect(await page.locator('#lvMens14 option').allTextContents()).toEqual(['Scegli', 'Non c’è', 'C’è']);
     await page.selectOption('#lvMens13', 'si'); await page.selectOption('#lvMens14', 'si');
     await expect(page.locator('#lvMensMeseBox')).toBeVisible();
     expect(await page.locator('#lvMensMese option').count()).toBe(13);
@@ -101,7 +101,7 @@ test.describe('24c.21 · «Tredicesima e quattordicesima» nel lavoro', () => {
     await apriLavoro(page);
     await expect(page.locator('#lvMens')).toHaveValue('');
     await riep(page, '2026-12');
-    await expect(page.locator('#heroDet [data-vai="dlav"] .nota')).toHaveText('stipendio previsto');
+    await expect(page.locator('#heroDet [data-vai="dlav"] .nota')).toHaveText('stipendio stimato');
     expect(errori).toEqual([]);
   });
 });
@@ -115,21 +115,21 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     await riep(page, '2026-12');
     const cas = page.locator('#heroDet [data-vai="dlav"]');
     await expect(cas.locator('b')).toHaveText('2.580,70 €');
-    await expect(cas.locator('.nota')).toHaveText('previsto + tredicesima');
-    await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, dicembre 2026: 2.580,70 €, stipendio previsto, con la tredicesima. Apri il lavoro.');
+    await expect(cas.locator('.nota')).toHaveText('stimato + tredicesima');
+    await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, dicembre 2026: 2.580,70 €, stipendio stimato, con la tredicesima. Apri il lavoro.');
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     expect(await page.evaluate(() => [contiMese('2026-12').entrate, contiMese('2026-12').lav.v])).toEqual([0, 0]);
     // novembre (con le buste, senza mensilità): «stipendio previsto» solo nei mesi futuri; il mese di oggi resta «in arrivo»
     await riep(page, '2026-11');
     await expect(cas.locator('.nota')).toHaveText(/^[\d.]+,\d{2} € in arrivo$/) /* 24c.52 · punto 2: con la cifra attesa */;
     await riep(page, '2027-01');
-    await expect(cas.locator('.nota')).toHaveText('stipendio previsto');
-    await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, gennaio 2027: 1.392,18 €, stipendio previsto. Apri il lavoro.');
+    await expect(cas.locator('.nota')).toHaveText('stipendio stimato');
+    await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, gennaio 2027: 1.392,18 €, stipendio stimato. Apri il lavoro.');
     // pagina del lavoro di dicembre
     await page.evaluate(() => { cur = '2026-12'; vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
     const card = page.locator('#rieLav details.lavcard');
     await expect(card.locator('summary .sum')).toHaveText('2.580,70 €');
-    await expect(card).toContainText('Stipendio previsto2.580,70 €');
+    await expect(card).toContainText('Stipendio stimato2.580,70 €');
     const righe = await card.locator('p.muted.sm').allTextContents();
     for (const r of ['Comprende la tredicesima (1.188,52 €).', 'Stima basata su 3 buste: contributi e tasse come nelle ultime buste.',
       'Il conguaglio di fine anno non è nella stima: per calcolarlo serve una busta di settembre, ottobre o novembre con le tasse trattenute. Carica la più recente.', 'È una stima: lo stipendio vero è quello della busta.'])
@@ -143,8 +143,8 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     const { page, errori } = await telefono(browser); await LAVORO(page, { buste: true, mens: { c: 'commercio' } });
     await riep(page, '2027-07'); // 67: Commercio a luglio (04)
     const cas = page.locator('#heroDet [data-vai="dlav"]');
-    await expect(cas.locator('.nota')).toHaveText('previsto + mensilità');
-    await expect(cas).toHaveAttribute('aria-label', /stipendio previsto, con la quattordicesima\. Apri il lavoro\.$/);
+    await expect(cas.locator('.nota')).toHaveText('stimato + mensilità');
+    await expect(cas).toHaveAttribute('aria-label', /stipendio stimato, con la quattordicesima\. Apri il lavoro\.$/);
     const st = await page.evaluate(() => stimaLavoro(D().lavori.lf, '2027-07'));
     expect(st.mensilita.map(m => [m.tipo, m.lordo])).toEqual([['14', 1600]]);
     await page.evaluate(() => { vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
@@ -154,8 +154,8 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     // senza buste
     await page.evaluate(() => { D().buste = {}; D().lavori.lf.mens = { c: 'metalmeccanici' }; changed(); });
     await riep(page, '2027-01');
-    await expect(cas.locator('.nota')).toHaveText('previsto · senza buste');
-    await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, gennaio 2027: 1.417,18 €, stipendio previsto, stimato senza buste, con le regole generali. Apri il lavoro.');
+    await expect(cas.locator('.nota')).toHaveText('stimato · senza buste');
+    await expect(cas).toHaveAttribute('aria-label', 'Lavoro dipendente, gennaio 2027: 1.417,18 €, stipendio stimato senza buste, con le regole generali. Apri il lavoro.');
     await page.evaluate(() => { vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
     await expect(page.locator('#rieLav details.lavcard')).toContainText('Stima senza buste: contributi e tasse calcolati con le regole generali, senza le addizionali di Regione e Comune. Carica una busta paga per un numero più preciso.');
     // oltre i 12 mesi da oggi la casella non c'è (R-SP-9)
@@ -172,15 +172,15 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
       D().buste = { 'lt|2026-10': { lid: 'lt', mese: '2026-10', lordo: '160', netto: '150,00', updatedAt: 1 } }; changed(); });
     await riep(page, '2027-01');
     const cas = page.locator('#heroDet [data-vai="dlav"]');
-    await expect(cas.locator('.nota')).toHaveText('previsto · dalla media');
-    await expect(cas).toHaveAttribute('aria-label', /stipendio previsto, stimato dalla media dei mesi con turni\. Apri il lavoro\.$/);
+    await expect(cas.locator('.nota')).toHaveText('stimato · dalla media');
+    await expect(cas).toHaveAttribute('aria-label', /stipendio stimato dalla media dei mesi con turni\. Apri il lavoro\.$/);
     await page.evaluate(() => { vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
     await expect(page.locator('#rieLav details.lavcard')).toContainText('Nessun turno segnato in gennaio 2027: la stima usa la media dei mesi con turni.');
     await expect(page.locator('#rieLav details.lavcard')).toContainText('Stima basata su 1 busta.');
     // ottobre ha la busta: la pagina mostra la busta e niente righe della stima
     await page.evaluate(() => { cur = '2026-10'; vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
     await expect(page.locator('#rieLav details.lavcard')).toContainText('Busta paganetto 150,00 €');
-    await expect(page.locator('#rieLav details.lavcard')).not.toContainText('Stipendio previsto');
+    await expect(page.locator('#rieLav details.lavcard')).not.toContainText('Stipendio stimato');
     expect(await page.evaluate(() => Entrate.voce('lav|lt|2026-10').pr)).toEqual({ imp: 150, fonte: 'busta' }); // SP-J
     // mese passato senza turni: nessuna stima nuova («In arrivo» come prima)
     expect(await page.evaluate(() => Entrate.voce('lav|lt|2026-09').pr)).toEqual({ imp: null, fonte: null });
@@ -198,7 +198,7 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     expect(S.base).toBe('media'); expect(S.lordo).toBeGreaterThan(1500);
     await riep(page, '2027-01');
     const cas = page.locator('#heroDet [data-vai="dlav"]');
-    await expect(cas.locator('.nota')).toHaveText('previsto · dalla media');
+    await expect(cas.locator('.nota')).toHaveText('stimato · dalla media');
     await page.evaluate(() => { vaiA('dlav'); document.querySelectorAll('#rieLav details').forEach(d => { d.open = true; }); });
     await expect(page.locator('#rieLav details.lavcard')).toContainText('Nessun turno segnato in gennaio 2027: la stima usa la media dei mesi con turni.');
     // un solo mese con turni: il contratto
@@ -206,7 +206,7 @@ test.describe('24c.21 · stipendio previsto nella pagina del lavoro e nel Riepil
     const S2 = await page.evaluate(() => stimaLavoro(D().lavori.lm, '2027-01'));
     expect(S2).toMatchObject({ base: 'contratto', lordo: 1500 });
     await riep(page, '2027-01');
-    await expect(page.locator('#heroDet [data-vai="dlav"] .nota')).toHaveText('previsto · dal contratto');
+    await expect(page.locator('#heroDet [data-vai="dlav"] .nota')).toHaveText('stimato · dal contratto');
     expect(errori).toEqual([]);
   });
 });
@@ -250,8 +250,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-67-2';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('67.2');
+    expect(sw).toContain("const VERSIONE = 'soldirini-68';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('68');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

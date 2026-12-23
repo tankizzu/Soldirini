@@ -66,7 +66,7 @@ const mesiPrevisti=()=>{const o=today().slice(0,7);return [0,1,2,3].map(n=>{cons
 // 51 · N1 (04, scelta di Ste del 17/12/2026): mese previsto scelto e ormai passato → «sono arrivati?»
 const prevPassata=v=>!v||v.tipo!=='prog'||v.ent?'':prevPassataDi(v.key.slice(5));
 function mostraStato(){const v=aperta;if(!v)return;const P=parole(v),no=stato==='no',pv=v.tipo==='prog'&&!v.ent;
-  $('enStato').hidden=!pv;{const pp=prevPassata(v);$('enPrevPass').hidden=!pp;if(pp)$('enPrevPass').textContent=`Erano previsti per ${monthName(pp)}: sono arrivati? Se sì, scrivi quando. Se no, scegli un altro mese.`;}$('enStato').querySelectorAll('[data-enst]').forEach(b=>{const on=b.dataset.enst===stato;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  $('enStato').hidden=!pv;{const pp=prevPassata(v);$('enPrevPass').hidden=!pp;if(pp)$('enPrevPass').textContent=`Erano in arrivo a ${monthName(pp)}: sono arrivati? Se sì, scrivi quando. Se no, scegli un altro mese.`;}$('enStato').querySelectorAll('[data-enst]').forEach(b=>{const on=b.dataset.enst===stato;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
   $('enDataL').hidden=no;$('enPrevSport').hidden=!(v.tipo==='prog'&&v.t==='o'&&PC().catOf(prog(v.pid))==='sportivo');$('enDataMsg').hidden=no;$('enPrevBox').hidden=!no;
   $('enImpL').firstChild.textContent=no?'Quanto arriverà':P.q;$('enImpNota').textContent=no?'Calcolato da Soldirini: lo correggi quando sono entrati.':notaImporto(v);$('enImp').readOnly=no||(v.tipo==='lav'&&dallaBusta(v.pr));
   if(no)$('enPrevMesi').innerHTML=mesiPrevisti().map(m=>`<button type="button" class="chip ${m===prevM?'on':''}" data-enmese="${m}" aria-pressed="${m===prevM}">${monthName(m).replace(/^./,c=>c.toUpperCase())}</button>`).join('');
@@ -123,7 +123,7 @@ function salvaPrevista(){const v=aperta;if(!v||v.tipo!=='prog')return;const m=pr
   if(m&&(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||m<today().slice(0,7)))return;
   const prima=g&&PC().prevOk(ctxProg(),g);const o={pagato:false,data:'',updatedAt:now};if(m)o.prevista=m;pagamenti()[k]=o;chiudi();changed();render();
   const [,pid,ym,t]=v.key.split('|'),fy=PC().meseFiscale(ctxProg(),pid,ym,t).slice(0,4);
-  toast(m?`Previsti per ${monthName(m)}: contano nel ${fy}.`:prima?'Tolto il mese previsto.':'Segnati come non ancora arrivati.');}
+  toast(m?`In arrivo a ${monthName(m)}: contano nel ${fy}.`:prima?'Tolto il mese di arrivo.':'Segnati come non ancora arrivati.');}
 function nonEntrato(){const v=aperta;if(!v)return;const now=Date.now();
   if(v.tipo==='prog')pagamenti()[v.key.slice(5)]={pagato:false,data:'',updatedAt:now};
   else EN()[v.key]={entrato:false,data:'',updatedAt:now}; // segnata, non cancellata: vince anche sugli altri telefoni
@@ -145,8 +145,8 @@ function provenienza(v){const f=v.pr.fonte;const i=v.pr.imp!=null?eur(v.pr.imp):
 // pulsanti alti 44 px con un'etichetta che dice quale voce si segna (con più righe tutti i pulsanti dicevano solo "Entrati")
 function rigaInArrivo(v,ora,rie){const vecchia=mesiTra(v.ym,ora)>2,f=v.pr.fonte;
     const da=v.tipo==='pen'?(f==='cedolino'?'dal cedolino':f==='stima'?'stima':''):[esc(v.fonteNome),f==='stima'?'stima':''].filter(Boolean).join(' · ');
-    const pp=prevPassata(v),det=[da,v.pr.imp==null?'importo da scrivere':'',v.tipo==='prog'&&v.previsto&&!pp?'previsti a '+esc(MESE(v.previsto)):''].filter(Boolean).join(' · ');
-    const avv=pp?`<small class="w">⚠ Previsti per ${esc(monthName(pp))}: sono arrivati?</small>`:vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':'';
+    const pp=prevPassata(v),det=[da,v.pr.imp==null?'importo da scrivere':'',v.tipo==='prog'&&v.previsto&&!pp?'in arrivo a '+esc(MESE(v.previsto)):''].filter(Boolean).join(' · ');
+    const avv=pp?`<small class="w">⚠ In arrivo a ${esc(monthName(pp))}: sono arrivati?</small>`:vecchia?'<small class="w">⚠ Da più di 2 mesi: controlla se è entrato</small>':'';
     const tit=esc(v.titolo),lab=v.tipo==='prog'?`Segna come entrati i ${tit.charAt(0).toLowerCase()+tit.slice(1)}, ${esc(v.fonteNome)}`:v.tipo==='pen'?`${tit}: è entrata`:`${tit}, ${esc(v.fonteNome)}: è entrato`;
     // 33 (restyling R2 §2.3 punto 3, S3): nel Riepilogo una riga sola con titolo, «importo · stima» sotto e il pulsante a destra
     if(rie)return `<div class="ir${vecchia||pp?' old':''}"><span class="tx"><b>${tit}</b><small>${[v.pr.imp!=null?`<span class="imp">${eur(v.pr.imp)}</span>`:'',det].filter(Boolean).join(' · ')}</small>${avv}</span><button type="button" class="btn sm${v.tipo==='prog'?' ghost':''}" data-en="${esc(v.key)}" aria-label="${lab}">${v.tipo==='pen'?'È entrata':v.tipo==='prog'?'Entrati':'È entrato'}</button></div>`;

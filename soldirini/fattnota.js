@@ -15,7 +15,7 @@
   const TS = 'Se l’avevi già comunicata al Sistema TS, va corretta: chiedi al commercialista.';
   const BOLLO_DUBBIO = 'Per la tariffa del bollo anche le note sopra 77,47 € lo pagano. Nel dubbio, chiedi al commercialista.';
   const importoDi = f => r2(f.totali.compenso + f.totali.rivalsa); // R-P5-5: compenso + rivalsa, senza il bollo
-  const stato = f => f.stato === 'pagata' ? 'pagata' : 'da incassare';
+  const stato = f => f.stato === 'pagata' ? 'pagata' : 'in arrivo';
   const errP = (S, id) => `<p class="sm err pverr" id="${id}Err" role="alert"${S.err[id] ? '' : ' hidden'}>${esc(S.err[id] || '')}</p>`;
   // fatture che si possono annullare (03 Z20): non pro-forma, bozze, note, annullate, scartate, nel Cestino
   const annullabile = f => f && !f.deleted && !FX().pf(f) && !FX().nota(f) && f.stato !== 'bozza' && (f.stato === 'emessa' || f.stato === 'pagata') && !FX().scartata(f) && !FX().annullata(f);
@@ -62,7 +62,7 @@
       <div class="kv big"><span>Nota di credito</span><b>${eur(imp)}</b></div>${t.bollo > 0 ? `<p class="sm muted">Il bollo di ${eur(t.bollo)} della fattura resta dovuto e non va nella nota.</p>` : ''}</div>`;
     if (dov) h += ca ? '<div class="card facard"><h3>Bollo della nota</h3><p class="sm famarcan">Sull’originale della nota va una marca da 2 €.</p></div>'
       : `<div class="card facard"><h3>Bollo della nota</h3><label class="fasw" for="ncBollo"><span class="tx"><span>Bollo sulla nota ${eur(2)}</span><small>Lo paghi tu: non si addebita al cliente.</small></span><input type="checkbox" class="pvsw" role="switch" id="ncBollo"${N.bollo ? ' checked' : ''}></label><p class="sm muted">${BOLLO_DUBBIO}</p></div>`;
-    h += c1 ? `<p class="sm">Dopo il salvataggio la ${esc(n)} diventa «Annullata»: esce da «Da incassare». Il numero ${esc(String(f.numTesto || f.numero))} non si riusa.</p>` : `<div class="fawbox" role="note">${esc(C2(n))}${ca ? ' ' + esc(TS) : ''}</div>`;
+    h += c1 ? `<p class="sm">Dopo il salvataggio la ${esc(n)} diventa «Annullata»: esce da «In arrivo». Il numero ${esc(String(f.numTesto || f.numero))} non si riusa.</p>` : `<div class="fawbox" role="note">${esc(C2(n))}${ca ? ' ' + esc(TS) : ''}</div>`;
     if (!ca) h += '<div class="card facard"><h3>File</h3><div class="acts"><button type="button" class="btn ghost sm" data-ncxml="">📂 Allega l’XML della nota</button></div></div>';
     if (ca) { const M = FC().mancantiNC(FX().tutte().concat(N.numero && /^\d+$/.test(N.numero) ? [{ id: '_', tipoDoc: 'nota-credito', serie: 'NC', numero: +N.numero, anno: annoN() }] : []), annoN()).filter(k => k < +N.numero);
       h += `<div id="ncAvv" aria-live="polite">${M.slice(0, 3).map(k => `<div class="fawbox" role="note">⚠ Manca la NC ${k}/${annoN()}: le note su carta vanno numerate senza buchi. Controlla il numero prima di salvare.</div>`).join('')}</div>`; }
@@ -164,7 +164,7 @@
       if (f && N.data < f.data) return `La nota non può avere una data prima della fattura (${gm(f.data)}).`;
       return '';
     }
-    if (id === 'ncImp') { const v = FA().leggiNum(N.importo); return v == null ? 'Scrivi l’importo della nota.' : !Number.isFinite(v) ? 'Scrivi un importo, per esempio 960 o 960,50.' : !(v > 0) ? 'Il totale di questa fattura è zero o meno: non è un incasso, quindi non si può importare.' : ''; }
+    if (id === 'ncImp') { const v = FA().leggiNum(N.importo); return v == null ? 'Scrivi l’importo della nota.' : !Number.isFinite(v) ? 'Scrivi un importo, per esempio 960 o 960,50.' : !(v > 0) ? 'Il totale di questa fattura è zero o meno: non porta soldi in entrata, quindi non si può importare.' : ''; }
     if (id === 'ncScelta') return N.scelta ? '' : 'Scegli la fattura, oppure «Nessuna di queste».';
     return '';
   }
@@ -235,7 +235,7 @@
   async function azione(a, n) {
     if (a === 'ntogli' && FX().nota(n)) {
       const f = n.rif ? FX().fattura(n.rif) : null;
-      const ok = await conferma(n.effetto === 'c1' && f ? `Togliere la nota ${FX().nome(n)} da Soldirini? La fattura ${FX().nome(f)} torna da incassare.` : `Togliere la nota ${FX().nome(n)} da Soldirini?`, 'Togli la nota', 'danger');
+      const ok = await conferma(n.effetto === 'c1' && f ? `Togliere la nota ${FX().nome(n)} da Soldirini? La fattura ${FX().nome(f)} torna in arrivo.` : `Togliere la nota ${FX().nome(n)} da Soldirini?`, 'Togli la nota', 'danger');
       if (ok) { FX().nelCestino(n.id); FN().chiudi(); toast('Nota tolta da Soldirini: la recuperi dal cestino per 30 giorni.'); if (f) FN().dettaglio(f.id); }
       return true;
     }

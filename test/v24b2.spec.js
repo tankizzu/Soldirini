@@ -1,5 +1,5 @@
 // 24b.2 (D-099 punti 1 e 4, D-101): caselle del riquadro solo con un valore, frase senza entrate, compensi non entrati nel
-// Riepilogo, stipendio e pensione in arrivo nelle loro pagine, pagine con le sezioni chiuse, "Mese per mese (incassi)", "1 voce".
+// Riepilogo, stipendio e pensione in arrivo nelle loro pagine, pagine con le sezioni chiuse, "Mese per mese (entrati)", "1 voce".
 // Orologio fisso al 17/11/2026. Dati inventati.
 const { test, expect } = require('./helpers/prova');
 const { DriveFinto, nuovoDispositivo } = require('./helpers/app');
@@ -78,11 +78,11 @@ test.describe('24b.2 · "In arrivo" (D-099 punto 1)', () => {
 });
 
 test.describe('24b.2 · correzioni', () => {
-  test('"Mese per mese (incassi)": il tocco (o Invio) su una riga porta a quel mese nella stessa pagina; Tasse: "1 voce"', async ({ browser }) => {
+  test('"Mese per mese (entrati)": il tocco (o Invio) su una riga porta a quel mese nella stessa pagina; Tasse: "1 voce"', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(DATI);
     await vai(page, 'dinc', '2026-11', 'anno');
-    await page.locator('#rieAnno details').filter({ hasText: 'Mese per mese (incassi)' }).locator('summary').click();
+    await page.locator('#rieAnno details').filter({ hasText: 'Mese per mese (entrati)' }).locator('summary').click();
     const riga = page.locator('#rieAnno tr[data-ym="2026-10"]');
     await expect(riga).toHaveAttribute('tabindex', '0');
     await riga.click();
@@ -91,7 +91,7 @@ test.describe('24b.2 · correzioni', () => {
     await vai(page, 'dinc', '2026-11', 'anno');
     // 24c.1: nei giri lunghi a volte il fuoco non arrivava sulla riga e l'Invio finiva sul titolo della sezione (che si chiudeva).
     // Apro la sezione, metto il fuoco sulla riga e controllo che ci sia, poi premo Invio una volta sola: si prova lo stesso tasto.
-    const sez = page.locator('#rieAnno details').filter({ hasText: 'Mese per mese (incassi)' });
+    const sez = page.locator('#rieAnno details').filter({ hasText: 'Mese per mese (entrati)' });
     await sez.evaluate(d => { d.open = true; });
     const nov = page.locator('#rieAnno tr[data-ym="2026-11"]');
     await expect(async () => { await nov.focus(); await expect(nov).toBeFocused({ timeout: 500 }); }).toPass({ timeout: 10000 });

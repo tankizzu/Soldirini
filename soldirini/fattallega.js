@@ -21,8 +21,8 @@
     E9: 'Questo file non sembra un PDF: forse è rovinato. Scaricalo di nuovo dal tuo programma e riprova.',
     E10: 'Questa fattura non è in euro: non si può importare. Puoi scrivere tu i dati, con gli importi in euro.',
     E11: 'Questa fattura non è stata emessa con la tua partita IVA: non si può importare. Se è la fattura di un fornitore, conservala: serve per legge, ma non cambia i calcoli di Soldirini.',
-    E12: 'Questo tipo di documento non si può importare: non è un incasso.',
-    E13: 'Il totale di questa fattura è zero o meno: non è un incasso, quindi non si può importare.',
+    E12: 'Questo tipo di documento non si può importare: non porta soldi in entrata.',
+    E13: 'Il totale di questa fattura è zero o meno: non porta soldi in entrata, quindi non si può importare.',
     E14: 'Per controllare che la fattura sia tua serve la tua partita IVA.',
     EG: 'Il file è troppo grande o contiene troppe fatture.' // 03 t95 XA2 (oltre 200.000 elementi): testo di 03, non nell'elenco di 02
   };
@@ -30,7 +30,7 @@
   const NON_NOTA = 'Questo file non è una nota di credito: scegli il file della nota.';
   // E1-E14 nella riga della fattura di un lotto: senza «Puoi scrivere tu i dati» (02 t95 §2.1)
   // motivo breve nella riga «La fattura {i} di {N} non si può importare: {motivo}.» (02 t95 P3-7); testi da confermare con 02
-  const MOTIVO = { E6: 'ha più di 500 righe', E7: 'Soldirini non riesce a leggerla', E10: 'non è in euro', E11: 'non è stata emessa con la tua partita IVA', E12: 'non è un incasso', E13: 'il totale è zero o meno' };
+  const MOTIVO = { E6: 'ha più di 500 righe', E7: 'Soldirini non riesce a leggerla', E10: 'non è in euro', E11: 'non è stata emessa con la tua partita IVA', E12: 'non porta soldi in entrata', E13: 'il totale è zero o meno' };
   const motivo = c => MOTIVO[c] || MOTIVO.E7;
   const RITENUTA = v => `⚠ In questa fattura il cliente ha trattenuto una ritenuta d’acconto di ${eur(v)}. Con il regime forfettario di solito non si applica: chiedi al cliente la certificazione della ritenuta (di solito la CU) e al commercialista come recuperarla.`;
   const CONTRIBUTI = (v, f) => `⚠ In questa fattura il cliente ha trattenuto ${eur(v)} di contributi ${f}. Se non sai come contano, chiedi al commercialista.`;
@@ -297,7 +297,7 @@
     if (P) return `<div class="card facard"><h3>Pagamento</h3><p>Pagata il ${gm(P.dataIncasso)}, come il pro-forma ${esc(FX().nome(P))}.</p></div>`;
     if (X.corregge) return '';
     return `<div class="card facard"><h3>Pagamento</h3><div class="fasw"><span class="tx"><span>Già pagata</span></span><input type="checkbox" class="pvsw" role="switch" id="fzPagata"${X.pagata ? ' checked' : ''} aria-label="Già pagata"></div>
-      ${X.pagata ? `<label for="fzInc">Data di incasso</label><input type="date" id="fzInc" value="${esc(X.dataInc)}" max="${today()}" aria-describedby="fzIncErr">${errP('fzInc')}` : ''}</div>`;
+      ${X.pagata ? `<label for="fzInc">Entrati il</label><input type="date" id="fzInc" value="${esc(X.dataInc)}" max="${today()}" aria-describedby="fzIncErr">${errP('fzInc')}` : ''}</div>`;
   }
   function htmlProgetto() {
     if (X.daPF || X.corregge) return '';
@@ -359,7 +359,7 @@
       return '';
     }
     if (id === 'fzCli') { const c = clienteOra(); return c && FC().testo(c.nome, 80) ? '' : X.modo === 'xml' ? 'Scrivi il nome del cliente.' : 'Scegli il cliente.'; }
-    if (id === 'fzTot') { const v = leggiNum(X.totale); return v == null || v === 0 ? 'Scrivi il totale della fattura.' : !Number.isFinite(v) ? 'Scrivi un importo, per esempio 960 o 960,50.' : v < 0 ? 'Il totale di questa fattura è zero o meno: non è un incasso, quindi non si può importare.' : ''; }
+    if (id === 'fzTot') { const v = leggiNum(X.totale); return v == null || v === 0 ? 'Scrivi il totale della fattura.' : !Number.isFinite(v) ? 'Scrivi un importo, per esempio 960 o 960,50.' : v < 0 ? 'Il totale di questa fattura è zero o meno: non porta soldi in entrata, quindi non si può importare.' : ''; }
     if (id === 'fzRiv') { const v = leggiNum(X.rivalsa); return v == null || Number.isFinite(v) ? '' : 'Scrivi un importo, per esempio 960 o 960,50.'; }
     if (id === 'fzRit') { const v = leggiNum(X.ritenuta); if (v == null) return ''; if (!Number.isFinite(v)) return 'Scrivi un importo, per esempio 960 o 960,50.'; const t = totaleOra(); return t != null && v >= t ? 'La ritenuta deve essere meno del totale.' : ''; }
     if (id === 'fzRic') { if (!ritenutaOra()) return ''; const v = ricevutoOra(); const t = totaleOra(); return v == null || !(v > 0) ? 'Scrivi l’importo ricevuto.' : t != null && v > t ? 'Il ricevuto non può essere più del totale.' : ''; }

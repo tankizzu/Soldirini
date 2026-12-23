@@ -1289,7 +1289,7 @@ details.cambia34>.tuchips{margin-top:4px}
 
   <section id="v-dinc" class="pagrie" hidden>
     <button type="button" class="back indietro" data-goto="rie" aria-label="Indietro al Riepilogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Indietro</span></button>
-    <div class="monthbar"><h2>Ancora da incassare</h2></div>
+    <div class="monthbar"><h2>In arrivo</h2></div>
     <div class="per"><button class="ib pgPrev" aria-label="Periodo prima">‹</button><span class="pgper"></span><button class="ib pgNext" aria-label="Periodo dopo">›</button></div>
     <div class="testa"></div>
     <!-- 24c.13 (D-165, D-074): Entrate da confermare ed Entrate extra (extra.js) -->
@@ -1659,11 +1659,11 @@ details.cambia34>.tuchips{margin-top:4px}
       <label>Contratto (facoltativo)<input id="lvContratto" placeholder="es. Commercio, livello 4"></label><p class="muted sm" id="lvContrFile"></p>
       <p class="muted sm" id="lvMensNo" hidden></p><div id="lvMensBox"><label>Tredicesima e quattordicesima<select id="lvMens" aria-describedby="lvMensNota lvMensAuto"><option value="">Scegli il contratto</option></select></label>
       <p class="muted sm" id="lvMensNota"></p><p class="muted sm" id="lvMensAuto" hidden>Scelto dal contratto che hai caricato. Puoi cambiarlo.</p>
-      <div id="lvMensAltro" hidden><label>Tredicesima<select id="lvMens13"><option value="">Scegli</option><option value="si">Prevista, a dicembre</option><option value="no">Non prevista</option></select></label>
-        <label>Quattordicesima<select id="lvMens14"><option value="">Scegli</option><option value="no">Non prevista</option><option value="si">Prevista</option></select></label>
+      <div id="lvMensAltro" hidden><label>Tredicesima<select id="lvMens13"><option value="">Scegli</option><option value="si">In arrivo a dicembre</option><option value="no">Non c’è</option></select></label>
+        <label>Quattordicesima<select id="lvMens14"><option value="">Scegli</option><option value="no">Non c’è</option><option value="si">C’è</option></select></label>
         <label id="lvMensMeseBox" hidden>Mese della quattordicesima<select id="lvMensMese"><option value="">Scegli</option></select></label>
         <p class="muted sm">La tredicesima si vede nella busta di dicembre, la quattordicesima in quella del mese in cui la ricevi.</p>
-        <p class="muted sm">Se la tredicesima te la paga la Cassa Edile (edilizia, operai), scegli «Non prevista»: non è nella busta.</p></div></div>
+        <p class="muted sm">Se la tredicesima te la paga la Cassa Edile (edilizia, operai), scegli «Non c’è»: non è nella busta.</p></div></div>
       <p class="muted sm" id="lvTfrNo" hidden></p><div id="lvTfrBox"><label>Come ti pagano il TFR?<select id="lvTfr" aria-describedby="lvTfrNota lvTfrNuovi"><option value="fine">Alla fine del contratto</option><option value="mese">Ogni mese in busta</option><option value="fondo">Al fondo pensione</option></select></label><p class="muted sm" id="lvTfrNota"></p><p class="muted sm" id="lvTfrNuovi" hidden>Se non hai scelto niente entro 60 giorni, il tuo TFR va al fondo pensione: in quel caso scegli «Al fondo pensione».</p></div></div></details>
   </div>
   <div class="foot"><button class="btn ghost" id="lvDel">Elimina</button><button class="btn" id="lvSave">Salva lavoro</button></div></div></div>

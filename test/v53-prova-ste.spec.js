@@ -173,9 +173,9 @@ test.describe('53 · chiarezza e telefono', () => {
     await progetto(page, { '2026-03': 1000 }, { '2026-03': 800 });
     await page.evaluate(() => { cur = '2026-11'; rieMode = 'anno'; vaiA('rie'); });
     const c = page.locator('#heroDet > button.hcel', { hasText: 'Compensi dei progetti' });
-    await expect(c).toContainText('entrati e previsti');
+    await expect(c).toContainText('entrati e in arrivo');
     const d = page.locator('#rieRimPosto details[data-fold="rie:annonota"]'); await d.locator('summary').click();
-    await expect(d).toContainText('Entrati: soldi già arrivati, con la data segnata. Previsti: non ancora arrivati, contati nel mese in cui li aspetti.');
+    await expect(d).toContainText('Entrati: soldi già arrivati, con la data segnata. In arrivo: non ancora arrivati, contati nel mese in cui li aspetti.');
     expect(errori).toEqual([]);
   });
   test('a 360 px: la tabella mese per mese non si taglia; un campo portato in vista resta sopra la barra', async ({ browser }) => {

@@ -174,9 +174,9 @@
         : `<span>Imposta di bollo · la paghi tu · <b>—</b></span>${pf ? '' : '<small>Non è nel totale. Conta nei bolli del trimestre.</small>'}`}${solo(on, c.bollo !== false)}</span>
         <input type="checkbox" class="pvsw" role="switch" data-fareg="bollo"${on ? ' checked' : ''} aria-label="Bollo a carico del cliente"></div>`;
     }
-    h += `<div class="kv big"><span>${E.tipo === 'carta' ? 'Totale' : 'Totale da incassare'}</span><b>${eur(t.totale)}</b></div>`;
+    h += `<div class="kv big"><span>${E.tipo === 'carta' ? 'Totale' : 'Totale in arrivo'}</span><b>${eur(t.totale)}</b></div>`;
     if (E.tipo === 'carta' && t.bolloDovuto) h += '<p class="sm famarcan">Sull’originale va una marca da bollo da 2 €, con una data uguale o precedente a quella della fattura.</p>';
-    if (estero()) h += '<p class="sm muted">Tutto in euro. Se il cliente paga in un’altra moneta, alla data di incasso scrivi gli euro arrivati.</p>';
+    if (estero()) h += '<p class="sm muted">Tutto in euro. Se il cliente paga in un’altra moneta, alla data in cui entrano scrivi gli euro arrivati.</p>';
     return `<div class="card facard" id="faTot"><h3>Totali</h3>${h}</div>`;
   }
   function disegna(fuoco) {
@@ -387,15 +387,15 @@
     if (FX().nota(f) && g.FattNota) { $('faBody').innerHTML = g.FattNota.htmlDet(f); if (fuoco && $(fuoco)) $(fuoco).focus(); return; }
     const pfx = FX().pf(f), p = f.pid ? prog(f.pid) : null, copia = pfx ? FX().copiaDi(f) : null, nA = FX().notaDi(f), sc = FX().scartata(f);
     const tag = nA ? '<span class="fatag mut">Annullata</span>' : sc ? '<span class="fatag err">Scartata dallo SdI</span>' : f.stato === 'pagata' ? (pfx ? (copia ? `<span class="fatag mut">Diventato fattura ${esc(FX().nome(copia))}</span>` : '<span class="fatag warn">Manca la fattura elettronica</span>') : `<span class="fatag ok">Pagata il ${gm(f.dataIncasso)}</span>`)
-      : f.stato === 'scartata' ? '<span class="fatag err">Scartata dallo SdI</span>' : pfx ? '<span class="fatag mut">Pro-forma</span>' : '<span class="fatag warn">Da incassare</span>';
+      : f.stato === 'scartata' ? '<span class="fatag err">Scartata dallo SdI</span>' : pfx ? '<span class="fatag mut">Pro-forma</span>' : '<span class="fatag warn">In arrivo</span>';
     const all = FX().allegata(f), FA = g.FattAllega, t = f.totali, conRit = all && t.ritenuta > 0;
     let h = `<div class="card facard"><h3>${esc(f.cliente.nome || 'Cliente')} ${tag}</h3>` + kv('Data', `<b>${gm(f.data)}</b>`) + kv('Tipo', `<span class="sm">${esc(FX().tipoTesto(f))}</span>`) +
       (p && f.mesi.length ? kv('Progetto', `<span class="sm">${esc(p.nome)} · ${esc(elencoMesi(f.mesi))}</span>`) : '') +
       (pfx && f.pagamentoEntro ? kv('Pagamento entro il', `<b>${gm(f.pagamentoEntro)}</b>`) : '') +
       // P3 (02 t95 §5.1): con una ritenuta, Totale · Ritenuta − · Ricevuto (o «Da incassare» finché non è pagata)
       (conRit ? kv('Totale', `<b>${eur(t.totale)}</b>`) + f.trattenute.map(r => kv(r.tipo === 'RT01' || r.tipo === 'RT02' ? 'Ritenuta d’acconto' : `Contributi ${esc(g.FattXml.FONDI[r.tipo] || '')}`, `<span>− ${eur(r.importo)}</span>`)).join('') +
-        kv(f.stato === 'pagata' ? 'Ricevuto' : 'Da incassare', `<b${nA ? ' class="fabarr"' : ''}>${eur(t.ricevuto)}</b>`, 'big')
-        : kv(f.stato === 'pagata' || nA ? 'Totale' : 'Totale da incassare', `<b${nA ? ' class="fabarr"' : ''}>${eur(t.totale)}</b>`, 'big'));
+        kv(f.stato === 'pagata' ? 'Ricevuto' : 'In arrivo', `<b${nA ? ' class="fabarr"' : ''}>${eur(t.ricevuto)}</b>`, 'big')
+        : kv(f.stato === 'pagata' || nA ? 'Totale' : 'Totale in arrivo', `<b${nA ? ' class="fabarr"' : ''}>${eur(t.totale)}</b>`, 'big'));
     // P5 (02 t98 §3.3): annullata con la nota; la fattura resta con i suoi dati (03 t98 Z14)
     if (nA) h += `<p class="sm">Annullata con la nota di credito ${esc(FX().nome(nA))} del ${gm(nA.data)}.</p><div class="acts"><button type="button" class="btn ghost sm" data-faapri="${esc(nA.id)}">Apri la nota</button></div>`;
     const c2 = FX().avvisoC2(f); if (c2) h += `<p class="sm faavv" role="note">${esc(c2)}</p>`;
@@ -410,7 +410,7 @@
     if (f.stato === 'pagata' && !(pfx && copia)) h += `<div id="faCambia">${DETDATA ? campoIncasso(f.dataIncasso, 'Salva la data', 'fasalvadata') : `<div class="acts"><button type="button" class="btn ghost sm" data-fd="cambia">Cambia la data</button><button type="button" class="btn ghost sm" data-fd="togli">Non è ancora pagata</button></div>`}</div>`;
     h += `<p class="sm muted">${pfx ? 'Un pro-forma salvato' : 'Una fattura salvata'} non cambia negli importi.</p>${all ? '' : '<div class="acts"><button type="button" class="btn ghost sm" data-fd="doc">Vedi il documento</button></div>'}</div>`;
     // da incassare: «È arrivato il pagamento?»
-    if (nA && p) h += `<div class="note fanprog" role="note"><p>La ${esc(FX().nome(f))} era collegata al progetto «${esc(p.nome)}»: il compenso previsto resta. Se non lo aspetti più, toglilo dal progetto.</p><button type="button" class="btn ghost sm" data-fd="progetto">Apri il progetto</button></div>`;
+    if (nA && p) h += `<div class="note fanprog" role="note"><p>La ${esc(FX().nome(f))} era collegata al progetto «${esc(p.nome)}»: il compenso stimato resta. Se non lo aspetti più, toglilo dal progetto.</p><button type="button" class="btn ghost sm" data-fd="progetto">Apri il progetto</button></div>`;
     if (f.stato === 'emessa' && !nA) {
       h += `<div class="card facard"><h3>È arrivato il pagamento?</h3>${campoIncasso(today(), pfx ? '✓ Segna come pagato' : '✓ Segna come pagata', 'fapaga')}`;
       if (p && f.mesi.length) h += `<p class="sm muted">Segna «Entrati» anche i compensi di ${esc(elencoMesi(f.mesi))} di ${esc(p.nome)}, con la stessa data: i soldi si contano una volta sola.</p>`;
@@ -437,7 +437,7 @@
     if (Math.abs(ric - P.ricevutoPF) <= 0.005) return '';
     return `<p class="sm faavv" role="note">⚠ Controlla: il pro-forma ${esc(FX().nome(P))} era di ${eur(P.ricevutoPF)}, questa fattura è di ${eur(ric)}${rit ? ' ricevuti' : ''}.</p><p class="sm muted">Se il cliente ha pagato un’altra cifra, dopo il salvataggio correggila nel pro-forma, con «Correggi l’importo».</p>`;
   }
-  const campoIncasso = (v, bt, cls) => `<label for="faInc">Data di incasso</label><input type="date" id="faInc" value="${esc(v)}" max="${today()}" aria-describedby="faIncErr"><p class="sm err pverr" id="faIncErr" role="alert" hidden></p>
+  const campoIncasso = (v, bt, cls) => `<label for="faInc">Entrati il</label><input type="date" id="faInc" value="${esc(v)}" max="${today()}" aria-describedby="faIncErr"><p class="sm err pverr" id="faIncErr" role="alert" hidden></p>
     <div class="acts"><button type="button" class="btn paid" data-fd="${cls}">${bt}</button>${cls === 'fasalvadata' ? '<button type="button" class="btn ghost" data-fd="annulladata">Annulla</button>' : ''}</div>`;
   function leggiIncasso() {
     const v = $('faInc') ? $('faInc').value : ''; const ok = FC().dataValida(v) && v <= today(); const p = $('faIncErr');
@@ -449,7 +449,7 @@
     if (a === 'fapaga' || a === 'fasalvadata') { const d = leggiIncasso(); if (!d) return; FX().segnaPagata(f.id, d); DETDATA = false; disegnaDet(); toast(pfx ? `✓ Segnato pagato il ${gm(d)}.` : `✓ Segnata pagata il ${gm(d)}.`); return; }
     if (a === 'cambia') { DETDATA = true; disegnaDet('faInc'); return; }
     if (a === 'annulladata') { DETDATA = false; disegnaDet(); return; }
-    if (a === 'togli') { FX().togliPagamento(f.id); disegnaDet(); toast('Pagamento tolto: la fattura è di nuovo da incassare.'); return; }
+    if (a === 'togli') { FX().togliPagamento(f.id); disegnaDet(); toast('Pagamento tolto: la fattura è di nuovo in arrivo.'); return; }
     if (a === 'doc') { apriPrev(f, false); return; }
     if (a === 'allegaxml') { g.FattAllega.allegaXml(f.id); return; }
     if (a === 'scaricaxml') { g.FattPdf.scaricaAllegato(f.id); return; }

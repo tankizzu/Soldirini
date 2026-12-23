@@ -99,7 +99,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-occaltra]'
 // 52: contatore delle prestazioni occasionali dell'anno (progcalc.js occMap): quota INPS, soglia superata, CU
 function occAnno(y){return PC().occMap(ctxProg(),String(y));}window.occAnno=occAnno;
 function elencoPagamenti(y){pagamenti();return PC().elencoPagamenti(ctxProg(),y);} // 48: progcalc.js
-const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 51
+const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 51 (file per il commercialista: lì resta «previsto», 02 del 23/12)
+const quandoPagApp=it=>it.data?`entrati il ${dIt(it.data)}`:`in arrivo ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 68: nell'app le tre parole
 function attivitaAnno(y){
   const ok=new Set(elencoPagamenti(y).map(i=>`${i.pid}|${i.ym}|${i.tp}`));
   return eventiDel(e=>ok.has(`${e.pid}|${e.data.slice(0,7)}|o`)||ok.has(`${e.pid}|${e.data.slice(0,7)}|r`)).map(e=>{
@@ -454,7 +455,7 @@ function confrontoCU(c){
   h+=bad?`<div class="note">I numeri non tornano. Controlla l’elenco qui sotto: forse un mese è stato pagato in un altro anno (cambia la data in “Entrati”), manca un’attività o la percentuale è diversa.</div>`:'';
   // B2 (04, ok di Ste 17/12): dalla 24c.66 la CU salva pids, non pid: l'elenco segue tutti i progetti collegati
   const ids=new Set(cuPids(c)),L=elencoPagamenti(String(c.anno)).filter(i=>ids.has(i.pid));
-  h+=`<details class="extra"><summary>Pagamenti ${c.anno} ${ids.size>1?'dei progetti collegati':'di '+esc(t.p.nome)} (${L.length})</summary>${L.map(i=>`<div class="due" style="--c:${colOk((prog(i.pid)||t.p).colore)}"><span class="bar"></span><span class="tx"><b>${i.tp==='o'?'Compensi':'Rimborso'} ${esc(monthName(i.ym))}</b><small>${quandoPag(i)}</small></span><b class="amt">${eur(i.tp==='o'?i.lordo:i.rimb)}</b><button class="btn ghost sm" data-unpag="${esc(i.pid+"|"+i.ym+"|"+i.tp)}">Data</button></div>`).join('')}</details>`;
+  h+=`<details class="extra"><summary>Pagamenti ${c.anno} ${ids.size>1?'dei progetti collegati':'di '+esc(t.p.nome)} (${L.length})</summary>${L.map(i=>`<div class="due" style="--c:${colOk((prog(i.pid)||t.p).colore)}"><span class="bar"></span><span class="tx"><b>${i.tp==='o'?'Compensi':'Rimborso'} ${esc(monthName(i.ym))}</b><small>${quandoPagApp(i)}</small></span><b class="amt">${eur(i.tp==='o'?i.lordo:i.rimb)}</b><button class="btn ghost sm" data-unpag="${esc(i.pid+"|"+i.ym+"|"+i.tp)}">Data</button></div>`).join('')}</details>`;
   return h;
 }
 
@@ -666,12 +667,12 @@ const _renderRie5=renderRiepilogo;
 renderRiepilogo=function(){
   _renderRie5();if(rieMode!=='anno')return;const y=cur.slice(0,4);const L=elencoPagamenti(y);
   const card=`<div class="card" data-fid="elenco" data-sum="${L.length===1?'1 voce':L.length+' voci'}"><h3>Elenco pagamenti ${y}</h3><p class="muted sm" style="margin-top:0">Ogni pagamento contato nel ${y}, con compensi e rimborsi separati. Tocca “Data” per correggere quando ti hanno pagato.</p>
-    ${L.map(i=>`<div class="due" style="--c:${colOk(i.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(i.p.nome)} · ${i.tp==='o'?'compensi':'rimborso spese'} ${esc(monthName(i.ym))}</b><small>${quandoPag(i)}${i.tp==='o'?` · lordo ${eur(i.lordo)} · ritenuta ${eur(i.rit)}`:''}</small></span><b class="amt">${eur(i.tp==='o'?i.netto:i.rimb)}</b><button class="btn ghost sm" data-unpag="${esc(i.pid+"|"+i.ym+"|"+i.tp)}">Data</button></div>`).join('')||'<p class="muted">Nessun pagamento.</p>'}</div>`;
+    ${L.map(i=>`<div class="due" style="--c:${colOk(i.p.colore)}"><span class="bar"></span><span class="tx"><b>${esc(i.p.nome)} · ${i.tp==='o'?'compensi':'rimborso spese'} ${esc(monthName(i.ym))}</b><small>${quandoPagApp(i)}${i.tp==='o'?` · lordo ${eur(i.lordo)} · ritenuta ${eur(i.rit)}`:''}</small></span><b class="amt">${eur(i.tp==='o'?i.netto:i.rimb)}</b><button class="btn ghost sm" data-unpag="${esc(i.pid+"|"+i.ym+"|"+i.tp)}">Data</button></div>`).join('')||'<p class="muted">Nessun pagamento.</p>'}</div>`;
   $('rieAnno').insertAdjacentHTML('beforeend',card); // 24b.1 (D-098): nella pagina "Ancora da incassare", vista Anno
   foldify($('rieAnno'),'riea');
 };
 const _openProj5=openProj;
-openProj=function(id){_openProj5(id);$('pjCat').value=catOf(pe.p);$('pjCatInfo').textContent=CAT_INFO[catOf(pe.p)];if($('pjOccBox'))$('pjOccBox').innerHTML='';occA3Chiuso=false;occProgetto();};
+openProj=function(id){_openProj5(id);$('pjCat').value=catOf(pe.p);$('pjCatInfo').textContent=CAT_INFO[catOf(pe.p)];if(typeof tipiPj==='function')tipiPj();if($('pjOccBox'))$('pjOccBox').innerHTML='';occA3Chiuso=false;occProgetto();};
 // 52 · nel foglio del progetto occasionale: bollo (O6) e committente privato (04 Q3); A3 per un progetto nuovo (O4, 02 §2)
 const swOcc=(id,t,sotto,on)=>`<label class="fasw pvswf" for="${id}"><span class="tx"><span>${t}</span><small>${sotto}</small></span><input type="checkbox" class="pvsw" role="switch" id="${id}"${on?' checked':''}></label>`;
 let occA3Chiuso=false;

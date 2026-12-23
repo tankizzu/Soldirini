@@ -51,7 +51,7 @@ function riga(c){const R=S.R,n=conto(R,c),M=monthName(S.ym);
   if(c==='tu')sotto='anche ferie, permessi e malattia';
   if(c==='at')sotto='ore, compensi e rimborsi del mese';
   // 24c.20: testi definitivi di 02 (tornata 60 §1.1)
-  if(c==='inc'){const a=[...R.incassate.anni].sort();nome=`Anche ${n===1?'l’attività già incassata':`le ${n} attività già incassate`}`;sotto=n===1?`Conta nelle tasse ${a.join(' e ')}. Se la togli, tasse e CU cambiano.`:`Contano nelle tasse ${a.join(' e ')}. Se le togli, tasse e CU cambiano.`;}
+  if(c==='inc'){const a=[...R.incassate.anni].sort();nome=`Anche ${n===1?'l’attività con i soldi già entrati':`le ${n} attività con i soldi già entrati`}`;sotto=n===1?`Conta nelle tasse ${a.join(' e ')}. Se la togli, tasse e CU cambiano.`:`Contano nelle tasse ${a.join(' e ')}. Se le togli, tasse e CU cambiano.`;}
   if(c==='bu'){const b=R.buste.length,cd=R.ced.length;sotto=b&&cd?`la busta e il cedolino di ${M}`:b>1?`le buste di ${M}`:b?`la busta di ${M}`:`il cedolino di ${M}`;}
   if(!n)sotto='niente in questo mese';
   if(c==='inc'&&!n)return '';
@@ -94,8 +94,8 @@ function passo2(){const R=S.R,M=monthName(S.ym),N=totale(),s=new Set(scelte());
   // Le righe 2, 3, 5-8 hanno bisogno dei conti rifatti senza le voci: il «prima → dopo» (23 A) c'è dalla 24c.41 (rigaPrimaDopo), le righe ancora no.
   const righe=[];
   if(s.has('inc')&&R.incassate.ev.length){const a=[...R.incassate.anni].sort().join(' e '),uno=R.incassate.ev.length===1;
-    righe.push(uno?`L'attività già incassata conta nelle tasse ${a} e nella CU. La ricevuta che hai già consegnato resta com'era, ma l'app non la conterà più.`
-      :`Le attività già incassate contano nelle tasse ${a} e nella CU. Le ricevute che hai già consegnato restano com'erano, ma l'app non le conterà più.`);}
+    righe.push(uno?`L'attività con i soldi già entrati conta nelle tasse ${a} e nella CU. La ricevuta che hai già consegnato resta com'era, ma l'app non la conterà più.`
+      :`Le attività con i soldi già entrati contano nelle tasse ${a} e nella CU. Le ricevute che hai già consegnato restano com'erano, ma l'app non le conterà più.`);}
   // riga 4: la voce torna «in arrivo» se ha ancora da dove prendere l'importo: per lo stipendio busta, turni o contratto (orario fisso,
   // paga mensile), per la pensione cedolino o profilo. Si guarda nei dati senza chiamare i lettori dell'app, che creano raccolte vuote (24c.18).
   if(s.has('en'))for(const x of R.entrate.filter(x=>x.col==='entrate')){const stesso=x.ym===S.ym,M2=MESI[+x.ym.slice(5)-1];let resta=false;

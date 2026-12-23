@@ -405,7 +405,7 @@ test.describe('24c.17 · D-156 «Elimina i dati di un mese»', () => {
     const v0 = await vicini();
     await apriEM(page, '2026-11');
     await expect(riga(page, 'sp').locator('xpath=..')).toContainText('comprese 2 importate dalla banca');
-    await expect(riga(page, 'inc').locator('xpath=..')).toContainText('Anche l’attività già incassataConta nelle tasse 2026. Se la togli, tasse e CU cambiano.1'); // 24c.20: testo definitivo di 02 (tornata 60 §1.1)
+    await expect(riga(page, 'inc').locator('xpath=..')).toContainText('Anche l’attività con i soldi già entratiConta nelle tasse 2026. Se la togli, tasse e CU cambiano.1'); // 24c.20: testo definitivo di 02 (tornata 60 §1.1)
     await page.click('#emTutto');
     await expect(riga(page, 'inc')).not.toBeChecked(); // «Scegli tutto» lascia fuori le attività già incassate (domanda 89 A)
     await expect(page.locator('#emFoot .emriep')).toHaveText('Scelte: 8 voci'); // 3 spese, 2 entrate, 1 turno, 1 attività, 1 busta

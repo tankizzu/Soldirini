@@ -122,8 +122,8 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     // con una fattura da incassare e un pro-forma aperto
     await conFattura(page); await conFattura(page, { tipoDoc: 'pro-forma', serie: 'PF', numero: 3, pid: '', mesi: [], righe: [{ desc: 'Grafica per l’evento', q: 1, prezzo: 500 }] });
     await page.evaluate(() => { tab = 'rie'; render(); });
-    await expect(b.locator('.tx small')).toHaveText('2 da incassare · 1.564,00 €');
-    await expect(b).toHaveAttribute('aria-label', 'Fatture: 2 da incassare, 1.564,00 €. Apri le fatture.');
+    await expect(b.locator('.tx small')).toHaveText('2 in arrivo · 1.564,00 €');
+    await expect(b).toHaveAttribute('aria-label', 'Fatture: 2 in arrivo, 1.564,00 €. Apri le fatture.');
     expect(errori).toEqual([]);
   });
 
@@ -138,7 +138,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     await conFattura(page, { stato: 'bozza', numero: null, data: '', mesi: [], pid: '' });
     await apriFatture(page);
     const cas = page.locator('.facas');
-    await expect(cas).toHaveText(['Pagate11.042,00 €', '⏳ Da incassare44.168,00 €', 'Pro-forma aperti1', 'Scartate1']);
+    await expect(cas).toHaveText(['Pagate11.042,00 €', '⏳ In arrivo44.168,00 €', 'Pro-forma aperti1', 'Scartate1']);
     await expect(page.locator('.faavv')).toHaveText(['⚠ Manca il n. 12/2026. Se l’hai fatta con un altro programma, puoi allegarla.', // v28: [Allega] su una riga sua (02 B1)
       '⚠ Controlla: due fatture hanno il numero 13/2026, forse salvate da due telefoni. Se una è un doppione, aprila e tocca «Devi correggere questa fattura?» → «L’ho salvata per sbaglio».']);
     const righe = page.locator('.falista .fariga');
@@ -146,7 +146,7 @@ test.describe('v27 · Riepilogo e pagina Fatture (02 §1, §3)', () => {
     await expect(page.locator('.falista')).toContainText('N. 10/2026 · Cliente Esempio Srl'); await expect(page.locator('.falista')).toContainText('Pagata il 10/11');
     await expect(page.locator('.falista')).toContainText('Scartata dallo SdI rimandala entro 5 giorni');
     await expect(page.locator('.falista')).toContainText('PF 3/2026 · Cliente Esempio Srl'); await expect(page.locator('.falista')).toContainText('Pro-forma pagamento entro il 31/12/2026');
-    await expect(page.locator('.falista .fatag.warn').first()).toHaveText('Da incassare');
+    await expect(page.locator('.falista .fatag.warn').first()).toHaveText('In arrivo');
     await expect(page.locator('.falista')).toContainText('Bozza · Cliente Esempio Srl');
     await page.click('[data-fafil="pagate"]'); await expect(righe).toHaveCount(1);
     await page.click('[data-fafil="pf"]'); await expect(righe).toHaveCount(1);
@@ -273,7 +273,7 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     await expect(page.locator('#faD0')).toHaveValue('Alfa Design – novembre 2026'); await expect(page.locator('#faP0')).toHaveValue('1000,00');
     const tot = page.locator('#faTot');
     await expect(tot).toContainText('Compenso1.000,00 €'); await expect(tot).toContainText('Rivalsa INPS 4% · 40,00 €'); await expect(tot).toContainText('IVAnon applicata (forfettario)');
-    await expect(tot).toContainText('Imposta di bollo · 2,00 €a carico del cliente'); await expect(tot.locator('.kv.big')).toHaveText('Totale da incassare1.042,00 €');
+    await expect(tot).toContainText('Imposta di bollo · 2,00 €a carico del cliente'); await expect(tot.locator('.kv.big')).toHaveText('Totale in arrivo1.042,00 €');
     await page.click('[data-favedi]');
     const doc = page.locator('#faPrev .a4');
     await expect(doc.locator('.tipo')).toHaveText('Copia di cortesia. L’originale è la fattura elettronica trasmessa al Sistema di Interscambio (SdI).');
@@ -346,7 +346,7 @@ test.describe('v27 · nuova fattura e dettaglio (02 §5-§6, 04 F1, N, D)', () =
     const r = await page.evaluate(() => [pagamenti()['pa|2026-11|o'].pagato, pagamenti()['pa|2026-11|o'].data, contiMese('2026-12').prog, contiMese('2026-11').prog, Piva.incassi(2026).inc, Fatture.totDaInc()]);
     expect(r).toEqual([true, '2026-12-10', 1042, 0, 1042, 0]); // 1.000 di compensi + 42 di rivalsa e bollo, una volta sola (D-125 n. 3, S9)
     await page.click('[data-fd="togli"]');
-    await expect(page.locator('#toast')).toHaveText('Pagamento tolto: la fattura è di nuovo da incassare.');
+    await expect(page.locator('#toast')).toHaveText('Pagamento tolto: la fattura è di nuovo in arrivo.');
     expect(await page.evaluate(() => [pagamenti()['pa|2026-11|o'].pagato, contiMese('2026-12').prog, Piva.incassi(2026).inc, Fatture.totDaInc()])).toEqual([false, 0, 0, 1042]);
     // cambia la data
     await page.click('[data-fd="fapaga"]'); await page.click('[data-fd="cambia"]'); await page.fill('#faInc', '2026-12-01'); await page.click('[data-fd="fasalvadata"]');
@@ -415,9 +415,9 @@ test.describe('v27 · pro-forma (04 P1-P3, 02 §5.4)', () => {
     await expect(page.locator('.fapfn')).toHaveText('Pro-forma PF 1/2026 del 19/11/2026');
     await page.fill('#faEntro', '2026-12-31'); // D2: nel futuro va bene
     await page.click('[data-fariga]'); await page.fill('#faD0', 'Grafica per l’evento di dicembre'); await page.fill('#faP0', '70');
-    await expect(page.locator('#faTot')).not.toContainText('Imposta di bollo'); await expect(page.locator('#faTot .kv.big')).toHaveText('Totale da incassare72,80 €'); // P1b
+    await expect(page.locator('#faTot')).not.toContainText('Imposta di bollo'); await expect(page.locator('#faTot .kv.big')).toHaveText('Totale in arrivo72,80 €'); // P1b
     await page.fill('#faP0', '500');
-    await expect(page.locator('#faTot')).toContainText('Imposta di bollo (sarà sulla fattura) · 2,00 €'); await expect(page.locator('#faTot .kv.big')).toHaveText('Totale da incassare522,00 €');
+    await expect(page.locator('#faTot')).toContainText('Imposta di bollo (sarà sulla fattura) · 2,00 €'); await expect(page.locator('#faTot .kv.big')).toHaveText('Totale in arrivo522,00 €');
     await page.click('[data-favedi]');
     const doc = page.locator('#faPrev .a4');
     await expect(doc.locator('.tipo.pf')).toHaveText('PRO-FORMA – Documento non valido ai fini fiscali. La fattura sarà emessa al pagamento.');

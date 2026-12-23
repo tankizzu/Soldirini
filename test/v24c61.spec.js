@@ -47,7 +47,7 @@ test.describe('24c.61 · lo stipendio entrato in anticipo conta nel mese di paga
   test('Riepilogo e finestra «È entrato»: note dei due mesi, niente più «stipendio previsto» a gennaio, messaggio con il mese giusto', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     const lid = await LAVORO(page, false);
-    expect(await cella(page, '2027-01')).toContain('stipendio previsto'); // prima di segnarlo entrato: la busta di dicembre, prevista
+    expect(await cella(page, '2027-01')).toContain('stipendio stimato'); // prima di segnarlo entrato: la busta di dicembre, prevista
     await page.evaluate(lid => Entrate.apri(`lav|${lid}|2026-12`), lid);
     await expect(page.locator('#enModal')).toBeVisible();
     await page.fill('#enData', '2026-12-22'); await page.click('#enSave');

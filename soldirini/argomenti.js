@@ -12,7 +12,7 @@ const ARG=[
   {t:'rie',nome:'Tutto',forma:'onde',dici:v=>v<0?'Sei sotto di':'Restano',val:C=>C.rimanenti},
   {t:'dlav',nome:'Lavoro',forma:'anelli',dici:()=>'Stipendio netto',val:C=>typeof C.lav==='number'?C.lav:C.lav.v},
   {t:'dsp',nome:'Spese',forma:'fiamme',dici:()=>'Spese',val:C=>C.fTot+C.spContate},
-  {t:'dinc',nome:'Progetti',forma:'monete',dici:()=>'Incassato',val:C=>C.prog+C.ext},
+  {t:'dinc',nome:'Progetti',forma:'monete',dici:()=>'Entrati',val:C=>C.prog+C.ext},
   {t:'tas',nome:'Tasse',forma:'sole',dici:()=>'',val:null}];
 const ARGT=Object.fromEntries(ARG.map(a=>[a.t,a]));
 // 61 (tela 9-11, 02 21/12): Pensione, Risparmi ed Extra hanno la scena anche loro, senza pillole e senza forme.
@@ -84,7 +84,7 @@ function aggiorna(da){
       const mx=Math.max(...S.map(x=>Math.max(0,x)));liv=mx>0?Math.max(0,v)/mx:0;}
     dici=a.dici(v)+(rieMode==='anno'?' nel '+y:'');}
   $('srQTesto').textContent=a.t==='tas'?y:anno?'Anno '+y:nomeMese(m)+' '+y;$('srQuando').classList.toggle('soloAnno',a.t==='tas'); // 61 (T1): in Tasse solo «2026»
-  if(a.t==='tas')scarto='Stima sugli incassi del '+y;
+  if(a.t==='tas')scarto='Stima sui soldi entrati nel '+y;
   $('srQuando').setAttribute('aria-label',a.t==='tas'?'Anno '+y:anno?`Anno ${y}, tocca per vedere un mese`:`${nomeMese(m)} ${y}, tocca per vedere tutto l’anno`);
   $('srQuando').disabled=a.t==='tas';
   $('srCambio').hidden=a.t==='tas';$('srCambio').setAttribute('aria-label',anno?'Vedi il mese':'Vedi tutto l’anno');
@@ -109,12 +109,12 @@ function frase(a,v,y,m){const anno=rieMode==='anno',quando=a.t==='tas'?'Nel '+y:
   if(a.t==='rie'&&C){const e=C.entrate,u=C.usciti;
     f=!e&&!u?`${quando} non ci sono ancora entrate né uscite.`
       :`${quando} ${e?`sono entrati ${B(e)}`:'non ci sono ancora entrate'} e ${u?`sono usciti ${B(u)}`:'non ci sono ancora uscite'}.${e?` ${C.rimanenti<0?'Sei sotto di':'Restano'} ${B(C.rimanenti)}.`:''}`; // 57 (02): senza entrate il resto ripeterebbe le uscite
-    barre=[['Entrate',e],['Uscite',u]];}
+    barre=[['Entrati',e],['Usciti',u]];} // 68 (02): «Entrate» non è più il nome di un totale
   else if(a.t==='dlav'&&C){const l=typeof C.lav==='number'?C.lav:C.lav.v;f=l?`${quando} lo stipendio netto è ${B(l)}.`:`${quando} non è ancora entrato uno stipendio.`;}
   else if(a.t==='dsp'&&C){const x=C.fTot,g=C.spContate;
     f=!x&&!g?`${quando} non ci sono ancora uscite.`:!x?`${quando} sono usciti ${B(g)} di spese giornaliere.`:!g?`${quando} sono usciti ${B(x)} di uscite fisse.`
       :`${quando} sono usciti ${B(x+g)}: ${B(x)} di uscite fisse e ${B(g)} di spese giornaliere.`;barre=[['Uscite fisse',C.fTot],['Spese giornaliere',C.spContate]];}
-  else if(a.t==='dinc'&&C){const V=window.VALORI_RIE||{};const pr=C.prog,ex=C.ext;f=(!pr&&!ex?`${quando} non ci sono ancora entrate dai progetti.`:`${quando} sono entrati ${B(pr+ex)} ${!ex?'dai progetti':!pr?'dalle entrate extra':'dai progetti e dalle entrate extra'}.`)+(V.dinc?` Ancora da incassare: ${B(V.dinc)}.`:'');if(C.ext)barre=[['Progetti',C.prog],['Entrate extra',C.ext]];}
+  else if(a.t==='dinc'&&C){const V=window.VALORI_RIE||{};const pr=C.prog,ex=C.ext;f=(!pr&&!ex?`${quando} non ci sono ancora entrate dai progetti.`:`${quando} sono entrati ${B(pr+ex)} ${!ex?'dai progetti':!pr?'dalle entrate extra':'dai progetti e dalle entrate extra'}.`)+(V.dinc?` In arrivo: ${B(V.dinc)}.`:'');if(C.ext)barre=[['Progetti',C.prog],['Entrate extra',C.ext]];}
   else if(a.t==='tas')f=v>0?`${quando} metti da parte ${B(v)} per le tasse.`:v<0?`${quando} avrai probabilmente un rimborso di ${B(v)}.`:`${quando} sei in pari con le tasse.`;
   // 60 (S5): in Tutto niente frase né barre sotto la scena: le barre vanno in «Entrate e uscite», dopo i pulsantoni
   const tutto=a.t==='rie';if(tutto)f='';box.querySelector('.sotto').hidden=tutto;
@@ -204,7 +204,7 @@ function progetti(C,y,anno){const per={};const P=anno?y:cur;
 function tasseB(y){let h='';
   try{const NOMI={occ5:'occasionali',sport15:'sportivi',sport5:'sportivi (INPS)'};
     for(const s of soglieAnno(y).filter(s=>(s.usato||s.arrivo)&&s.limite)){const oltre=s.usato>s.limite;
-      h+=barre2(`Soglia dei ${eur(s.limite).replace(/,00\s*€$/,'\u00a0€')} ${NOMI[s.id]||''}`.trim(),[['Incassato',s.usato,'#ec8f86'],oltre?['Oltre',r2(s.usato-s.limite),'#ec8f86']:['Ancora',r2(s.limite-s.usato),'#ec8f86']],'srSoglia');}}catch(e){/* niente soglie */}
+      h+=barre2(`Soglia dei ${eur(s.limite).replace(/,00\s*€$/,'\u00a0€')} ${NOMI[s.id]||''}`.trim(),[['Entrati',s.usato,'#ec8f86'],oltre?['Oltre',r2(s.usato-s.limite),'#ec8f86']:['Ancora',r2(s.limite-s.usato),'#ec8f86']],'srSoglia');}}catch(e){/* niente soglie */}
   // voce 5: al posto degli acconti dell'anno dopo, la lista «Prossime scadenze» (scadenze.js), da oggi in poi
   try{if(window.Scadenze)h+=Scadenze.blocco();}catch(e){/* niente scadenze */}
   return h;}

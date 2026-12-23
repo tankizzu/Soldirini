@@ -3,11 +3,11 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='67.2';
+const APP_VERSIONE='68';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
-const PAG_RIE={dsp:'Spese',dlav:'Lavoro dipendente',drim:'Rimborsi spese',drit:'Ritenuta d’acconto',dinc:'Ancora da incassare'};
+const PAG_RIE={dsp:'Spese',dlav:'Lavoro dipendente',drim:'Rimborsi spese',drit:'Ritenuta d’acconto',dinc:'In arrivo'};
 for(const k in PAG_RIE)SUB[k]='rie';SUB.dfx='rie'; // 24c.14 (D-168): nome vecchio, porta alla parte "Uscite fisse" della pagina "Spese"
 const sheets=['dayModal','listModal','confModal'];
 function chiudiSheets(){for(const id of sheets)$(id).hidden=true;if($('evModal').hidden&&$('pjModal').hidden&&$('cuModal').hidden)document.body.classList.remove('noscroll');}
@@ -29,7 +29,7 @@ const fino=f=>f?', fino a '+f:'';
 const TESTA={dsp:['💸',(m,a,y,f)=>a?`Spese ${y}${fino(f)}`:`Spese di ${m}`], // 24c.14 (D-168): uscite fisse + spese giornaliere; 24c.17: 💸 (02, tornata 55 §1.2)
   dlav:['💼',(m,a,y,f)=>a?`Entrato da lavoro dipendente nel ${y}${fino(f)}`:`Entrato da lavoro dipendente a ${m}`],pen:['🏛️',(m,a,y,f)=>a?`Pensione ${y}${fino(f)}`:`Pensione di ${m}`],
   drim:['🧾',(m,a,y,f)=>a?`Rimborsi spese ${y}${fino(f)}`:`Rimborsi spese di ${m}`],drit:['📄',(m,a,y,f)=>a?`Ritenuta d’acconto ${y}${fino(f)}`:`Ritenuta d’acconto di ${m}`],
-  dinc:['⏳',(m,a)=>a?'Ancora da incassare (tutto l’anno)':'Ancora da incassare'],
+  dinc:['⏳',(m,a)=>a?'In arrivo (tutto l’anno)':'In arrivo'],
   // arrivando dalla casella "Incassato dai progetti" (vista Anno) la testata mostra quella casella, con 💶 (02, tornata 24 §1-2)
   inc:['💶',(m,a,y,f)=>`Compensi dei progetti nel ${y}${fino(f)}`]};
 // documenti dei progetti (prima in Documenti): rimborsi in "Rimborsi spese", ore, ritenuta e documento della società in "Ritenuta d'acconto".

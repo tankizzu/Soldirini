@@ -67,7 +67,7 @@ test.describe('39 · avviso cronologia per i link delle spese', () => {
 // (campo largo 18 px a 360-412 px, nella riga con i due orari e i pulsanti). Ora il nome sta su una riga sua.
 test.describe('39 · nome del turno leggibile e allenamenti ogni settimana', () => {
   const conProgetto = page => page.evaluate(() => {
-    const p = nuovoProgetto(); p.nome = 'Squadra Prova'; p.ore.attivo = true; p.rimborso.attivo = false;
+    const p = nuovoProgetto(); p.nome = 'Squadra Prova'; p.ore.attivo = true; p.ore.categoria = 'sportivo'; p.rimborso.attivo = false; // 68: «Allenamento» solo con i compensi sportivi
     p.ore.fasce = [{ id: 'f1', nome: 'Allenamento under 15 martedì', da: '18:00', a: '19:30' }]; D().progetti[p.id] = p; return p.id;
   });
   for (const w of [360, 412]) test(`T1 (${w} px): il nome del turno nuovo e quello in modifica sono larghi quasi quanto la finestra`, async ({ browser }) => {

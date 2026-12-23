@@ -960,3 +960,24 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #sczBody .scintro{margin:0 0 14px}
 #sczBody .sczmod{min-height:44px;margin:-6px 0 -10px;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #bolModal .sbaiuto{font-weight:400}
+
+/* ===== 68 · §1 della spec di 02 (consegne/02-spec-68.md, approvata da Ste il 23/12): spazio in fondo alle pagine =====
+   L'ultima riga resta sopra tutto quello che galleggia, con 24 px d'aria: 104 px con la sola barra, 164 px con il + del
+   Calendario o un tondo Indietro (Pensione, Risparmi, Extra… e le sezioni delle Impostazioni aperte come pagina). Vale con la
+   barra larga, stretta e a destra. Tastiera aperta e prima apertura restano come prima. I fogli non cambiano. */
+body:not(.kbd):not(.primo-on) main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+body:not(.kbd):not(.primo-on)[data-tab="cal"] main,body.conTondo:not(.kbd):not(.primo-on) main,body.impPagina:not(.kbd):not(.primo-on) main{padding-bottom:calc(164px + env(safe-area-inset-bottom))}
+#v-cal{padding-bottom:0} /* prima 150 px qui più quello di main: ora basta quello di main */
+#v-pro .stack>details.pagina[open]>.fbody{padding-bottom:0} /* la sezione aperta come pagina: lo spazio lo dà main (prima 120 px qui in più) */
+/* 68 · nota di 02 (23/12): a 320 px in Risparmi › Movimenti la scritta andava a capo una parola per riga; sugli schermi stretti
+   cifra e «Modifica» vanno sulla riga sotto, a destra, e la scritta prende tutta la riga */
+@media (max-width:359px){#risBody .fxr{flex-wrap:wrap;row-gap:4px}#risBody .fxr .tx{flex:1 1 calc(100% - 40px)}#risBody .fxr .rsimp{margin-left:auto}}
+/* 68 (scelta B di 02 e revisione del 23/12): sotto i 360 px la scritta dei pulsantoni usa tutta la larghezza e sta sopra l'icona;
+   l'icona va dietro, 14 px più in basso e 12 px più a destra (tagliata dal bordo), al 35 %; la cifra e la riga piccola vanno a capo */
+@media (max-width:359px){
+  #rieQuad .heroDet>button.hcel>:is(small,b),#v-rie .subnav>button>.tx{max-width:none}
+  #rieQuad .heroDet>button.hcel>b{white-space:normal;overflow-wrap:anywhere}
+  #rieQuad .heroDet>button.hcel>small.nota{white-space:normal;overflow:visible;text-overflow:clip;max-width:none}
+  #rieQuad .heroDet>button.hcel>svg.qi,#v-rie .subnav .ico svg.qi{right:-22px;opacity:.35;transform:translateY(calc(-50% + 14px)) rotate(-10deg)}
+  #rieQuad .heroDet>button.hcel:active>svg.qi,#v-rie .subnav>button:active .ico svg.qi{transform:translateY(calc(-50% + 14px)) rotate(-18deg) scale(.92)}
+}

@@ -305,7 +305,7 @@
     const C = S.contributi, V = S.V, vecchi = V.vecchi ? sm(`Valori ${V.anno}: quelli del ${y} escono a febbraio.`) : '';
     let h = `<div class="card" data-fid="piva" data-sum="${eur(S.ancora)}">${tit}
       <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(S.ancora)}</b></div>${S.alMese ? `<div><small>Al mese, da qui a dicembre</small><b>${eur(S.alMese)}</b></div>` : ''}</div>`;
-    h += kv(`Incassato nel ${y}`, eur(S.I.inc));
+    h += kv(`Entrati nel ${y}`, eur(S.I.inc));
     if (!S.I.inc) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Li segni nei progetti con il tipo di compenso «Partita IVA».`);
     h += kv(`Reddito (× ${S.A.coef}%, ${S.A.breve})`, eur(S.reddito));
     if (c.prev === 'gs') h += kv(`Contributi Gestione separata (${nf(C.aliq)}%)`, eur(C.totale)) + vecchi;
@@ -321,8 +321,8 @@
     const pc = Math.min(100, S.I.inc / 85000 * 100);
     h += `<div class="soglia${S.I.inc > 85000 ? ' bad' : ''}"><div class="sh"><b>Soglia del regime</b><span>${eur(S.I.inc)} di ${eur(85000)}</span></div><div class="meter"><i style="width:${pc.toFixed(1)}%"></i></div></div>`;
     const AV = {
-      s7: `Hai incassato più di 100.000 € nel ${y}: esci dal forfettario subito, dalla fattura che supera la soglia, e da quella fattura in poi c’è l’IVA. Chiedi subito al commercialista.`,
-      s6: `Hai incassato più di 85.000 € nel ${y}: dal ${y + 1} passi al regime ordinario. Chiedi al commercialista.`,
+      s7: `Nel ${y} sono entrati più di 100.000 €: esci dal forfettario subito, dalla fattura che supera la soglia, e da quella fattura in poi c’è l’IVA. Chiedi subito al commercialista.`,
+      s6: `Nel ${y} sono entrati più di 85.000 €: dal ${y + 1} passi al regime ordinario. Chiedi al commercialista.`,
       s10: `<b>Nel ${y - 1} il tuo reddito da lavoro dipendente ha superato 35.000 €: nel ${y} non puoi stare nel forfettario.</b><br><span class="sm">Conta il punto 1 della Certificazione Unica, non il lordo. Chiedi al commercialista.</span>`, // 24c.50 · M3 (02 T99-31)
       a6: 'I contributi pagati sono più alti del reddito: l’imposta è 0. La parte in più si può togliere da altri redditi: chiedi al commercialista.',
       r50: 'Se ti sei iscritto all’INPS nel 2025 puoi avere la riduzione del 50% dei contributi: non è in questa stima, chiedi al commercialista.'

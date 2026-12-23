@@ -71,7 +71,7 @@ test.describe('33 · Riepilogo (§2.3)', () => {
     const b = await box(page, '#rieTot .rim .barra'), i = await box(page, '#rieTot .rim .barra i'); void b; void i; // 55 (S2): il riquadro è nascosto
     // 55 (S2, 02 §4); 60 (tela S5): in Tutto il grafico sta in «Entrate e uscite», Entrate (colore della stagione) e Uscite (grigio), con il valore accanto
     const w = await page.locator('#srBarreEU .barra').evaluateAll(L => L.map(e => [e.querySelector('.n').textContent, +e.style.getPropertyValue('--w'), e.querySelector('b').textContent]));
-    expect(w).toEqual([['Entrate', 1, '1.500,00\u00a0€'], ['Uscite', 0.32, '480,00\u00a0€']]);
+    expect(w).toEqual([['Entrati', 1, '1.500,00\u00a0€'], ['Usciti', 0.32, '480,00\u00a0€']]);
     await page.evaluate(() => { cur = '2027-03'; render(); });
     await expect(page.locator('#rieTot .rim .barra')).toHaveClass(/vuota/);
     expect(errori).toEqual([]);

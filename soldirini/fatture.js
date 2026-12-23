@@ -107,9 +107,9 @@
   function rigaPulsante() {
     const b = $('faVai'); if (!b) return; b.hidden = !attive(); if (b.hidden) return;
     const y = cur.slice(0, 4), A = aperte(), tot = totDaInc(), anno = vive().filter(f => f.stato !== 'bozza' && String(f.anno) === y);
-    const t = A.length ? `${A.length} da incassare · ${eur(tot)}` : anno.length ? 'Tutte pagate' : `Nessuna fattura nel ${y}`;
+    const t = A.length ? `${A.length} in arrivo · ${eur(tot)}` : anno.length ? 'Tutte pagate' : `Nessuna fattura nel ${y}`;
     b.querySelector('.tx small').textContent = t;
-    b.setAttribute('aria-label', A.length ? `Fatture: ${A.length} da incassare, ${eur(tot)}. Apri le fatture.` : `Fatture: ${t}. Apri le fatture.`);
+    b.setAttribute('aria-label', A.length ? `Fatture: ${A.length} in arrivo, ${eur(tot)}. Apri le fatture.` : `Fatture: ${t}. Apri le fatture.`);
   }
   // pagina «Ancora da incassare»: le fatture al posto dei compensi dei mesi che contengono (02 §1)
   function righeDaInc() {
@@ -139,7 +139,7 @@
     if (scartata(f)) { const e = entroScarto(f); return `<span class="fatag err">Scartata dallo SdI</span> <span class="fasub">${!e ? 'rimandala entro 5 giorni' : today() > e ? 'più di 5 giorni: chiedi al commercialista' : `rimandala entro il ${gm(e)}`}</span>`; }
     const n = notaDi(f); if (n) return `<span class="fatag mut">Annullata · ${esc(nome(n))}</span>`;
     if (f.stato === 'pagata') return `<span class="fatag ok">Pagata il ${gmCorta(f.dataIncasso)}</span>`;
-    return '<span class="fatag warn">Da incassare</span>';
+    return '<span class="fatag warn">In arrivo</span>';
   }
   const meno = v => '− ' + eur(Math.abs(v));
   // riga «⚠ C'è una nota di credito allegata (4/2026)…» (02 t98 §4) sotto una fattura con una nota c2
@@ -178,7 +178,7 @@
     const s = L2 => eur(FC().r2(L2.reduce((a, f) => a + incasso(f), 0))); // caselle in testa: soldi (ricevuto), 02 t95 §5.1
     const cas = (t, n, v) => `<div class="facas"><small>${t}</small><b>${n}</b>${v ? `<span>${v}</span>` : ''}</div>`;
     let h = `<div class="monthbar faanno"><h2>Fatture</h2><button class="ib" data-faanno="-1" aria-label="Anno prima">‹</button><span class="faan" aria-live="polite">${y}</span><button class="ib" data-faanno="1" aria-label="Anno dopo">›</button></div>`;
-    h += `<div class="testa fatesta" style="--sez:#776a52"><div class="fat"><b>Fatture ${y}</b><div class="facasl">${cas('Pagate', pag.length, s(pag))}${cas('⏳ Da incassare', da.length, s(da))}${cas('Pro-forma aperti', pfa.length)}${sc.length ? cas('Scartate', sc.length) : ''}${ann.length ? cas('Annullate', ann.length) : ''}</div></div></div>`;
+    h += `<div class="testa fatesta" style="--sez:#776a52"><div class="fat"><b>Fatture ${y}</b><div class="facasl">${cas('Pagate', pag.length, s(pag))}${cas('⏳ In arrivo', da.length, s(da))}${cas('Pro-forma aperti', pfa.length)}${sc.length ? cas('Scartate', sc.length) : ''}${ann.length ? cas('Annullate', ann.length) : ''}</div></div></div>`;
     const TS = htmlTS(y); h += TS.su + TS.giu;
     h += t1Letto() && !t1Aperto ? `<p class="sm fat1c">Soldirini non invia niente allo SdI. <button type="button" class="ib fainfo" data-fat1="apri" aria-label="Leggi l’avviso per intero">ⓘ</button></p>`
       : `<div class="note fat1" role="note"><p>${T1}</p><button type="button" class="btn sm" data-fat1="letto">Ho capito</button></div>`;
@@ -186,7 +186,7 @@
     if (g.FattAllega) h += g.FattAllega.sottoPulsante();
     const tutteY = vive().filter(f => +f.anno === y && f.stato !== 'bozza');
     if (tutteY.length) {
-      h += `<div class="fafil" role="group" aria-label="Filtro">${[['tutte', 'Tutte'], ['da', 'Da incassare'], ['pagate', 'Pagate'], ['pf', 'Pro-forma'], ...(NT.length ? [['note', 'Note di credito']] : [])].map(([k, t]) => `<button type="button" class="fapill${filtro === k ? ' on' : ''}" data-fafil="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>`;
+      h += `<div class="fafil" role="group" aria-label="Filtro">${[['tutte', 'Tutte'], ['da', 'In arrivo'], ['pagate', 'Pagate'], ['pf', 'Pro-forma'], ...(NT.length ? [['note', 'Note di credito']] : [])].map(([k, t]) => `<button type="button" class="fapill${filtro === k ? ' on' : ''}" data-fafil="${k}" aria-pressed="${filtro === k}">${t}</button>`).join('')}</div>`;
       // avvisi sopra la lista: numeri che saltano (P2-4) e numeri doppi da due telefoni (03 F25)
       // T9 (P3): «puoi allegarla» con [Allega] sulla riga (02 t95 §0)
       // 02 B1: una riga sola per tutti i numeri che mancano, con gli intervalli; [Allega] su una riga sua

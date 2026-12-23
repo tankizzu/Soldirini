@@ -89,7 +89,7 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     const c = await scheda(page, '2026-12');
     await expect(c.locator('summary .st small')).toHaveText('collaborazione');
     await expect(c).toContainText('È una stima: il compenso vero è quello del cedolino o della ricevuta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica cedolino o ricevuta');
-    await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible();
+    await expect(c.locator('.kv', { hasText: 'Compenso stimato' })).toBeVisible();
     await expect(c).not.toContainText('tredicesima'); await expect(c).not.toContainText('TFR del mese');
     // tornando a Dipendente
     await apriLav(page); await page.selectOption('#lvTipo', 'dip');
@@ -113,7 +113,7 @@ test.describe('24c.35 · menu «Tipo di rapporto» (02 t78 §1, t81 §1)', () =>
     await salva(page);
     expect((await dato(page)).assPagate.malattia).toBe('inps');
     const c = await scheda(page, '2026-12');
-    await expect(c.locator('.kv', { hasText: 'Stipendio previsto (senza tasse)' })).toBeVisible();
+    await expect(c.locator('.kv', { hasText: 'Stipendio stimato (senza tasse)' })).toBeVisible();
     await expect(c).toContainText('Le tasse di questo lavoro si pagano con la dichiarazione dei redditi: la famiglia non le trattiene.');
     // 02 revisione 24c.35 §6, §7, §8: titolo, riga senza buste; frase della stima e pulsante come per Dipendente
     await expect(c.locator('summary .st small')).toHaveText('lavoro domestico');
@@ -161,7 +161,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     const { page, errori } = await telefono(browser);
     await lavoro(page, { tipoRapporto: 'stag', paga: { tipo: 'mensile', importo: '800', divisore: 168 } });
     const c = await scheda(page, '2026-12');
-    await expect(c.locator('.kv', { hasText: 'Indennità prevista' })).toContainText('878,92 €');
+    await expect(c.locator('.kv', { hasText: 'Indennità stimata' })).toContainText('878,92 €');
     await expect(c.locator('summary .st small')).toHaveText('stage'); await expect(c).not.toContainText('tredicesima');
     await expect(c).toContainText('È una stima: l’indennità vera è quella del cedolino.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica il cedolino');
     await apriLav(page);
@@ -184,7 +184,7 @@ test.describe('24c.35 · Stagista e Sportivo dilettante nella pagina del lavoro'
     await page.evaluate(() => { D().lavori.lt.tipoRapporto = 'sport'; changed(); });
     // stima del lavoro: settembre 9.000 → mancano 6.000; ottobre 10.000 → poi il progetto; novembre: oltre la soglia, ritenuta 200
     let c = await scheda(page, '2026-09');
-    await expect(c.locator('.kv', { hasText: 'Compenso previsto' })).toBeVisible(); await expect(c.locator('summary .st small')).toHaveText('sport dilettantistico');
+    await expect(c.locator('.kv', { hasText: 'Compenso stimato' })).toBeVisible(); await expect(c.locator('summary .st small')).toHaveText('sport dilettantistico');
     await expect(c).toContainText('È una stima: il compenso vero è quello della ricevuta.'); await expect(c.locator('[data-bpnew]')).toHaveText('Carica la ricevuta');
     await expect(c.locator('p', { hasText: 'dell’anno' })).toHaveText('Mancano 6.000,00 € alla soglia di 15.000 € dell’anno.');
     c = await scheda(page, '2026-11');

@@ -31,12 +31,12 @@ test.describe('61 · righe e barre della tela', () => {
     expect(errori).toEqual([]);
   });
 
-  test('Tasse: in alto solo l’anno, «Stima sugli incassi del 2026»', async ({ browser }) => {
+  test('Tasse: in alto solo l’anno, «Stima sui soldi entrati nel 2026»', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await page.click('#scenaRie [data-arg=tas]');
     await expect(page.locator('#srQTesto')).toHaveText('2026');
     await expect(page.locator('#srQuando')).toHaveClass(/soloAnno/);
-    await expect(page.locator('#srScarto')).toHaveText('Stima sugli incassi del 2026');
+    await expect(page.locator('#srScarto')).toHaveText('Stima sui soldi entrati nel 2026');
     expect(errori).toEqual([]);
   });
 
@@ -44,7 +44,7 @@ test.describe('61 · righe e barre della tela', () => {
     const { page, errori } = await telefono(browser);
     const b = page.locator('#srBarreEU.sfum .barra');
     await expect(b).toHaveCount(2);
-    await expect(b.locator('.pista .n')).toHaveText(['Entrate', 'Uscite']);
+    await expect(b.locator('.pista .n')).toHaveText(['Entrati', 'Usciti']);
     expect(await b.first().locator('.pista i').evaluate(e => getComputedStyle(e).backgroundImage)).toMatch(/linear-gradient/);
     expect(errori).toEqual([]);
   });

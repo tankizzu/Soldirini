@@ -163,7 +163,7 @@ test.describe('24c.38 · Cassa integrazione (02 t82 B1-B6)', () => {
     await expect(c.locator('p', { hasText: 'direttamente l’INPS' })).toHaveText(FRASE_K);
     // 24c.39 (02 t83 §2.1, R1): sotto la stima netta del mese, «Cassa integrazione dall’INPS (40 ore)»
     await expect(c.locator('.kv', { hasText: 'Cassa integrazione' })).toHaveText('Cassa integrazione dall’INPS (40 ore)319,18 €');
-    expect(await c.locator('.kv').evaluateAll(k => { const t = k.map(e => e.querySelector('span').textContent); return t.indexOf('Cassa integrazione dall’INPS (40 ore)') - t.indexOf('Stipendio previsto'); })).toBe(1);
+    expect(await c.locator('.kv').evaluateAll(k => { const t = k.map(e => e.querySelector('span').textContent); return t.indexOf('Cassa integrazione dall’INPS (40 ore)') - t.indexOf('Stipendio stimato'); })).toBe(1);
     // ordine: la riga, poi «Comprende…», poi la frase K
     expect(await c.evaluate(e => { const h = e.innerHTML; return [h.indexOf('Cassa integrazione dall’INPS'), h.indexOf('Comprende 40 ore di cassa'), h.indexOf('direttamente l’INPS')].every((x, i, a) => x > 0 && (i === 0 || x > a[i - 1])); })).toBe(true);
     // un'ora sola con 1.200 € al mese: 80% (sotto il massimale), singolare
@@ -175,8 +175,8 @@ test.describe('24c.38 · Cassa integrazione (02 t82 B1-B6)', () => {
     await lavoroC(page, { paga: { tipo: 'mensile', importo: '1200', divisore: 168 } }, { cassa: ['2027-01-11'] }, { '2027-01-11': '1' });
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); cur = '2027-01'; rieMode = 'mese'; tab = 'rie'; render(); });
     const nota = page.locator('#heroDet [data-vai="dlav"] .nota');
-    await expect(nota).toHaveText('previsto · con cassa');
-    expect(await page.locator('#heroDet [data-vai="dlav"]').evaluate(e => e.outerHTML)).toContain('stipendio previsto, stimato con 1 ora di cassa integrazione');
+    await expect(nota).toHaveText('stimato · con cassa');
+    expect(await page.locator('#heroDet [data-vai="dlav"]').evaluate(e => e.outerHTML)).toContain('stipendio stimato con 1 ora di cassa integrazione');
     // nel lavoro: la frase senza campo, e «Lavoro chiuso» rimanda al tipo nuovo
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); tab = 'pro'; render(); document.querySelector('[data-lav="lt"]').click(); });
     for (const s of ['📋 Netto e contratto', 'Quando non lavori']) await page.locator('#lvModal details.fold > summary', { hasText: s }).click();

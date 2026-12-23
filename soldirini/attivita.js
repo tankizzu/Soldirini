@@ -287,7 +287,7 @@ function renderTurni(){
   if(pick)$('evTurniPick').innerHTML=`<div class="tpick">${p.ore.fasce.map(f=>modTurno===f.id?
       `<div class="tpr connome"><input class="nm" data-tm="nome" value="${esc(f.nome||'')}" placeholder="Nome"><input type="time" data-tm="da" value="${esc(f.da)}"><input type="time" data-tm="a" value="${esc(f.a)}"><button type="button" class="btn sm" data-tsave="${esc(f.id)}">Salva il turno</button><button type="button" class="x" data-tdel="${esc(f.id)}" aria-label="Elimina turno">🗑</button></div>`
       :`<div class="tpr"><span class="nm"><b>${esc(f.nome||'Turno')}</b> <span class="muted sm">${esc(f.da)}–${esc(f.a)}</span></span><button type="button" class="btn sm" data-tuse="${esc(f.id)}">Usa</button><button type="button" class="btn ghost sm" data-tedit="${esc(f.id)}">Modifica</button></div>`).join('')||'<p class="muted sm">Nessun turno impostato in questo progetto.</p>'}
-    <div class="tpr connome"><input class="nm" id="tnNome" placeholder="Nuovo turno (es. Allenamento)"><input type="time" id="tnDa"><input type="time" id="tnA"><button type="button" class="btn ghost sm" id="tnAdd">+</button></div></div>`;
+    <div class="tpr connome"><input class="nm" id="tnNome" placeholder="Nuovo turno (es. Mattina)"><input type="time" id="tnDa"><input type="time" id="tnA"><button type="button" class="btn ghost sm" id="tnAdd">+</button></div></div>`;
 }
 function usaTurno(f){const x=readEv();x.fasce=(x.fasce||[]).filter(q=>!(q.da===''&&q.a===''));
   if(!x.fasce.some(q=>q.da===f.da&&q.a===f.a))x.fasce=[...x.fasce,{da:f.da,a:f.a,id:f.id}].sort((a,b)=>min(a.da)-min(b.da));

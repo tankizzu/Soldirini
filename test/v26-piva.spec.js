@@ -252,7 +252,7 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     await expect(st.locator('summary .st')).toContainText('Partita IVA · forfettario');
     await expect(st.locator('.hero')).toContainText('Ancora da pagare: 9.010,38 €');
     const kv = async t => (await st.locator('.kv', { hasText: t }).locator('b').textContent()).trim();
-    expect(await kv('Incassato nel 2026')).toBe('30.000,00 €');
+    expect(await kv('Entrati nel 2026')).toBe('30.000,00 €');
     expect(await kv('Reddito (× 78%, Professioni)')).toBe('23.400,00 €');
     expect(await kv('Contributi Gestione separata (26,07%)')).toBe('6.100,38 €');
     expect(await kv('Imposta sostitutiva (15%)')).toBe('2.910,00 €');
@@ -356,10 +356,10 @@ test.describe('v26 · Tasse con la partita IVA', () => {
     await page.evaluate(() => { const P = D().pensione || (D().pensione = {}); P.profilo = { lordoMese: '3000', deleted: false, updatedAt: Date.now() }; changed(); });
     await conConf(page); await apriTasse(page);
     const st = await apriFold(page, 'piva');
-    await expect(st.locator('[data-pvavv=s6]')).toHaveText('Hai incassato più di 85.000 € nel 2026: dal 2027 passi al regime ordinario. Chiedi al commercialista.');
+    await expect(st.locator('[data-pvavv=s6]')).toHaveText('Nel 2026 sono entrati più di 85.000 €: dal 2027 passi al regime ordinario. Chiedi al commercialista.');
     await expect(st.locator('[data-pvavv=s10]')).toHaveText('Nel 2025 il tuo reddito da lavoro dipendente ha superato 35.000 €: nel 2026 non puoi stare nel forfettario.Conta il punto 1 della Certificazione Unica, non il lordo. Chiedi al commercialista.'); // 24c.50 · M3 (02 T99-31): la pensione del 2025
     await expect(st.locator('[data-pvavv=rit]')).toContainText('In alcuni compensi il cliente ha trattenuto la ritenuta: qui conta il lordo.');
-    expect((await st.locator('.kv', { hasText: 'Incassato nel 2026' }).locator('b').textContent()).trim()).toBe('86.000,00 €'); // il lordo
+    expect((await st.locator('.kv', { hasText: 'Entrati nel 2026' }).locator('b').textContent()).trim()).toBe('86.000,00 €'); // il lordo
     await expect(page.locator('.pvc75').first()).toHaveText('Il reddito della partita IVA può ridurre alcune detrazioni dello stipendio: la stima non ne tiene conto.');
   });
 

@@ -75,7 +75,7 @@ test.describe('24b.1 · Riepilogo a pagine (D-098)', () => {
     // 24c.58 (Ste): la casella non è più nel riquadro; la pagina resta (Entrate extra, Entrate da confermare, Compensi dei progetti)
     await expect(cella(page, 'Ancora da incassare')).toHaveCount(0);
     await page.evaluate(() => vaiA('dinc')); p = page.locator('#v-dinc'); await expect(p).toBeVisible();
-    await expect(p.locator('#rieInc')).toContainText('Da incassare');
+    await expect(p.locator('#rieInc')).toContainText('In arrivo');
     await expect(p.locator('#rieInc')).toContainText('Squadra');
     // i conti non cambiano
     expect(await page.evaluate(() => JSON.stringify(contiMese('2026-10')))).toBe(conti);

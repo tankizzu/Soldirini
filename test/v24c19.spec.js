@@ -145,7 +145,7 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     await riep(page, '2026-12');
     await expect(casella(page, 'dlav')).toContainText('Lavoro dipendente');
     await expect(casella(page, 'dlav').locator('b')).toHaveText(await page.evaluate(v => eur(v), stima));
-    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('previsto · senza buste'); // 24c.21: senza buste la stima è con le regole generali (D-190 p. 7)
+    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('stimato · senza buste'); // 24c.21: senza buste la stima è con le regole generali (D-190 p. 7)
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     await expect(page.locator('#rieTot .hero .rim .det')).toHaveText('Entrate 0,00 € · Uscite 0,00 €');
     expect(await page.evaluate(() => [contiMese('2026-12').entrate, contiMese('2026-12').rimanenti, contiMese('2026-12').lav.v])).toEqual([0, 0, 0]);
@@ -173,7 +173,7 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     expect(gen[1]).toBe(11);
     await riep(page, '2027-01', 'anno');
     await expect(casella(page, 'dlav').locator('b')).toHaveText(await page.evaluate(v => eur(v), gen[0]));
-    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('previsto · senza buste');
+    await expect(casella(page, 'dlav').locator('.nota')).toHaveText('stimato · senza buste');
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
     // anno di oggi: la casella c'era già (novembre), a 0,00 €; dalla 67 (prova di Ste, punto 3) la nota dice la stima dei mesi non segnati
@@ -190,12 +190,12 @@ test.describe('24c.19 · D-185 stipendio e pensione previsti nei mesi futuri', (
     expect(dic).toBeGreaterThan(0);
     await riep(page, '2026-12');
     await expect(casella(page, 'pen').locator('b')).toHaveText(await page.evaluate(v => eur(v), dic));
-    await expect(casella(page, 'pen').locator('.nota')).toHaveText('pensione prevista');
+    await expect(casella(page, 'pen').locator('.nota')).toHaveText('pensione stimata');
     await expect(page.locator('#rieTot .hero .rim .det')).toHaveText('Entrate 0,00 € · Uscite 0,00 €');
     await expect(page.locator('#heroDet .nient')).toHaveCount(0);
     await riep(page, '2027-01', 'anno');
     await expect(casella(page, 'pen').locator('b')).toHaveText(await page.evaluate(v => eur(v), anno27));
-    await expect(casella(page, 'pen').locator('.nota')).toHaveText('pensione prevista');
+    await expect(casella(page, 'pen').locator('.nota')).toHaveText('pensione stimata');
     await expect(page.locator('#rieTot .hero .rim > b')).toHaveText('0,00 €');
     await page.evaluate(() => { D().pensione = {}; changed(); });
     await riep(page, '2026-12');

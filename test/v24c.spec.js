@@ -525,7 +525,7 @@ test.describe('v24c · testate della vista Anno (02, tornata 24 §1)', () => {
     expect(await testa('dsp')).toBe('Spese 2026, fino a novembre'); // 24c.14 (D-168): una pagina sola
     expect(await testa('drit')).toBe('Ritenuta d’acconto 2026, fino a novembre');
     expect(await testa('dlav')).toBe('Entrato da lavoro dipendente nel 2026, fino a novembre');
-    expect(await testa('dinc')).toBe('Ancora da incassare (tutto l’anno)');
+    expect(await testa('dinc')).toBe('In arrivo (tutto l’anno)');
     await page.evaluate(() => { cur = '2025-11'; rieMode = 'anno'; tab = 'rie'; render(); vaiA('drim'); });
     await expect(page.locator('#v-drim .testa small')).toHaveText('Rimborsi spese 2025');
     // dalla casella "Compensi dei progetti"
@@ -539,7 +539,7 @@ test.describe('v24c · testate della vista Anno (02, tornata 24 §1)', () => {
     await expect(page.locator('#v-dinc .testa b')).toHaveText(importo);
     // tornando al Riepilogo e riaprendo la pagina dalla sua casella, la testata torna "Ancora da incassare"
     await page.evaluate(() => { tab = 'rie'; render(); vaiA('dinc'); });
-    await expect(page.locator('#v-dinc .testa small')).toHaveText('Ancora da incassare (tutto l’anno)');
+    await expect(page.locator('#v-dinc .testa small')).toHaveText('In arrivo (tutto l’anno)');
     expect(errori).toEqual([]);
   });
 });
