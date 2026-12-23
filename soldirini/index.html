@@ -89,7 +89,7 @@
 .pvsc{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .pvsc .tx{flex:1;display:flex;flex-direction:column;min-width:0}.pvsc small{color:var(--mut);font-size:13px}.pvsc small.warn{color:var(--warn);font-weight:650}
 .pvswl{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--mut);font-size:13px;flex:none}
-[data-fold="tas:per730"]>summary h3{white-space:nowrap}.sansw{display:flex!important;flex-direction:row!important;text-align:left!important;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:6px 0;margin-top:6px;cursor:pointer;font-weight:650}.sansw .tx{display:flex;flex-direction:column;min-width:0;flex:1}.sansw .pvsw{width:46px!important;flex:none}.sansw small{color:var(--mut);font-size:12.5px;font-weight:400;margin-top:2px} /* 50 */
+.sansw{display:flex!important;flex-direction:row!important;text-align:left!important;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:6px 0;margin-top:6px;cursor:pointer;font-weight:650}.sansw .tx{display:flex;flex-direction:column;min-width:0;flex:1}.sansw .pvsw{width:46px!important;flex:none}.sansw small{color:var(--mut);font-size:12.5px;font-weight:400;margin-top:2px} /* 50 */
 .stepper{display:flex;align-items:center;gap:14px}.stepper b{min-width:28px;text-align:center;font-size:18px}.rigabtn{width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:10px}hr.sottile{border:0;border-top:1px solid var(--line);margin:14px 0 6px}.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--pri);text-decoration:underline;cursor:pointer}
 .p730{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:11px;font-weight:700;color:var(--mut);vertical-align:1px;line-height:16px}
 .pvsw{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;flex:none;transition:background-color .15s}
@@ -1095,8 +1095,8 @@ body.nascondi #calSpesi b{filter:blur(7px);user-select:none}
 #spPCats .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card)}
 #spPCats .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 /* 50 (02 §4): le pastiglie del 730 come le categorie, la scelta piena */
-:is([data-fold="tas:per730"],#per730,#famBody,#enModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
-:is([data-fold="tas:per730"],#per730,#famBody,#enModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+:is(#detrBody,#altreBody,#famBody,#enModal) .chip{min-height:44px;padding:8px 14px;font-size:14px;border:1.5px solid var(--line);background:var(--card);max-width:none}
+:is(#detrBody,#altreBody,#famBody,#enModal) .chip.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
 #calGiorno .vuoto34 .tubox>p.muted{display:none}
 /* revisione R3 di 02: scelte veloci in una riga «Cambia questo giorno · ferie, malattia, permesso…», chiusa all’arrivo */
 details.cambia34{margin-top:6px}
@@ -1343,6 +1343,9 @@ details.cambia34>.tuchips{margin-top:4px}
     <!-- 24c.62 (M9, 02): i limiti delle soglie stanno in fondo a «Soglie dell’anno» (renderComm li sposta lì) -->
     <div class="cards" id="tasComm"><details class="extra" id="soglieCambia"><summary>Cambia i limiti</summary><div id="soglieEd" class="g2"></div><p class="muted sm">Limiti in € lordi. Cambiali solo se il commercialista ti dà valori diversi.</p></details></div>
   </section>
+
+  <!-- 69: «Per il 730», pagina interna di Tasse (per730.js) -->
+  <section id="v-detr" hidden><div id="detrBody"></div></section>
 
   <section id="v-pro" hidden>
     <div class="two">
@@ -1854,6 +1857,13 @@ details.cambia34>.tuchips{margin-top:4px}
   <p class="muted sm" style="margin-top:0">Soldirini non chiede nome né codice fiscale.</p>
   <div id="famBody"></div><p class="sm err" id="famErr" role="alert" hidden></p>
   <div class="foot"><button type="button" class="btn danger" id="famDel" hidden>Togli</button><button type="button" class="btn" id="famSave">Salva il familiare</button></div>
+</div></div>
+<!-- 69 · altre spese da detrarre (per730.js; 03: niente nomi) -->
+<div class="modal" id="altreModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="altreTit">
+  <div class="sheethead"><h2 id="altreTit">Spesa da detrarre</h2><button class="x" id="altreClose" aria-label="Chiudi">×</button></div>
+  <p class="muted sm" style="margin-top:0">Scrivi il totale dell’anno: lo trovi nelle ricevute o nella precompilata.</p>
+  <div id="altreBody"></div>
+  <div class="foot"><button type="button" class="btn danger" id="altreDel" hidden>Togli</button><button type="button" class="btn" id="altreSave">Salva la spesa</button></div>
 </div></div>
 <div class="modal" id="spModal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spmTit">
   <div class="sheethead"><h2 id="spmTit">Spesa giornaliera</h2><button class="x" id="spmClose" aria-label="Chiudi">×</button></div>

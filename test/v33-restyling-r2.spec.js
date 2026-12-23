@@ -142,7 +142,8 @@ test.describe('33 · Tasse (§2.6)', () => {
     expect(await tb.locator('> b').evaluate(e => getComputedStyle(e).fontSize)).toBe('40px');
     await expect(tb.locator('small.det')).toHaveText(/^Cioè circa il \d+% di ogni compenso netto$/);
     const righe = await page.locator('#v-tas details.fold > summary .st').evaluateAll(L => L.map(e => e.textContent.trim()));
-    expect(righe.filter(t => !/Partita IVA/.test(t))).toEqual(['Come è calcolato', 'Dichiarazione dell’anno (stima)', 'Per il 730 · 2026', 'Soglie dell’anno', 'Certificazioni Uniche', 'Per il commercialista']); // 50: «Per il 730» sotto la dichiarazione (02 §2)
+    await expect(page.locator('#tasList #per730')).toHaveText(/^Per il 730 · 2026/); // 69: apre la pagina sua
+    expect(righe.filter(t => !/Partita IVA/.test(t))).toEqual(['Come è calcolato', 'Dichiarazione dell’anno (stima)', 'Soglie dell’anno', 'Certificazioni Uniche', 'Per il commercialista']); // 50: «Per il 730» sotto la dichiarazione (02 §2)
     const come = page.locator('#tasList details[data-fold="tas:stima"]'); expect(await come.evaluate(e => e.open)).toBe(false);
     await come.locator('summary').click(); await expect(come.locator('#tasAdd')).toBeVisible(); await expect(come.locator('.kv.big span')).toHaveText('Probabile da pagare');
     // ridisegno (render): un riquadro solo, le soglie restano al loro posto

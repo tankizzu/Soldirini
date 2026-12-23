@@ -3,7 +3,7 @@
 // Calendario a schermo pieno: tocco = riepilogo del giorno, doppio tocco = nuova attività,
 // pressione lunga = selezione di più giorni. Documenti e Tasse sono sottopagine di Riepilogo.
 
-const APP_VERSIONE='68';
+const APP_VERSIONE='69';
 const SUB={tas:'rie'}; // sottopagina -> scheda madre
 // 24b.1 (D-098): pagine di dettaglio del Riepilogo, una per casella del riquadro (Documenti è dentro "Rimborsi spese")
 // 24c.14 (D-168): "Uscite fisse" e "Spese giornaliere" sono una pagina sola, "Spese" (dsp); dfx resta come nome vecchio
@@ -74,7 +74,7 @@ render=function(){
   }
   // 02 (Decisione 2, consiglio): il pulsante Pensione resta solo per chi non ha né lavoro dipendente né profilo pensione
   const bp=document.querySelector('#v-rie .subnav [data-goto="pen"]');if(bp)bp.hidden=!!((typeof lavori==='function'&&lavori().length)||(window.Pensione&&Pensione.profilo()));
-  if(SUB[tab]){const b=document.querySelector(`.tabs button[data-tab="${SUB[tab]}"]`);if(b){b.classList.add('on');b.setAttribute('aria-current','page');}}
+  if(SUB[tab]){const b=document.querySelector(`.tabs button[data-tab="${SUB[SUB[tab]]||SUB[tab]}"]`); /* 69: «Per il 730» sta dentro Tasse, che sta nel Riepilogo */if(b){b.classList.add('on');b.setAttribute('aria-current','page');}}
   if(tab==='cal')requestAnimationFrame(adattaCalendario);
 };
 

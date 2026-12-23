@@ -76,6 +76,13 @@
       d[k] = fix(o[k]);
     }
     if (d.impost.soglie != null && !Array.isArray(d.impost.soglie)) d.impost.soglie = null;
+    // 69 (03 D12-1): altre spese da detrarre, solo tipi, importi e scelte conosciuti; figli da 0 a 20; disabilità sì o no
+    if (piano(d.impost.tasse)) for (const T of Object.values(d.impost.tasse)) {
+      if (!piano(T)) continue;
+      if (T.altre != null) T.altre = (Array.isArray(T.altre) && g.TasseCalc ? T.altre : []).map(e => g.TasseCalc.altraPulita(e)).filter(e => e && e.id).slice(0, 100);
+      if (T.figliCarico != null && !(Number.isInteger(T.figliCarico) && T.figliCarico >= 0 && T.figliCarico <= 20)) delete T.figliCarico;
+      if (T.figliDis != null && typeof T.figliDis !== 'boolean') delete T.figliDis;
+    }
     if (Array.isArray(o.storico)) d.storico = o.storico.filter(x => piano(x) && typeof x.id === 'string' && Number.isFinite(+x.t)).slice(-400);
     return d;
   }

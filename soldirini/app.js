@@ -845,7 +845,7 @@ const POSTO='soldirini-posto';let postoPronto=false,postoScritto='';
 function leggiPosto(){try{const p=JSON.parse(localStorage.getItem(POSTO)||'null');if(!p||typeof p!=='object')return null;
   return {tab:['cal','rie','pro'].includes(p.tab)?p.tab:null,sub:typeof p.sub==='string'&&/^[a-z]{2,6}$/.test(p.sub)?p.sub:null,
     cur:/^\d{4}-(0[1-9]|1[0-2])$/.test(p.cur)?p.cur:null,rieMode:p.rieMode==='anno'?'anno':'mese'};}catch(e){return null;}}
-function salvaPosto(){if(!postoPronto)return;const sub=typeof SUB!=='undefined'&&SUB[tab]?tab:null;const base=sub?SUB[tab]:tab;
+function salvaPosto(){if(!postoPronto)return;const sub=typeof SUB!=='undefined'&&SUB[tab]?(SUB[SUB[tab]]?SUB[tab]:tab):null; /* 69: da «Per il 730» si riparte da Tasse */const base=sub?SUB[tab]:tab;
   const t=JSON.stringify({tab:base,sub,cur,rieMode});if(t===postoScritto)return;postoScritto=t;try{localStorage.setItem(POSTO,t);}catch(e){}}
 let renderRiepilogo; // v21: versione originale tolta (non usata); definita in plus.js
 

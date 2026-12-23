@@ -247,8 +247,8 @@ const rifai=()=>{cifraPrima='';const v=+cifraN.dataset.v;if(isFinite(v))adatta(n
 // 61 (02, 21/12): nelle pagine interne si torna al Riepilogo con il tondo nero da 60 px sopra la pillola «Riepilogo» (la goccia arriva nella 65)
 const tondo=document.createElement('button');tondo.type='button';tondo.id='tondoInd';tondo.setAttribute('aria-label','Torna al Riepilogo');
 tondo.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
-tondo.onclick=()=>{if(history.state&&history.state.sub)history.back();else vaiA('rie');};document.body.append(tondo);
-function posta(){const a=argDi(tab),sec=a&&$('v-'+tab);document.body.classList.toggle('conTondo',!!a&&interna(a.t));
+tondo.onclick=()=>{if(tab==='detr'){lascia730();return;}if(history.state&&history.state.sub)history.back();else vaiA('rie');};document.body.append(tondo);
+function posta(){const a=argDi(tab),sec=a&&$('v-'+tab);document.body.classList.toggle('conTondo',!!a&&interna(a.t)||tab==='detr');tondo.setAttribute('aria-label',tab==='detr'?'Torna a Tasse':'Torna al Riepilogo'); // 69: anche «Per il 730», che torna a Tasse
   document.querySelectorAll('.conScena').forEach(s=>{if(s!==sec)s.classList.remove('conScena');});
   if(!sec)return false;sec.classList.add('conScena');if(box.parentElement!==sec||sec.firstElementChild!==box)sec.prepend(box);
   const gr=$('rieGriglia');if(gr){if(dg.nextElementSibling!==gr)gr.before(dg);if(gr.nextElementSibling!==eu)gr.after(eu);if(tab==='rie'&&window.Scadenze)try{Scadenze.rigaRiepilogo(dg);}catch(e){/* niente riga */}}

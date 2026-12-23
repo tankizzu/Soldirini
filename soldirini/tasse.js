@@ -210,7 +210,7 @@ function raccolta730(y){
 function voci730(y){const SP=SC_SP();return TC.per730(tasseImp(y),SP?SP.sanitarieAnno(D().spesePers,y):{n:0,tot:0});} // il primo disegno arriva prima di spesecalc.js (archivio.js SCRIPT)
 const SC_SP=()=>window.SpeseCalc;
 // 02 §3: senza niente da mostrare la riga resta, con «Nessuna», e apre «Per il 730»
-const card730Vuota=y=>`<div class="card" data-fid="730vuota" data-sum="Nessuna"><h3>Dichiarazione dell’anno (stima)</h3><p class="muted sm" style="margin-top:0">Con un reddito solo il datore di lavoro o l’INPS fanno già il conto giusto. Il 730 serve se hai spese sanitarie, familiari a carico o altri redditi.</p><button type="button" class="btn ghost sm" data-apri730>Aggiungi spese sanitarie, familiari o NASpI ›</button></div>`;
+const card730Vuota=y=>`<div class="card" data-fid="730vuota" data-sum="Nessuna"><h3>Dichiarazione dell’anno (stima)</h3><p class="muted sm" style="margin-top:0">Con un reddito solo il datore di lavoro o l’INPS fanno già il conto giusto. Il 730 serve se hai spese da detrarre (mediche, mutuo, affitto, scuola…), familiari a carico o altri redditi.</p><button type="button" class="btn ghost sm" data-apri730>Aggiungi altre voci per il 730 ›</button></div>`;
 function card730(y){
   let D7,S;try{D7=dati730(y);}catch(e){return '';}
   // 50: con un reddito solo la scheda compare se c'è qualcosa che solo il 730 fa valere (spese sanitarie, familiari non in busta, NASpI)
@@ -234,10 +234,13 @@ function card730(y){
   // 50 (02 §3): righe dei familiari e delle spese sanitarie, con la riga piccola sotto
   const kv2=(a,sotto,b)=>`<div class="kv"><span>${a}<small class="muted" style="display:block;font-weight:400">${sotto}</small></span><b>${b}</b></div>`;
   if(S.familiari.tot>0){const n=S.familiari.n;h+=kv2('Familiari a carico',`${n===1?'1 familiare':n+' familiari'}${(D7.dati.familiari&&D7.dati.familiari.lista||[]).length>n?' su '+D7.dati.familiari.lista.length:''}${D7.dati.familiari&&D7.dati.familiari.busta?` · già in busta: ${D7.dati.familiari.busta==='no'?'no':D7.dati.familiari.busta==='si'?'sì':'non lo so'}`:''}`,`− ${eur(S.familiari.tot)}`);}
+  if(S.altre&&S.altre.affUsato>0)h+=kv2('Affitto di casa','detrazione per chi è in affitto',`− ${eur(S.altre.affUsato)}`); // 69
   if(S.sanitarie.detr>0)h+=kv2('Spese sanitarie (19%)',`su ${eur(S.sanitarie.base)}`,`− ${eur(S.sanitarie.detr)}`);
+  if(S.altre&&S.altre.tot>0)h+=kv2('Altre spese da detrarre',window.vociAltre730?vociAltre730(S.altre):'',`− ${eur(S.altre.tot)}`);
   h+=kv('IRPEF sulla somma',eur(S.netta));
   if(S.irpefTratt)h+=kv('IRPEF già trattenuta',`− ${eur(S.irpefTratt)}`)+(S.pensione&&S.pensione.irpef>0?`<p class="muted sm" id="tasPenCred">Di cui ${eur(S.pensione.irpef)} trattenuti dall’INPS sulla pensione.</p>`:''); // 67 (punto 4)
   if(S.ritProgetti)h+=kv('Ritenute già trattenute',`− ${eur(S.ritProgetti)}`);
+  if(S.altre&&S.altre.affRimborso>0)h+=kv2('Affitto di casa, rimborso','spetta anche se le tasse sono già a zero',`− ${eur(S.altre.affRimborso)}`);
   if(diffTi)h+=kv(diffTi>0?'Trattamento integrativo da restituire':'Trattamento integrativo in più',diffTi>0?`+ ${eur(diffTi)}`:`− ${eur(-diffTi)}`);
   // 50 · N1 di 04: sopra i 20.000 € il cuneo si restituisce ma al suo posto c'è l'ulteriore detrazione (già dentro «IRPEF sulla somma»)
   if(diffCu>0&&S.detrazioni.ult>0)h+=kv2('Taglio del cuneo da restituire',`al suo posto hai l’ulteriore detrazione di ${eur(S.detrazioni.ult)}, già tolta sopra`,`+ ${eur(diffCu)}`);
@@ -247,6 +250,7 @@ function card730(y){
     else{if(S.calcolato.reg)h+=kv('Addizionale regionale',`+ ${eur(S.calcolato.reg)}`);if(S.calcolato.com)h+=kv('Addizionale comunale',`+ ${eur(S.calcolato.com)}`);}
     h+=`<p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>`;} // 24c.50 · M4 (04 t99 R-M4-1, 02 T99-33)
   h+=kv(R>0?'Da pagare col 730 (stima)':R<0?'Da avere col 730 (stima)':'Col 730 (stima)',R?eur(Math.abs(R)):'niente da pagare né da avere','big');
+  if(S.perso>0&&S.R>0)h+=`<p class="muted sm" id="tasPerso">Le tue tasse sono già a zero: ${eur(S.perso)} di detrazioni non si possono recuperare.</p>`; // 69
   // decisione H: l'acconto in una riga a parte, sotto il risultato
   if(S.acconto)h+=kv(`Acconto per il ${y1} (stima)`,S.acconto.primo?`${eur(S.acconto.primo)} con il saldo<br>e ${eur(S.acconto.secondo)} a novembre`:`${eur(S.acconto.secondo)} a novembre`,'acc2'); // 67.1: due rate su due righe, se no a 390 px la scritta a sinistra va a capo lettera per lettera
   const zero=[['irpef','IRPEF'],['reg',D7.dati.add.unica?'addizionali':'addizionale regionale'],['com','addizionale comunale']].filter(([k])=>S.calcolato[k]&&!S.voci[k]).map(([,t])=>t);
@@ -265,8 +269,8 @@ function card730(y){
   if(ri>10.33||S.restituisce||R<0)h+=`<p class="muted sm">È una stima: per presentarla puoi usare il 730 precompilato o chiedere al CAF o al commercialista.</p>`;
   if(conAdd&&!S.aliquote)h+=`<p class="muted sm">Le addizionali sui compensi non sono nella stima: scrivi la percentuale nelle addizionali qui sopra.</p>`;
   h+=window.Piva?Piva.rigaC75():''; // v26 (domanda 40, c. 75)
-  h+=`<p class="muted sm"><button type="button" class="linkbtn" data-apri730>Aggiungi spese sanitarie, familiari o NASpI ›</button></p>`;
-  h+=`<p class="muted sm">È una stima con le regole generali: non comprende altre spese da detrarre (mutuo, scuola…) e altri redditi. Il risultato vero è quello del 730.</p></div>`;
+  h+=`<p class="muted sm"><button type="button" class="linkbtn" data-apri730>Aggiungi altre voci per il 730 ›</button></p>`;
+  h+=`<p class="muted sm">È una stima con le regole generali: non comprende i lavori in casa (ristrutturazioni, mobili) e altri redditi. Il risultato vero è quello del 730.</p></div>`;
   return h;
 }
 // ---------- 50 · «Per il 730 · anno» (bozza 02 §2): spese sanitarie, familiari a carico, NASpI. Solo numeri e scelte (03) ----------
@@ -278,41 +282,32 @@ function rigaFam(x,et){const p=[et];if(x.tipo==='figlio'&&x.nato)p.push(`nato ${
 function famNonConta(x,y){if(x.tipo!=='figlio'||!window.StipCalc||StipCalc.mesiFiglio730(x,+y)>0)return '';
   const b=+String(x.nato||'').slice(0,4);const perche=!b?'':+y<b+21?'ha meno di 21 anni':+y>=b+30?'ha 30 anni o più':'';
   return perche?`Nel ${y} non dà detrazione: ${perche}.`:`Nel ${y} non dà detrazione.`;}
-function cardPer730(y){
-  if(!window.StipCalc)return ''; // il primo disegno arriva prima di stipcalc.js
-  const V=voci730(y),T=tasseImp(y),N=T.naspi&&typeof T.naspi==='object'?T.naspi:null,nOn=!!(N&&N.on);
-  const san=StipCalc.sanitarie730(V.sanTot),L=V.familiari,et=etichetteFam(L);
-  const sum=[V.sanTot>0?eur(V.sanTot):'',L.length?`${L.length} fam.`:'',nOn?'NASpI':''].filter(Boolean).join(' · ')||'Nessuna'; // corto: il titolo non deve andare a capo
-  let X=null;try{X=raccolta730(y);}catch(e){}
-  const inBusta=!!(X&&(X.dati.pensione||X.dati.lavori.some(l=>l.tipo!=='dom')));
-  const pill=(attr,val,on,txt)=>`<button type="button" class="chip ${on?'on':''}" ${attr}="${val}" aria-pressed="${on}">${txt}</button>`;
-  let h=`<div class="card" data-fid="per730" data-sum="${esc(sum)}" id="per730"><h3>Per il 730 · ${y}</h3>`;
-  // spese sanitarie
-  h+=`<h4>Spese sanitarie</h4>
-    <button type="button" class="kv rigabtn" data-san730 aria-expanded="false"><span>Segnate in Soldirini · ${V.sanN===1?'1 spesa':V.sanN+' spese'}</span><b>${eur(V.sanSegnate)} ›</b></button><div id="san730Lista" hidden></div>
+// 69: le sezioni della pagina «Per il 730» (per730.js) nate con la 50
+const pill730=(attr,val,on,txt)=>`<button type="button" class="chip ${on?'on':''}" ${attr}="${val}" aria-pressed="${on}">${txt}</button>`;
+function corpoSan730(y,V){const T=tasseImp(y),san=StipCalc.sanitarie730(V.sanTot);
+  return `<button type="button" class="kv rigabtn" data-san730 aria-expanded="false"><span>Segnate in Soldirini · ${V.sanN===1?'1 spesa':V.sanN+' spese'}</span><b>${eur(V.sanSegnate)} ›</b></button><div id="san730Lista" hidden></div>
     <label>Altre spese sanitarie del ${y} non segnate (€)<input inputmode="decimal" id="tasSanMano" value="${esc(T.sanMano??'')}" placeholder="0,00"></label>
     <p class="muted sm" style="margin-top:2px">Per chi non segna ogni scontrino: scrivi il totale, per esempio dalla precompilata. Non contare le spese rimborsate da un’assicurazione o da un fondo sanitario.</p>
     <div class="kv"><span>Detrazione 19%<small class="muted" style="display:block;font-weight:400">su ${eur(san.base)} · franchigia 129,11 €</small></span><b style="white-space:nowrap">${eur(san.detr)}</b></div>
     ${san.rate?'<p class="warn sm">Sopra 15.493,71 € la detrazione si divide in 4 anni: chiedi al commercialista.</p>':''}
-    <p class="muted sm">Conta solo con il pagamento tracciabile (carta, bancomat, bonifico), tranne farmaci, dispositivi medici e strutture pubbliche o convenzionate. Tieni scontrini e fatture.</p>`;
-  // familiari
-  h+=`<hr class="sottile"><h4>Familiari a carico</h4>`;
+    <p class="muted sm">Conta solo con il pagamento tracciabile (carta, bancomat, bonifico), tranne farmaci, dispositivi medici e strutture pubbliche o convenzionate. Tieni scontrini e fatture.</p>`;}
+function corpoFam730(y,V,X){const L=V.familiari,et=etichetteFam(L),pill=pill730;let h='';
+  const inBusta=!!(X&&(X.dati.pensione||X.dati.lavori.some(l=>l.tipo!=='dom')));
   if(!L.length)h+=`<p class="muted sm">Coniuge, figli o genitori che vivono con te, con un reddito basso: danno una detrazione.</p>`;
   h+=L.map((x,i)=>{const nc=famNonConta(x,y);return `<button type="button" class="kv rigabtn" data-fam="${esc(x.id)}"><span>${esc(rigaFam(x,et[i]))}${nc?`<small class="muted" style="display:block;font-weight:400">${nc}</small>`:''}</span><b>›</b></button>`;}).join('');
   h+=`<div class="acts"><button type="button" class="btn ghost sm" data-famnuovo>+ Aggiungi un familiare</button></div>`;
   if(L.length&&inBusta){h+=`<p class="sm" style="margin:10px 0 4px;font-weight:650">Il datore di lavoro o l’INPS ti dà già le detrazioni per questi familiari?</p><div class="spcats">${[['si','Sì'],['no','No'],['nonso','Non lo so']].map(([k,t])=>pill('data-fambusta',k,V.famBusta===k,t)).join('')}</div>`;
     if(V.famBusta==='nonso')h+=`<p class="muted sm">Lo trovi nella busta paga: «detrazioni familiari a carico».</p>`;}
-  // NASpI
-  h+=`<hr class="sottile"><h4>NASpI</h4>
-    <label class="sansw" for="tasNaspi"><span class="tx">Ho preso la NASpI (o un’altra indennità di disoccupazione) nel ${y}</span><input type="checkbox" class="pvsw" role="switch" id="tasNaspi"${nOn?' checked':''}></label>`;
+  return h;}
+function corpoNaspi730(y){const T=tasseImp(y),N=T.naspi&&typeof T.naspi==='object'?T.naspi:null,nOn=!!(N&&N.on),pill=pill730;
+  let h=`<label class="sansw" for="tasNaspi"><span class="tx">Ho preso la NASpI (o un’altra indennità di disoccupazione) nel ${y}</span><input type="checkbox" class="pvsw" role="switch" id="tasNaspi"${nOn?' checked':''}></label>`;
   if(nOn)h+=`<div class="g2"><label>Dal<input type="date" id="naDal" data-na="dal" value="${esc(N.dal||'')}" min="${y}-01-01" max="${y}-12-31"></label><label>Al<input type="date" id="naAl" data-na="al" value="${esc(N.al||'')}" min="${y}-01-01" max="${y}-12-31"></label></div>
     <label>Importo lordo dell’anno (€)<input inputmode="decimal" data-na="R" value="${esc(N.R??'')}" placeholder="0,00"></label><p class="muted sm" style="margin-top:2px">È nella CU che ti manda l’INPS, punto 1.</p>
     <label>IRPEF trattenuta dall’INPS (€, facoltativo)<input inputmode="decimal" data-na="irpef" value="${esc(N.irpef??'')}" placeholder="0,00"></label><p class="muted sm" style="margin-top:2px">Se la lasci vuota, Soldirini la stima.</p>
     <p class="sm" style="margin:10px 0 4px;font-weight:650">Hai chiesto all’INPS le detrazioni?</p><div class="spcats">${pill('data-nadetr','si',N.detr===true,'Sì')}${pill('data-nadetr','no',N.detr===false,'No')}</div>
     <label class="sansw" for="naRin"><span class="tx">Ho chiesto all’INPS di non darmi il taglio del cuneo<small>Se non te lo ricordi, lasciala spenta.</small></span><input type="checkbox" class="pvsw" role="switch" id="naRin"${N.rinuncia?' checked':''}></label>`;
-  return h+`</div>`;
-}
-function salva730(fn){const y=cur.slice(0,4),I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);fn(T);I.tasse[y]=T;I.updatedAt=Date.now();changed();renderTasse();}
+  return h;}
+function salva730(fn){const y=cur.slice(0,4),I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);fn(T);I.tasse[y]=T;I.updatedAt=Date.now();changed();if(tab==='detr'&&window.renderPer730)renderPer730();else renderTasse();}
 // foglio «Familiare a carico» (02 §2.2): niente nome né codice fiscale
 let famEd=null;
 function apriFam(id){const y=cur.slice(0,4),L=Array.isArray(tasseImp(y).familiari)?tasseImp(y).familiari:[];const x=id?L.find(f=>f.id===id):null;
@@ -486,7 +481,7 @@ function renderTasse(){
     <p class="muted sm">Le addizionali sono stimate con una sola percentuale: molte Regioni e Comuni hanno scaglioni ed esenzioni, e con più datori il 730 le ricalcola sul totale. La cifra può cambiare di qualche decina di euro.</p>
     <div class="kv"><span>Ritenute già trattenute</span><b>− ${eur(S.rit)}</b></div>
     ${S.conguaglio?`<div class="kv" id="tasCong"><span>Conguaglio stimato di lavoro e pensione<small class="muted" style="display:block;font-weight:400">come nella dichiarazione qui sotto</small></span><b>${S.conguaglio>0?'+ ':'− '}${eur(Math.abs(S.conguaglio))}</b></div>`:''}
-    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese sanitarie, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
+    ${S.voci730?`<div class="kv" id="tasVoci"><span>Voci del 730<small class="muted" style="display:block;font-weight:400">familiari, spese da detrarre, NASpI</small></span><b>${S.voci730>0?'+ ':'− '}${eur(Math.abs(S.voci730))}</b></div>`:''}
     <div class="kv big"><span>${S.saldo>=0?'Probabile da pagare':'Probabile rimborso'}</span><b>${eur(Math.abs(S.saldo))}</b></div>
     ${S.ded>0?`<div class="kv"><span>Contributi INPS, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}: già trattenuta dal committente, non è nel totale</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}
@@ -499,7 +494,7 @@ function renderTasse(){
       :S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
   h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
-  h+=cardPer730(y); // 50: sempre, subito dopo la dichiarazione (02 §2)
+  h+=window.riga730?riga730(y):''; // 50, 69: sempre, subito dopo la dichiarazione (02 §2); apre la pagina «Per il 730» (per730.js)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
   const esiti=aut.map(c=>{const t=perCU(c);return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
   // 67 (punto 8): il conto è sulle CU ATTESE (committenti con compensi pagati nell'anno), non solo su quelle caricate
@@ -655,7 +650,7 @@ function icsPromemoria(){
 
 // ---------- estensioni di interfaccia ----------
 const _render5=render;
-render=function(){document.body.dataset.tab=tab;_render5();if(tab==='tas'){renderTasse();renderComm();}aggiornaPromemoriaCache();};
+render=function(){document.body.dataset.tab=tab;_render5();if(tab==='tas'){renderTasse();renderComm();}if(tab==='detr'&&window.renderPer730)renderPer730();aggiornaPromemoriaCache();};
 // 24b.1 (D-098): soglie dell'anno e "Per il commercialista" (con Excel CSV) nella pagina Tasse, per l'anno di Tasse
 let soglieCambia=null; // 24c.62 (M9): lo stesso elemento (con #soglieEd e il suo ascoltatore) va in fondo alla scheda delle soglie
 function renderComm(){const box=$('tasComm');if(!box)return;const y=cur.slice(0,4);soglieCambia=soglieCambia||$('soglieCambia');if(soglieCambia)soglieCambia.remove();box.innerHTML=commHtml(y);
@@ -696,8 +691,8 @@ function bind5(){
   $('tPrev').onclick=()=>shift(-12);$('tNext').onclick=()=>shift(12);
   $('tasList').addEventListener('change',e=>{if(!['tasAltri','tasAdd'].includes(e.target.id))return;const y=cur.slice(0,4);const I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);
     if(e.target.id==='tasAltri')T.altri=e.target.value;if(e.target.id==='tasAdd')T.add=e.target.value;I.tasse[y]=T;I.updatedAt=Date.now();changed();renderTasse();});
-  // 50 · «Per il 730»
-  $('tasList').addEventListener('change',async e=>{const t=e.target;
+  // 50 · «Per il 730»: dalla 69 è una pagina sua (#detrBody)
+  $('detrBody').addEventListener('change',async e=>{const t=e.target;
     if(t.id==='tasSanMano')salva730(T=>{T.sanMano=t.value.trim();});
     else if(t.dataset.na){const k=t.dataset.na;salva730(T=>{T.naspi=Object.assign({on:true},T.naspi||{},{[k]:t.value.trim()});});}
     else if(t.id==='naRin')salva730(T=>{T.naspi=Object.assign({on:true},T.naspi||{});if(t.checked)T.naspi.rinuncia=true;else delete T.naspi.rinuncia;}); // 04 e 07, P1
@@ -705,9 +700,8 @@ function bind5(){
       else{const N=tasseImp(cur.slice(0,4)).naspi||{};const scritti=['dal','al','R','irpef'].some(k=>String(N[k]??'').trim());
         if(scritti&&!await conferma(`Togliere la NASpI del ${cur.slice(0,4)}?`,'Togli','danger')){t.checked=true;return;}
         salva730(T=>{delete T.naspi;});}}});
-  const apri730=()=>{const d=document.querySelector('#tasList details[data-fold="tas:per730"]');if(d){d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'});}};
-  $('tasList').addEventListener('click',e=>{
-    if(e.target.closest('[data-apri730]')){e.preventDefault();apri730();return;}
+  $('tasList').addEventListener('click',e=>{if(e.target.closest('[data-apri730]')){e.preventDefault();vai730();}});
+  $('detrBody').addEventListener('click',e=>{
     const sb=e.target.closest('[data-san730]');if(sb){const box=$('san730Lista'),y=cur.slice(0,4);const L=Object.values(D().spesePers||{}).filter(s=>s&&!s.deleted&&s.san===true&&String(s.data||'').slice(0,4)===y).sort((a,b)=>a.data.localeCompare(b.data));
       box.innerHTML=L.length?L.map(s=>`<div class="kv sub"><span>${s.data.slice(8)}/${s.data.slice(5,7)} · ${esc(s.nota||'Spesa')}</span><b>${eur(+s.importo||0)}</b></div>`).join(''):'<p class="muted sm">Nessuna spesa segnata «Da detrarre nel 730» nel '+y+'. La spunta è nel foglio della spesa.</p>';
       box.hidden=!box.hidden;sb.setAttribute('aria-expanded',String(!box.hidden));return;}

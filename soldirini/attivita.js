@@ -12,6 +12,7 @@ const speseDel=fn=>SC.speseDel(SP(),fn);
 const CATS=window.CATS_SPESE=SC.CATS;
 // 24c.20 (D-180): le scelte proprie ('sc:<id>') vengono da scelte.js; x = la voce, con la copia di nome e icona come riserva
 const catDi=(k,x)=>(window.Scelte&&Scelte.cat(k,x))||CATS.find(c=>c[0]===k)||CATS[CATS.length-1];
+window.primaSpuntaSan=primaSpuntaSan; // 69: anche per la disabilità dei figli (per730.js)
 window.catSpesa=catDi; // 24c.53: per il cestino (tasse.js)
 const CAT_ALTRO=CATS[CATS.length-1],CATS_PRONTE=CATS.slice(0,-1);
 // chip delle spese giornaliere: scelte pronte, poi le proprie, poi «Altro» sempre ultima; sotto «Modifica» e «Togli» (02 §2.1-§2.3)
@@ -32,7 +33,7 @@ function toccaSpesa(b,attr,m){const scmod=b.closest('[data-scmod]'),sctogli=b.cl
 const SAN_RIGA=(id,on)=>`<label class="sansw" for="${id}"><span class="tx">Da detrarre nel 730<small>Farmaci, visite, analisi, occhiali… Pagati con carta, bancomat o bonifico (i farmaci anche in contanti).</small></span><input type="checkbox" class="pvsw" role="switch" id="${id}"${on?' checked':''}></label>`;
 const P730=x=>x&&x.san===true?' <span class="p730">730</span>':'';
 // SA-4 (03): la prima spunta, una volta sola, consiglia la password per le copie
-function primaSpuntaSan(){const I=impost();if(I.avvisoSan||DB.meta?.copia?.password===true)return;I.avvisoSan=true;I.updatedAt=Date.now();setTimeout(()=>toast('Le spese sanitarie sono dati delicati: Soldirini ti consiglia una password per le copie.'),900);}
+function primaSpuntaSan(cosa='Le spese sanitarie'){const I=impost();if(I.avvisoSan||DB.meta?.copia?.password===true)return;I.avvisoSan=true;I.updatedAt=Date.now();setTimeout(()=>toast(cosa+' sono dati delicati: Soldirini ti consiglia una password per le copie.'),900);}
 const conCopiaSp=(o,cat)=>{const c=window.Scelte?Scelte.copia(cat):{};if(c.catNome)Object.assign(o,c);else{delete o.catNome;delete o.catIco;}return o;};
 const num=v=>leggiNumero(v)??0; // 24c.6 (P2): importi scritti a mano all'italiana (numeri.js)
 const numP=v=>leggiNumeroPunto(v)??0; // 24c.6: campi type="number" (giorni, rate, mesi, percentuale): punto decimale, come prima

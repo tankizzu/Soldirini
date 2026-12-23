@@ -1,0 +1,136 @@
+'use strict';
+// ================= Soldirini 69 · pagina «Per il 730» e altre spese da detrarre =================
+// Prototipo e pagina interna approvati da Ste il 23/12/2026 (piano report/altre-spese-piano-2026-12-22.md; grafica di 02).
+// La pagina (v-detr) ha una riga per sezione, che si apre sul posto. Per aggiungerne una: una voce in SEZIONI, nell'ordine del piano §6
+// (sanitarie · altre spese · lavori in casa · colf · familiari · mantenimento · NASpI · fondo), con {k, nome, ico, valore(c), corpo(c)}.
+// Il totale in alto è l'effetto vero sul risultato del 730 (TasseCalc.menoTasse730). I conti stanno in stipcalc.js e tassecalc.js.
+// Dati: impost().tasse[anno].altre / figliCarico / figliDis, solo numeri e scelte (niente nomi: 03).
+(()=>{
+SUB.detr='tas'; // Indietro porta a Tasse
+const euro0=v=>eur(v).replace(',00',''),kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
+const pill=(a,v,on,t)=>`<button type="button" class="chip ${on?'on':''}" data-${a}="${v}" aria-pressed="${!!on}">${t}</button>`;
+const dom=t=>`<p class="sm dom730">${t}</p>`;
+const anno=()=>cur.slice(0,4);
+
+// ---------- tipi di spesa ----------
+const TIPI={mutuo:'Mutuo prima casa',affitto:'Affitto di casa',nido:'Asilo nido',scuola:'Scuola',uni:'Università',fuorisede:'Affitto da studente',mezzi:'Abbonamento ai mezzi',sport:'Sport dei figli',assic:'Assicurazione vita o infortuni',vet:'Veterinario',funebri:'Funerale',dona:'Donazione'};
+const CORTI={mutuo:'mutuo',nido:'asilo nido',scuola:'scuola',uni:'università',fuorisede:'affitto da studente',mezzi:'mezzi',sport:'sport',assic:'assicurazione',vet:'veterinario',funebri:'funerale',dona:'donazioni'};
+const UNICI=['mutuo','affitto','mezzi','assic','vet']; // una voce sola all'anno: il tetto è uno per tutte
+const ENTI={ets:'Onlus o associazione',odv:'Organizzazione di volontariato',asd:'Società sportiva dilettantistica'};
+const CONTR={libero:'Libero',conc:'Concordato',giovani:'Ho dai 20 ai 30 anni',trasf:'Trasferito per lavoro'};
+const CAMPO={mutuo:y=>`Interessi pagati nel ${y} (€)`,uni:y=>`Tasse universitarie del ${y} (€)`,fuorisede:y=>`Affitto pagato nel ${y} (€)`,affitto:y=>`Affitto pagato nel ${y} (€)`,mezzi:y=>`Abbonamenti pagati nel ${y} (€)`,assic:y=>`Premi pagati nel ${y} (€)`,funebri:()=>'Spesa (€)',dona:y=>`Donato nel ${y} (€)`};
+const AIUTO={mutuo:V=>`Scrivi gli interessi, non la rata: li trovi nella lettera della banca di inizio anno. Contano fino a ${euro0(V.mutuo)} per casa.`,
+  nido:V=>`Una voce per ogni figlio, fino a ${euro0(V.nido)}. Scrivi solo la parte che hai pagato tu. Non vale se hai avuto il bonus nido dell’INPS.`,
+  scuola:V=>`Mensa, gite, tasse, contributi: dalla materna alle superiori. Una voce per ogni figlio, fino a ${euro0(V.scuola)}.`,
+  uni:()=>'Statale: conta tutto. Non statale: scrivi al massimo il limite del Ministero, che cambia ogni anno e per corso.',
+  fuorisede:V=>`Per chi studia ad almeno 100 km da casa, in un’altra provincia. Conta fino a ${euro0(V.fuorisede)}.`,
+  mezzi:V=>`Per te e i familiari a carico insieme, fino a ${euro0(V.mezzi)}. Solo abbonamenti, non biglietti. Non contare la parte rimborsata dal datore di lavoro.`,
+  sport:V=>`Palestra, piscina o società sportiva per ragazzi dai 5 ai 18 anni. Una voce per ogni figlio, fino a ${euro0(V.sport)}.`,
+  assic:V=>`Solo la parte per morte, invalidità o infortuni. Conta fino a ${euro0(V.assic)}.`,
+  vet:V=>`Conta la parte tra ${eur(V.vetFranchigia)} e ${euro0(V.vetMax)}, per tutti gli animali insieme.`,
+  funebri:V=>`Una voce per ogni funerale, fino a ${euro0(V.funebri)}.`};
+const lista=y=>Array.isArray(tasseImp(y).altre)?tasseImp(y).altre:[];
+// «Scuola 1», «Scuola 2» quando ce n'è più di una
+function nomi(L){const n={},tot={};L.forEach(e=>{tot[e.tipo]=(tot[e.tipo]||0)+1;});return L.map(e=>{n[e.tipo]=(n[e.tipo]||0)+1;return TIPI[e.tipo]+(tot[e.tipo]>1?' '+n[e.tipo]:'');});}
+function sotto(e,o){
+  if(e.tipo==='affitto')return ['contratto '+{libero:'libero',conc:'concordato',giovani:'da giovane',trasf:'da trasferito'}[e.contratto],e.mesi<12?(e.mesi===1?'1 mese':e.mesi+' mesi'):'',e.meta?'metà':''].filter(Boolean).join(' · ');
+  const di=e.tipo==='mutuo'?' di interessi':'',p=[o.conta<o.imp?`${eur(o.imp)}${di}, contano ${eur(o.conta)}`:eur(o.imp)+di];
+  if(o.dentro!=null&&o.dentro<o.conta)p.push(o.dentro?`nel limite ${eur(o.dentro)}`:'oltre il limite');return p.join(' · ');}
+// riga piccola della dichiarazione (tasse.js): «mutuo, scuola e altre 2»
+window.vociAltre730=A=>{const v=[...new Set(A.righe.filter(o=>o.tipo!=='affitto'&&o.detr>0).map(o=>CORTI[o.tipo]))];return v.length>3?v.slice(0,2).join(', ')+` e altre ${v.length-2}`:v.join(', ');};
+
+// ---------- sezione «Altre spese da detrarre» ----------
+function corpoAltre(c){const L=c.V.altre?c.V.altre.lista:[],A=c.M.S.altre,N=nomi(L);let h='';
+  if(!L.length)h+=`<p class="muted sm">Mutuo, affitto, scuola, sport dei figli… Scrivi solo il totale dell’anno: percentuali e limiti li mette Soldirini.</p>`;
+  h+=L.map((e,i)=>`<button type="button" class="kv rigabtn" data-altra="${esc(e.id)}"><span>${N[i]}<small class="muted alSotto">${sotto(e,A.righe[i])}</small></span><b>${eur(A.righe[i].detr)} ›</b></button>`).join('');
+  if(A&&A.taglio)h+=kv('Riduzione sopra 200.000 €','− '+eur(A.taglio));
+  if(L.length)h+=kv('Detrazione in tutto',eur(c.M.altre),'forte');
+  h+=`<div class="acts"><button type="button" class="btn ghost sm" data-altranuova>+ Aggiungi una spesa</button></div>`;
+  if(A&&A.limite){const l=A.limite,f=c.V.altre.figli;
+    h+=dom('Quanti figli a carico hai?')+`<div class="stepper"><button type="button" class="btn ghost sm" data-altrefigli="-1" aria-label="Un figlio in meno"${f?'':' disabled'}>−</button><b id="altreFigli" aria-live="polite">${f}</b><button type="button" class="btn ghost sm" data-altrefigli="1" aria-label="Un figlio in più">+</button></div><p class="muted sm">Contano tutti, anche i più piccoli. Sopra 75.000 € di reddito il limite dipende dai figli.</p>
+      <label class="sansw" for="altreDis"><span class="tx">Almeno uno ha una disabilità riconosciuta</span><input type="checkbox" class="pvsw" role="switch" id="altreDis"${c.V.altre.disabile?' checked':''}></label><p class="muted sm">Rispondi solo sì o no: non serve dire quale figlio né quale disabilità.</p>`;
+    h+=l.fuori?`<p class="warn sm">Con il tuo reddito contano al massimo ${eur(l.max)} di spese: ${eur(l.fuori)} restano fuori. Soldirini tiene quelle che rendono di più.</p>`:`<p class="muted sm">Con il tuo reddito contano al massimo ${eur(l.max)} di spese: ci stai dentro.</p>`;}
+  if(L.length)h+=`<p class="muted sm">Contano solo le spese pagate con carta, bancomat o bonifico (per l’affitto basta il contratto registrato). Tieni ricevute e contratti.</p>`;
+  return h;}
+
+// ---------- pagina ----------
+const SEZIONI=[
+  {k:'san',nome:'Spese sanitarie',ico:'<rect class="f" x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',valore:c=>c.M.san?eur(c.M.san):'',corpo:c=>corpoSan730(c.y,c.V)},
+  {k:'altre',nome:'Altre spese da detrarre',ico:'<path class="f" d="M6 3h12v18l-3-1.8-3 1.8-3-1.8L6 21z"/><path d="M9.5 8h5M9.5 12h5"/>',valore:c=>c.M.altre?eur(c.M.altre):'',corpo:corpoAltre},
+  {k:'fam',nome:'Familiari a carico',ico:'<circle class="f" cx="9" cy="8" r="3.2"/><path class="f" d="M3.5 19.5c0-3.4 2.4-5.5 5.5-5.5s5.5 2.1 5.5 5.5z"/><circle cx="17" cy="10.5" r="2.3"/><path d="M16.8 15.2c2.2.1 3.7 1.6 3.7 4.3h-3"/>',valore:c=>!c.V.familiari.length?'':c.M.inBusta?'già in busta':c.M.fam?eur(c.M.fam):'',corpo:c=>corpoFam730(c.y,c.V,c.X)},
+  {k:'naspi',nome:'NASpI',ico:'<rect class="f" x="3.5" y="8" width="17" height="11.5" rx="2.5"/><path d="M9 8V6.2A1.7 1.7 0 0 1 10.7 4.5h2.6A1.7 1.7 0 0 1 15 6.2V8M3.5 13h17"/>',valore:c=>c.V.naspi?'segnata':'',corpo:c=>corpoNaspi730(c.y)}];
+function dati(y){const X=raccolta730(y),V=voci730(y);return {y,X,V,M:TasseCalc.menoTasse730(X)};}
+function nota(c){const M=c.M,voci=M.san||M.altre||M.fam;
+  if(!M.S.R)return 'Per la stima serve almeno un reddito: segna un lavoro, una pensione o dei compensi.';
+  if(M.perso>0)return `Le tue tasse arrivano a zero: ${eur(M.perso)} di detrazioni non si possono recuperare.`;
+  if(M.extra>.5)return `Stima. Comprende ${eur(M.extra)} in più fra trattamento integrativo e addizionali.`;
+  if(c.V.familiari.length&&M.inBusta)return 'Stima. I familiari li conta già la busta paga.';
+  return voci?'Stima.':'Aggiungi quello che il datore di lavoro o l’INPS non conoscono.';}
+window.renderPer730=function(){const box=$('detrBody');if(!box||!window.StipCalc||!StipCalc.altre730)return;const y=anno();let c;
+  try{c=dati(y);}catch(e){console.warn('Soldirini:',e);box.innerHTML='<p class="muted">Non riesco a fare la stima. Riprova più tardi.</p>';return;}
+  const v=Math.max(0,c.M.meno),st=foldState();
+  box.innerHTML=`<h2 class="p7tit" id="p7Tit" tabindex="-1">Per il 730 · ${y}</h2>
+    <div class="p7tot"><span class="et">Tasse in meno col 730</span><b id="p7Tot" class="${v>=10000?'lunga2':v>=1000?'lunga':''}"><span>${eur(v).replace(/\s*€$/,'')}</span> <i>€</i></b><small id="p7Nota">${nota(c)}</small></div>
+    <div class="p7righe">${SEZIONI.map(s=>{const t=s.valore(c),id='detr:'+s.k;return `<details class="card fold" data-fold="${id}" data-p7="${s.k}"${st[id]?' open':''}><summary><span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${s.ico}</svg></span><span class="st">${s.nome}</span><span class="sum${/^\d/.test(t)?'':' nessuna'}">${t||'<span aria-hidden="true">—</span><span class="vh">niente</span>'}</span></summary><div class="fbody">${s.corpo(c)}</div></details>`;}).join('')}</div>`;};
+// la riga di Tasse (tasse.js): il totale, o «Nessuna» se non c'è ancora niente
+window.riga730=function(y){let t='';try{const c=dati(y),v=c.M.meno;t=v>0?eur(v):(c.V.sanTot>0||c.V.altre||c.V.familiari.length||c.V.naspi)?'—':'';}catch(e){t='';}
+  return `<button type="button" class="card vai730" id="per730" data-apri730><span class="st">Per il 730 · ${y}</span><span class="sum${/^\d/.test(t)?'':' nessuna'}">${t||'Nessuna'}</span></button>`;};
+
+// ---------- andata e ritorno ----------
+let dove=0;
+window.vai730=function(){if(tab==='detr')return;dove=tab==='tas'?scrollY:0;tab='detr';chiudiSheets();render();scrollTo(0,0);history.pushState({sub:'detr'},'');
+  const t=$('p7Tit');if(t)t.focus({preventScroll:true});};
+window.lascia730=function(){if(history.state&&history.state.sub==='detr')history.back();else{tab='tas';render();tornato();}};
+function tornato(){scrollTo(0,dove);const r=$('per730');if(r)r.focus({preventScroll:true});}
+let era='';addEventListener('popstate',()=>{if(era==='detr'&&tab==='tas')tornato();era=tab;});
+const _render=render;render=function(){const r=_render.apply(this,arguments);if(tab==='detr')era='detr';return r;};
+
+// ---------- foglio «Spesa da detrarre» ----------
+let ed=null;
+const pronta=e=>!!TasseCalc.altraPulita(e);
+function conLista(y,L){const T=Object.assign({},tasseImp(y),{altre:L});const X=raccolta730(y);X.dati.altre=TasseCalc.per730(T,{n:0,tot:0}).altre;return StipCalc.stima730(X.dati);}
+function disegna(){const e=ed,y=anno(),t=e.tipo,V=StipCalc.valori730(y);let h='';
+  if(e.nuova)h+=`${dom('Che spesa è')}<div class="spcats">${Object.entries(TIPI).filter(([k])=>t?t===k:!UNICI.includes(k)||!lista(y).some(l=>l.tipo===k)).map(([k,n])=>pill('altipo',k,t===k,n)).join('')}${t?pill('alcambia','1',false,'Cambia'):''}</div>`;
+  if(t==='mutuo')h+=dom('Quando hai firmato il mutuo?')+`<div class="spcats">${[['21','Fino al 2021'],['24','2022-2024'],['25','Dal 2025']].map(([k,n])=>pill('alquando',k,e.quando===k,n)).join('')}</div>`
+    +dom('Di chi è il mutuo?')+`<div class="spcats">${pill('almeta','0',!e.meta,'Solo mio')}${pill('almeta','1',e.meta,'In due')}</div>${e.meta?`<p class="muted sm">Scrivi solo la tua metà degli interessi. Per te contano fino a ${euro0(V.mutuo/2)}.</p>`:''}`;
+  if(t==='dona')h+=dom('A chi hai donato?')+`<div class="spcats">${Object.entries(ENTI).map(([k,n])=>pill('alente',k,e.ente===k,n)).join('')}</div>`;
+  if(t==='assic'&&ed.alto)h+=dom('Quando hai firmato la polizza?')+`<div class="spcats">${pill('alquando','24',e.quando!=='25','Fino al 2024')}${pill('alquando','25',e.quando==='25','Dal 2025')}</div>`;
+  if(t==='affitto'){h+=dom('Che contratto hai?')+`<div class="spcats">${Object.entries(CONTR).map(([k,n])=>pill('alcontratto',k,e.contratto===k,n)).join('')}</div>`;
+    if(e.contratto){const A=V.affitto;h+=`<p class="muted sm">${{libero:'Il contratto di 4 anni più 4. L’importo è fisso e dipende dal reddito.',conc:'Il contratto a canone concordato, di 3 anni più 2. L’importo è fisso e dipende dal reddito.',giovani:`Vale per i primi 4 anni di contratto, se vivi in una casa diversa da quella dei genitori: il ${A.giovani.perc}% dell’affitto, tra ${eur(A.giovani.min)} e ${euro0(A.giovani.max)}.`,trasf:'Vale per 3 anni, se per lavoro hai spostato la residenza ad almeno 100 km e in un’altra regione.'}[e.contratto]}</p>`
+      +dom(`Mesi in affitto nel ${y}`)+`<div class="stepper"><button type="button" class="btn ghost sm" data-almesi="-1" aria-label="Un mese in meno">−</button><b id="altreMesi" aria-live="polite">${e.mesi}</b><button type="button" class="btn ghost sm" data-almesi="1" aria-label="Un mese in più">+</button></div>`
+      +dom('A chi è intestato?')+`<div class="spcats">${pill('almeta','0',!e.meta,'Solo a me')}${pill('almeta','1',e.meta,'In due')}</div>`;}}
+  if(t&&(t!=='affitto'||e.contratto==='giovani'))h+=`<label>${(CAMPO[t]||(z=>`Spesa del ${z} (€)`))(y)}<input inputmode="decimal" id="altreImp" value="${esc(e.testo||'')}" placeholder="0,00" autocomplete="off"></label>`;
+  if(AIUTO[t])h+=`<p class="muted sm" style="margin-top:2px">${AIUTO[t](V)}</p>`;
+  if(t==='dona'&&e.ente){const d=V.dona[e.ente];h+=`<p class="muted sm" style="margin-top:2px">Detrazione del ${d[0]}%, fino a ${euro0(d[1])}. Il tipo di ente è scritto sulla ricevuta.</p>`;}
+  $('altreBody').innerHTML=h+'<div id="altreAnt" aria-live="polite"></div>';$('altreDel').hidden=!!e.nuova;anteprima();}
+function anteprima(){const e=ed,y=anno(),ok=pronta(e);$('altreSave').disabled=!ok;let h='';
+  if(ok){const L=lista(y),S=conLista(y,e.nuova?L.concat(e):L.map(l=>l.id===e.id?e:l)),o=S.altre&&S.altre.righe.find(r=>r.id===e.id),V=StipCalc.valori730(y);
+    if(o){h=`<div class="kv big" style="margin-top:14px"><span>Detrazione stimata</span><b>${eur(o.detr)}</b></div>`;
+      if(!o.detr&&e.tipo==='affitto')h+=`<p class="muted sm">Con il tuo reddito questa detrazione non spetta: il limite è ${eur(e.contratto==='giovani'?V.affitto.s1:V.affitto.s2)}.</p>`;
+      if(!o.detr&&e.tipo==='vet')h+=`<p class="muted sm">Sotto ${eur(V.vetFranchigia)} non c’è detrazione.</p>`;
+      if(o.dentro!=null&&o.dentro<o.conta)h+=`<p class="muted sm">Con il tuo reddito c’è un limite alle spese: di questa contano ${eur(o.dentro)}.</p>`;}}
+  $('altreAnt').innerHTML=h;}
+function apri(id){const y=anno(),x=id?lista(y).find(l=>l.id===id):null;if(id&&!x)return;let alto=false;try{alto=StipCalc.stima730(raccolta730(y).dati).R>75000;}catch(e){}
+  ed=x?Object.assign({},x,{testo:x.imp?eur(x.imp).replace(/\s*€$/,''):'',alto}):{id:uid(),tipo:'',imp:0,mesi:12,meta:false,nuova:true,alto};
+  $('altreTit').textContent=x?TIPI[x.tipo]:'Spesa da detrarre';disegna();$('altreModal').hidden=false;document.body.classList.add('noscroll');}
+function chiudi(){$('altreModal').hidden=true;ed=null;if([...document.querySelectorAll('.modal')].every(m=>m.hidden))document.body.classList.remove('noscroll');}
+function salva(){const o=ed&&TasseCalc.altraPulita(ed);if(!o)return;
+  salva730(T=>{const L=Array.isArray(T.altre)?T.altre.slice():[],i=L.findIndex(l=>l&&l.id===o.id);if(i>=0)L[i]=o;else L.push(o);T.altre=L;});chiudi();toast('✓ Spesa salvata.');}
+async function togli(){const e=ed;if(!e||e.nuova||!await conferma('Togliere questa spesa?','Togli','danger'))return;
+  salva730(T=>{T.altre=(Array.isArray(T.altre)?T.altre:[]).filter(l=>l&&l.id!==e.id);});chiudi();toast('Spesa tolta.');}
+
+$('altreBody').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!ed)return;const d=b.dataset;
+  if(d.altipo)ed.tipo=d.altipo;else if(d.alcambia)ed={id:ed.id,tipo:'',imp:0,mesi:12,meta:false,nuova:true,alto:ed.alto};
+  else if(d.alquando)ed.quando=d.alquando;else if(d.alente)ed.ente=d.alente;else if(d.alcontratto)ed.contratto=d.alcontratto;
+  else if(d.almeta)ed.meta=d.almeta==='1';else if(d.almesi)ed.mesi=Math.max(1,Math.min(12,ed.mesi+ +d.almesi));else return;
+  const k=Object.keys(d).find(x=>/^al/.test(x)),v=d[k];disegna();const n=$('altreBody').querySelector(`[data-${k}="${v}"]`);if(n)n.focus({preventScroll:true});});
+$('altreBody').addEventListener('input',e=>{if(e.target.id!=='altreImp'||!ed)return;ed.testo=e.target.value;ed.imp=TasseCalc.itNumParse(ed.testo);anteprima();});
+$('altreSave').onclick=salva;$('altreDel').onclick=togli;$('altreClose').onclick=chiudi;
+$('altreModal').addEventListener('click',e=>{if(e.target.id==='altreModal')chiudi();});
+$('detrBody').addEventListener('click',e=>{const q=s=>e.target.closest(s);let b;
+  if((b=q('[data-altra]')))return apri(b.dataset.altra);if(q('[data-altranuova]'))return apri(null);
+  if((b=q('[data-altrefigli]'))){const d=+b.dataset.altrefigli,V=voci730(anno()).altre;if(!V)return;const n=Math.max(0,Math.min(20,V.figli+d));
+    salva730(T=>{T.figliCarico=n;});const x=$('detrBody').querySelector(`[data-altrefigli="${d}"]`);if(x&&!x.disabled)x.focus({preventScroll:true});}});
+$('detrBody').addEventListener('change',e=>{if(e.target.id!=='altreDis')return;const on=e.target.checked;if(on&&window.primaSpuntaSan)primaSpuntaSan('I dati sulla salute');salva730(T=>{T.figliDis=on;});const x=$('altreDis');if(x)x.focus({preventScroll:true});});
+if(tab==='tas'||tab==='detr')render();
+})();

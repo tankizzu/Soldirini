@@ -26,7 +26,11 @@ async function unLavoro(page, { tasse = null } = {}) {
     changed(); cur = '2026-12'; tab = 'tas'; render();
   }, tasse);
 }
-const apri = async (page, fid) => { await page.evaluate(fid => { const d = document.querySelector(`#tasList details[data-fold="tas:${fid}"]`); if (d) d.open = true; }, fid); return page.locator(`#tasList details[data-fold="tas:${fid}"]`); };
+// 69: «Per il 730» è una pagina sua; apri(page,'per730') ci va e apre tutte le sezioni
+const apri = async (page, fid) => {
+  if (fid === 'per730') { await page.evaluate(() => { vai730(); document.querySelectorAll('#detrBody details.fold').forEach(d => { d.open = true; }); }); return page.locator('#detrBody'); }
+  if (await page.evaluate(() => tab) === 'detr') await page.evaluate(() => { tab = 'tas'; render(); });
+  await page.evaluate(fid => { const d = document.querySelector(`#tasList details[data-fold="tas:${fid}"]`); if (d) d.open = true; }, fid); return page.locator(`#tasList details[data-fold="tas:${fid}"]`); };
 const T26 = page => page.evaluate(() => JSON.parse(JSON.stringify(impost().tasse['2026'] || {})));
 
 test.describe('50 · conti (07, 04)', () => {
@@ -85,8 +89,8 @@ test.describe('50 · pagina Tasse', () => {
     await expect(page.locator('#tasList details[data-fold="tas:730vuota"] summary')).toContainText('Nessuna');
     await expect(page.locator('#tasList details[data-fold="tas:730"]')).toHaveCount(0);
     await (await apri(page, '730vuota')).locator('[data-apri730]').click();
-    await expect(page.locator('#tasList details[data-fold="tas:per730"]')).toHaveAttribute('open', '');
-    await expect(page.locator('#tasList details[data-fold="tas:per730"] summary')).toContainText('Per il 730 · 2026');
+    await expect(page.locator('#v-detr')).toBeVisible();
+    await expect(page.locator('#p7Tit')).toHaveText('Per il 730 · 2026');
   });
   // 53 · saldo unico (P2, 04): ora «Da mettere da parte» comprende le spese scritte, con la riga delle voci del 730 (prima non cambiava)
   test('spese sanitarie scritte a mano: la dichiarazione compare con la riga e il rimborso; «Da mettere da parte» dà lo stesso rimborso', async ({ browser }) => {
@@ -97,15 +101,15 @@ test.describe('50 · pagina Tasse', () => {
     expect((await T26(page)).sanMano).toBe('1000');
     const c = await apri(page, '730');
     await expect(c).toContainText('Spese sanitarie (19%)su 1.000,00 €− 165,47 €');
-    await expect(c).toContainText('Aggiungi spese sanitarie, familiari o NASpI ›');
+    await expect(c).toContainText('Aggiungi altre voci per il 730 ›');
     const dopo = JSON.parse(await st()), p0 = JSON.parse(prima);
     expect([p0.saldo, dopo.saldo, dopo.saldoApp, dopo.conguaglio, dopo.voci730]).toEqual([0, -165.47, 0, 0, -165.47]);
     for (const k of ['imp', 'irp', 'add', 'rit', 'altri']) expect(dopo[k], k).toBe(p0[k]); // le righe di prima non cambiano
     await expect(page.locator('#tasBox small.tit')).toHaveText('Probabile rimborso'); await expect(page.locator('#tasBox > b')).toHaveText('165,47 €');
     const st2 = await apri(page, 'stima');
-    await expect(st2.locator('#tasVoci')).toContainText('Voci del 730familiari, spese sanitarie, NASpI'); await expect(st2.locator('#tasVoci b')).toHaveText('− 165,47 €');
+    await expect(st2.locator('#tasVoci')).toContainText('Voci del 730familiari, spese da detrarre, NASpI'); await expect(st2.locator('#tasVoci b')).toHaveText('− 165,47 €');
     await expect(st2).toContainText('È il risultato della dichiarazione qui sotto, con le voci che hai scritto.');
-    await expect(page.locator('#tasList details[data-fold="tas:per730"] summary .sum')).toHaveText('1.000,00 €');
+    await expect(page.locator('#per730 .sum')).toHaveText('165,47 €'); // 69: quanto si risparmia, non quanto si è speso
   });
   test('sopra 15.493,71 € l’avviso delle 4 rate', async ({ browser }) => {
     const { page } = await telefono(browser); await unLavoro(page, { tasse: { sanMano: '16000' } });
@@ -123,17 +127,17 @@ test.describe('50 · pagina Tasse', () => {
     await expect(page.locator('#famErr')).toHaveText('Scegli il mese e l’anno di nascita.');
     await page.fill('#famNato', '2004-05'); await page.click('[data-fammesi="-1"]'); await expect(page.locator('#famMesi')).toHaveText('11');
     await page.click('#famSave'); await expect(page.locator('#famModal')).toBeHidden();
-    await expect(page.locator('#tasList [data-fam]')).toHaveText(['Figlio o figlia · nato 05/2004 · 11 mesi · 50%›']);
-    await page.locator('#tasList [data-famnuovo]').click(); await page.click('[data-famtipo="figlio"]'); await page.click('[data-famred="si"]');
+    await expect(page.locator('#detrBody [data-fam]')).toHaveText(['Figlio o figlia · nato 05/2004 · 11 mesi · 50%›']);
+    await page.locator('#detrBody [data-famnuovo]').click(); await page.click('[data-famtipo="figlio"]'); await page.click('[data-famred="si"]');
     await page.fill('#famNato', '2003-01'); await page.click('[data-famquota="100"]'); await page.click('#famSave');
-    await expect(page.locator('#tasList [data-fam]')).toHaveText(['Figlio 1 · nato 05/2004 · 11 mesi · 50%›', 'Figlio 2 · nato 01/2003 · 12 mesi›']);
+    await expect(page.locator('#detrBody [data-fam]')).toHaveText(['Figlio 1 · nato 05/2004 · 11 mesi · 50%›', 'Figlio 2 · nato 01/2003 · 12 mesi›']);
     const L = (await T26(page)).familiari;
     for (const f of L) expect(Object.keys(f).sort()).toEqual(['disabile', 'id', 'mesi', 'nato', 'quota', 'tipo']);
     // la domanda «già in busta» c'è perché c'è uno stipendio; la risposta si salva
     await page.click('[data-fambusta="no"]'); expect((await T26(page)).famBusta).toBe('no');
     await expect(await apri(page, '730')).toContainText('Familiari a carico2 familiari · già in busta: no');
     // togliere
-    await page.locator('#tasList [data-fam]').first().click(); await expect(page.locator('#famDel')).toBeVisible();
+    await apri(page, 'per730'); await page.locator('#detrBody [data-fam]').first().click(); await expect(page.locator('#famDel')).toBeVisible();
   });
   test('revisione 02: il figlio sotto i 21 anni lo dice e la scheda conta «1 familiare su 2»; rimborso senza segno, in verde; detrazione 19% con la riga sotto', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
@@ -162,9 +166,9 @@ test.describe('50 · pagina Tasse', () => {
     await page.locator('#naRin').check(); expect((await T26(page)).naspi.rinuncia).toBe(true);
     await page.locator('#naRin').uncheck(); expect('rinuncia' in (await T26(page)).naspi).toBe(false);
     await expect(await apri(page, '730')).toContainText('di cui NASpI (INPS)4.000,00 €');
-    await expect(page.locator('#tasList details[data-fold="tas:per730"] summary .sum')).toHaveText('NASpI');
+    await expect(page.locator('#per730 .sum')).toHaveText('—');
     // spenta prima di scrivere: nessuna domanda
-    await page.evaluate(() => { impost().tasse['2026'].naspi = { on: true }; renderTasse(); });
+    await page.evaluate(() => { impost().tasse['2026'].naspi = { on: true }; render(); });
     await apri(page, 'per730'); await page.locator('#tasNaspi').uncheck();
     expect((await T26(page)).naspi).toBeUndefined();
   });
@@ -215,7 +219,7 @@ test.describe('50 · spunta «Da detrarre nel 730» nella spesa (03 SA-1, SA-2)'
 test('50 · informativa versione 50 con la frase di 03; Primo.PRIVACY 50', async ({ browser }) => {
   const { page } = await telefono(browser);
   const t = await page.evaluate(async () => (await (await fetch('privacy.html')).text()));
-  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 67.2)</i>');
-  expect(t).toContain('Se segni una spesa come <b>sanitaria</b> o aggiungi <b>familiari a carico</b>, questi dati restano dove stanno gli altri: sul telefono, o nel tuo Drive se lo scegli. Non vanno nel calendario né nei file per il commercialista. Dei familiari Soldirini non chiede nome né codice fiscale.');
-  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['67.2', '68']);
+  expect(t).toContain('<i>Aggiornata il 23 dicembre 2026 (versione 69)</i>');
+  expect(t).toContain('Se segni una spesa come <b>sanitaria</b>, aggiungi <b>familiari a carico</b> o <b>altre spese da detrarre</b> (per esempio mutuo, affitto, scuola, funerale, donazioni), questi dati restano dove stanno gli altri: sul telefono, o nel tuo Drive se lo scegli. Non vanno nel calendario, negli avvisi né nei file per il commercialista. Soldirini non chiede nomi né codici fiscali: né dei familiari, né di scuole, enti o banche.');
+  expect(await page.evaluate(() => [Primo.PRIVACY, APP_VERSIONE])).toEqual(['69', '69']);
 });

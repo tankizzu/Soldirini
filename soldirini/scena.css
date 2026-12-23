@@ -411,7 +411,7 @@ body.foglioAperto #tondoInd,body.primo-on #tondoInd,body:has(.modal:not([hidden]
 #v-ris.conScena #risBody>.card.fold[open],#v-pen.conScena #penBody>.card.fold[open]{padding-bottom:24px}
 #v-ris.conScena #risBody{margin-top:28px}
 /* la testata sopra la scena delle pagine interne è scura come nelle altre pagine con la scena (anche col tema scuro) */
-body.conTondo header.top{color:#1b1c1e}
+body.conTondo:not([data-tab="detr"]) header.top{color:#1b1c1e}
 /* tema scuro: il colore dentro le icone a due toni si attenua, così il tratto chiaro resta visibile */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .srTondo svg .f{fill-opacity:.4}}
 :root[data-theme="dark"] .srTondo svg .f{fill-opacity:.4}
@@ -960,6 +960,38 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #sczBody .scintro{margin:0 0 14px}
 #sczBody .sczmod{min-height:44px;margin:-6px 0 -10px;padding:0;border:0;background:none;color:var(--ink);font:600 14px var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #bolModal .sbaiuto{font-weight:400}
+
+/* ===== 69 · «Per il 730»: pagina interna di Tasse (prototipo approvato da Ste il 23/12/2026) ===== */
+#v-detr{padding:10px 0 12px} /* lo spazio in fondo (164 px, tondo Indietro) lo dà main, come nelle altre pagine interne (68) */
+.p7tit{margin:0;font:650 22px/1.2 var(--font-t);outline:none}
+.p7tot{margin:20px 0}
+.p7tot .et{display:block;font-size:17px;font-weight:600;line-height:1.3}
+.p7tot b{display:flex;align-items:baseline;gap:12px;margin-top:2px;font:700 67px/1 var(--font-t);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.p7tot b.lunga{font-size:56px}.p7tot b.lunga2{font-size:48px}
+.p7tot b i{font:700 26px/1 var(--font-t);letter-spacing:0}
+.p7tot small{display:block;margin-top:8px;font-size:15px;line-height:1.4;color:var(--mut);text-wrap:pretty}
+@media(max-width:359px){.p7tot b{font-size:56px}.p7tot b.lunga{font-size:46px}.p7tot b.lunga2{font-size:40px}}
+#v-detr .card.fold{margin:0;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+#v-detr .card.fold:last-child{border-bottom:1px solid var(--line)}
+#v-detr .card.fold>summary{gap:12px;min-height:72px;box-sizing:border-box;padding:12px 0}
+#v-detr .card.fold>summary .st{font-size:17px;font-weight:600;line-height:1.25}
+#v-detr .card.fold>summary .sum{flex:none;font-size:16px;font-weight:600;color:var(--ink)}
+#v-detr .card.fold>summary .sum.nessuna{color:var(--mut);font-weight:400}
+#v-detr .card.fold>.fbody{padding:0}
+#v-detr .card.fold[open]{padding-bottom:24px}
+#v-detr [data-p7=san]{--f:#f3a5c8}#v-detr [data-p7=altre]{--f:#ec8f86}#v-detr [data-p7=fam]{--f:#7fc4ec}#v-detr [data-p7=naspi]{--f:#7fd0ad}
+#v-detr .kv small{display:block;font-weight:400}#v-detr .kv b{white-space:nowrap}
+#v-detr .kv.forte span{color:var(--ink);font-weight:650}
+:is(#v-detr,#altreBody,#famBody) .stepper .btn{min-width:48px;min-height:48px;justify-content:center}
+.dom730{margin:12px 0 4px;font-weight:650}#altreBody>.dom730:first-child{margin-top:0}
+/* la riga di Tasse che apre la pagina: come le altre righe, ma è un pulsante */
+#v-tas .vai730{display:flex;align-items:center;gap:10px;width:100%;min-height:72px;box-sizing:border-box;margin:0;padding:14px 4px;text-align:left;color:var(--ink);font:inherit;font-size:15px;font-weight:750;cursor:pointer}
+#v-tas .vai730 .st{flex:1;min-width:0}
+#v-tas .vai730 .sum{font-variant-numeric:tabular-nums;white-space:nowrap}
+#v-tas .vai730 .sum.nessuna{color:var(--mut);font-weight:600}
+#v-tas .vai730::after{content:'›';font-size:22px;line-height:1;color:var(--mut)}
+#v-tas .vai730:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
+body.nascondi :is(.p7tot b>span,.vai730 .sum,#v-detr .alSotto,#p7Nota){filter:blur(7px);user-select:none}
 
 /* ===== 68 · §1 della spec di 02 (consegne/02-spec-68.md, approvata da Ste il 23/12): spazio in fondo alle pagine =====
    L'ultima riga resta sopra tutto quello che galleggia, con 24 px d'aria: 104 px con la sola barra, 164 px con il + del

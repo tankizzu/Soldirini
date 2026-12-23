@@ -59,12 +59,13 @@
     // 52 (04, rigo E21): quota INPS delle prestazioni occasionali a carico del prestatore (ProgCalc.occMap(...).tua), onere deducibile
     const ded = r2(Math.min(prR, Math.max(0, +x.dedInps || 0)));
     const dati = { y: +x.y, lavori: L.lavori, pensione: Pn, progetti: { R: prR, rit: prRit, ded }, add, luglio: L.luglio ? 'lavoro' : Pn && Pn.luglio ? 'pensione' : null,
-      familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi };
+      familiari: V ? { lista: V.familiari, busta: V.famBusta } : null, sanitarie: V ? { base: V.sanTot } : null, naspi, altre: V ? V.altre || null : null };
     return { dati, n: n + (naspi ? 1 : 0), sportL: r2(sportL), ritSport: +L.ritSport || 0, cu: { nomi: cuNomi, tutti: cuTutti } };
   }
 
-  // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, NASpI)?
-  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || d.naspi);
+  // 53: ci sono voci che solo il 730 fa valere (familiari, spese sanitarie, altre spese, NASpI)?
+  const SENZA_VOCI = { familiari: null, sanitarie: null, altre: null, naspi: null };
+  const TC_voci = d => !!((d.familiari && (d.familiari.lista || []).length) || (d.sanitarie && +d.sanitarie.base > 0) || (d.altre && (d.altre.lista || []).length) || d.naspi);
   // ---------- «Quanto mettere da parte» (stimaTasse di tasse.js) ----------
   // x = {y, oggi ('AAAA-MM-GG'), per ([{cat,lordo,rit}] dei progetti dell'anno), X (raccolta730 o null), dip (CU di lavoro dipendente non
   //      sportive), altriMano (campo «Altri redditi»), add (addizionale %, testo), soglia (sport15), dedInps (52, senza X)}
@@ -93,7 +94,7 @@
       if (!X || !SC || !SC.stima730 || !(X.dati.lavori.length || X.dati.pensione || voci)) return Object.assign(base, { saldo: A, saldoApp: A, conguaglio: 0, voci730: 0, unico: false, accontoLuglio: 0, accontoNovembre: 0 });
       // il risultato prima della regola dei 12 € per imposta (la scheda del 730 la spiega): niente righe di pochi euro che si annullano
       const crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com);
-      const R0 = SC.stima730(Object.assign({}, X.dati, { familiari: null, sanitarie: null, naspi: null })), R = voci ? SC.stima730(X.dati) : R0, B0 = crudo(R0), B = crudo(R);
+      const R0 = SC.stima730(Object.assign({}, X.dati, SENZA_VOCI)), R = voci ? SC.stima730(X.dati) : R0, B0 = crudo(R0), B = crudo(R);
       // 53 (04, ok di Ste 17/12): quando la base IRPEF lo richiede si pagano anche gli acconti IRPEF dell'anno dopo (40% a luglio e 60% a novembre,
       // o tutto a novembre sotto 257,52 €): riga a parte, non sommata al saldo
       const acc = R.acconto || null; /* 04: l'acconto dipende dalla base IRPEF, non dal saldo: c'è anche quando il saldo è a credito */
@@ -102,7 +103,7 @@
     };
     if (X && (X.dati.lavori.length || X.dati.pensione) && SC && SC.stima730) {
       const netto = S => S.netta - S.cuneo.spetta - S.ti.spetta;
-      const XA = Object.assign({}, X.dati, { familiari: null, sanitarie: null, naspi: null }); // il conto di prima (A) resta senza le voci del 730
+      const XA = Object.assign({}, X.dati, SENZA_VOCI); // il conto di prima (A) resta senza le voci del 730
       const senza = SC.stima730(Object.assign({}, XA, { progetti: { R: 0, rit: 0, ded: 0 } }));
       const con = X.dati.progetti.R > 0 ? SC.stima730(XA) : senza;
       const irp = imp > 0 ? r2(netto(con) - netto(senza)) : 0, add = imp > 0 ? addP : 0;
@@ -128,18 +129,48 @@
     if (f.tipo === 'figlio') { o.nato = RE_YM.test(String(f.nato || '')) ? f.nato : ''; o.quota = f.quota === 50 ? 50 : 100; o.disabile = f.disabile === true; }
     return o;
   }
+  // 69 · altre spese da detrarre: tasse[anno].altre = [{id, tipo, imp, quando?, meta?, ente?, contratto?, mesi?}], niente nomi
+  const ALTRE_TIPI = ['mutuo', 'affitto', 'nido', 'scuola', 'uni', 'fuorisede', 'mezzi', 'sport', 'assic', 'vet', 'funebri', 'dona'];
+  const uno = (v, L) => L.includes(v) ? v : '';
+  function altraPulita(e) {
+    if (!e || typeof e !== 'object' || !ALTRE_TIPI.includes(e.tipo)) return null;
+    const imp = numV(e.imp) || 0, o = { id: /^[A-Za-z0-9_-]{1,40}$/.test(e.id) ? e.id : '', tipo: e.tipo, imp: imp > 0 && imp < 1e7 ? imp : 0 };
+    if (e.tipo === 'mutuo') { o.quando = uno(e.quando, ['21', '24', '25']); o.meta = e.meta === true; if (!o.quando) return null; }
+    if (e.tipo === 'assic') o.quando = uno(e.quando, ['24', '25']) || '24';
+    if (e.tipo === 'dona') { o.ente = uno(e.ente, ['ets', 'odv', 'asd']); if (!o.ente) return null; }
+    if (e.tipo === 'affitto') { o.contratto = uno(e.contratto, ['libero', 'conc', 'giovani', 'trasf']); o.mesi = Math.max(1, Math.min(12, Math.round(+e.mesi || 12))); o.meta = e.meta === true; if (!o.contratto) return null; if (o.contratto !== 'giovani') o.imp = 0; }
+    return o.imp > 0 || (e.tipo === 'affitto' && o.contratto !== 'giovani') ? o : null;
+  }
+  // figli per il limite sopra 75.000 €: il numero scritto; se manca, quelli già aggiunti fra i familiari
+  function altre730(T, familiari) {
+    const lista = (Array.isArray(T.altre) ? T.altre : []).map(altraPulita).filter(Boolean), F = familiari.filter(f => f.tipo === 'figlio');
+    if (!lista.length) return null; const n = T.figliCarico == null || T.figliCarico === '' ? NaN : Math.round(+T.figliCarico);
+    return { lista, figli: n >= 0 && n <= 20 ? n : F.length, disabile: typeof T.figliDis === 'boolean' ? T.figliDis : F.some(f => f.disabile) };
+  }
+  // 69 · pagina «Per il 730»: quanto cambiano le tasse con le voci scritte. X = raccolta730(...). I familiari già in busta non si sommano
+  // (li conta il datore) e la NASpI è un reddito, non una spesa. meno = effetto vero sul risultato; extra = la parte che viene da
+  // trattamento integrativo e addizionali, che le righe non mostrano
+  function menoTasse730(X) {
+    const SC = g.StipCalc, d = X.dati, crudo = S => r2(S.calcolato.irpef + S.calcolato.reg + S.calcolato.com);
+    const S = SC.stima730(d), inBusta = S.familiari.busta, base = SC.stima730(Object.assign({}, d, { sanitarie: null, altre: null }, inBusta ? {} : { familiari: null }));
+    const altre = S.altre ? r2(S.altre.tot + S.altre.affitto) : 0, fam = inBusta ? 0 : S.familiari.tot;
+    const D = S.detrazioni, spazio = Math.max(0, S.lorda - D.c1 - D.c3 - D.ult - D.c5), perso = r2(S.perso + Math.max(0, fam - spazio));
+    const meno = r2(crudo(base) - crudo(S));
+    return { S, meno, perso, san: S.sanitarie.detr, altre, fam, inBusta, extra: r2(meno - (S.sanitarie.detr + altre + fam - perso)) };
+  }
   function per730(T, segnate) {
     T = T || {}; const sanMano = numV(T.sanMano) || 0, seg = segnate || { n: 0, tot: 0 };
     const familiari = (Array.isArray(T.familiari) ? T.familiari : []).map(famPulito).filter(Boolean);
     const N = T.naspi && typeof T.naspi === 'object' && T.naspi.on !== false ? T.naspi : null, R = N ? numV(N.R) : null;
     const naspi = N && R > 0 ? { dal: RE_DATA.test(N.dal || '') ? N.dal : null, al: RE_DATA.test(N.al || '') ? N.al : null, R, irpef: numV(N.irpef), cuneo: numV(N.cuneo), detr: N.detr === true, rinuncia: N.rinuncia === true } : null;
-    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi };
+    return { sanSegnate: seg.tot, sanN: seg.n, sanMano, sanTot: r2(seg.tot + sanMano), familiari, famBusta: ['si', 'no', 'nonso'].includes(T.famBusta) ? T.famBusta : null, naspi, altre: altre730(T, familiari) };
   }
   // c'è qualcosa che solo il 730 fa valere? (la scheda compare anche con un reddito solo, piano §«Quando compare»)
   // S = stima730; spese sanitarie oltre la franchigia, familiari non già in busta, NASpI insieme a un altro reddito
   function daFarValere730(S, V) {
     if (!S || !V) return false;
     if (S.sanitarie && S.sanitarie.detr > 0) return true;
+    if (S.altre && S.altre.tot + S.altre.affitto > 0) return true;
     if (S.familiari && S.familiari.tot > 0 && !S.familiari.busta) return true;
     return !!(V.naspi && S.separati >= 2);
   }
@@ -160,5 +191,5 @@
     // 04 §1: un rimborso si toglie dal totale, ma il totale non va sotto zero; quello che resta è il rimborso probabile, al netto degli acconti
     return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accPiva, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
   }
-  g.TasseCalc = { totaleDaParte, per730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
+  g.TasseCalc = { totaleDaParte, per730, altraPulita, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

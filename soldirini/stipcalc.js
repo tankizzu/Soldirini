@@ -992,6 +992,60 @@
   // spese sanitarie: 19% della parte oltre 129,11 € (art. 15 c. 1 lett. c); sopra 15.493,71 € si può dividere in 4 anni (solo un avviso)
   const FRANCHIGIA_SAN=129.11,RATE_SAN=15493.71;
   function sanitarie730(base){base=rs(Math.max(0,+base||0));return {base,detr:rs(Math.max(0,base-FRANCHIGIA_SAN)*0.19),rate:base>RATE_SAN};}
+  // ===== 69 · altre spese da detrarre (voci 1 e 2 di 07; piano report/altre-spese-piano-2026-12-22.md; conferme di 04 in
+  // consegne/04-conferme-voci1-2-altre-spese.md). Solo numeri e scelte. I valori che cambiano con gli anni stanno in valori730. =====
+  const pos730 = v => Math.max(0, +v || 0);
+  const VAL730 = {
+    mutuo: 4000, scuola: 1000, nido: 632, mezzi: 250, fuorisede: 2633, sport: 210, assic: 530, vetMax: 550, vetFranchigia: 129.11, funebri: 1550,
+    dona: { ets: [30, 30000], odv: [35, 30000], asd: [19, 1500] },
+    affitto: { s1: 15493.71, s2: 30987.41, libero: [300, 150], conc: [495.8, 247.9], trasf: [991.6, 495.8], giovani: { perc: 20, min: 991.6, max: 2000 } },
+    limite: { da: 75000, meta: 100000, base: [14000, 8000], coeff: [0.5, 0.7, 0.85, 1] }, // art. 16-ter TUIR, dal 2025
+    scala: { da: 120000, a: 240000 }, // art. 15 c. 3-bis
+    taglio: { da: 200000, euro: 440 } }; // L. 199/2025, dal 2026
+  const valori730 = y => +y >= 2026 ? VAL730 : +y === 2025 ? Object.assign({}, VAL730, { taglio: null }) : Object.assign({}, VAL730, { taglio: null, limite: null, scuola: 800 });
+  // detrazione per l'affitto della casa dove si abita (art. 16): importo fisso secondo il reddito, per mesi e quota
+  function affitto730(a, R, y) {
+    const A = valori730(y).affitto, m = Math.max(0, Math.min(12, Math.round(a.mesi == null ? 12 : +a.mesi))) / 12, q = a.meta ? 0.5 : 1; let d = 0;
+    if (a.contratto === 'giovani') { if (R <= A.s1) d = Math.max(A.giovani.min * m, Math.min(A.giovani.max * m, pos730(a.imp) * A.giovani.perc / 100)); }
+    else { const v = A[a.contratto]; if (v) d = (R <= A.s1 ? v[0] : R <= A.s2 ? v[1] : 0) * m; }
+    return rs(d * q);
+  }
+  // L = [{id, tipo, imp, …}]; x = {y, R, figli, disabile, casa:[{spesa, detr}]} (casa = rate dei lavori, voce 3)
+  function altre730(L, x) {
+    const V = valori730(x.y), R = pos730(x.R); const resto = { assic: V.assic, mezzi: V.mezzi, vet: V.vetMax, terzo: 30000, asd: 1500 };
+    const usa = (k, v) => { const u = Math.min(v, resto[k]); resto[k] = rs(resto[k] - u); return u; };
+    const f3 = R <= V.scala.da ? 1 : R >= V.scala.a ? 0 : (V.scala.a - R) / (V.scala.a - V.scala.da);
+    let affitto = 0;
+    const righe = L.map(e => {
+      const imp = rs(pos730(e.imp)), o = { id: e.id, tipo: e.tipo, imp, conta: imp, perc: 19, scala: true, limite: true, detr: 0 };
+      if (e.tipo === 'affitto') { o.detr = affitto730(e, R, x.y); o.limite = false; o.scala = false; o.perc = 0; affitto = rs(affitto + o.detr); return o; }
+      if (e.tipo === 'mutuo') { o.conta = Math.min(imp, V.mutuo * (e.meta ? 0.5 : 1)); o.scala = false; o.quando = e.quando; o.limite = e.quando === '25'; }
+      else if (e.tipo === 'scuola') o.conta = Math.min(imp, V.scuola);
+      else if (e.tipo === 'nido') o.conta = Math.min(imp, V.nido);
+      else if (e.tipo === 'mezzi') o.conta = usa('mezzi', imp);
+      else if (e.tipo === 'fuorisede') o.conta = Math.min(imp, V.fuorisede);
+      else if (e.tipo === 'sport') o.conta = Math.min(imp, V.sport);
+      else if (e.tipo === 'assic') { o.conta = usa('assic', imp); o.limite = e.quando === '25'; }
+      else if (e.tipo === 'vet') o.conta = usa('vet', imp);
+      else if (e.tipo === 'funebri') o.conta = Math.min(imp, V.funebri);
+      else if (e.tipo === 'dona') { const d = V.dona[e.ente] || V.dona.ets; o.perc = d[0]; o.conta = usa(e.ente === 'asd' ? 'asd' : 'terzo', imp); o.scala = e.ente === 'asd'; }
+      const base = e.tipo === 'vet' ? Math.max(0, o.conta - V.vetFranchigia) : o.conta;
+      o.detr = base * o.perc / 100 * (o.scala ? f3 : 1); return o;
+    });
+    // art. 16-ter: sopra 75.000 € il limite è sulla SPESA; restano prima le spese che rendono di più
+    let lim = null; const casa = (x.casa || []).map(c => ({ conta: pos730(c.spesa), detr: pos730(c.detr), limite: true, casa: true }));
+    if (V.limite && R > V.limite.da) {
+      const max = rs(V.limite.base[R > V.limite.meta ? 1 : 0] * V.limite.coeff[x.disabile ? 3 : Math.min(3, Math.max(0, x.figli | 0))]);
+      const T = righe.concat(casa).filter(o => o.limite && o.conta > 0); const tot = rs(T.reduce((a, o) => a + o.conta, 0)); let libero = max, prima = 0, dopo = 0;
+      for (const o of T.slice().sort((a, b) => b.detr / b.conta - a.detr / a.conta)) { const u = Math.min(o.conta, libero); libero = rs(libero - u); prima += o.detr; o.detr = o.detr * u / o.conta; o.dentro = rs(u); dopo += o.detr; }
+      lim = { max, tot, fuori: rs(Math.max(0, tot - max)), perso: rs(prima - dopo) };
+    }
+    righe.forEach(o => { o.detr = rs(o.detr); });
+    const somma = f => rs(righe.filter(f).reduce((a, o) => a + o.detr, 0));
+    const taglio = V.taglio && R > V.taglio.da ? Math.min(V.taglio.euro, somma(o => o.perc === 19)) : 0;
+    return { righe, affitto, tot: rs(somma(o => o.tipo !== 'affitto') - taglio), taglio, limite: lim,
+      mutuo21: somma(o => o.tipo === 'mutuo' && o.quando === '21'), casa: rs(casa.reduce((a, c) => a + c.detr, 0)) };
+  }
   const SOGLIA730=12; // istruzioni 730/2026 p. 8: fino a 12 € per ogni imposta non si paga e non si rimborsa
   function stima730(dati){
     const y=+dati.y,ga=giorniAnno(y),i0=msG(`${y}-01-01`);
@@ -1050,13 +1104,17 @@
     const ult=gUlt?rs(ulteriore(R)*gUlt/ga):0,c5=!lav.length&&!pen&&pr.R>0?detrOcc730(pr.R):0;
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
     const fam=familiari730(FAM,R,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
-    const netta=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-san.detr));
+    // 69: affitto (art. 16) prima delle spese, e quello che non trova spazio si rimborsa (c. 1-sexies); le altre spese con le sanitarie
+    const AL=dati.altre&&Array.isArray(dati.altre.lista)?altre730(dati.altre.lista,{y,R,figli:dati.altre.figli,disabile:dati.altre.disabile}):null,alt=AL||{affitto:0,tot:0,mutuo21:0};
+    // affitto (art. 16): si confronta con l'imposta meno le sole detrazioni degli artt. 12 e 13 (04, 23/12): l'ulteriore detrazione non conta
+    const spazio=Math.max(0,lorda-c1-c3-c5-fam.tot),affUsato=Math.min(alt.affitto,spazio),affRimborso=rs(alt.affitto-affUsato);
+    const netta=rs(Math.max(0,lorda-c1-c3-ult-c5-fam.tot-affUsato-san.detr-alt.tot)),perso=rs(Math.max(0,san.detr+alt.tot-Math.max(0,spazio-affUsato-ult)));
     const Rdip=rs(lav.filter(l=>REG730[l.tipo].cuneo).reduce((a,l)=>a+l.Rt,0));
     const cuneo=gCun&&Rdip>0?rs(Rdip*cuneoPerc(R,Rdip*ga/gCun)):0; // c. 5: percentuale sul reddito di lavoro dipendente rapportato all'anno
-    const ti=gTi?tiGiusto(R,gTi,ga,lorda,fam.tot,in15?irpefGrezza(R+in15,y):null):0; // 50: i familiari contano, le spese sanitarie no (D2)
+    const ti=gTi?tiGiusto(R,gTi,ga,lorda,rs(fam.tot+alt.mutuo21),in15?irpefGrezza(R+in15,y):null):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020)
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
-    const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic));
+    const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
     const senzaAdd=rs(pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0));const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
@@ -1071,7 +1129,7 @@
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
-    return {y,R,oneri:{inps:ded},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
+    return {y,R,oneri:{inps:ded},imponibile,lorda,detrazioni:{c1,c3,ult,c5,fam:fam.tot,san:san.detr},familiari:Object.assign(fam,{busta:famBusta}),sanitarie:san,altre:AL?Object.assign(AL,{affUsato:rs(affUsato),affRimborso}):null,perso,naspi:NA?{R:rs(+NA.R)}:null,giorni:{lavoro:gLav,pensione:gPen},netta,irpefTratt,ritProgetti:pr.rit,
       cuneo:{spetta:cuneo,ricevuto:cuneoRic},ti:{spetta:ti,ricevuto:tiRic},buste,pensione:penB,
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0),
@@ -1080,5 +1138,5 @@
   const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,
-    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,familiari730,mesiFiglio730,sanitarie730,aliqContributi};
+    TIPI_RAPPORTO,tipoRapportoDi,settoreDi,altraCassaDi,malattiaInps,lordiSport,tfrFine,stima730,acconto730,detrOcc730,familiari730,mesiFiglio730,sanitarie730,altre730,affitto730,valori730,aliqContributi};
 })(typeof window!=='undefined'?window:globalThis);
