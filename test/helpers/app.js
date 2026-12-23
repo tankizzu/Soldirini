@@ -34,6 +34,11 @@ function conArchivio(page) {
   page.goto = async (...a) => { const r = await goto(...a); if (String(a[0]).startsWith(BASE)) await avviata(page); return r; };
   page.reload = async (...a) => {
     await page.evaluate(() => window.Archivio && window.Archivio.salvato && window.Archivio.salvato()).catch(() => {});
+    // scena.js toglie la voce della cronologia di un foglio appena chiuso con history.back() dopo 260 ms, a meno che la pagina
+    // stia partendo (beforeunload). Il reload di Playwright arriva dal browser: «beforeunload» scatta solo quando risponde il
+    // server, e un back() nel mezzo annulla il reload, che non arriva più a "load" (server 23/12, v25:145). Come un telefono
+    // che ricarica, la pagina sa subito che sta partendo.
+    await page.evaluate(() => dispatchEvent(new Event('beforeunload'))).catch(() => {});
     const r = await reload(...a); if (page.url().startsWith(BASE)) await avviata(page); return r;
   };
   return page;

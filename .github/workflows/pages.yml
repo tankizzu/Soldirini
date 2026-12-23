@@ -16,9 +16,15 @@ concurrency:
 # Versioni delle azioni controllate il 15/11/2026 (note di rilascio lette; tutte su Node 24).
 jobs:
   test:
-    name: Prove automatiche
+    name: Prove automatiche (${{ matrix.parte }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 45 # 22/12: con la tela Scena la suite sul runner supera i 27 minuti (64+65 fermata a 30)
+    # 23/12: la suite intera su un runner arrivava a 36 minuti; divisa in 3 parti che girano insieme (--shard).
+    # Il sito si pubblica solo se tutte e 3 sono verdi (deploy ha needs: test).
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -38,12 +44,12 @@ jobs:
         working-directory: test
         env:
           CI: '1'
-        run: npx playwright test
+        run: npx playwright test --shard=${{ matrix.parte }}/3
       - name: Conserva i risultati se qualcosa non va
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: risultati-prove
+          name: risultati-prove-${{ matrix.parte }}
           path: test/risultati
           retention-days: 7
   deploy:
