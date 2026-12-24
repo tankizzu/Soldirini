@@ -35,3 +35,10 @@ test('la linea sopra «Entrate e uscite» parte e finisce come le altre', async 
     expect(errori).toEqual([]); await page.context().close();
   }
 });
+
+// 78.2 (richiesta di Ste del 24/12): trascinando in giù in cima alla pagina Chrome per Android non ricarica più Soldirini
+test('niente «tira giù per aggiornare»: overscroll-behavior-y contain su html e body', async ({ browser }) => {
+  const { page, errori } = await nuovoDispositivo(browser, { contesto: { viewport: { width: 390, height: 800 } } });
+  expect(await page.evaluate(() => [getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY])).toEqual(['contain', 'contain']);
+  expect(errori).toEqual([]);
+});

@@ -1036,3 +1036,8 @@ body:not(.kbd):not(.primo-on)[data-tab="cal"] main,body.conTondo:not(.kbd):not(.
 body.nascondi #casBody :is(.scr small,.kv b,#casPag){filter:blur(7px)}
 #casList>.casRiga{width:100%;text-align:left;background:transparent;border:0;border-radius:0;box-shadow:none;padding:14px 0;margin:0;min-height:44px;color:var(--ink);font:inherit}
 #casList>.casRiga+.casRiga{border-top:1px solid var(--line)}
+
+/* ===== 78.2 · niente «tira giù per aggiornare» (richiesta di Ste del 24/12): in cima alla pagina, trascinando in giù, Chrome su
+   Android (e quindi l'app per Android, che gira in Chrome) ricaricava Soldirini. overscroll-behavior-y:contain lo spegne e lascia
+   lo scorrimento normale. */
+html,body{overscroll-behavior-y:contain}
