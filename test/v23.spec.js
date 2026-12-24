@@ -155,7 +155,7 @@ test.describe('B · contrasti e tocchi', () => {
         const out = {
           ok: ctr(cs('.bdg.ok').color, cs('.bdg.ok').backgroundColor), warn: ctr(cs('.bdg.warn').color, cs('.bdg.warn').backgroundColor),
           err: ctr(cs('[style*="--err"]').color, card), okTesto: ctr(cs('[style*="--ok"]').color, card),
-          tab: ctr(getComputedStyle(tab).color, fondo(tab)),
+          tab: ctr(getComputedStyle(tab).color, document.body.classList.contains('goccia') ? getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() : fondo(tab)), // 78.3: con la goccia la pillola la disegna il canvas con --ink
           bordo: ctr(cs('#zzIn').borderTopColor, card) };
         box.remove(); return out; }, tema);
       for (const k of ['ok', 'warn', 'err', 'okTesto', 'tab']) expect(r[k], `${tema} ${k}`).toBeGreaterThanOrEqual(4.5);

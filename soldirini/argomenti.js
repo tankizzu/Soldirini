@@ -144,7 +144,7 @@ const E=v=>eur(v).replace(/\s/g,'\u00a0');
 const righe=L=>`<div class="srBlocco srIco">${L.map(([k,c,n,v,mu,vai])=>vai?`<button type="button" class="srR srVai" data-srsez="${vai}"${vai==='fx'?' aria-expanded="false"':''}>${ico(k,c)}<span class="n">${n}</span><b class="${mu?'mu':''}">${v}</b></button>`:`<div class="srR">${ico(k,c)}<span class="n">${n}</span><b class="${mu?'mu':''}">${v}</b></div>`).join('')}</div>`;
 // barre: [nome, valore, colore]; la più lunga arriva dove c'è ancora posto per la cifra
 const barre2=(tit,L,cls='')=>{const mx=Math.max(...L.map(b=>Math.abs(b[1])))||1;
-  return `<div class="srBlocco ${cls}">${tit?`<h2>${tit}</h2>`:''}<div class="barre sfum">${L.map(([n,x,c],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i};--c:${c}"><span class="pista"><i data-senza-cascata></i><span class="n">${esc(n)}</span></span><b>${E(x)}</b></div>`).join('')}</div></div>`;};
+  return `<div class="srBlocco ${cls}">${tit?`<h2>${tit}</h2>`:''}<div class="barre sfum">${L.map(([n,x,c],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i};--c:${c}"><span class="pista"><i data-senza-cascata${x?'':' data-zero'}></i><span class="n">${esc(n)}</span></span><b>${E(x)}</b></div>`).join('')}</div></div>`;};
 const nomeM=m=>MESI[m];
 function blocchi(a,C,y,m){const anno=rieMode==='anno';
   if(a.t==='dsp'&&C)return righe([['fissi','var(--k2)','Uscite fisse',E(C.fTot),false,'fx'],['giorn','#f6a47c','Spese giornaliere',E(C.spContate),false,'giorn'],...(C.imu?[['imu','#dcbf95','IMU',E(C.imu),false,'imu']]:[])]);
@@ -227,8 +227,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-lavvai]');
 function barreIn(g,barre){if(!barre||!(barre[0][1]||barre[1][1])){g.hidden=true;g.innerHTML='';g._h='';return;}
   const mx=Math.max(...barre.map(b=>Math.abs(b[1])))||1;g.hidden=false;
   // 61 (L4): in «Entrate e uscite» le barre della tela, sfumate dal fondo: Entrate nero, Uscite azzurro
-  const h=g.id==='srBarreEU'?(g.classList.add('sfum'),barre.map(([n,x],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i};--c:${i?'#adc8de':'var(--ink)'}"><span class="pista"><i data-senza-cascata></i><span class="n">${n}</span></span><b>${E(x)}</b></div>`).join(''))
-    :barre.map(([n,x],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i}"><span class="n">${n}</span><span class="pista"><i data-senza-cascata class="${i?'grigia':''}"></i></span><b>${eur(x).replace(/\s/g,'\u00a0')}</b></div>`).join('');
+  const h=g.id==='srBarreEU'?(g.classList.add('sfum'),barre.map(([n,x],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i};--c:${i?'#adc8de':'var(--ink)'}"><span class="pista"><i data-senza-cascata${x?'':' data-zero'}></i><span class="n">${n}</span></span><b>${E(x)}</b></div>`).join(''))
+    :barre.map(([n,x],i)=>`<div class="barra" style="--w:${(Math.abs(x)/mx).toFixed(3)};--n:${i}"><span class="n">${n}</span><span class="pista"><i data-senza-cascata${x?'':' data-zero'} class="${i?'grigia':''}"></i></span><b>${eur(x).replace(/\s/g,'\u00a0')}</b></div>`).join('');
   if(g._h===h)return;g._h=h;g.innerHTML=h;
   g.classList.remove('visto');if(R.fermo.matches)g.classList.add('visto');else vede.observe(g);}
 // i grafici crescono una volta sola quando entrano nello schermo

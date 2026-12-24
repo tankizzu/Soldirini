@@ -782,11 +782,12 @@ body.barStretta :is(#tondoInd,#tondoImp){left:13px;bottom:calc(69px + env(safe-a
    icone, a ogni fotogramma (gesti64 in animazioni.js); il + diventa solo il segno, messo dal JS sopra il centro della pillola */
 nav.tabs>#goccia{position:fixed;left:0;right:0;bottom:0;height:240px;pointer-events:none;z-index:0}
 nav.tabs>button{position:relative;z-index:1}
-body.goccia nav.tabs button.on,body.goccia nav.tabs button.on:is(*){background:transparent}
-body.goccia.gocciaVia nav.tabs button.on:is(*):is(*){background:var(--ink)} /* 66 giro 2 (B4): mentre il + rientra nella pillola vecchia, quella nuova ha già il suo fondo */
+body.goccia nav.tabs button.on,body.goccia nav.tabs button.on:is(*),:root[data-theme] body.goccia nav.tabs button.on{background:transparent} /* 78.3: anche col tema scelto a mano, altrimenti pillola e + fermi coprono la goccia */
+body.goccia.gocciaVia nav.tabs button.on:is(*):is(*),:root[data-theme] body.goccia.gocciaVia nav.tabs button.on{background:var(--ink)} /* 66 giro 2 (B4): mentre il + rientra nella pillola vecchia, quella nuova ha già il suo fondo */
 /* 66 (riquadro 20, P1): anche l'Indietro e il tondo delle Impostazioni sono disegnati nella goccia; il pulsante resta sopra, senza fondo */
 body.goccia :is(#tondoInd,#tondoImp).inGoccia{background:transparent;box-shadow:none;z-index:31;transition:none}
-body.goccia .fab,body.goccia .fab:is(*){background:transparent;box-shadow:none;z-index:31;transition:none;right:auto}
+body.goccia .fab,body.goccia .fab:is(*),:root[data-theme] body.goccia .fab{background:transparent;box-shadow:none;z-index:31;transition:none;right:auto}
+:root[data-theme="dark"] body.goccia .fab{background:linear-gradient(#f2b632 22px,#ebeae7 60px)} /* 78.3: come con il tema scuro del telefono */
 /* 4: la nuvola c'è solo quando c'è da sincronizzare; ferma (non segue la barra), col suo tondo: left 314 su 390, alto = barra + 8 */
 header.top #sync,header.top #sync.pausa,body.barStretta header.top #sync{bottom:calc(12px + 66px - 8px - 44px + env(safe-area-inset-bottom));
   background:var(--card);box-shadow:0 6px 18px rgb(0 0 0/calc(.14*var(--om)));transition:transform .42s var(--molla),opacity .2s,color .25s}
@@ -1041,3 +1042,6 @@ body.nascondi #casBody :is(.scr small,.kv b,#casPag){filter:blur(7px)}
    Android (e quindi l'app per Android, che gira in Chrome) ricaricava Soldirini. overscroll-behavior-y:contain lo spegne e lascia
    lo scorrimento normale. */
 html,body{overscroll-behavior-y:contain}
+
+/* 78.3 (nota di 02 del 24/12): con 0 € la barra non si vede (prima restava la barretta da 4 px) */
+.pista i[data-zero]{visibility:hidden}

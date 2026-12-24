@@ -42,3 +42,28 @@ test('niente «tira giù per aggiornare»: overscroll-behavior-y contain su html
   expect(await page.evaluate(() => [getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY])).toEqual(['contain', 'contain']);
   expect(errori).toEqual([]);
 });
+
+// 78.3 · col tema scelto a mano la pillola e il + avevano il loro fondo anche durante la goccia (che li disegna nel canvas):
+// restavano fermi sopra l'animazione. Ora sono uguali al tema del telefono.
+for (const cs of ['light', 'dark']) test(`goccia: pillola e + uguali col tema scelto a mano e col tema del telefono (${cs})`, async ({ browser }) => {
+  const { page, errori } = await nuovoDispositivo(browser, { contesto: { colorScheme: cs, viewport: { width: 390, height: 800 } } });
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
+  await page.evaluate(() => { vaiA('cal'); document.body.classList.add('goccia'); });
+  const f = () => page.evaluate(() => { document.body.classList.add('goccia'); return ['nav.tabs button.on', '#fab'].map(q => { const s = getComputedStyle(document.querySelector(q)); return [s.backgroundColor, s.backgroundImage, s.boxShadow]; }); });
+  const sistema = await f();
+  expect(sistema[0][0]).toBe('rgba(0, 0, 0, 0)');
+  await page.evaluate(t => { document.documentElement.dataset.theme = t; }, cs);
+  expect(await f()).toEqual(sistema);
+  expect(errori).toEqual([]);
+});
+
+// 78.3 (nota di 02 del 24/12): in «Entrate e uscite» con «Entrati 0,00 €» non resta la barretta chiara
+test('«Entrate e uscite»: con 0 € la barra non si vede, con una cifra sì', async ({ browser }) => {
+  const { DriveFinto } = require('./helpers/app');
+  const { page, errori } = await nuovoDispositivo(browser, { drive: new DriveFinto(), ora: '2026-12-15T10:00:00', contesto: { viewport: { width: 390, height: 800 } } });
+  await page.waitForFunction(() => window.Stip15 && window.Archivio && Archivio.avviata);
+  await page.evaluate(() => { D().spesePers = { s1: { id: 's1', data: '2026-12-08', cat: 'spesa', importo: 20, nota: 'Super Finto', created: 1, updatedAt: 1 } }; changed(); cur = '2026-12'; rieMode = 'mese'; vaiA('rie'); });
+  await expect(page.locator('#srBarreEU .barra')).toHaveCount(2);
+  expect(await page.evaluate(() => [...document.querySelectorAll('#srBarreEU .barra')].map(b => [b.textContent.replace(/\s/g, ' '), getComputedStyle(b.querySelector('.pista i')).visibility]))).toEqual([['Entrati0,00 €', 'hidden'], ['Usciti20,00 €', 'visible']]);
+  expect(errori).toEqual([]);
+});
