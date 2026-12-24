@@ -304,7 +304,7 @@ body.foglioAperto header.top #sync,body.primo-on header.top #sync{display:none}
 /* S5: Tutto = «Dove guardare» (pulsantoni) poi «Entrate e uscite» */
 #v-rie .srDove{margin:0 0 12px;padding:20px 4px 0;font:600 24px/1.2 var(--font-t)}
 #v-rie:not(.conScena) .srDove{display:none}
-#v-rie .srEU{margin:24px -16px 0;padding:22px 16px 0;border-top:1px solid var(--line)}
+#v-rie .srEU{margin:24px 0 0;padding:22px 0 0;border-top:1px solid var(--line)} /* 78.1 (02, scelta B): la linea dentro i margini, come le altre */
 #v-rie .srEU h2{margin:0 0 14px;font:600 24px/1.2 var(--font-t)}
 #v-rie .srEU[hidden]{display:none}
 /* D4: 4 px fra le colonne dei pulsantoni */
@@ -773,8 +773,8 @@ body.primo-on main{padding-top:0}
 /* 1-2: resta solo la pillola scelta da 48 px dentro un cerchio da 58; spazio tra le voci e tra icona e scritta a 0, con la stessa molla */
 nav.tabs{transition:height .5s var(--molla),gap .5s var(--molla)}
 nav.tabs button,nav.tabs button.on{transition:width .5s var(--molla),padding .5s var(--molla),gap .5s var(--molla),background-color .3s,color .3s,opacity .22s}
-body.barStretta nav.tabs{height:58px;gap:0}
-body.barStretta nav.tabs button.on{width:48px;padding:0 13px;gap:0}
+body.barStretta nav.tabs,:root[data-theme] body.barStretta nav.tabs{height:58px;gap:0}
+body.barStretta nav.tabs button.on,:root[data-theme] body.barStretta nav.tabs button.on{width:48px;padding:0 13px;gap:0} /* 78.1: col tema scelto a mano (data-theme) la regola dei 148 px vinceva e restava l'ovale (screenshot di Ste del 24/12) */
 /* il tondo Indietro (e quello delle Impostazioni) sta sopra il centro della pillola da 48 (14 + 5 + 24 − 30 = 13) */
 body.barStretta :is(#tondoInd,#tondoImp){left:13px;bottom:calc(69px + env(safe-area-inset-bottom))}
 :root[data-barra="dx"] body.barStretta :is(#tondoInd,#tondoImp){left:auto;right:13px}
