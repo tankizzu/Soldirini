@@ -174,7 +174,7 @@ function stimaTasse(y){
   const t=new Date(),oggi=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
   const per=Object.values(A.per).map(t=>({cat:catOf(t.p),lordo:t.lordo,rit:t.rit}));
   const dip=cuList(y).filter(c=>c.tipo==='dipendente'&&!c.sport);
-  const S=Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15'),dedInps:occAnno(y).tua}));
+  const S=Object.assign({A,T},TC.stimaTasse({y,oggi,per,X,dip,altriMano:T.altri,add:T.add,soglia:soglia('sport15'),dedInps:occAnno(y).tua}));S._X=X;S._dip=dip;S._inps=occAnno(y).tua;
   // 67 (punto 1): il totale unico, con il forfettario e gli acconti
   let P=null;try{P=window.Piva?Piva.stimaDi(y):null;}catch(e){P=null;}
   let O=null;try{O=!P&&window.Piva&&Piva.ordDi?Piva.ordDi(y):null;}catch(e){O=null;} // 78 (O4): l'ordinario
@@ -480,7 +480,7 @@ function renderTasse(){
   const y=cur.slice(0,4);$('tasTitle').textContent='Tasse '+y;
   const S=stimaTasse(y);let h='';
   // 33 (restyling R2 §2.6, S8-S9 con i testi di 02): riquadro scuro con il risultato; la scheda di sempre diventa «Come è calcolato», chiusa
-  const pct=S.daParte.tot>0&&S.A.tot.netto&&!S.daParte.ord?Math.round(S.daParte.tot/S.A.tot.netto*100):null; // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
+  const pct=TC.percCompensi(S,S._X,S._dip,S._inps); // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
   // 67 (punto 1, scelta D1 di Ste del 22/12): il numero grande è il totale unico da mettere da parte (saldo, forfettario, acconti);
   // sotto quanto è per quest'anno e quanto di acconti; la quota INPS occasionale è già trattenuta dal committente e non si somma
   const DP=S.daParte,anno1=+y+1,tit=DP.tot>0?'Da mettere da parte':DP.rimborso>0?'Probabile rimborso':'In pari';

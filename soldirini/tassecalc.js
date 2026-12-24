@@ -266,5 +266,16 @@
     // 04 §1: un rimborso si toglie dal totale, ma il totale non va sotto zero; quello che resta è il rimborso probabile, al netto degli acconti
     return { tot, anno, acconti, saldo, piva, dovuto, versati, accIrpef, accCed, accPiva, ord: !!(!P && O), ordIva, ordAltro, rimborso: !tot && anno + acconti < 0 ? r2(-(anno + acconti)) : 0 };
   }
-  g.TasseCalc = { totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, datiAltri, stimaTasse };
+  // 78.4 (scelta A di 02 del 24/12): «Cioè circa il N% di ogni compenso netto» solo quando le tasse vengono tutte dai compensi:
+  // niente con lo stipendio o la pensione (il conguaglio del 730 gonfiava la percentuale, es. 159%), niente con l'ordinario e mai
+  // sopra il 100%. Restituisce la percentuale o null. inps = quota INPS degli occasionali oltre i 5.000 € già trattenuta (04, 24/12):
+  // resta fuori dal totale (scelta D1 di Ste), quindi esce anche dai compensi netti.
+  function percCompensi(S, X, dip, inps) {
+    const stip = !!(X && X.dati && ((X.dati.lavori || []).length || X.dati.pensione)) || (dip || []).length > 0;
+    const D = S.daParte || {}, netto = r2((S.A && S.A.tot ? S.A.tot.netto : 0) - (+inps || 0));
+    if (netto <= 0) return null;
+    if (!(D.tot > 0) || !netto || D.ord || stip) return null;
+    const p = Math.round(D.tot / netto * 100); return p > 100 ? null : p;
+  }
+  g.TasseCalc = { percCompensi, totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, datiAltri, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

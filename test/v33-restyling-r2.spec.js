@@ -140,7 +140,7 @@ test.describe('33 · Tasse (§2.6)', () => {
     const tb = page.locator('#v-tas > #tasBox'); await expect(tb).toHaveCount(1);
     await expect(tb.locator('small.tit')).toHaveText('Da mettere da parte');
     expect(await tb.locator('> b').evaluate(e => getComputedStyle(e).fontSize)).toBe('40px');
-    await expect(tb.locator('small.det')).toHaveText(/^Cioè circa il \d+% di ogni compenso netto$/);
+    await expect(tb.locator('small.det', { hasText: 'di ogni compenso netto' })).toHaveCount(0); // 78.4 (02, scelta A): con lo stipendio la percentuale non c'è (prova in v78-1-barra-tema)
     const righe = await page.locator('#v-tas details.fold > summary .st').evaluateAll(L => L.map(e => e.textContent.trim()));
     await expect(page.locator('#tasList #per730')).toHaveText(/^Per il 730 · 2026/); // 69: apre la pagina sua
     expect(righe.filter(t => !/Partita IVA/.test(t))).toEqual(['Come è calcolato', 'Dichiarazione dell’anno (stima)', 'Soglie dell’anno', 'Certificazioni Uniche', 'Per il commercialista']); // 50: «Per il 730» sotto la dichiarazione (02 §2)
