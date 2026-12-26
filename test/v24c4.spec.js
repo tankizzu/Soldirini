@@ -79,7 +79,7 @@ test.describe('24c.4 · D-130: ripartire da dove si era rimasti', () => {
     await page.evaluate(() => openEv(['2026-11-04'])); await expect(page.locator('#evModal')).toBeVisible();
     await ricarica(page); await expect(page.locator('#evModal')).toBeHidden(); expect((await dove(page)).tab).toBe('rie');
     await expect(page.locator('#heroDet')).toBeVisible(); // D-127: riquadro aperto
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('soldirini-posto')))).toEqual({ tab: 'rie', sub: null, cur: '2026-11', rieMode: 'mese' });
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('soldirini-posto')))).toEqual({ tab: 'rie', sub: null, cur: '2026-11', rieMode: 'mese', g: '2026-11-17' }); // 78.5: g = giorno
     expect(errori).toEqual([]);
   });
 

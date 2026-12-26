@@ -844,9 +844,9 @@ let rieMode='mese';
 const POSTO='soldirini-posto';let postoPronto=false,postoScritto='';
 function leggiPosto(){try{const p=JSON.parse(localStorage.getItem(POSTO)||'null');if(!p||typeof p!=='object')return null;
   return {tab:['cal','rie','pro'].includes(p.tab)?p.tab:null,sub:typeof p.sub==='string'&&/^[a-z]{2,6}$/.test(p.sub)?p.sub:null,
-    cur:/^\d{4}-(0[1-9]|1[0-2])$/.test(p.cur)?p.cur:null,rieMode:p.rieMode==='anno'?'anno':'mese'};}catch(e){return null;}}
+    cur:/^\d{4}-(0[1-9]|1[0-2])$/.test(p.cur)&&p.g===today()?p.cur:null, /* 78.5 (Ste 26/12): in un giorno nuovo si riparte dal mese di oggi */rieMode:p.rieMode==='anno'?'anno':'mese'};}catch(e){return null;}}
 function salvaPosto(){if(!postoPronto)return;const sub=typeof SUB!=='undefined'&&SUB[tab]?(SUB[SUB[tab]]?SUB[tab]:tab):null; /* 69: da «Per il 730» si riparte da Tasse */const base=sub?SUB[tab]:tab;
-  const t=JSON.stringify({tab:base,sub,cur,rieMode});if(t===postoScritto)return;postoScritto=t;try{localStorage.setItem(POSTO,t);}catch(e){}}
+  const t=JSON.stringify({tab:base,sub,cur,rieMode,g:today()});if(t===postoScritto)return; /* 78.5: g = giorno in cui è stato scritto */postoScritto=t;try{localStorage.setItem(POSTO,t);}catch(e){}}
 let renderRiepilogo; // v21: versione originale tolta (non usata); definita in plus.js
 
 // ---- documenti ----
@@ -1018,6 +1018,9 @@ function bind(){
   $('setupMy').onclick=()=>setupRoot('mio');$('setupPick').onclick=()=>setupRoot('scegli');
   addEventListener('online',()=>{prepGis();scheduleSync(500);});addEventListener('offline',renderSync);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync(800);});
+  // 78.5 (Ste 26/12): l'app tornata dal sottofondo in un giorno nuovo riparte dal mese di oggi (Riepilogo e Calendario), come una riapertura
+  let giornoNascosta=null;document.addEventListener('visibilitychange',()=>{if(document.hidden){giornoNascosta=today();return;}
+    const o=today();if(giornoNascosta&&giornoNascosta!==o){giornoNascosta=null;cur=o.slice(0,7);selDay=o;if(typeof selected!=='undefined')selected.clear();render();}else giornoNascosta=null;});
   setInterval(()=>{if(pendingCount())sync(false);},60000);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('dlg').hidden)return;if(!$('evModal').hidden)closeEvUtente();else if(!$('pjModal').hidden)closeProj();}});
 }
