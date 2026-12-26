@@ -160,7 +160,9 @@
     const contributi = d.prev === 'gs' ? P().contributi({ reddito: Math.max(0, redditoLav), prev: 'gs', altraPrev: d.altraPrev, y }).totale : R(n(d.cassa));
     const complessivo = R(Math.max(0, redditoLav + n(d.altriRedditi) - n(d.contribVersati)));
     const lorda = irpefLorda(complessivo, y);
-    const detrAut = detrAutonomi(complessivo), detrAltra = R(n(d.detrAltra));
+    // 79 (04 del 26/12): la detrazione si calcola sul reddito complessivo, PRIMA dei contributi (oneri dell'art. 10, che servono solo
+    // per l'imponibile su cui si fa l'IRPEF lorda)
+    const detrAut = detrAutonomi(Math.max(0, redditoLav + n(d.altriRedditi))), detrAltra = R(n(d.detrAltra));
     const detrazione = Math.max(detrAut, detrAltra), usata = detrAut >= detrAltra && detrAut > 0 ? 'aut' : detrAltra > 0 ? 'altra' : '';
     const netta = R(Math.max(0, lorda - detrazione));
     const saldo = R(netta - n(d.ritenute));
@@ -218,7 +220,12 @@
       else if (scritto(x.cassa)) { versati = +x.cassa; versatiStima = true; }
     }
     const T = stima({ y, compensi: x.compensi, costo: S0.costo, prev: gs ? 'gs' : 'cassa', altraPrev: x.altraPrev, cassa: x.cassa, contribVersati: versati, ritenute: x.ritenute });
-    const add = T.netta > 0 ? R(T.complessivo * Math.max(0, n(x.add)) / 100) : 0;
+    // 79 · A1 (04 del 26/12): con stipendio, pensione o NASpI nello stesso anno una sola IRPEF su tutti i redditi (modello Redditi):
+    // il conto del 730 dell'app (StipCalc.stima730, x.altri = dati di raccolta730) con il reddito della P.IVA, i contributi versati e le
+    // ritenute delle fatture. Il risultato («Differenza») comprende la parte dello stipendio: niente 730 per quell'anno
+    const A7 = x.altri, conAltri = !!(A7 && ((A7.lavori || []).some(l => +l.R > 0 || (l.cu && +l.cu.R > 0)) || (A7.pensione && +A7.pensione.R > 0) || (A7.naspi && +A7.naspi.R > 0)));
+    const U = conAltri && g.StipCalc ? g.StipCalc.stima730(Object.assign({}, A7, { y, piva: { R: T.redditoLav, contrib: x.primoAnno ? 0 : versati, rit: n(x.ritenute) } })) : null;
+    const add = U ? (U.netta > 0 ? R(U.senzaAdd * Math.max(0, n(x.add)) / 100) : 0) : T.netta > 0 ? R(T.complessivo * Math.max(0, n(x.add)) / 100) : 0;
     // acconti pagati nell'anno: dai dati scritti dell'anno prima, se no dalla stima dell'anno prima nell'app
     const D = P().dateImposta(y), acconti = []; let mancano = false;
     if (!x.primoAnno) {
@@ -230,13 +237,14 @@
       for (const a of acconti) a.pagato = !!sp[a.k];
     }
     const giaPagati = R(acconti.filter(a => a.pagato).reduce((t, a) => t + a.importo, 0));
-    const irpefSaldo = R(T.netta - T.ritenute), dovuto = R(irpefSaldo + add + (gs ? T.contributi : 0));
+    const ced = U ? R(U.calcolato.ced) : 0; // 79: la cedolare secca dell'affitto, che senza 730 si paga qui
+    const irpefSaldo = U ? R(U.calcolato.irpef) : R(T.netta - T.ritenute), dovuto = R(irpefSaldo + add + ced + (gs ? T.contributi : 0));
     const saldoPagato = !!sp.osaldo;
     const ancora0 = R(dovuto - giaPagati), tuttiAcconti = R(acconti.reduce((t, a) => t + a.importo, 0));
     const saldo = R(Math.max(0, dovuto - tuttiAcconti)), credito = R(Math.max(0, tuttiAcconti - dovuto)); // il saldo dell'anno si paga l'anno dopo con il 1° acconto
     const ancora = R(ancora0 - (saldoPagato ? saldo : 0)); // segno «osaldo»: il saldo pagato (Scadenze dell'anno dopo)
     // acconti per l'anno dopo: IRPEF 100% (rate 50/50 ⚠ ISA), Gestione separata 40% + 40%
-    const D1 = P().dateImposta(y + 1), dopoIrpef = P().accontiImposta(Math.max(0, irpefSaldo)), r40 = gs ? R(T.contributi * 0.4) : 0, dopoInps = r40 ? [r40, r40] : [];
+    const D1 = P().dateImposta(y + 1), dopoIrpef = P().accontiImposta(Math.max(0, U ? U.baseAcc : irpefSaldo)), r40 = gs ? R(T.contributi * 0.4) : 0, dopoInps = r40 ? [r40, r40] : [];
     const dopo = dopoIrpef.map(a => ({ k: 'oi' + a.n, tipo: 'irpef', titolo: a.n === 'u' ? 'IRPEF · acconto unico' : `IRPEF · ${a.n}° acconto`, importo: a.importo, data: a.n === 1 ? D1.saldo : D1.secondo }))
       .concat(dopoInps.map((v, i) => ({ k: 'oc' + (i + 1), tipo: 'inps', titolo: `INPS · ${i + 1}° acconto`, importo: v, data: i ? D1.secondo : D1.saldo, perc: 40 })));
     const totDopo = R(dopo.reduce((t, a) => t + a.importo, 0));
@@ -244,8 +252,19 @@
       y, ord: true, compensi: R(n(x.compensi)), costo: S0.costo, spese: S0, redditoLav: T.redditoLav, contributi: gs ? T.contributi : 0, cassa: gs ? 0 : R(n(x.cassa)),
       versati: R(versati), versatiStima, complessivo: T.complessivo, lorda: T.lorda, detrAut: T.detrAut, detrazione: T.detrazione, netta: T.netta, ritenute: T.ritenute,
       add, addPerc: n(x.add), dovuto, acconti, giaPagati, ancora, saldo, credito, saldoPagato, mancano, primoAnno: !!x.primoAnno, dopo, dopoIrpef, dopoInps, totDopo,
-      date: { saldo: D1.saldo, secondo: D1.secondo, proroghe: D1.proroghe }, iva, conIva: R(Math.max(0, ancora) + iva.ancora)
+      date: { saldo: D1.saldo, secondo: D1.secondo, proroghe: D1.proroghe }, iva, conIva: R(Math.max(0, ancora) + iva.ancora),
+      unico: U ? unicoDi(U, T, A7, n(x.ritenute), ced) : null
     };
+  }
+
+  // 79: le righe del conto unico per la schermata (testi di 02 del 26/12). detrLav = la detrazione per lavoro (una sola, più l'ulteriore
+  // detrazione dei dipendenti); altre = familiari, spese e bonus casa; bonus = cuneo e integrativo dati in busta che non spettano più
+  function unicoDi(U, T, A7, ritPiva, ced) {
+    const d = U.detrazioni, detrLav = R(d.c1 + d.c3 + d.c5 + d.c5b + d.ult), altre = R(Math.max(0, U.lorda - detrLav - U.netta));
+    const lav = R((A7.lavori || []).reduce((a, l) => a + (l.cu && +l.cu.R > 0 ? +l.cu.R : +l.R || 0), 0)), pen = A7.pensione ? R(+A7.pensione.R || 0) : 0, naspi = A7.naspi ? R(+A7.naspi.R || 0) : 0;
+    const bonus = R((U.cuneo.ricevuto - U.cuneo.spetta) + (U.ti.ricevuto - U.ti.spetta));
+    return { piva: T.redditoLav, lav, pen, naspi, altri: R(U.R - T.redditoLav - lav - pen - naspi), imponibile: U.imponibile, lorda: U.lorda, detrLav, usata: U.piva ? U.piva.usata : '', altre,
+      netta: U.netta, ritenute: R(ritPiva + (+(A7.progetti || {}).rit || 0)), tratt: U.irpefTratt, bonus, ced, irpef: R(U.calcolato.irpef), base: U.baseAcc };
   }
 
   g.PivaOrdCalc = { ALIQ, fattura, TIPI, SOGLIA_BENE, TIPI_SPESA, spesa, costi, spesaPulita, speseVive, trimestre, speseTra, percDi, dateIva, periodoDi, liquidazioni, accontoIva, detrAutonomi, irpefLorda, stima, annoOrd };

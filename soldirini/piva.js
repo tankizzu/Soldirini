@@ -436,7 +436,9 @@
     }
     let add = 2.5; try { if (typeof tasseImp === 'function') add = +tasseImp(String(y)).add; } catch (e) { add = 2.5; } // la stessa % del 730 (Tasse › Impostazioni)
     if (!(add >= 0)) add = 2.5;
-    return { y, per: c.ivaPer === 'mens' ? 'mens' : 'trim', fatture, spese: D().spesePiva || {}, compensi: g.SpesePiva ? g.SpesePiva.compensi(y) : 0, ritenute: r2(rit),
+    // 79 · A1: stipendio, pensione e NASpI dell'anno (i dati del 730 dell'app, tasse.js raccolta730): l'IRPEF si fa una volta sola su tutto
+    let altri = null; try { if (typeof g.raccolta730 === 'function') altri = g.raccolta730(String(y)).dati; } catch (e) { altri = null; }
+    return { altri, y, per: c.ivaPer === 'mens' ? 'mens' : 'trim', fatture, spese: D().spesePiva || {}, compensi: g.SpesePiva ? g.SpesePiva.compensi(y) : 0, ritenute: r2(rit),
       prev: c.prev === 'cassa' ? 'cassa' : 'gs', altraPrev: !!c.altraPrev, cassa: c.prev === 'cassa' ? +c.cassaAnno || 0 : 0,
       versati: scr(d.versati) ? +d.versati : null, impPrec: scr(d.impPrec) ? +d.impPrec : null, redPrec: scr(d.redPrec) ? +d.redPrec : null, ivaPrec: scr(d.ivaPrec) ? +d.ivaPrec : null,
       primoAnno: annoOk(c.anno) && +c.anno >= y, add, spunte: spunte(y) };
@@ -448,6 +450,9 @@
     const x = datiOrd(y); x.prima = conPrima && !x.primoAnno ? ordDi(y - 1, false) : null;
     const A = g.PivaOrdCalc.annoOrd(x); A.c = c; A.d = datiAnno(y); return A;
   }
+  // 79 (02): {altro} e {chi} dei testi del conto unico
+  const unicoAltro = U => [U.lav && 'lo stipendio', U.pen && 'la pensione', U.naspi && 'la NASpI'].filter(Boolean).join(' e ');
+  const unicoChi = U => U.lav && (U.pen || U.naspi) ? 'in busta e sul cedolino' : U.lav ? 'dal datore di lavoro' : 'dall’INPS';
   const dm = (s, y) => { const [a, m, d] = s.split('-'); return `${+d}/${+m}${+a === +y ? '' : '/' + a}`; };
   const giorniA = (da, a) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(da + 'T12:00:00Z')) / 864e5);
   // riga piccola di una voce da pagare: «Pagato il 18/5», «Entro il 28/12, tra 5 giorni · …» (arancione da 15 giorni), «⚠ Scaduto il …»
@@ -478,26 +483,40 @@
     h += '<button type="button" class="btn ghost spaVedi" data-spa="">Vedi le spese dell’attività</button></div>';
     // --- Partita IVA · ordinario
     const gs = c.prev !== 'cassa', aliq = gs ? PC().contributi({ reddito: 1, prev: 'gs', altraPrev: !!c.altraPrev, y }).aliq : 0;
-    h += `<div class="card" data-fid="piva" data-sum="${eur(Math.max(0, A.ancora))}">${tit}
+    const U = A.unico; // 79 · A1: una sola IRPEF con stipendio, pensione o NASpI (testi di 02 del 26/12)
+    // 79 (02, R1): l'avviso dei dati che mancano in cima alla scheda, prima della cifra
+    const avvisoDati = !U && (haLavoro() || haPensione()) ? `<div class="note pvavv">⚠ Mancano i dati ${haLavoro() ? 'dello stipendio' : 'della pensione'}: questa stima conta solo la Partita IVA. Con tutti i redditi insieme puoi dover pagare molto di più. Segna ${haLavoro() ? 'le buste paga' : 'i cedolini'} o la CU, oppure chiedi al commercialista.</div>` : '';
+    h += `<div class="card" data-fid="piva" data-sum="${eur(Math.max(0, A.ancora))}">${tit}${avvisoDati}
       <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(Math.max(0, A.ancora))}</b></div><div><small>Con l’IVA da versare</small><b>${eur(A.conIva)}</b></div></div>`;
     h += kv(`Compensi entrati nel ${y}, senza IVA`, eur(A.compensi));
     if (!A.compensi) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Contano le fatture pagate e i compensi dei progetti con il tipo «Partita IVA».`);
     if (A.costo) h += kv('Spese dell’attività che contano', `− ${eur(A.costo)}`);
-    h += kv('Reddito dell’attività', eur(A.redditoLav));
+    h += kv(U ? 'Reddito della Partita IVA' : 'Reddito dell’attività', eur(A.redditoLav)); // 79 (02, R2)
     if (gs) h += kv(`Contributi Gestione separata (${nf(aliq)}%)`, eur(A.contributi));
     else h += kv('Contributi della cassa', eur(A.cassa)) + sm('Li paghi alla tua cassa: si tolgono dal reddito, ma non sono in questo conto.');
-    h += kv('Reddito per l’IRPEF', eur(A.complessivo));
-    if (A.primoAnno) h += sm('Il primo anno i contributi non si tolgono dal reddito: li paghi l’anno dopo e li togli allora.');
-    else if (A.versati) h += sm(`È il reddito meno i contributi pagati nel ${y} (${eur(A.versati)})${A.versatiStima ? ', stimati come quelli di un anno: scrivi la cifra degli F24 nelle Impostazioni della Partita IVA' : ''}.`);
-    h += kv('IRPEF', eur(A.lorda));
-    if (A.detrazione) h += kv('Detrazione per lavoro autonomo', `− ${eur(A.detrazione)}`);
-    if (A.ritenute) h += kv('Ritenute trattenute dai clienti', `− ${eur(A.ritenute)}`);
+    if (U) {
+      for (const [k, t] of [['lav', 'Reddito dello stipendio'], ['pen', 'Reddito della pensione'], ['naspi', 'Reddito della NASpI']]) if (U[k]) h += kv(t, eur(U[k]));
+      h += kv('Reddito per l’IRPEF', eur(U.imponibile)) + sm(`È la somma dei redditi meno i contributi della Partita IVA pagati nel ${y}.`);
+      h += kv('IRPEF', eur(U.lorda));
+      if (U.detrLav) h += kv('Detrazione per lavoro', `− ${eur(U.detrLav)}`) + sm('Ne spetta una sola, la più alta tra lavoro dipendente, pensione e lavoro autonomo.');
+      if (U.altre) h += kv('Altre detrazioni', `− ${eur(U.altre)}`) + sm('Familiari a carico e spese che hai segnato per il 730.'); // 02
+      if (U.ritenute) h += kv('Ritenute trattenute dai clienti', `− ${eur(U.ritenute)}`);
+      if (U.tratt) h += kv(`IRPEF già trattenuta ${unicoChi(U)}`, `− ${eur(U.tratt)}`);
+      if (U.bonus > 0) h += kv('Bonus in busta da restituire', eur(U.bonus)) + sm('Il datore te l’ha dato pensando che avessi solo lo stipendio. Con tutti i redditi insieme te ne spetta meno.');
+      if (U.ced) h += kv('Cedolare secca sull’affitto', eur(U.ced));
+    } else {
+      h += kv('Reddito per l’IRPEF', eur(A.complessivo));
+      if (A.primoAnno) h += sm('Il primo anno i contributi non si tolgono dal reddito: li paghi l’anno dopo e li togli allora.');
+      else if (A.versati) h += sm(`È il reddito meno i contributi pagati nel ${y} (${eur(A.versati)})${A.versatiStima ? ', stimati come quelli di un anno: scrivi la cifra degli F24 nelle Impostazioni della Partita IVA' : ''}.`);
+      h += kv('IRPEF', eur(A.lorda));
+      if (A.detrazione) h += kv('Detrazione per lavoro autonomo', `− ${eur(A.detrazione)}`);
+      if (A.ritenute) h += kv('Ritenute trattenute dai clienti', `− ${eur(A.ritenute)}`);
+    }
     h += kv('Addizionali regionale e comunale', eur(A.add));
     if (!A.primoAnno) h += kv(`Acconti del ${y} già pagati`, `− ${eur(A.giaPagati)}`);
     if (A.saldoPagato && A.saldo) h += kv('Saldo già pagato', `− ${eur(A.saldo)}`);
     h += A.ancora < 0 ? kv(`Pagato in più per il ${y}`, eur(-A.ancora), 'big') + sm('Si recupera nella dichiarazione: chiedi al commercialista.') : kv(`Ancora da pagare per il ${y}`, eur(A.ancora), 'big');
     h += sm(`${gs ? 'IRPEF, addizionali e contributi' : 'IRPEF e addizionali'}: il saldo si paga entro il ${dIt2(A.date.saldo)}. L’IRAP i professionisti non la pagano più dal 2022.`);
-    if (haLavoro() || haPensione()) h += sm(`Hai anche ${haLavoro() ? 'lo stipendio' : 'la pensione'}: l’IRPEF vera si calcola su tutti i redditi insieme e può essere più alta. Chiedi al commercialista.`);
     h += `<div class="note pvavv">È una stima con le regole del ${y}: verifica con il commercialista.</div></div>`;
     // --- Acconti del y
     const L = A.acconti, daPag = L.filter(a => !a.pagato);
@@ -512,7 +531,7 @@
     h += `<div class="card" data-fid="pivadopo" data-sum="${eur(A.totDopo)}"><h3>Acconti per il ${y + 1}<span class="stima">stima</span></h3>`;
     for (const a of A.dopo) h += rigaOrd(esc(a.titolo), eur(a.importo), { t: `Entro il ${dIt2(a.data)}${a.perc ? ` · ${a.perc}% dei contributi` : ''}` });
     if (!A.dopoIrpef.length) h += `<p class="sm">Con questa stima, nel ${y + 1} l’acconto dell’IRPEF non si paga.</p>`;
-    if (A.dopoIrpef.length === 2) h += '<div class="note pvavv">⚠ Gli acconti dell’IRPEF sono in due rate uguali, come per chi ha gli ISA (quasi tutte le partite IVA). Da confermare con il commercialista.</div>';
+    if (A.dopoIrpef.length === 2) h += sm('Gli acconti sono in due metà uguali, come per chi ha gli ISA. Se il commercialista ti dice 40% e 60%, cambia solo la divisione: il totale resta questo.'); // 79 · B1 (02)
     h += sm(`Calcolati dalla stima del ${y}. Il ${dIt2(A.date.saldo)} paghi insieme il saldo del ${y} e il 1° acconto: mettili da parte prima.`) + '</div>';
     return h;
   }
@@ -534,7 +553,7 @@
       const pag = (saldo ? P0.saldoPagato : true) && primi.every(a => a.pagato), resta = r2((saldo && !P0.saldoPagato ? saldo : 0) + primi.filter(a => !a.pagato).reduce((t, a) => t + a.importo, 0));
       const tutto = r2(saldo + primi.reduce((t, a) => t + a.importo, 0));
       out.push({ k: `ord|${yy}|saldo`, ord: true, tipo: 'saldo', data: D.saldo, titolo: saldo && primi.length ? `Saldo ${yy - 1} e 1° acconto ${yy}` : saldo ? `Saldo ${yy - 1}` : `1° acconto ${yy}`,
-        sotto2: saldo ? (gs ? 'IRPEF, addizionali e INPS' : 'IRPEF e addizionali') : primi.some(a => a.tipo === 'inps') ? 'IRPEF e INPS' : 'IRPEF', importo: pag ? tutto : resta, pagata: pag, segni: seg });
+        sotto2: saldo ? (P0.unico ? (gs ? 'IRPEF di tutti i redditi, addizionali e INPS' : 'IRPEF di tutti i redditi e addizionali') : gs ? 'IRPEF, addizionali e INPS' : 'IRPEF e addizionali') : primi.some(a => a.tipo === 'inps') ? 'IRPEF e INPS' : 'IRPEF', importo: pag ? tutto : resta, pagata: pag, segni: seg });
     }
     if (secondi.length) {
       const pag = secondi.every(a => a.pagato), unico = secondi.length === 1 && secondi[0].k === 'oiu';
@@ -607,5 +626,5 @@
     $('pjModal').addEventListener('click', e => { if (e.target.id === 'pjPivaVai') vaiImpostazioni(); });
   }
   bind(); sommario();
-  g.Piva = { conf, attiva, completa, stimaDi, ordDi, scadenzeOrd, incassi, redditoDipPrima, rigaC75, spunte, salvaSpunte: (y, v) => salvaVoce('s' + y, { v }), vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
+  g.Piva = { unicoAltro, conf, attiva, completa, stimaDi, ordDi, scadenzeOrd, incassi, redditoDipPrima, rigaC75, spunte, salvaSpunte: (y, v) => salvaVoce('s' + y, { v }), vaiImpostazioni, leggiImporto, accendiDaPrimo: () => { const c = conf(); if (!c.attiva) { c.attiva = true; P().conf = Object.assign({}, c, { updatedAt: Date.now() }); } } };
 })(window);

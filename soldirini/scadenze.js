@@ -10,7 +10,11 @@
 
   // ---------- da dove vengono i dati (si leggono solo risultati già calcolati dall'app) ----------
   function irpefDi(y) {
-    try { const X = raccolta730(String(y)); if (!X || !X.n) return null; const S = StipCalc.stima730(X.dati); return SC.dal730(X, S, TasseCalc.daFarValere730(S, voci730(String(y)))); } catch (e) { return null; }
+    try { const O = g.Piva && Piva.ordDi ? Piva.ordDi(y) : null;
+      const X = raccolta730(String(y)); if (!X || !X.n) return null; const S = StipCalc.stima730(X.dati);
+      // 79 · A1: l'IRPEF di quell'anno è nel saldo della Partita IVA; restano solo gli acconti della cedolare, imposta a parte (04 del 26/12)
+      if (O && O.unico) return { facoltativo: true, risultato: 0, acconto: null, cedolare: S.affitto ? TasseCalc.cedIsa(S.affitto.acconto) : null, conCed: false, quando: 'senza' };
+      return SC.dal730(X, S, TasseCalc.daFarValere730(S, voci730(String(y)))); } catch (e) { return null; }
   }
   function pivaDi() {
     if (!g.Piva || !Piva.attiva()) return null;

@@ -1081,6 +1081,9 @@
       return Object.assign({},l,{R:rs(+l.R||0),cu,Rt:cu?cu.R:rs(+l.R||0),p,g:Math.max(0,p[1]-p[0]+1)});}).filter(l=>l.g>0);
     const pen=dati.pensione&&+dati.pensione.R>0?Object.assign({},dati.pensione,{R:rs(+dati.pensione.R),p:periodo(dati.pensione.dal,dati.pensione.al)}):null;
     const pr={R:rs(Math.max(0,+(dati.progetti||{}).R||0)),rit:rs(Math.max(0,+(dati.progetti||{}).rit||0))};
+    // 79 · A1 (04 del 26/12, modello Redditi): dati.piva = {R: reddito della P.IVA ordinaria (compensi − costi), contrib: contributi
+    // versati nell'anno (onere deducibile), rit: ritenute del 20% sulle fatture}. Con la P.IVA niente 730: un solo conto su tutti i redditi
+    const PV=dati.piva&&(+dati.piva.R||+dati.piva.rit||+dati.piva.contrib)?{R:rs(+dati.piva.R||0),contrib:rs(Math.max(0,+dati.piva.contrib||0)),rit:rs(Math.max(0,+dati.piva.rit||0))}:null;
     // 52 (04, rigo E21): la quota INPS a carico del prestatore delle prestazioni occasionali è un onere deducibile: si toglie dal reddito
     // per l'IRPEF lorda e le addizionali; le detrazioni (anche art. 13 c. 5) restano sul reddito complessivo prima della deduzione (E6)
     const ded=Math.min(pr.R,rs(Math.max(0,+(dati.progetti||{}).ded||0)));
@@ -1116,7 +1119,7 @@
     // limite di reddito (art. 3 c. 7 D.Lgs. 23/2011): Rd, non R. La capienza dell'integrativo guarda l'imposta, quindi la cedolare non c'entra
     const posA=k=>rs(Math.max(0,+(dati.affitto||{})[k]||0)),AF={ced:posA('ced'),fab:posA('fab'),imposta:posA('imposta'),pagati:posA('pagati')};
     // 2 · il conto sulla somma (R-730 §1.3): giorni sovrapposti una volta sola, prima al lavoro
-    const R=rs(lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15+assR+AF.fab),Rd=rs(R+AF.ced);
+    const R=rs(Math.max(0,lav.reduce((a,l)=>a+l.Rt,0)+(pen?pen.R:0)+pr.R+oltre15+assR+AF.fab+(PV?PV.R:0))),Rd=rs(R+AF.ced);
     const gg=f=>unione(lav.filter(f).map(l=>l.p));
     const dLav=gg(()=>true),gLav=dLav.size,gUlt=gg(l=>REG730[l.tipo].ult).size,gTi=gg(l=>REG730[l.tipo].ti).size;
     const dCun=gg(l=>REG730[l.tipo].cuneo),gCun=dCun.size;
@@ -1127,12 +1130,16 @@
     const dedC=Math.min(rs(Math.max(0,R-ded-dedF)),COLF730.max,rs(Math.max(0,+(dati.oneri||{}).colf||0)));
     // 74 (voce 9): dati.oneri.mant = assegno periodico pagato al coniuge o ex (art. 10 c. 1 lett. c)
     const dedM=Math.min(rs(Math.max(0,R-ded-dedF-dedC)),rs(Math.max(0,+(dati.oneri||{}).mant||0)));
-    const imponibile=rs(Math.max(0,R-ded-dedF-dedC-dedM)),lorda=rs(irpefGrezza(imponibile,y));
+    const dedP=PV?Math.min(rs(Math.max(0,R-ded-dedF-dedC-dedM)),PV.contrib):0; // 79: contributi della P.IVA versati nell'anno
+    const imponibile=rs(Math.max(0,R-ded-dedF-dedC-dedM-dedP)),lorda=rs(irpefGrezza(imponibile,y));
     let c1=lav.length?rs(detrArt13(Rd)*gLav/ga):0,c3=pen&&!pen.senzaDetrazione?detrPens730(Rd,gPen,y):0;
     const ult=gUlt?rs(ulteriore(Rd)*gUlt/ga):0;let c5=!lav.length&&!pen&&pr.R>0?detrOcc730(Rd):0;
     // 74: con l'assegno ricevuto c'è la detrazione dell'art. 13 c. 5-bis (gli importi della pensione, per tutto l'anno e senza i 50 € del c. 3-bis).
     // Non si somma alle altre dell'art. 13: vale la più alta (04). Cuneo e ulteriore detrazione restano
     let c5b=assR>0?detrPens730(Rd,ga,y,true):0;if(c5b>rs(c1+c3+c5))c1=c3=c5=0;else c5b=0;
+    // 79 (04 punto 3): con la P.IVA una sola detrazione da lavoro, la più alta tra dipendente e pensione (c. 1 e 3) e autonomi (c. 5, con i
+    // 50 € del c. 5-ter tra 11.000 e 17.000 €, solo se vince). Non si sommano
+    let detrUsata='';if(PV){const aut=rs(detrOcc730(Rd)+(Rd>11000&&Rd<=17000?50:0));if(aut>rs(c1+c3+c5+c5b)){c1=c3=c5b=0;c5=aut;detrUsata='aut';}else detrUsata=c1||c3?'lav':c5b?'ass':'';}
     // 50: familiari (art. 12) e spese sanitarie (19%) con le altre detrazioni, un solo tetto a zero (07 e 04 D3)
     const fam=familiari730(FAM,Rd,y),san=sanitarie730(dati.sanitarie&&dati.sanitarie.base);
     // 69: affitto (art. 16) prima delle spese, e quello che non trova spazio si rimborsa (c. 1-sexies); le altre spese con le sanitarie
@@ -1155,9 +1162,9 @@
     const ti=gTi?tiGiusto(Rd,gTi,ga,lorda,rs(fam.tot+alt.mutuo21+casa.vecchie),irpefGrezza(Rti+in15,y)):0; // 50: i familiari contano, le spese sanitarie no (D2); 69: contano anche i mutui firmati entro il 2021 (D.L. 3/2020); 73: e le rate casa di spese fino al 2021
     // 3 · differenze
     const irpefTratt=rs(buste.reduce((a,b)=>a+b.irpef,0)+(penB?penB.irpef:0)),cuneoRic=rs(buste.reduce((a,b)=>a+b.cuneo,0)),tiRic=rs(buste.reduce((a,b)=>a+b.ti,0));
-    const irpefCalc=rs(netta-irpefTratt-pr.rit-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
+    const ritPiva=PV?PV.rit:0,irpefCalc=rs(netta-irpefTratt-pr.rit-ritPiva-(cuneo-cuneoRic)-(ti-tiRic)-affRimborso);
     // addizionali solo sui redditi senza addizionali in busta (progetti e lavoro domestico), con le aliquote scritte (R-730 §1.6)
-    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)+assR+AF.fab-dedF-dedC-dedM));const A=dati.add||{};
+    const senzaAdd=rs(Math.max(0,pr.R-ded+lav.filter(l=>l.tipo==='dom').reduce((a,l)=>a+l.Rt,0)+assR+AF.fab-dedF-dedC-dedM+(PV?PV.R-dedP:0))); /* 79: anche il reddito della P.IVA */const A=dati.add||{};
     const aliq=v=>{const x=typeof v==="number"?v:numB(v);return x!=null&&x>=0&&x<=5?x:null;};
     const reg=aliq(A.reg),com=aliq(A.com);
     const dovuta=netta>0; /* 53 (04 F1): art. 50 c. 3 D.Lgs. 446/1997 e art. 1 c. 4 D.Lgs. 360/1998, senza IRPEF netta niente addizionali */
@@ -1166,7 +1173,7 @@
     const voci={irpef:soglia(irpefCalc),reg:soglia(regCalc),com:soglia(comCalc),ced:soglia(rs(AF.imposta-AF.pagati))};
     const risultato=rs(voci.irpef+voci.reg+voci.com+voci.ced); // 75: anche la cedolare secca si paga con il 730
     // acconto per l'anno dopo (R-730 §1.7, decisione H): base = IRPEF netta − IRPEF trattenuta − ritenute, senza cuneo e integrativo
-    const acconto=acconto730(rs(netta-irpefTratt-pr.rit));
+    const baseAcc=rs(netta-irpefTratt-pr.rit-ritPiva),acconto=acconto730(baseAcc);
     // quando (R-730 §1.8, P11-P12): dati.luglio = chi paga a luglio dell'anno dopo: 'lavoro' (in busta da luglio), 'pensione'
     // (dalla pensione di agosto o settembre) o niente (senza sostituto: debito con F24, credito da dicembre)
     const quando=dati.luglio==='lavoro'?'lavoro':dati.luglio==='pensione'?'pensione':'senza';
@@ -1175,7 +1182,7 @@
       calcolato:{irpef:irpefCalc,reg:regCalc,com:comCalc,ced:rs(AF.imposta-AF.pagati)},voci,senzaAdd,aliquote:reg!=null||com!=null,risultato,acconto,quando,
       separati:buste.length+(penB?1:0)+(pr.R>0?1:0)+(assR>0?1:0)+(AF.ced||AF.fab?1:0),
       sost15:{base:in15,imposta:rs(in15*0.15),oltre:oltre15,tot:tot15}, // 24c.50 · A1 // 24c.50 · A3: redditi che nessuno ha sommato (un lavoro unito con il conguaglio non conta)
-      restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005};}
+      restituisce:tiRic-ti>0.005||cuneoRic-cuneo>0.005,baseAcc,netta,irpefTratt,piva:PV?{R:PV.R,ded:dedP,rit:PV.rit,usata:detrUsata}:null};}
   const SP={TFR_RIV,coeffTfr,rivTfr,dicDopo,sostDi,baseSost,applica15,TETTO15,tfrTassa,tfrDiBase,mesiTfr,bustaConTfr,TFR_MAX_MESI,CONTRATTI,contrattoDaNome,inContratto,mensilitaDi,mensilitaPagate,mesiMaturati,pagaMensilita,detrArt13,ulteriore,tiGiusto,cuneoPerc,addYm,contesto};
 
   g.StipCalc={TIPO_BANCA,boDi,bancaOre,bancaUsata,pad,r2,num,dataOk,controlloBusta,toMin,giornoSett,pasqua,festivo,parseLocali,CAT,PAGATE,LAVORO,ENTE,SENZA_NOTA,TIPO_CASSA,cassaDi,cassaMese,oreContratto,CIG,cigAnno,TIPI_ENTE,tipiEnteDi,pctAssenza,pctScritta,PCT_INAIL,oraria,previsto,oreAssenza,giorniLavorativi,minNotte,vociGiorno,calcolaMese,trattenute,saldi,tipoDi,stimaStipendio,SP,assenzaPagata,TIPO_CHIUSO,tfrMese,tfrComeDi,trattScritte,trattenuteBuste,

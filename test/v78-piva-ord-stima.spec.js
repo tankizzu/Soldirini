@@ -18,15 +18,15 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
         dopo: A.dopo.map(a => [a.titolo, a.importo, a.data]), totDopo: A.totDopo,
         scad: Piva.scadenzeOrd(2027).filter(v => v.data < '2027-12-01').map(v => [v.titolo, v.data, v.importo, v.sotto2 || '']), daParte: (D => [D.tot, D.ordIva, D.ordAltro, D.acconti])(stimaTasse('2026').daParte) };
     });
-    expect(r.conti).toEqual([30000, 2000, 28000, 7299.6, 6500, 21500, 4945, 720.93, 3000, 543.95, 6200, 2867.62, 4571.42]);
+    expect(r.conti).toEqual([30000, 2000, 28000, 7299.6, 6500, 21500, 4945, 500, 3000, 543.95, 6200, 3088.55, 4792.35]);
     expect(r.iva).toEqual([['1° trimestre', 1474.6, '2026-05-18', true], ['2° trimestre', 1706.9, '2026-08-20', true], ['3° trimestre', 1464.5, '2026-11-16', true],
       ['Acconto di dicembre', 1320, '2026-12-28', false], ['4° trimestre e saldo', 383.8, '2027-03-16', false]]);
     expect(r.ivaTot).toEqual([6600, 300, 6349.8, 1703.8]);
-    expect(r.dopo).toEqual([['IRPEF · 1° acconto', 612.04, '2027-06-30'], ['IRPEF · 2° acconto', 612.03, '2027-11-30'], ['INPS · 1° acconto', 2919.84, '2027-06-30'], ['INPS · 2° acconto', 2919.84, '2027-11-30']]);
-    expect(r.totDopo).toBe(7063.75);
+    expect(r.dopo).toEqual([['IRPEF · 1° acconto', 722.5, '2027-06-30'], ['IRPEF · 2° acconto', 722.5, '2027-11-30'], ['INPS · 1° acconto', 2919.84, '2027-06-30'], ['INPS · 2° acconto', 2919.84, '2027-11-30']]);
+    expect(r.totDopo).toBe(7284.68);
     expect(r.scad).toEqual([['IVA del 4° trimestre e saldo', '2027-03-16', 383.8, ''], ['Dichiarazione IVA', '2027-04-30', null, 'La manda il commercialista'],
-      ['Saldo 2026 e 1° acconto 2027', '2027-06-30', 6399.5, 'IRPEF, addizionali e INPS'], ['2° acconto 2027', '2027-11-30', 3531.87, 'IRPEF e INPS']]);
-    expect(r.daParte).toEqual([4571.42, 1703.8, 2867.62, 0]); // punto 4 del prototipo: gli acconti del 2027 restano fuori
+      ['Saldo 2026 e 1° acconto 2027', '2027-06-30', 6730.89, 'IRPEF, addizionali e INPS'], ['2° acconto 2027', '2027-11-30', 3642.34, 'IRPEF e INPS']]);
+    expect(r.daParte).toEqual([4792.35, 1703.8, 3088.55, 0]); // punto 4 del prototipo: gli acconti del 2027 restano fuori
     expect(errori).toEqual([]);
   });
 
@@ -42,23 +42,23 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     await expect(iva.locator('.pvo small.vic')).toHaveCount(1); // l'acconto, tra 5 giorni, in arancione
     await expect(iva.locator('p.pvsm')).toHaveText('È l’IVA delle tue fatture (6.600,00 €) meno quella delle spese dell’attività (300,00 €), più l’1% di interessi ogni 3 mesi. Non sono soldi tuoi: li hai incassati per lo Stato.');
     await expect(iva.locator('.spaVedi')).toHaveText('Vedi le spese dell’attività');
-    await expect(pv.locator('summary')).toContainText('Partita IVA · ordinariostima'); await expect(pv.locator('summary .sum')).toHaveText('2.867,62 €');
-    await expect(pv.locator('.hero')).toHaveText(/^2026\s*Ancora da pagare: 2\.867,62 €\s*Con l’IVA da versare\s*4\.571,42 €$/);
+    await expect(pv.locator('summary')).toContainText('Partita IVA · ordinariostima'); await expect(pv.locator('summary .sum')).toHaveText('3.088,55 €');
+    await expect(pv.locator('.hero')).toHaveText(/^2026\s*Ancora da pagare: 3\.088,55 €\s*Con l’IVA da versare\s*4\.792,35 €$/);
     expect(await righe(pv)).toEqual(['Compensi entrati nel 2026, senza IVA 30.000,00 €', 'Spese dell’attività che contano − 2.000,00 €', 'Reddito dell’attività 28.000,00 €', 'Contributi Gestione separata (26,07%) 7.299,60 €',
-      'Reddito per l’IRPEF 21.500,00 €', 'IRPEF 4.945,00 €', 'Detrazione per lavoro autonomo − 720,93 €', 'Ritenute trattenute dai clienti − 3.000,00 €', 'Addizionali regionale e comunale 543,95 €',
-      'Acconti del 2026 già pagati − 6.200,00 €', 'Ancora da pagare per il 2026 2.867,62 €']);
+      'Reddito per l’IRPEF 21.500,00 €', 'IRPEF 4.945,00 €', 'Detrazione per lavoro autonomo − 500,00 €', 'Ritenute trattenute dai clienti − 3.000,00 €', 'Addizionali regionale e comunale 543,95 €',
+      'Acconti del 2026 già pagati − 6.200,00 €', 'Ancora da pagare per il 2026 3.088,55 €']);
     await expect(pv.locator('p.pvsm')).toHaveText(['È il reddito meno i contributi pagati nel 2026 (6.500,00 €).', 'IRPEF, addizionali e contributi: il saldo si paga entro il 30/6/2027. L’IRAP i professionisti non la pagano più dal 2022.']);
     await expect(pv.locator('.note')).toHaveText('È una stima con le regole del 2026: verifica con il commercialista.');
     await expect(acc.locator('summary .sum')).toHaveText('6.200,00 € pagati');
     expect(await righe(acc)).toEqual(['IRPEF · 1° acconto Pagato il 20/7 500,00 €', 'IRPEF · 2° acconto Pagato il 30/11 500,00 €', 'INPS · 1° acconto Pagato il 20/7 2.600,00 €', 'INPS · 2° acconto Pagato il 30/11 2.600,00 €']);
-    await expect(dopo.locator('summary')).toContainText('Acconti per il 2027stima'); await expect(dopo.locator('summary .sum')).toHaveText('7.063,75 €');
-    expect(await righe(dopo)).toEqual(['IRPEF · 1° acconto Entro il 30/6/2027 612,04 €', 'IRPEF · 2° acconto Entro il 30/11/2027 612,03 €', 'INPS · 1° acconto Entro il 30/6/2027 · 40% dei contributi 2.919,84 €', 'INPS · 2° acconto Entro il 30/11/2027 · 40% dei contributi 2.919,84 €']);
-    await expect(dopo.locator('.note')).toHaveText('⚠ Gli acconti dell’IRPEF sono in due rate uguali, come per chi ha gli ISA (quasi tutte le partite IVA). Da confermare con il commercialista.');
-    await expect(dopo.locator('p.pvsm')).toHaveText('Calcolati dalla stima del 2026. Il 30/6/2027 paghi insieme il saldo del 2026 e il 1° acconto: mettili da parte prima.');
+    await expect(dopo.locator('summary')).toContainText('Acconti per il 2027stima'); await expect(dopo.locator('summary .sum')).toHaveText('7.284,68 €');
+    expect(await righe(dopo)).toEqual(['IRPEF · 1° acconto Entro il 30/6/2027 722,50 €', 'IRPEF · 2° acconto Entro il 30/11/2027 722,50 €', 'INPS · 1° acconto Entro il 30/6/2027 · 40% dei contributi 2.919,84 €', 'INPS · 2° acconto Entro il 30/11/2027 · 40% dei contributi 2.919,84 €']);
+    await expect(dopo.locator('.note')).toHaveCount(0); await expect(dopo.locator('p.pvsm', { hasText: 'due metà' })).toHaveText('Gli acconti sono in due metà uguali, come per chi ha gli ISA. Se il commercialista ti dice 40% e 60%, cambia solo la divisione: il totale resta questo.'); // 79 · B1 (02)
+    await expect(dopo.locator('p.pvsm', { hasText: 'Calcolati dalla stima' })).toHaveText('Calcolati dalla stima del 2026. Il 30/6/2027 paghi insieme il saldo del 2026 e il 1° acconto: mettili da parte prima.');
     // riquadro in cima: il totale con la partita IVA dentro, senza la riga «Senza la Partita IVA»
     const tb = page.locator('#v-tas > #tasBox');
     await expect(tb.locator('small.tit')).toHaveText('Da mettere da parte'); await expect(tb.locator('small.senza')).toHaveCount(0);
-    await expect(tb).toContainText('comprende la partita IVA: 1.703,80 € di IVA e 2.867,62 € di IRPEF, addizionali e contributi');
+    await expect(tb).toContainText('comprende la partita IVA: 1.703,80 € di IVA e 3.088,55 € di IRPEF, addizionali e contributi');
     expect(errori).toEqual([]);
   });
 
@@ -70,9 +70,9 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     await expect(sw).toHaveAttribute('aria-label', 'Pagato: Acconto di dicembre, 1.320,00 €, entro il 28/12/2026');
     await sw.check();
     await expect(page.locator('details[data-fold="tas:pivaiva"] .hero')).toHaveText(/^Ancora da versare\s*383,80 €\s*Prossimo, entro il 16\/3\/2027\s*383,80 €$/);
-    expect(await page.evaluate(() => [Piva.spunte(2026).ivaacc, stimaTasse('2026').daParte.tot])).toEqual([true, 3251.42]);
+    expect(await page.evaluate(() => [Piva.spunte(2026).ivaacc, stimaTasse('2026').daParte.tot])).toEqual([true, 3472.35]);
     await page.locator('details[data-fold="tas:pivaiva"] [data-pvsp="ivaacc"]').uncheck();
-    expect(await page.evaluate(() => [Piva.spunte(2026).ivaacc, stimaTasse('2026').daParte.tot])).toEqual([undefined, 4571.42]);
+    expect(await page.evaluate(() => [Piva.spunte(2026).ivaacc, stimaTasse('2026').daParte.tot])).toEqual([undefined, 4792.35]);
     expect(errori).toEqual([]);
   });
 
@@ -86,12 +86,12 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     await expect(m.locator('.scr b')).toContainText(['Acconto IVA', 'IVA del 4° trimestre e saldo', 'Dichiarazione IVA', 'Saldo 2026 e 1° acconto 2027', '2° acconto 2027']);
     await expect(m.locator('.scr', { hasText: 'Dichiarazione IVA' })).toContainText('La manda il commercialista');
     await expect(m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' })).toContainText('IRPEF, addizionali e INPS');
-    await expect(m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('> .scimp')).toHaveText('6.399,50\u00a0€');
+    await expect(m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('> .scimp')).toHaveText('6.730,89\u00a0€');
     await expect(m.locator('p.scintro').last()).toHaveText('Gli importi sono stime e si aggiornano con le fatture e le spese che segni.');
     await m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('[data-sczseg]').check();
     expect(await page.evaluate(() => [Piva.spunte(2026).osaldo, Piva.spunte(2027).oi1, Piva.spunte(2027).oc1, Piva.ordDi(2026).ancora])).toEqual([true, true, true, 0]);
     await m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('[data-sczseg]').uncheck();
-    expect(await page.evaluate(() => [Piva.spunte(2026).osaldo, Piva.spunte(2027).oi1, Piva.ordDi(2026).ancora])).toEqual([undefined, undefined, 2867.62]);
+    expect(await page.evaluate(() => [Piva.spunte(2026).osaldo, Piva.spunte(2027).oi1, Piva.ordDi(2026).ancora])).toEqual([undefined, undefined, 3088.55]);
     expect(errori).toEqual([]);
   });
 });
@@ -128,7 +128,7 @@ test.describe('O4 · casi', () => {
     await expect(pv.locator('.kv', { hasText: 'Contributi della cassa' })).toContainText('3.000,00 €');
     await expect(pv).toContainText('Li paghi alla tua cassa: si tolgono dal reddito, ma non sono in questo conto.');
     await expect(pv).toContainText('IRPEF e addizionali: il saldo si paga entro il 30/6/2027.');
-    await expect(pv).toContainText('Hai anche lo stipendio: l’IRPEF vera si calcola su tutti i redditi insieme e può essere più alta. Chiedi al commercialista.');
+    await expect(pv.locator('.note.pvavv').first()).toHaveText('⚠ Mancano i dati dello stipendio: questa stima conta solo la Partita IVA. Con tutti i redditi insieme puoi dover pagare molto di più. Segna le buste paga o la CU, oppure chiedi al commercialista.'); // 79 (02, testo c): lavoro senza buste né CU
     expect(await page.evaluate(() => Piva.ordDi(2026).dopo.some(a => a.tipo === 'inps'))).toBe(false);
     expect(errori).toEqual([]);
   });
@@ -155,7 +155,7 @@ test.describe('O4 · casi', () => {
     const { page, errori } = await nuovoDispositivo(browser, { ora: OGGI });
     await anno(page);
     await page.evaluate(() => { tab = 'rie'; render(); });
-    await expect(page.locator('.subnav button[data-goto="tas"] .tx small')).toHaveText('Partita IVA: ancora 4.571,42 € (stima)');
+    await expect(page.locator('.subnav button[data-goto="tas"] .tx small')).toHaveText('Partita IVA: ancora 4.792,35 € (stima)');
     expect(errori).toEqual([]);
   });
 });

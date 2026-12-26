@@ -27,6 +27,12 @@ test.describe('71 · calcoli della P.IVA ordinaria', () => {
       acc: [204.55, 204.55], inpsAcc: 7299.6, quando: { saldo: '2027-06-30', secondo: '2027-11-30' } });
   });
 
+  test('caso §9, 2° anno (04 del 26/12): con 9.124,50 di contributi versati la detrazione resta sul complessivo di 35.000', async () => {
+    const r = await C(O => { const S = O.stima({ y: 2026, compensi: 40000, costo: 5000, prev: 'gs', contribVersati: 9124.5, ritenute: 8000, primoAnno: false });
+      return [S.complessivo, S.lorda, S.detrAut, S.netta, S.saldo, S.credito, S.accIrpef.length]; });
+    expect(r).toEqual([25875.5, 5951.37, 340.9, 5610.47, 0, 2389.53, 0]); // sul reddito meno i contributi sarebbe 572,22
+  });
+
   test('fatture: IVA, ritenuta su compenso + rivalsa, split, reverse, esente con bollo sopra 77,47', async () => {
     const r = await C(O => [
       O.fattura({ compenso: 1000, rivalsa: true, aliq: 22, ritenuta: true }),

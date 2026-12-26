@@ -101,7 +101,7 @@
         const segni = []; for (const p of P1) if (!segni.some(z => z.dove === p.segno.dove && z.k === p.segno.k && z.anno === p.segno.anno)) segni.push(p.segno);
         const titolo = gr.startsWith('fis') ? P1[0].nome : gr === 'saldo' ? (n(/^Saldo/) ? (n(/acconto/i) ? 'Saldo e primo acconto' : 'Saldo') : 'Primo acconto') : n(/^Secondo/) || n(/2° acconto/) ? 'Secondo acconto' : 'Acconto unico';
         out.push({ k: `${soloIrpef ? 'irpef' : 'piva'}|${y}-${gr}`, tipo: gr.startsWith('fis') ? 'contributi' : gr, data: R.data, titolo,
-          sotto2: !gr.startsWith('fis') && n(/contributi/) ? 'Tasse e contributi' : '', importo: r2((pagata ? P1 : resta).reduce((t, p) => t + p.importo, 0)), parti: P1.length > 1 ? P1.map(({ nome: n1, importo, pagata: p1 }) => ({ nome: n1, importo, pagata: p1 })) : [],
+          sotto2: !gr.startsWith('fis') && n(/contributi/) ? 'Tasse e contributi' : P1.every(p => /cedolare/.test(p.nome)) ? 'Cedolare secca sull’affitto' : '', /* 79 (02): acconti della sola cedolare */ importo: r2((pagata ? P1 : resta).reduce((t, p) => t + p.importo, 0)), parti: P1.length > 1 ? P1.map(({ nome: n1, importo, pagata: p1 }) => ({ nome: n1, importo, pagata: p1 })) : [],
           pagata, segni, f24: soloIrpef, magg: gr === 'saldo' ? maggiorazione(y, conP) : null,
           proroghe: !g.PivaCalc.VALORI[y], misto: !soloIrpef && P1.some(p => p.segno.dove === 'scad') });
       }

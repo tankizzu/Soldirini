@@ -178,7 +178,11 @@ function stimaTasse(y){
   // 67 (punto 1): il totale unico, con il forfettario e gli acconti
   let P=null;try{P=window.Piva?Piva.stimaDi(y):null;}catch(e){P=null;}
   let O=null;try{O=!P&&window.Piva&&Piva.ordDi?Piva.ordDi(y):null;}catch(e){O=null;} // 78 (O4): l'ordinario
-  S.P=P;S.O=O;S.daParte=TC.totaleDaParte(S,P,O);return S;
+  S.P=P;S.O=O;
+  // 79 · A1: con l'ordinario e stipendio, pensione o NASpI l'IRPEF di tutti i redditi è nel conto della Partita IVA (O.unico): niente 730,
+  // niente saldo in busta né acconti del 730, per non contare due volte
+  if(O&&O.unico){S.unicoOrd=true;const ci=TC.cedIsa({primo:S.accCedLuglio,secondo:S.accCedNovembre})||{};Object.assign(S,{saldo:0,accontoLuglio:0,accontoNovembre:0,accCedLuglio:ci.primo||0,accCedNovembre:ci.secondo||0});} /* gli acconti della cedolare restano: è un'imposta a parte (04 del 26/12) */
+  S.daParte=TC.totaleDaParte(S,P,O);return S;
 }
 
 // ---------- 24c.40 · stima del 730 con più redditi (D-222 parte 5, R-730 di 04 v2; decisioni H, I, P = D-238) ----------
@@ -490,7 +494,11 @@ function renderTasse(){
   else if(DP.tot>0&&DP.piva>0)dett.push(`comprende la partita IVA: <b>${eur(DP.piva)}</b> di imposta e contributi${DP.versati>0?` (tolti ${eur(DP.versati)} già pagati)`:''}`);
   const accIrp=S.accontoNovembre>0?`<small class="det" id="tasAcc">Acconti IRPEF per il ${anno1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:'';
   h+=`<div class="tasBox" id="tasBox"${DP.ord?' data-ord=""':''}><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.accCedNovembre>0?`<small class="det" id="tasAccCed">Acconti cedolare per il ${anno1}: ${S.accCedLuglio>0?`<b>${eur(S.accCedLuglio)}</b> a luglio e `:''}<b>${eur(S.accCedNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
-  h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
+  if(S.unicoOrd)h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
+    <p class="sm" id="tasUnico">Partita IVA e ${esc(Piva.unicoAltro(S.O.unico))} insieme: l’IRPEF si calcola una volta sola su tutti i tuoi redditi, come nella dichiarazione dei redditi. Il saldo si paga il 30 giugno, con quello della Partita IVA.</p>
+    ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
+    <div class="g2" style="margin-top:8px"><label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div></div>`; // 79 (02, testo a)
+  else h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
     ${S.by.sportivo?`<div class="kv"><span>Compensi sportivi (esenti fino a ${eur(soglia('sport15'))})</span><b>${eur(S.by.sportivo)}</b></div>`:''}
@@ -516,7 +524,7 @@ function renderTasse(){
     <p class="muted sm">${S.unico&&(S.voci730||S.conguaglio||S.affitto||!S.daApp)?'È il risultato della dichiarazione qui sotto, con le voci che hai scritto. Cambia con le spese che segnerai più avanti. Verifica con il commercialista.'
       :S.daApp?'Calcolata come la dichiarazione qui sotto: comprende le detrazioni di lavoro e di pensione, che si riducono quando il reddito sale. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.'
       :`Calcolata con gli scaglioni IRPEF ${+y>=2026?'2026 (23%, 33%, 43%)':'2025 (23%, 35%, 43%)'}. Se non hai lavoro né pensione, toglie la detrazione di base dei compensi. Non comprende familiari a carico, spese da detrarre e contributi: verifica con il commercialista.`}</p></div>`; // 24c.56: testi T56-1…T56-7 di 02
-  h+=card730(y); // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
+  h+=S.unicoOrd?'':card730(y); // 79: con il conto unico della Partita IVA niente 730 // 24c.40: solo con più di un reddito (decisione I: solo qui, fuori dai totali dei mesi)
   h+=window.riga730?riga730(y):''; // 50, 69: sempre, subito dopo la dichiarazione (02 §2); apre la pagina «Per il 730» (per730.js)
   const cus=cuList(y);const aut=cus.filter(c=>c.tipo==='autonomo');
   const esiti=aut.map(c=>{const t=perCU(c);return t&&(Math.abs(t.lordo-(+c.p4||0))<1||Math.abs(t.lordo+t.rimb-(+c.p4||0))<1)&&Math.abs(t.rit-(+c.p9||0))<1;});
