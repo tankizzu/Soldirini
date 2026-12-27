@@ -27,7 +27,8 @@
   }
 
   // ---------- spese dell'attività (04 §3, §11 punti 2-3) ----------
-  // s: {tipo:'lavoro'|'auto'|'tel'|'vitto'|'altro', perc (solo altro), imponibile, iva, contanti:bool, taxi:bool (taxi o NCC), bene:bool}
+  // s: {tipo:'lavoro'|'auto'|'tel'|'vitto'|'altro', perc (solo altro), imponibile, iva, contanti:bool, taxi:bool (taxi o NCC), bene:bool,
+  //     fattura:bool (solo vitto, 80)}
   // L'IVA che non si detrae diventa costo con la stessa percentuale. Vitto e alloggio: IVA 0, costo 75% (il tetto del 2% dei
   // compensi è sull'anno, in costi()). Alberghi, ristoranti, taxi e NCC pagati in contanti: costo 0 (L. 207/2024 c. 81).
   // Beni sopra 516,46 €: ammortamento, costo 0 nella stima e avviso.
@@ -67,7 +68,9 @@
     if (!desc || desc.length > 200 || !dataOk(v.data) || !TIPI_SPESA.includes(v.tipo) || !impOk(v.imponibile) || !impOk(v.iva)) return null;
     if (v.tipo === 'altro' && !(typeof v.perc === 'number' && Number.isFinite(v.perc) && v.perc >= 0 && v.perc <= 100)) return null;
     return Object.assign({ id, data: v.data, desc, tipo: v.tipo }, v.tipo === 'altro' ? { perc: v.perc } : {},
-      { imponibile: R(v.imponibile), iva: R(v.iva), contanti: v.contanti === true, bene: v.bene === true, created: ora(v.created), updatedAt: ora(v.updatedAt) });
+      { imponibile: R(v.imponibile), iva: R(v.iva), contanti: v.contanti === true, bene: v.bene === true },
+      v.tipo === 'vitto' && v.fattura === true ? { fattura: true } : {}, /* 80 (03): fattura solo se === true e solo con vitto */
+      { created: ora(v.created), updatedAt: ora(v.updatedAt) });
   }
   const speseVive = S => Object.values(S || {}).filter(s => s && typeof s === 'object' && !s.deleted && dataOk(s.data));
   // i 3 mesi dell'IVA (trimestre) della data iso: {y, q, da, a}
@@ -79,7 +82,8 @@
     return Object.assign({ spese: L }, costi(L, compensi));
   }
   // percentuali di una spesa: [IVA che si recupera, costo che conta]
-  const percDi = s => s.tipo === 'altro' ? [Math.min(100, Math.max(0, n(s.perc))), Math.min(100, Math.max(0, n(s.perc)))] : (TIPI[s.tipo] || TIPI.lavoro);
+  // 80 · M1 (04 del 26/12): vitto e alloggio con la fattura intestata alla partita IVA → IVA recuperata tutta, costo 75% del senza IVA
+  const percDi = s => s.tipo === 'vitto' && s.fattura === true ? [100, 75] : s.tipo === 'altro' ? [Math.min(100, Math.max(0, n(s.perc))), Math.min(100, Math.max(0, n(s.perc)))] : (TIPI[s.tipo] || TIPI.lavoro);
 
   // ---------- liquidazioni IVA (04 §2, §11 punti 4-5) ----------
   // soglie (04 §2 corretto il 23/12): i versamenti periodici sotto 100 € passano al periodo dopo (D.Lgs. 1/2024 art. 9, che cambia
@@ -225,7 +229,11 @@
     // ritenute delle fatture. Il risultato («Differenza») comprende la parte dello stipendio: niente 730 per quell'anno
     const A7 = x.altri, conAltri = !!(A7 && ((A7.lavori || []).some(l => +l.R > 0 || (l.cu && +l.cu.R > 0)) || (A7.pensione && +A7.pensione.R > 0) || (A7.naspi && +A7.naspi.R > 0)));
     const U = conAltri && g.StipCalc ? g.StipCalc.stima730(Object.assign({}, A7, { y, piva: { R: T.redditoLav, contrib: x.primoAnno ? 0 : versati, rit: n(x.ritenute) } })) : null;
-    const add = U ? (U.netta > 0 ? R(U.senzaAdd * Math.max(0, n(x.add)) / 100) : 0) : T.netta > 0 ? R(T.complessivo * Math.max(0, n(x.add)) / 100) : 0;
+    const baseAdd = U ? (U.netta > 0 ? U.senzaAdd : 0) : T.netta > 0 ? T.complessivo : 0, addP = Math.max(0, n(x.add));
+    const add = R(baseAdd * addP / 100);
+    // 80 · M2 (04 del 26/12): l'addizionale comunale (dentro «add») ha un acconto del 30% a giugno dell'anno dopo, con il saldo.
+    // La % comunale è quella scritta («di cui comunale», 0-3,33), se no lo 0,8%; mai più della % di tutte e due
+    const comP = Math.min(addP, x.addCom != null && Number.isFinite(+x.addCom) && +x.addCom >= 0 ? +x.addCom : 0.8), comunale = R(baseAdd * comP / 100);
     // acconti pagati nell'anno: dai dati scritti dell'anno prima, se no dalla stima dell'anno prima nell'app
     const D = P().dateImposta(y), acconti = []; let mancano = false;
     if (!x.primoAnno) {
@@ -234,6 +242,12 @@
       if (AI == null || AC == null) mancano = true;
       for (const a of AI || []) acconti.push({ k: 'oi' + a.n, tipo: 'irpef', titolo: a.n === 'u' ? 'IRPEF · acconto unico' : `IRPEF · ${a.n}° acconto`, importo: a.importo, data: a.n === 1 ? D.saldo : D.secondo });
       (AC || []).forEach((v, i) => acconti.push({ k: 'oc' + (i + 1), tipo: 'inps', titolo: `INPS · ${i + 1}° acconto`, importo: v, data: i ? D.secondo : D.saldo }));
+      // 80 · M2: acconto della comunale pagato a giugno, il 30% della comunale dell'anno prima (dalla stima dell'anno prima nell'app;
+      // con i soli dati scritti dal reddito dell'anno prima, ⚠ stima)
+      // 80 · M2 (04): senza l'anno prima nell'app, base = reddito scritto meno i contributi (stimati sul reddito scritto, come i versati)
+      const contrPrec = !scritto(x.redPrec) ? 0 : gs ? P().contributi({ reddito: Math.max(0, +x.redPrec), prev: 'gs', altraPrev: x.altraPrev, y: y - 1 }).totale : scritto(x.cassa) ? +x.cassa : 0;
+      const accCom = prima && prima.compensi > 0 ? prima.dopoCom : scritto(x.redPrec) ? R(Math.max(0, +x.redPrec - contrPrec) * comP / 100 * 0.3) : 0;
+      if (accCom > 0) acconti.push({ k: 'oac', tipo: 'add', titolo: 'Addizionale comunale · acconto', importo: accCom, data: D.saldo, com: y - 1 });
       for (const a of acconti) a.pagato = !!sp[a.k];
     }
     const giaPagati = R(acconti.filter(a => a.pagato).reduce((t, a) => t + a.importo, 0));
@@ -247,11 +261,13 @@
     const D1 = P().dateImposta(y + 1), dopoIrpef = P().accontiImposta(Math.max(0, U ? U.baseAcc : irpefSaldo)), r40 = gs ? R(T.contributi * 0.4) : 0, dopoInps = r40 ? [r40, r40] : [];
     const dopo = dopoIrpef.map(a => ({ k: 'oi' + a.n, tipo: 'irpef', titolo: a.n === 'u' ? 'IRPEF · acconto unico' : `IRPEF · ${a.n}° acconto`, importo: a.importo, data: a.n === 1 ? D1.saldo : D1.secondo }))
       .concat(dopoInps.map((v, i) => ({ k: 'oc' + (i + 1), tipo: 'inps', titolo: `INPS · ${i + 1}° acconto`, importo: v, data: i ? D1.secondo : D1.saldo, perc: 40 })));
+    const dopoCom = R(comunale * 0.3); // 80 · M2
+    if (dopoCom > 0) dopo.push({ k: 'oac', tipo: 'add', titolo: 'Addizionale comunale · acconto', importo: dopoCom, data: D1.saldo, com: y });
     const totDopo = R(dopo.reduce((t, a) => t + a.importo, 0));
     return {
       y, ord: true, compensi: R(n(x.compensi)), costo: S0.costo, spese: S0, redditoLav: T.redditoLav, contributi: gs ? T.contributi : 0, cassa: gs ? 0 : R(n(x.cassa)),
       versati: R(versati), versatiStima, complessivo: T.complessivo, lorda: T.lorda, detrAut: T.detrAut, detrazione: T.detrazione, netta: T.netta, ritenute: T.ritenute,
-      add, addPerc: n(x.add), dovuto, acconti, giaPagati, ancora, saldo, credito, saldoPagato, mancano, primoAnno: !!x.primoAnno, dopo, dopoIrpef, dopoInps, totDopo,
+      add, addPerc: n(x.add), comunale, comPerc: comP, dopoCom, dovuto, acconti, giaPagati, ancora, saldo, credito, saldoPagato, mancano, primoAnno: !!x.primoAnno, dopo, dopoIrpef, dopoInps, totDopo,
       date: { saldo: D1.saldo, secondo: D1.secondo, proroghe: D1.proroghe }, iva, conIva: R(Math.max(0, ancora) + iva.ancora),
       unico: U ? unicoDi(U, T, A7, n(x.ritenute), ced) : null
     };

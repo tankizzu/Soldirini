@@ -497,7 +497,7 @@ function renderTasse(){
   if(S.unicoOrd)h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     <p class="sm" id="tasUnico">Partita IVA e ${esc(Piva.unicoAltro(S.O.unico))} insieme: l’IRPEF si calcola una volta sola su tutti i tuoi redditi, come nella dichiarazione dei redditi. Il saldo si paga il 30 giugno, con quello della Partita IVA.</p>
     ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
-    <div class="g2" style="margin-top:8px"><label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div></div>`; // 79 (02, testo a)
+    <div class="g2" style="margin-top:8px"><label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(String(S.T.add).replace('.',','))}"></label>${S.O?`<label>di cui comunale %<input inputmode="decimal" id="tasAddCom" placeholder="0,8" value="${typeof S.T.addCom==='number'?String(S.T.addCom).replace('.',','):''}" aria-describedby="tasAddComN"></label>`:''}</div>${S.O?'<p class="muted sm" id="tasAddComN">Se lo lasci vuoto conta lo 0,8%. Serve per l’acconto della comunale che paghi a giugno con la Partita IVA. Alcuni Comuni non la fanno pagare sotto una certa soglia di reddito: controlla sul sito del tuo Comune.</p>':''}</div>`; // 79 (02, testo a); 80 · M2 (02): «di cui comunale %»
   else h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
     <div class="kv"><span>Prestazioni occasionali</span><b>${eur(S.by.occasionale)}</b></div>
@@ -517,7 +517,7 @@ function renderTasse(){
     ${S.ded>0?`<div class="kv"><span>Contributi INPS, tua quota oltre la franchigia di ${eur(soglia('occ5')).replace(/ €$/,'\u00a0€')}: già trattenuta dal committente, non è nel totale</span><b style="font-weight:400">${eur(S.ded)}</b></div>`:''}
     ${S.daApp?`<div class="kv"><span>Redditi di lavoro e pensione presi da Soldirini</span><b>${eur(S.altri)}</b></div>`:''}
     <div class="g2" style="margin-top:8px">${S.daApp?'':`<label>Lavoro o pensione che non segni in Soldirini, ${y} (€)<input inputmode="decimal" id="tasAltri" value="${S.daCU?nf(S.altri,2):esc(S.T.altri)}" ${S.daCU?'disabled':''} placeholder="es. 18000"></label>`}
-      <label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(S.T.add)}"></label></div>
+      <label>Addizionali %<input inputmode="decimal" id="tasAdd" value="${esc(String(S.T.add).replace('.',','))}"></label>${S.O?`<label>di cui comunale %<input inputmode="decimal" id="tasAddCom" placeholder="0,8" value="${typeof S.T.addCom==='number'?String(S.T.addCom).replace('.',','):''}" aria-describedby="tasAddComN"></label>`:''}</div>${S.O?'<p class="muted sm" id="tasAddComN">Se lo lasci vuoto conta lo 0,8%. Serve per l’acconto della comunale che paghi a giugno con la Partita IVA. Alcuni Comuni non la fanno pagare sotto una certa soglia di reddito: controlla sul sito del tuo Comune.</p>':''}
     <p class="muted sm">${S.daApp?'La stima usa i lavori e la pensione che hai segnato in Soldirini, gli stessi della dichiarazione qui sotto.':S.daCU?'Altri redditi presi dalle tue CU di lavoro dipendente.':'Se hai un lavoro o una pensione che non segni in Soldirini, scrivi qui il reddito dell’anno (o carica la CU), così la stima usa lo scaglione giusto.'}</p>
     ${S.by.sportivo>soglia('sport5')?`<div class="note">Compensi sportivi oltre ${eur(soglia('sport5'))}: sulla parte oltre scattano i contributi INPS. Non sono in questa stima.</div>`:''}
     ${window.Piva?Piva.rigaC75():''}
@@ -720,8 +720,8 @@ renderProgetti=function(){_renderProg5();renderCestino();renderSicurezza();$('or
 function bind5(){
   $('evSave').onclick=()=>saveEv();$('evDel').onclick=()=>delEv();$('pjSave').onclick=()=>saveProj();$('pjDel').onclick=()=>delProj();
   $('tPrev').onclick=()=>shift(-12);$('tNext').onclick=()=>shift(12);
-  $('tasList').addEventListener('change',e=>{if(!['tasAltri','tasAdd'].includes(e.target.id))return;const y=cur.slice(0,4);const I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);
-    if(e.target.id==='tasAltri')T.altri=e.target.value;if(e.target.id==='tasAdd')T.add=e.target.value;I.tasse[y]=T;I.updatedAt=Date.now();changed();renderTasse();});
+  $('tasList').addEventListener('change',e=>{if(!['tasAltri','tasAdd','tasAddCom'].includes(e.target.id))return;const y=cur.slice(0,4);const I=impost();I.tasse=I.tasse||{};const T=tasseImp(y);
+    if(e.target.id==='tasAltri')T.altri=e.target.value;if(e.target.id==='tasAdd')T.add=e.target.value;if(e.target.id==='tasAddCom'){const v=TC.addComPulita(e.target.value);if(v==null)delete T.addCom;else T.addCom=v;} /* 80 · M2 (03): solo un numero da 0 a 3,33 */I.tasse[y]=T;I.updatedAt=Date.now();changed();renderTasse();});
   // 50 · «Per il 730»: dalla 69 è una pagina sua (#detrBody)
   $('detrBody').addEventListener('change',async e=>{const t=e.target;
     if(t.id==='tasSanMano')salva730(T=>{T.sanMano=t.value.trim();});

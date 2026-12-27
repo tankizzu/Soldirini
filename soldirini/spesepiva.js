@@ -47,10 +47,11 @@
     const [pI, pC] = O().percDi(s), x = O().spesa(s), tipo = s.desc.trim().toLowerCase() === NOMI[s.tipo].toLowerCase() ? '' : NOMI[s.tipo];
     const parti = [giorno(s.data)]; if (tipo) parti.push(tipo);
     let avv = '';
-    if (x.avvisi.includes('contanti')) { parti.push('pagato in contanti'); avv = 'Non conta: pagato in contanti'; }
+    if (x.avvisi.includes('contanti')) { parti.push('pagato in contanti'); avv = 'Non conta: pagato in contanti'; if (s.tipo === 'vitto' && s.fattura === true) { parti.push('con fattura', 'IVA recuperata tutta'); avv = 'Il costo non conta: pagato in contanti'; } } // 80 · M1 (04): in contanti il costo non conta, l'IVA con la fattura sì
     else {
       if (x.avvisi.includes('ammortamento')) avv = 'Si divide in più anni: chiedi al commercialista';
       else parti.push(pC >= 100 ? 'conta tutto' : `conta ${pn(pC)}% del costo`);
+      if (s.tipo === 'vitto') parti.push(s.fattura === true ? 'con fattura' : 'senza fattura'); // 80 · M1 (02)
       parti.push(pI >= 100 ? 'IVA recuperata tutta' : pI > 0 ? `IVA recuperata ${pn(pI)}%` : 'IVA no');
     }
     return { testo: parti.join(' · '), avv };
@@ -92,12 +93,12 @@
   const leggiImp = id => { const t = $(id).value.trim(); if (!t) return null; const v = leggiNumero(t, true); return v == null ? NaN : v; };
   function bozza() {
     const imp = leggiImp('spfImp'), iva = leggiImp('spfIva'), perc = leggiImp('spfPerc');
-    return { tipo: F.tipo, perc: F.tipo === 'altro' ? perc : undefined, imponibile: imp > 0 ? imp : 0, iva: iva > 0 ? iva : 0, contanti: $('spfCont').checked, bene: $('spfBene').checked };
+    return { tipo: F.tipo, perc: F.tipo === 'altro' ? perc : undefined, imponibile: imp > 0 ? imp : 0, iva: iva > 0 ? iva : 0, contanti: $('spfCont').checked, bene: $('spfBene').checked, fattura: F.tipo === 'vitto' && $('spfFatt').checked };
   }
   function quantoConta() {
     const s = bozza(), x = O().spesa(s), [pI, pC] = O().percDi(s), kv = (a, b, c = '') => `<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
     let h = '<h3>Quanto conta</h3>';
-    if (x.avvisi.includes('contanti')) h += kv('Costo che conta', E(0)) + kv('IVA che recuperi', E(0)) +
+    if (x.avvisi.includes('contanti')) h += kv('Costo che conta', E(0)) + kv('IVA che recuperi', E(x.ivaDetr)) + /* 80 · M1: con la fattura l'IVA si recupera anche in contanti (04) */
       '<p class="sm spaAvv">⚠ Dal 2025 vitto, alloggio, viaggi e trasporti pagati in contanti non contano per le tasse. La prossima volta paga con carta o bonifico.</p>';
     else if (x.avvisi.includes('ammortamento')) h += kv(`IVA che recuperi${pI > 0 ? ` (${pct(pI, 'tutta')})` : ''}`, E(x.ivaDetr)) + kv('Costo che conta quest’anno', 'da chiedere', 'spaChiedi') +
       '<p class="sm spaAvv">⚠ Un bene sopra 516,46 € si divide in più anni. Soldirini per ora non lo conta nel costo: chiedi al commercialista quanto conta ogni anno.</p>';
@@ -109,7 +110,7 @@
   }
   function pastiglie() {
     $('spfTipi').innerHTML = Object.entries(NOMI).map(([k, t]) => `<label class="pvpill"><input type="radio" name="spfTipo" value="${k}"${F.tipo === k ? ' checked' : ''}><span>${t}</span></label>`).join('');
-    $('spfPercBox').hidden = F.tipo !== 'altro';
+    $('spfPercBox').hidden = F.tipo !== 'altro'; $('spfFattBox').hidden = F.tipo !== 'vitto';
   }
   function apri(id) {
     if (!attiva()) return; const s = id ? O().speseVive(leggi()).find(x => x.id === id) : null; if (id && !s) return;
@@ -118,7 +119,7 @@
     $('spfDesc').value = s ? s.desc : ''; $('spfData').value = s ? s.data : today();
     $('spfPerc').value = s && s.tipo === 'altro' ? String(s.perc).replace('.', ',') : '';
     $('spfImp').value = s ? scritto(s.imponibile) : ''; $('spfIva').value = s ? scritto(s.iva) : '';
-    $('spfCont').checked = !!(s && s.contanti); $('spfBene').checked = !!(s && s.bene);
+    $('spfCont').checked = !!(s && s.contanti); $('spfBene').checked = !!(s && s.bene); $('spfFatt').checked = !!(s && s.fattura === true);
     $('spfDel').hidden = !s; $('spfErr').hidden = true; pastiglie(); quantoConta();
     $('spfModal').hidden = false; $('spfModal').querySelector('.sheet').scrollTop = 0; document.body.classList.add('noscroll');
     if (!s) $('spfDesc').focus({ preventScroll: true });
@@ -139,7 +140,7 @@
     if (iva !== null && !(iva >= 0 && iva < 1e7)) return err('Controlla l’IVA, per esempio 18,04.', 'spfIva');
     const id = F.id || uid(), ora = Date.now();
     const s = O().spesaPulita(id, { data, desc, tipo: F.tipo, perc: F.tipo === 'altro' ? perc : undefined, imponibile: r2(imp), iva: r2(iva || 0),
-      contanti: $('spfCont').checked, bene: $('spfBene').checked, created: prima && prima.created || ora, updatedAt: ora });
+      contanti: $('spfCont').checked, bene: $('spfBene').checked, fattura: F.tipo === 'vitto' && $('spfFatt').checked, created: prima && prima.created || ora, updatedAt: ora });
     if (!s) return err('Controlla i dati della spesa.', 'spfDesc');
     SP()[id] = s; dopo(id, prima, '✓ Spesa salvata');
   }
@@ -159,6 +160,8 @@
     '<div id="spfPercBox" hidden><label>Quanto la usi per il lavoro? (%)<input id="spfPerc" inputmode="decimal" maxlength="5" autocomplete="off" aria-describedby="spfPercN"></label><p class="muted sm" id="spfPercN">La stessa percentuale vale per il costo e per l’IVA.</p></div>' +
     '<div class="g2 spfImp"><label>Senza IVA €<input id="spfImp" inputmode="decimal" autocomplete="off" aria-describedby="spfImpN"></label><label>IVA €<input id="spfIva" inputmode="decimal" autocomplete="off" aria-describedby="spfImpN"></label></div>' +
     '<p class="muted sm" id="spfImpN">Li trovi sulla fattura: deve avere la tua partita IVA.</p>' +
+    // 80 · M1 (prototipo di 02 approvato da Ste il 27/12): solo con «Vitto e alloggio», spento all'inizio
+    '<label class="fasw" for="spfFatt" id="spfFattBox" hidden><span class="tx"><span>Ho la fattura con la mia partita IVA</span><small>Così l’IVA si recupera. Lascialo spento per i pranzi con i clienti: sono spese di rappresentanza e la loro IVA non si recupera.</small></span><input type="checkbox" class="pvsw" role="switch" id="spfFatt"></label>' +
     '<label class="fasw" for="spfCont"><span class="tx"><span>Pagata in contanti</span><small>Vitto, alloggio, viaggi e trasporti pagati in contanti non contano.</small></span><input type="checkbox" class="pvsw" role="switch" id="spfCont"></label>' +
     '<label class="fasw" for="spfBene"><span class="tx"><span>Bene che dura, sopra 516,46&nbsp;€</span><small>Per esempio computer, mobili, attrezzi.</small></span><input type="checkbox" class="pvsw" role="switch" id="spfBene"></label></section>' +
     '<section class="card" id="spfConta" aria-live="polite"></section><button type="button" class="btn danger" id="spfDel" hidden>Elimina la spesa</button>' +
@@ -167,7 +170,7 @@
   $('spfClose').onclick = chiudi; $('spfOk').onclick = salva; $('spfDel').onclick = elimina;
   for (const [m, f] of [['spaModal', chiudiLista], ['spfModal', chiudi]]) $(m).addEventListener('click', e => { if (e.target.id === m) f(); });
   $('spfModal').addEventListener('input', () => { if (F) { $('spfErr').hidden = true; quantoConta(); } });
-  $('spfModal').addEventListener('change', e => { if (!F) return; if (e.target.name === 'spfTipo') { F.tipo = e.target.value; $('spfPercBox').hidden = F.tipo !== 'altro'; } quantoConta(); });
+  $('spfModal').addEventListener('change', e => { if (!F) return; if (e.target.name === 'spfTipo') { F.tipo = e.target.value; $('spfPercBox').hidden = F.tipo !== 'altro'; $('spfFattBox').hidden = F.tipo !== 'vitto'; } quantoConta(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-spa],[data-spf],[data-spaper]'); if (!b) return; const d = b.dataset;
     if ('spaper' in d) { PER = d.spaper === 'anno' ? 'anno' : 'tri'; disegnaLista(); $('spaBody').querySelector(`[data-spaper="${PER}"]`).focus({ preventScroll: true }); }

@@ -34,7 +34,7 @@
   const icona = t => `<span class="srTondo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false" style="--f:rgba(236,143,134,.45)">${IC[t === 'bollo' ? 'auto' : t === 'imu' ? 'casa' : t === '730' || t === 'redditi' || t === 'iva' ? 'doc' : 'cal']}</svg></span>`;
   const unita = t => t.replace(/(il |l’)(\d+º?) /g, (x, a, g) => a.replace(' ', '\u00a0') + g + '\u00a0'); // la data va a capo tutta insieme (02, voce 6 N2)
   const testo = (v, o) => { const s = SC.sotto(v, today(), o.anno);
-    return `<b>${esc(v.titolo)}</b><small${s.vicina ? ' class="vic"' : ''}>${esc(unita(s.t))}</small>${v.sotto2 ? `<small>${esc(v.sotto2)}</small>` : ''}`; };
+    return `<b>${esc(v.titolo).replace(/ · /g, '\u00a0· ')/* 80 (02) */}</b><small${s.vicina ? ' class="vic"' : ''}>${esc(unita(s.t))}</small>${v.sotto2 ? `<small>${esc(v.sotto2)}</small>` : ''}`; };
   const cifra = v => v.importo > 0 ? `<span class="scimp">${E(v.importo)}</span>` : '';
   const riga = v => `<div class="scr">${icona(v.tipo)}<span class="tx">${testo(v, { anno: true })}</span>${cifra(v)}</div>`;
 

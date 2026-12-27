@@ -153,7 +153,7 @@ test.describe('O3 · Tasse › Partita IVA · ordinario e i fogli delle spese', 
       'Telefono e internet2 nov · conta 80% del costo · IVA recuperata 50%25,00 €\u00a0›',
       'Pranzo con un cliente28 ott · Vitto e alloggio · pagato in contantiNon conta: pagato in contanti40,00 €\u00a0›',
       'Computer portatile20 ott · Lavoro · IVA recuperata tuttaSi divide in più anni: chiedi al commercialista1.200,00 €\u00a0›',
-      'Cena in trasferta15 ott · Vitto e alloggio · conta 75% del costo · IVA no60,00 €\u00a0›']);
+      'Cena in trasferta15 ott · Vitto e alloggio · conta 75% del costo · senza fattura · IVA no60,00 €\u00a0›']);
     await expect(m.locator('.spaMese').last().locator('p')).toHaveText('Vitto e alloggio contano al massimo il 2% dei compensi: nel 2026 fino a 39,20 €.');
     await m.getByRole('button', { name: 'Anno 2026' }).click();
     await expect(m.getByRole('button', { name: 'Anno 2026' })).toHaveAttribute('aria-pressed', 'true');

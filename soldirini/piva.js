@@ -434,11 +434,11 @@
       const iv = +f.totali.ivaDebito || 0; if (f.data) fatture.push({ data: f.data, ivaDebito: FX.nota(f) ? -iv : iv }); // la nota di credito toglie la sua IVA
       if (FX.contata(f) && String(f.dataIncasso).startsWith(String(y))) rit += +f.totali.ritenuta || 0;
     }
-    let add = 2.5; try { if (typeof tasseImp === 'function') add = +tasseImp(String(y)).add; } catch (e) { add = 2.5; } // la stessa % del 730 (Tasse › Impostazioni)
+    let add = 2.5, addCom = null; try { if (typeof tasseImp === 'function') { const TI = tasseImp(String(y)); add = +String(TI.add).replace(',', '.'); addCom = typeof TI.addCom === 'number' ? TI.addCom : null; } } catch (e) { add = 2.5; } // la stessa % del 730 (Tasse › Impostazioni); 80: «di cui comunale»
     if (!(add >= 0)) add = 2.5;
     // 79 · A1: stipendio, pensione e NASpI dell'anno (i dati del 730 dell'app, tasse.js raccolta730): l'IRPEF si fa una volta sola su tutto
     let altri = null; try { if (typeof g.raccolta730 === 'function') altri = g.raccolta730(String(y)).dati; } catch (e) { altri = null; }
-    return { altri, y, per: c.ivaPer === 'mens' ? 'mens' : 'trim', fatture, spese: D().spesePiva || {}, compensi: g.SpesePiva ? g.SpesePiva.compensi(y) : 0, ritenute: r2(rit),
+    return { addCom, altri, y, per: c.ivaPer === 'mens' ? 'mens' : 'trim', fatture, spese: D().spesePiva || {}, compensi: g.SpesePiva ? g.SpesePiva.compensi(y) : 0, ritenute: r2(rit),
       prev: c.prev === 'cassa' ? 'cassa' : 'gs', altraPrev: !!c.altraPrev, cassa: c.prev === 'cassa' ? +c.cassaAnno || 0 : 0,
       versati: scr(d.versati) ? +d.versati : null, impPrec: scr(d.impPrec) ? +d.impPrec : null, redPrec: scr(d.redPrec) ? +d.redPrec : null, ivaPrec: scr(d.ivaPrec) ? +d.ivaPrec : null,
       primoAnno: annoOk(c.anno) && +c.anno >= y, add, spunte: spunte(y) };
@@ -462,7 +462,9 @@
     if (n < 0) return { t: `⚠ Scaduto il ${dm(r.data, y)}: se l’hai già pagato, tocca l’interruttore.`, vic: true };
     return { t: [`Entro il ${dm(r.data, y)}${n > 15 ? '' : n === 0 ? ', oggi' : n === 1 ? ', domani' : `, tra ${n} giorni`}`, ...extra].join(' · '), vic: n <= 15 };
   }
-  const rigaOrd = (tit, imp, sotto, sw) => `<div class="kv pvo"><span>${tit}${sotto ? `<small${sotto.vic ? ' class="vic"' : ''}>${sotto.t}</small>` : ''}</span><b>${imp}</b>${sw || ''}</div>`;
+  // 80 · M2 (02): «Pagato il 30/6 · 30% della comunale del 2025», anche da pagata
+  const comSotto = (a, y) => { const s = sottoOrd(a, y); return Object.assign({}, s, { t: `${s.t.replace(': se l’hai già pagato, tocca l’interruttore.', ': di solito si paga insieme al saldo. Se l’hai già pagato, tocca l’interruttore.')} · 30% della comunale del ${a.com}` }); }; // 02: frase sua per lo scaduto
+  const rigaOrd = (tit, imp, sotto, sw) => `<div class="kv pvo"><span>${String(tit).replace(/ · /g, '\u00a0· ')/* 80 (02): il punto resta attaccato alla parola prima */}${sotto ? `<small${sotto.vic ? ' class="vic"' : ''}>${sotto.t}</small>` : ''}</span><b>${imp}</b>${sw || ''}</div>`;
   const swOrd = (r, y) => `<input type="checkbox" class="pvsw" role="switch" data-pvsp="${r.k}" data-anno="${y}"${r.pagato ? ' checked' : ''} aria-label="${esc(`Pagato: ${r.titolo.replace(' · ', ', ')}, ${eur(r.importo)}, entro il ${dIt2(r.data)}`)}">`;
   function schedeOrd(y, tit) {
     const A = ordDi(y); if (!A) return '';
@@ -521,7 +523,7 @@
     // --- Acconti del y
     const L = A.acconti, daPag = L.filter(a => !a.pagato);
     h += `<div class="card" data-fid="pivaacc" data-sum="${A.primoAnno || !L.length ? 'Nessun acconto' : `${eur(A.giaPagati)} pagati`}"><h3>Acconti del ${y}</h3>`;
-    for (const a of L) h += rigaOrd(esc(a.titolo), eur(a.importo), sottoOrd(a, y), swOrd(a, y));
+    for (const a of L) h += rigaOrd(esc(a.titolo), eur(a.importo), a.tipo === 'add' ? comSotto(a, y) : sottoOrd(a, y), swOrd(a, y));
     if (A.primoAnno) h += '<p class="sm">Primo anno: quest’anno non ci sono acconti da pagare.</p>';
     else if (A.mancano) h += `<p class="sm">Per calcolare gli acconti scrivi l’IRPEF${gs ? ' e il reddito' : ''} del ${y - 1}.</p><div class="acts"><button type="button" class="btn ghost" data-pvvai="dati" data-anno="${y}">Scrivi i dati del ${y - 1}</button></div>`;
     else if (!L.length) h += `<p class="sm">Con i dati del ${y - 1} nel ${y} non ci sono acconti da pagare.</p>`;
@@ -529,7 +531,7 @@
     h += '</div>';
     // --- Acconti per il y+1 (fuori dal totale del y: sono soldi dell'anno dopo)
     h += `<div class="card" data-fid="pivadopo" data-sum="${eur(A.totDopo)}"><h3>Acconti per il ${y + 1}<span class="stima">stima</span></h3>`;
-    for (const a of A.dopo) h += rigaOrd(esc(a.titolo), eur(a.importo), { t: `Entro il ${dIt2(a.data)}${a.perc ? ` · ${a.perc}% dei contributi` : ''}` });
+    for (const a of A.dopo) h += rigaOrd(esc(a.titolo), eur(a.importo), { t: `Entro il ${dIt2(a.data)}${a.perc ? ` · ${a.perc}% dei contributi` : ''}${a.tipo === 'add' ? ` · 30% della comunale del ${a.com}` : ''}` });
     if (!A.dopoIrpef.length) h += `<p class="sm">Con questa stima, nel ${y + 1} l’acconto dell’IRPEF non si paga.</p>`;
     if (A.dopoIrpef.length === 2) h += sm('Gli acconti sono in due metà uguali, come per chi ha gli ISA. Se il commercialista ti dice 40% e 60%, cambia solo la divisione: il totale resta questo.'); // 79 · B1 (02)
     h += sm(`Calcolati dalla stima del ${y}. Il ${dIt2(A.date.saldo)} paghi insieme il saldo del ${y} e il 1° acconto: mettili da parte prima.`) + '</div>';
@@ -546,7 +548,7 @@
     if (P0 && (P0.iva.debito || P0.iva.detraibile)) { const dv = PC().lavorativo(`${yy}-04-30`);
       out.push({ k: `ord|${P0.y}|odich`, ord: true, tipo: 'redditi', data: dv, titolo: 'Dichiarazione IVA', sotto2: 'La manda il commercialista', importo: null, pagata: !!spunte(P0.y).odich, segni: [{ dove: 'piva', anno: P0.y, k: 'odich' }] }); }
     const D = PC().dateImposta(yy), gs = conf().prev !== 'cassa', acc = A ? A.acconti : [];
-    const primi = acc.filter(a => a.data === D.saldo), secondi = acc.filter(a => a.data !== D.saldo);
+    const primi = acc.filter(a => a.data === D.saldo && a.tipo !== 'add'), secondi = acc.filter(a => a.data !== D.saldo && a.tipo !== 'add');
     const saldo = P0 && P0.saldo > 0 ? P0.saldo : 0, parti = [...primi.map(a => ({ a, anno: yy }))];
     if (saldo || primi.length) {
       const seg = [...(saldo ? [{ dove: 'piva', anno: yy - 1, k: 'osaldo' }] : []), ...primi.map(a => ({ dove: 'piva', anno: yy, k: a.k }))];
@@ -555,6 +557,9 @@
       out.push({ k: `ord|${yy}|saldo`, ord: true, tipo: 'saldo', data: D.saldo, titolo: saldo && primi.length ? `Saldo ${yy - 1} e 1° acconto ${yy}` : saldo ? `Saldo ${yy - 1}` : `1° acconto ${yy}`,
         sotto2: saldo ? (P0.unico ? (gs ? 'IRPEF di tutti i redditi, addizionali e INPS' : 'IRPEF di tutti i redditi e addizionali') : gs ? 'IRPEF, addizionali e INPS' : 'IRPEF e addizionali') : primi.some(a => a.tipo === 'inps') ? 'IRPEF e INPS' : 'IRPEF', importo: pag ? tutto : resta, pagata: pag, segni: seg });
     }
+    // 80 · M2 (02): l'acconto della comunale è una riga a sé a giugno, con il suo interruttore
+    for (const a of acc.filter(x => x.tipo === 'add')) out.push({ k: `ord|${yy}|${a.k}`, ord: true, tipo: 'saldo', data: a.data, titolo: a.titolo, sotto2: `30% della comunale del ${a.com}`,
+      importo: a.importo, pagata: !!a.pagato, segni: [{ dove: 'piva', anno: yy, k: a.k }] });
     if (secondi.length) {
       const pag = secondi.every(a => a.pagato), unico = secondi.length === 1 && secondi[0].k === 'oiu';
       out.push({ k: `ord|${yy}|acconto`, ord: true, tipo: 'acconto', data: D.secondo, titolo: unico ? `Acconto unico ${yy}` : `2° acconto ${yy}`,

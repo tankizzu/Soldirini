@@ -35,7 +35,7 @@ test('ordinario + stipendio: una sola IRPEF, niente 730 né saldo in busta, righ
     const U = StipCalc.stima730(Object.assign({}, X.dati, { piva: { R: A.redditoLav, contrib: A.versati, rit: A.ritenute } }));
     const S = stimaTasse('2026');
     return { u: A.unico, irpef: U.calcolato.irpef, base: U.baseAcc, dopo1: A.dopoIrpef.map(a => a.importo), daParte: [S.daParte.saldo, S.daParte.tot, S.daParte.ordIva, S.daParte.ordAltro, S.accontoNovembre],
-      scad: Piva.scadenzeOrd(2027).filter(v => v.tipo === 'saldo').map(v => v.sotto2)}; });
+      scad: Piva.scadenzeOrd(2027).filter(v => v.tipo === 'saldo' && v.titolo.startsWith('Saldo')).map(v => v.sotto2)}; });
   expect(r.u).not.toBeNull(); expect(r.u.irpef).toBe(r.irpef); expect(r.u.base).toBe(r.base);
   expect(r.u.lav).toBeGreaterThan(20000); expect(r.u.piva).toBe(28000); expect(r.u.tratt).toBeGreaterThan(0); expect(r.u.usata).toBe('lav');
   expect(r.dopo1.reduce((a, b) => a + b, 0)).toBeCloseTo(r.base, 1); // acconti 2027 sulla Differenza intera

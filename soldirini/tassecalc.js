@@ -279,6 +279,8 @@
   }
   // 79 (04 del 26/12): con la partita IVA ordinaria (ISA) anche gli acconti della cedolare sono 50 e 50 (ris. 93/E/2019, ⚠ come B1);
   // il 40 e 60 resta per chi non ha la partita IVA. a = {primo, secondo} come S.affitto.acconto; con un acconto solo non cambia nulla
+  // 80 · M2 (03): «di cui comunale %», un numero finito da 0 a 3,33 (testo o numero); altrimenti null
+  const addComPulita = v => { const x = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d{1,2}([.,]\d{1,3})?\s*$/.test(v) ? +v.trim().replace(',', '.') : NaN; return Number.isFinite(x) && x >= 0 && x <= 3.33 ? Math.round(x * 1000) / 1000 : null; };
   const cedIsa = a => { if (!a || !(a.primo > 0)) return a || null; const t = r2((+a.primo || 0) + (+a.secondo || 0)), p = r2(t / 2); return Object.assign({}, a, { primo: p, secondo: r2(t - p) }); };
-  g.TasseCalc = { cedIsa, percCompensi, totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, datiAltri, stimaTasse };
+  g.TasseCalc = { addComPulita, cedIsa, percCompensi, totaleDaParte, per730, altraPulita, colfPulita, colf730, casaPulita, casaPercentuali, CASA_MAX, ALTRE_TIPI, menoTasse730, daFarValere730, famPulito, SCAGLIONI, irpef, itNumParse, cuN, cuDip730, cuAutFuori, cuAut730, raccolta730, datiAltri, stimaTasse };
 })(typeof window !== 'undefined' ? window : globalThis);

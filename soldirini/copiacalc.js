@@ -96,6 +96,7 @@
       if (T.colf != null) { const c = g.TasseCalc ? g.TasseCalc.colfPulita(T.colf) : null; if (c) T.colf = c; else delete T.colf; } // 72 (03 CB-5): due sì e tre importi, niente altro
       if (T.mant !== undefined) { const x = g.MantCalc ? g.MantCalc.manoPulita(T.mant) : null; if (x) T.mant = x; else delete T.mant; } // 74 (MA-3): due totali
       if (T.cedPag != null) { const c = g.importoUscita(T.cedPag); if (c > 0) T.cedPag = c; else delete T.cedPag; } // 75: acconti della cedolare già pagati, un importo
+      if (T.addCom != null) { const c = g.TasseCalc ? g.TasseCalc.addComPulita(T.addCom) : null; if (c != null && typeof T.addCom === 'number') T.addCom = c; else delete T.addCom; } // 80 (03): numero finito 0-3,33
       if (T.figliCarico != null && !(Number.isInteger(T.figliCarico) && T.figliCarico >= 0 && T.figliCarico <= 20)) delete T.figliCarico;
       if (T.figliDis != null && typeof T.figliDis !== 'boolean') delete T.figliDis;
     }

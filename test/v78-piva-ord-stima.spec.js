@@ -22,10 +22,10 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     expect(r.iva).toEqual([['1° trimestre', 1474.6, '2026-05-18', true], ['2° trimestre', 1706.9, '2026-08-20', true], ['3° trimestre', 1464.5, '2026-11-16', true],
       ['Acconto di dicembre', 1320, '2026-12-28', false], ['4° trimestre e saldo', 383.8, '2027-03-16', false]]);
     expect(r.ivaTot).toEqual([6600, 300, 6349.8, 1703.8]);
-    expect(r.dopo).toEqual([['IRPEF · 1° acconto', 722.5, '2027-06-30'], ['IRPEF · 2° acconto', 722.5, '2027-11-30'], ['INPS · 1° acconto', 2919.84, '2027-06-30'], ['INPS · 2° acconto', 2919.84, '2027-11-30']]);
-    expect(r.totDopo).toBe(7284.68);
+    expect(r.dopo).toEqual([['IRPEF · 1° acconto', 722.5, '2027-06-30'], ['IRPEF · 2° acconto', 722.5, '2027-11-30'], ['INPS · 1° acconto', 2919.84, '2027-06-30'], ['INPS · 2° acconto', 2919.84, '2027-11-30'], ['Addizionale comunale · acconto', 51.6, '2027-06-30']]); // 80 · M2: 30% della comunale (21.500 × 0,8%)
+    expect(r.totDopo).toBe(7336.28);
     expect(r.scad).toEqual([['IVA del 4° trimestre e saldo', '2027-03-16', 383.8, ''], ['Dichiarazione IVA', '2027-04-30', null, 'La manda il commercialista'],
-      ['Saldo 2026 e 1° acconto 2027', '2027-06-30', 6730.89, 'IRPEF, addizionali e INPS'], ['2° acconto 2027', '2027-11-30', 3642.34, 'IRPEF e INPS']]);
+      ['Saldo 2026 e 1° acconto 2027', '2027-06-30', 6686.65, 'IRPEF, addizionali e INPS'], ['Addizionale comunale · acconto', '2027-06-30', 51.6, '30% della comunale del 2026'], ['2° acconto 2027', '2027-11-30', 3642.34, 'IRPEF e INPS']]);
     expect(r.daParte).toEqual([4792.35, 1703.8, 3088.55, 0]); // punto 4 del prototipo: gli acconti del 2027 restano fuori
     expect(errori).toEqual([]);
   });
@@ -50,9 +50,11 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     await expect(pv.locator('p.pvsm')).toHaveText(['È il reddito meno i contributi pagati nel 2026 (6.500,00 €).', 'IRPEF, addizionali e contributi: il saldo si paga entro il 30/6/2027. L’IRAP i professionisti non la pagano più dal 2022.']);
     await expect(pv.locator('.note')).toHaveText('È una stima con le regole del 2026: verifica con il commercialista.');
     await expect(acc.locator('summary .sum')).toHaveText('6.200,00 € pagati');
-    expect(await righe(acc)).toEqual(['IRPEF · 1° acconto Pagato il 20/7 500,00 €', 'IRPEF · 2° acconto Pagato il 30/11 500,00 €', 'INPS · 1° acconto Pagato il 20/7 2.600,00 €', 'INPS · 2° acconto Pagato il 30/11 2.600,00 €']);
-    await expect(dopo.locator('summary')).toContainText('Acconti per il 2027stima'); await expect(dopo.locator('summary .sum')).toHaveText('7.284,68 €');
-    expect(await righe(dopo)).toEqual(['IRPEF · 1° acconto Entro il 30/6/2027 722,50 €', 'IRPEF · 2° acconto Entro il 30/11/2027 722,50 €', 'INPS · 1° acconto Entro il 30/6/2027 · 40% dei contributi 2.919,84 €', 'INPS · 2° acconto Entro il 30/11/2027 · 40% dei contributi 2.919,84 €']);
+    expect(await righe(acc)).toEqual(['IRPEF · 1° acconto Pagato il 20/7 500,00 €', 'IRPEF · 2° acconto Pagato il 30/11 500,00 €', 'INPS · 1° acconto Pagato il 20/7 2.600,00 €', 'INPS · 2° acconto Pagato il 30/11 2.600,00 €',
+      'Addizionale comunale · acconto ⚠ Scaduto il 20/7: di solito si paga insieme al saldo. Se l’hai già pagato, tocca l’interruttore. · 30% della comunale del 2025 44,24 €']); // 80 · M2: (24.932,90 − contributi stimati 6.499,60) × 0,8% × 30% (dati scritti del 2025, 04)
+    await expect(dopo.locator('summary')).toContainText('Acconti per il 2027stima'); await expect(dopo.locator('summary .sum')).toHaveText('7.336,28 €');
+    expect(await righe(dopo)).toEqual(['IRPEF · 1° acconto Entro il 30/6/2027 722,50 €', 'IRPEF · 2° acconto Entro il 30/11/2027 722,50 €', 'INPS · 1° acconto Entro il 30/6/2027 · 40% dei contributi 2.919,84 €', 'INPS · 2° acconto Entro il 30/11/2027 · 40% dei contributi 2.919,84 €',
+      'Addizionale comunale · acconto Entro il 30/6/2027 · 30% della comunale del 2026 51,60 €']);
     await expect(dopo.locator('.note')).toHaveCount(0); await expect(dopo.locator('p.pvsm', { hasText: 'due metà' })).toHaveText('Gli acconti sono in due metà uguali, come per chi ha gli ISA. Se il commercialista ti dice 40% e 60%, cambia solo la divisione: il totale resta questo.'); // 79 · B1 (02)
     await expect(dopo.locator('p.pvsm', { hasText: 'Calcolati dalla stima' })).toHaveText('Calcolati dalla stima del 2026. Il 30/6/2027 paghi insieme il saldo del 2026 e il 1° acconto: mettili da parte prima.');
     // riquadro in cima: il totale con la partita IVA dentro, senza la riga «Senza la Partita IVA»
@@ -86,10 +88,10 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     await expect(m.locator('.scr b')).toContainText(['Acconto IVA', 'IVA del 4° trimestre e saldo', 'Dichiarazione IVA', 'Saldo 2026 e 1° acconto 2027', '2° acconto 2027']);
     await expect(m.locator('.scr', { hasText: 'Dichiarazione IVA' })).toContainText('La manda il commercialista');
     await expect(m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' })).toContainText('IRPEF, addizionali e INPS');
-    await expect(m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('> .scimp')).toHaveText('6.730,89\u00a0€');
+    await expect(m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('> .scimp')).toHaveText('6.686,65\u00a0€');
     await expect(m.locator('p.scintro').last()).toHaveText('Gli importi sono stime e si aggiornano con le fatture e le spese che segni.');
     await m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('[data-sczseg]').check();
-    expect(await page.evaluate(() => [Piva.spunte(2026).osaldo, Piva.spunte(2027).oi1, Piva.spunte(2027).oc1, Piva.ordDi(2026).ancora])).toEqual([true, true, true, 0]);
+    expect(await page.evaluate(() => [Piva.spunte(2026).osaldo, Piva.spunte(2027).oi1, Piva.spunte(2027).oc1, Piva.ordDi(2026).ancora])).toEqual([true, true, true, 44.24]); // 80: resta l’acconto della comunale del 2026, non segnato
     await m.locator('.scr', { hasText: 'Saldo 2026 e 1° acconto 2027' }).locator('[data-sczseg]').uncheck();
     expect(await page.evaluate(() => [Piva.spunte(2026).osaldo, Piva.spunte(2027).oi1, Piva.ordDi(2026).ancora])).toEqual([undefined, undefined, 3088.55]);
     expect(errori).toEqual([]);
