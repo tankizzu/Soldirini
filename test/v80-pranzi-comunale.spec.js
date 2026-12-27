@@ -107,9 +107,7 @@ test('M2 · campo «di cui comunale %»: accanto ad «Addizionali %», vuoto = 0
   expect(await page.evaluate(() => [0.8, 3.33, 3.4, '0,8', NaN, -1].map(x => { const d = CopiaCalc.pulisci({ impost: { tasse: { 2026: { add: 2.53, addCom: x } } } }, Date.now(), emptyData); return d.impost.tasse[2026].addCom; })))
     .toEqual([0.8, 3.33, undefined, undefined, undefined, undefined]);
   // senza l'ordinario il campo non c'è
-  // errore che c'era già prima della 80 (anche con «Addizionali %», segnalato a 00): cambiando il campo in Tasse con l'ordinario
-  // sparisce «Cambia i limiti» delle soglie. Non è di questa versione: qui si controlla che non ce ne siano altri
-  expect(errori.filter(e => e !== "Cannot set properties of null (setting 'innerHTML')")).toEqual([]);
+  expect(errori).toEqual([]); // 80.1: «Cambia i limiti» non sparisce più (v80-1-soglie)
   const p2 = (await nuovoDispositivo(browser, { telefono: true, ora: OGGI_F })).page;
   await base(p2, { conf: { regime: 'forf' } }); await p2.evaluate(() => { tab = 'tas'; render(); });
   await expect(p2.locator('#tasAdd')).toHaveCount(1); await expect(p2.locator('#tasAddCom')).toHaveCount(0);

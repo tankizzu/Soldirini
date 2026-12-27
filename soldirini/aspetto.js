@@ -99,9 +99,17 @@ function tasse(){
 const _rc33=renderComm;
 renderComm=function(){const r=_rc33.apply(this,arguments);try{tasse();}catch(e){console.warn('Soldirini:',e);}return r;};
 const _rt33=renderTasse;
+let tasseInCorso=false; // 80.1: un disegno di Tasse alla volta
 renderTasse=function(){
+  // 80.1: se Tasse si ridisegna mentre un campo di #tasList è cambiato e ha ancora il cursore (il giro di 60 secondi mentre scrivi),
+  // togliendo il campo il browser manda «change» e il suo ridisegno partiva dentro questo, buttando via le soglie con #soglieEd.
+  // Il valore si salva subito (lo fa chi ascolta «change»); il secondo disegno si fa appena finito questo.
+  if(tasseInCorso){setTimeout(()=>renderTasse());return;}
+  tasseInCorso=true;
+  try{
   // prima di ridisegnare #tasList, le soglie tornano in #tasComm: dentro c'è «Cambia i limiti» (#soglieEd), che renderImpost riempie
   const sg=$('tasList')?.querySelector('details[data-fold="tasc:Soglie dell’anno"]');if(sg&&$('tasComm'))$('tasComm').prepend(sg);
-  const r=_rt33.apply(this,arguments);try{if($('tasComm'))renderComm();}catch(e){console.warn('Soldirini:',e);}return r;};
+  const r=_rt33.apply(this,arguments);try{if($('tasComm'))renderComm();}catch(e){console.warn('Soldirini:',e);}return r;
+  }finally{tasseInCorso=false;}};
 render();
 })();
