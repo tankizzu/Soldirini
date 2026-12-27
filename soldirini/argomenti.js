@@ -75,7 +75,7 @@ function aggiorna(da){
   else if(scena.tipo!==chiave(a))scena.cambia(chiave(a),da);
   tingi();
   let v,S=null,dici,scarto='',liv;
-  if(a.t==='tas'){v=tasse(y);dici=(v>0?'Da mettere da parte':v<0?'Probabile rimborso':'In pari')+' nel '+y;liv=.5;}
+  if(a.t==='tas'){v=tasse(y);dici=(v>0||(window.vendSolo&&vendSolo(y))?'Da mettere da parte':v<0?'Probabile rimborso':'In pari')+' nel '+y;liv=.5;} // 81: solo provvigioni (02 §3)
   else{S=serie(a,y);
     if(rieMode==='anno'){let C;try{C=contiAnno(y);}catch(e){C=null;}v=C?r2(a.val(C)):r2(S.reduce((p,c)=>p+c,0));const n=C&&C.mesi?C.mesi:12;
       scarto=n?'Media di '+eur(r2(v/n))+' al mese':'';liv=.8;}
@@ -87,7 +87,7 @@ function aggiorna(da){
       const mx=Math.max(...S.map(x=>Math.max(0,x)));liv=mx>0?Math.max(0,v)/mx:0;}
     dici=a.dici(v)+(rieMode==='anno'?' nel '+y:'');}
   $('srQTesto').textContent=a.t==='tas'?y:anno?'Anno '+y:nomeMese(m)+' '+y;$('srQuando').classList.toggle('soloAnno',a.t==='tas'); // 61 (T1): in Tasse solo «2026»
-  if(a.t==='tas')scarto='Stima sui soldi entrati nel '+y;
+  if(a.t==='tas')scarto=window.vendSolo&&vendSolo(y)?VEND_T.gia:'Stima sui soldi entrati nel '+y;
   $('srQuando').setAttribute('aria-label',a.t==='tas'?'Anno '+y:anno?`Anno ${y}, tocca per vedere un mese`:`${nomeMese(m)} ${y}, tocca per vedere tutto l’anno`);
   $('srQuando').disabled=a.t==='tas';
   $('srCambio').hidden=a.t==='tas';$('srCambio').setAttribute('aria-label',anno?'Vedi il mese':'Vedi tutto l’anno');
@@ -209,6 +209,8 @@ function progetti(C,y,anno){const per={};const P=anno?y:cur;
 function tasseB(y){let h='';
   try{const NOMI={occ5:'occasionali',sport15:'sportivi',sport5:'sportivi (INPS)'};
     for(const s of soglieAnno(y).filter(s=>(s.usato||s.arrivo)&&s.limite)){const oltre=s.usato>s.limite;
+      if(s.id==='vend'){const b=barre2('Soglia della vendita a domicilio',[['Entrati',s.usato,'#ec8f86'],oltre?['Oltre',r2(s.usato-s.limite),'#ec8f86']:['Ancora',r2(s.limite-s.usato),'#ec8f86']],'srSoglia srVend'),av=window.vendAvviso?vendAvviso(y):''; // 81 (02 §4-§5)
+        h+=b.slice(0,-6)+`<p class="muted sm" style="margin:8px 0 0">${esc(VEND_T.nota())}</p>${av?`<div class="note pvavv" id="vendAvv" style="margin-top:10px">${esc(av)}</div>`:''}</div>`;continue;}
       h+=barre2(`Soglia dei ${eur(s.limite).replace(/,00\s*€$/,'\u00a0€')} ${NOMI[s.id]||''}`.trim(),[['Entrati',s.usato,'#ec8f86'],oltre?['Oltre',r2(s.usato-s.limite),'#ec8f86']:['Ancora',r2(s.limite-s.usato),'#ec8f86']],'srSoglia');}}catch(e){/* niente soglie */}
   // voce 5: al posto degli acconti dell'anno dopo, la lista «Prossime scadenze» (scadenze.js), da oggi in poi
   try{if(window.Scadenze)h+=Scadenze.blocco();}catch(e){/* niente scadenze */}
@@ -267,7 +269,7 @@ const _render=render;
 render=function(){try{if(posta())aggiorna();}catch(e){console.warn('Soldirini:',e);}const r=_render.apply(this,arguments);try{if(posta()){aggiorna();righeTasse();}}catch(e){console.warn('Soldirini:',e);}return r;};
 // revisione 02 (C4): in Tasse niente riquadro scuro sotto la scena; le sue righe (percentuale, acconto, INPS) diventano righe normali sotto la frase
 function righeTasse(){const g=$('srRighe');if(tab!=='tas'){g.hidden=true;g.innerHTML='';return;}
-  const L=[...document.querySelectorAll('#tasBox small:not(.tit)')].filter(x=>x.textContent.trim());
+  const L=[...document.querySelectorAll('#tasBox small:not(.tit)')].filter(x=>x.textContent.trim()&&!(window.VEND_T&&x.textContent.trim()===VEND_T.gia)); // 81: «già tassate» è già sotto la cifra
   g.innerHTML=L.map(x=>`<p class="srRiga">${x.innerHTML}</p>`).join('');g.hidden=!L.length;}
 
 // ---------- cambio di argomento: pillola e dito, senza voci nuove nella cronologia (02) ----------

@@ -103,7 +103,7 @@ const chiaveSport=()=>DB.meta.seq+'|'+Object.keys(D().eventi).length+'|'+sogliaO
 const cacheProg=()=>{const k=chiaveSport();if(PCC.k!==k){PCC.k=k;PCC.m=new Map();}return PCC.m;};
 const cacheSport={has:k=>cacheProg().has(k),get:k=>cacheProg().get(k),set:(k,m)=>cacheProg().set(k,m)};
 // soglia (tasse.js) si legge solo quando serve, come prima
-function ctxProg(){return {d:D(),oggi:today(),get soglia15(){return soglia('sport15');},get soglia5(){return sogliaO('occ5',5000);},cache:cacheSport,
+function ctxProg(){return {d:D(),oggi:today(),get soglia15(){return soglia('sport15');},get soglia5(){return sogliaO('occ5',5000);},get sogliaVend(){return sogliaO('vend',6410.26);},cache:cacheSport,
   lavoriSport:(y,esc)=>typeof window.lordiLavoriSport==='function'?window.lordiLavoriSport(y,esc):[]};}
 const oreFasce=f=>PC().oreFasce(f);
 const oreOf=e=>PC().oreOf(e);

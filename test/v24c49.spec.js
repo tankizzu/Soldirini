@@ -128,9 +128,9 @@ test.describe('24c.49 · allineamenti e spazi (02 §1)', () => {
     // 24c.62 (M9): i campi stanno in «Cambia i limiti», in fondo a «Soglie dell’anno»
     await page.evaluate(() => { const c = document.getElementById('soglieCambia'); c.closest('details.fold').open = true; c.open = true; });
     const L = page.locator('#soglieEd label');
-    await expect(L).toHaveText([/^Sportivi: esenzione IRPEF/, /^Sportivi: contributi INPS/, /^Prestazioni occasionali: franchigia contributiva INPS/]);
+    await expect(L).toHaveText([/^Sportivi: esenzione IRPEF/, /^Sportivi: contributi INPS/, /^Prestazioni occasionali: franchigia contributiva INPS/, /^Vendita a domicilio$/]); // 81
     const r = await L.evaluateAll(X => X.map(l => { const i = l.querySelector('input').getBoundingClientRect(), R = document.createRange(); R.setStart(l.firstChild, 0); R.setEnd(l.firstChild, l.firstChild.length); return [Math.round(i.left), Math.round(i.width), R.getClientRects().length]; }));
-    expect(new Set(r.map(x => x[0] + '|' + x[1])).size).toBe(1); expect(r.map(x => x[2])).toEqual([1, 1, 1]);
+    expect(new Set(r.map(x => x[0] + '|' + x[1])).size).toBe(1); expect(r.map(x => x[2])).toEqual([1, 1, 1, 1]);
     expect(r[0][1]).toBeGreaterThan(300);
     const nome = await page.evaluate(() => { impost().soglie[0].nome = 'Soglia mia'; renderImpost(); return impost().soglie.map(s => s.nome); });
     await expect(L.first()).toHaveText(/^Soglia mia/); expect(nome[1]).toBe('Compensi sportivi · contributi INPS'); // il dato salvato non cambia

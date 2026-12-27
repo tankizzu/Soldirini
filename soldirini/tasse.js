@@ -1,8 +1,9 @@
 'use strict';
 // ================= Soldirini v5 · tasse, CU, cestino, storico, blocco, promemoria =================
-const CAT_NOMI={occasionale:'Prestazione occasionale',sportivo:'Compenso sportivo',altro:'Altro',piva:'Partita IVA'}; // v26: «Partita IVA» fuori dalla stima IRPEF (04 t91 §1.1)
-const CAT_INFO={occasionale:'Ritenuta del 20% (puoi cambiarla nel campo Ritenuta %, più sotto).',sportivo:'Nessuna ritenuta finché il totale dell’anno di tutte le società sportive resta sotto i 15.000 €; sulla parte oltre si applica la percentuale nel campo Ritenuta %, più sotto.',altro:'Usa la percentuale che scrivi nel campo Ritenuta %, più sotto.',piva:'Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF. Conta nella stima del forfettario quando lo segni come entrato.'};
-const catOf=p=>p?.ore?.categoria||'occasionale';
+const CAT_NOMI={occasionale:'Prestazione occasionale',sportivo:'Compenso sportivo',altro:'Altro',piva:'Partita IVA',vendita:'Vendita a domicilio'}; // v26: «Partita IVA» fuori dalla stima IRPEF (04 t91 §1.1)
+const CAT_INFO={occasionale:'Ritenuta del 20% (puoi cambiarla nel campo Ritenuta %, più sotto).',sportivo:'Nessuna ritenuta finché il totale dell’anno di tutte le società sportive resta sotto i 15.000 €; sulla parte oltre si applica la percentuale nel campo Ritenuta %, più sotto.',altro:'Usa la percentuale che scrivi nel campo Ritenuta %, più sotto.',piva:'Con il forfettario di solito non c’è ritenuta: lascia 0 %. Questi compensi contano nella stima della partita IVA, in Tasse, e non nell’IRPEF. Conta nella stima del forfettario quando lo segni come entrato.',
+  vendita:'L’azienda trattiene il 17,94% delle provvigioni (il 23% sul 78%): è la tassa finale. Non c’è altro da pagare e non va nel 730.'}; // 81 (02 §1)
+const catOf=p=>PC().catOf(p); // 81 (03): un solo elenco dei tipi, in progcalc.js
 const itNumParse=s=>{s=String(s??'').trim().replace(/[€\s]/g,'');if(!s)return 0;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return +s||0;};
 const dIt=s=>s?parseYmd(s).toLocaleDateString('it-IT'):'';
 
@@ -10,8 +11,10 @@ const dIt=s=>s?parseYmd(s).toLocaleDateString('it-IT'):'';
 SOGLIE_DEF=function(){return [
   {id:'sport15',nome:'Compensi sportivi · esenzione IRPEF',limite:15000,cat:'sportivo'},
   {id:'sport5',nome:'Compensi sportivi · contributi INPS',limite:5000,cat:'sportivo'},
-  {id:'occ5',nome:'Prestazioni occasionali · franchigia contributiva INPS',limite:5000,cat:'occasionale'}];};
+  {id:'occ5',nome:'Prestazioni occasionali · franchigia contributiva INPS',limite:5000,cat:'occasionale'},
+  {id:'vend',nome:'Vendita a domicilio · Partita IVA e contributi INPS',limite:6410.26,cat:'vendita'}];}; // 81 (02 §7, 04: 5.000 € di reddito = 78% del lordo)
 function soglieMigr(){const I=impost();
+  if(I.soglie&&I.soglie.some(s=>s.id==='sport15')&&!I.soglie.some(s=>s.id==='vend'))I.soglie.push(SOGLIE_DEF()[3]); // 81: chi ha già le soglie riceve quella nuova, le altre restano come sono
   // 52 (Ste, 17/12/2026): «franchigia contributiva», non «limite»: oltre i 5.000 € si può andare, servono i contributi
   for(const s of I.soglie||[])if(s.id==='occ5'&&s.nome==='Prestazioni occasionali · contributi INPS')s.nome='Prestazioni occasionali · franchigia contributiva INPS';
   if(I.soglie.some(s=>s.id==='sport15'))return;const old=Object.fromEntries(I.soglie.map(s=>[s.id,s.limite]));
@@ -19,7 +22,7 @@ function soglieMigr(){const I=impost();
 // 51 (Ste, 17/12/2026, 04): oltre i 15.000 € la ritenuta dei collaboratori sportivi va a scaglioni come lo stipendio
 const NOTA_SPORT15='Oltre 15.000 € la ritenuta può essere diversa. Se sei collaboratore sportivo (co.co.co.), sulla parte in più la società trattiene l’IRPEF a scaglioni con le detrazioni, come sullo stipendio. Qui Soldirini usa la percentuale del progetto: controlla la busta o chiedi al commercialista.';
 const NOME_OCC5_VECCHIO='Prestazioni occasionali · contributi INPS',nomeSoglia=s=>s.id==='occ5'&&s.nome===NOME_OCC5_VECCHIO?SOGLIE_DEF()[2].nome:s.nome; // 52
-const soglia=id=>impost().soglie.find(s=>s.id===id)?.limite??(id==='sport15'?15000:5000);
+const soglia=id=>impost().soglie.find(s=>s.id===id)?.limite??(id==='sport15'?15000:id==='vend'?6410.26:5000);
 
 // ---------- ritenuta dei compensi sportivi: solo oltre i 15.000 € dell'anno ----------
 // 48 (F6): la ritenuta dei compensi sportivi oltre la soglia (un solo contatore all'anno, anche con i lavori «Sportivo dilettante»)
@@ -43,7 +46,7 @@ soglieHtml=function(y){
     // 51: la barra piena = entrati; la parte chiara = in arrivo nell'anno (non fa scattare l'avviso)
     const pa=s.limite&&s.arrivo?Math.min(100-Math.min(100,pc),s.arrivo/s.limite*100):0,tot=r2(s.usato+(s.arrivo||0));
     const dopo=s.arrivo>0?(tot>s.limite&&pc<100?` Con quelli in arrivo nel ${y} (${eur(s.arrivo)}) arriveresti a ${eur(tot)}: ${eur(r2(tot-s.limite))} oltre la soglia.`:` In arrivo nel ${y}: ${eur(s.arrivo)}.`):'';
-    return `<div class="soglia ${cls}"><div class="sh"><b>${esc(nomeSoglia(s))}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter" role="img" aria-label="${s.arrivo>0?`${eur(s.usato)} entrati e ${eur(s.arrivo)} in arrivo su ${eur(s.limite)}`:`${eur(s.usato)} entrati su ${eur(s.limite)}`}"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i>${pa>0?`<i class="arr" style="width:${pa.toFixed(1)}%"></i>`:''}</div><small>${pc>=100&&s.cat==='occasionale'&&(occAnno(y).superata||{}).data?'':pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}${dopo}</small></div>`+(s.id==='sport15'&&tot>s.limite?`<div class="note" id="notaSport15">${NOTA_SPORT15}</div>`:'')+(s.cat==='occasionale'?occHtml(y,s):'');}).join('');
+    return `<div class="soglia ${cls}"><div class="sh"><b>${esc(nomeSoglia(s))}</b><span>${eur(s.usato)} di ${eur(s.limite)}</span></div><div class="meter" role="img" aria-label="${s.arrivo>0?`${eur(s.usato)} entrati e ${eur(s.arrivo)} in arrivo su ${eur(s.limite)}`:`${eur(s.usato)} entrati su ${eur(s.limite)}`}"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i>${pa>0?`<i class="arr" style="width:${pa.toFixed(1)}%"></i>`:''}</div><small>${pc>=100&&s.cat==='occasionale'&&(occAnno(y).superata||{}).data?'':pc>=100?'Soglia superata: parlane con il commercialista.':pc>=80?`Sei all’${Math.round(pc)}%: ti mancano ${eur(s.limite-s.usato)}.`:`Ti mancano ${eur(s.limite-s.usato)}.`}${dopo}</small></div>`+(s.id==='sport15'&&tot>s.limite?`<div class="note" id="notaSport15">${NOTA_SPORT15}</div>`:'')+(s.cat==='occasionale'?occHtml(y,s):'')+(s.id==='vend'?vendSogliaHtml(y,s):'');}).join('');
   if(altri.length)h+=`<div class="note">${esc(altri.join(', '))}: tipo “Altro”, non conta nelle soglie. Se è una prestazione occasionale o un compenso sportivo, cambialo nel progetto.</div>`;
   return h+'<p class="muted sm">Il tipo di compenso si sceglie in ogni progetto. Gli importi si cambiano in «Cambia i limiti», qui sotto: verificali con il commercialista.</p>';
 };
@@ -98,6 +101,36 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-occaltra]'
 // ---------- elenco dei pagamenti e delle attività dell'anno ----------
 // 52: contatore delle prestazioni occasionali dell'anno (progcalc.js occMap): quota INPS, soglia superata, CU
 function occAnno(y){return PC().occMap(ctxProg(),String(y));}window.occAnno=occAnno;
+// ---------- 81 · vendita a domicilio in Tasse (testi di 02 §3-§7, regole di 04) ----------
+function vendAnno(y){return PC().vendMap(ctxProg(),String(y));}window.vendAnno=vendAnno;
+const dmIt=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?`${+s.slice(8)}/${+s.slice(5,7)}`:'',dmyIt=s=>`${dmIt(s)}/${String(s).slice(0,4)}`;
+const piu30=s=>{const d=parseYmd(s);d.setDate(d.getDate()+30);return ymd(d);};
+const VEND_T={
+  nota:()=>`${eurN(soglia('vend'))} di provvigioni lorde sono 5.000\u00a0€ di reddito. Sopra servono la Partita IVA e i contributi INPS.`,
+  a80:m=>`⚠ Mancano ${eurN(m)} di provvigioni alla soglia. Sopra servono la Partita IVA, da aprire entro 30 giorni, e i contributi INPS: chiedi al commercialista.`,
+  oltre:d=>{const g=dmyIt(piu30(d)),art=/^(8|11)\//.test(g)?'l’':'il ';return `⚠ Hai superato la soglia con la vendita ${/^(8|11)\//.test(dmIt(d))?'dell’':'del '}${dmIt(d)}. La Partita IVA va aperta entro ${art}${g} e sulla parte oltre si paga l’IVA: chiedi al commercialista come fare.`;},
+  gia:'Le provvigioni sono già tassate dall’azienda',
+  finale:'La trattenuta è la tassa finale: non c’è altro da pagare, e queste provvigioni non vanno nel 730.'};
+window.VEND_T=VEND_T;
+// l'avviso della soglia (dall'80% dei soldi entrati, oppure oltre), '' se non serve
+function vendAvviso(y){const M=vendAnno(y);if(M.superata&&M.superata.data)return VEND_T.oltre(M.superata.data);if(M.a80)return VEND_T.a80(r2(M.soglia-M.usato));return '';}
+window.vendAvviso=vendAvviso;
+// la sezione «Vendita a domicilio» (02 §6)
+function vendCard(y){const M=vendAnno(y);if(!(M.lordo>0))return '';const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`;
+  const red=r2(M.oltre*0.78),mia=red>0?r2(M.tot/red*100/3):r2((M.altra?24:33.72)/3); // la percentuale vera: i mesi con un lavoro o una pensione segnati contano al 24%
+  return `<div class="card" data-fid="vendita" data-sum="${eur(M.netto)} netti" id="vendCard"><h3>Vendita a domicilio</h3>${kv(`Provvigioni lorde del ${y}`,eurN(M.lordo))}${kv('Trattenuta dell’azienda (23% sul 78%)',`− ${eurN(M.rit)}`)}
+    ${kv('Contributi INPS trattenuti',M.tua>0?`− ${eurN(M.tua)}`:eurN(0))}<p class="muted sm pvsm">${M.tua>0?`È l’${pctIt(mia)}% della parte di reddito oltre i 5.000\u00a0€ (${eurN(red)}). Altri ${eurN(M.comm)} li paga l’azienda.`:`Fino a ${eurN(soglia('vend'))} di provvigioni lorde in un anno non ci sono contributi.`}</p>
+    ${kv('Netto',eurN(M.netto),'big')}<p class="muted sm pvsm">${VEND_T.finale}</p></div>`;}
+// in «Soglie dell'anno», sotto la soglia della vendita: la domanda sulla pensione se non c'è già quella delle occasionali (02 §7)
+function vendSogliaHtml(y,s){if(!(s.usato||s.arrivo))return '';const occ=soglieAnno(y).find(z=>z.id==='occ5');if(occ&&(occ.usato||occ.arrivo))return '';
+  const T=tasseImp(y),r=T.occAltra===true?'si':T.occAltra===false?'no':'';
+  return `<div id="occDomanda"><p class="sm" style="margin:10px 0 4px;font-weight:650">Hai una pensione o un’altra previdenza obbligatoria che non segni in Soldirini?</p>
+    <div class="spcats">${[['si','Sì'],['no','No']].map(([k,t])=>{const on=(r||'no')===k;return `<button type="button" class="chip ${on?'on':''}" data-occaltra="${k}" aria-pressed="${on}">${t}</button>`;}).join('')}</div>
+    <p class="muted sm" style="margin:4px 0">Sì: contributi al 24%, il 6,24% delle provvigioni a tuo carico. No: 33,72%, l’8,77% a tuo carico. Conta solo oltre i ${eurN(soglia('vend'))}.</p>
+    <p class="muted sm" style="margin:0 0 4px" id="occPerche">I mesi con un lavoro dipendente o una pensione segnati in Soldirini contano già al 24%. Rispondi Sì solo se ne hai un’altra che qui non c’è.</p></div>`;}
+// la cifra in cima: con solo provvigioni (niente da pagare né rimborsi) «Da mettere da parte · 0,00 € · già tassate» (02 §3)
+function vendSolo(y,S){try{S=S||stimaTasse(y);return vendAnno(y).lordo>0&&!(S.daParte.tot>0)&&!(S.daParte.rimborso>0);}catch(e){return false;}}
+window.vendSolo=vendSolo;
 function elencoPagamenti(y){pagamenti();return PC().elencoPagamenti(ctxProg(),y);} // 48: progcalc.js
 const quandoPag=it=>it.data?dIt(it.data):`previsto ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 51 (file per il commercialista: lì resta «previsto», 02 del 23/12)
 const quandoPagApp=it=>it.data?`entrati il ${dIt(it.data)}`:`in arrivo ${it.mi.slice(5)}/${it.mi.slice(0,4)}${it.prev?' · scelto da te':''}`; // 68: nell'app le tre parole
@@ -487,13 +520,14 @@ function renderTasse(){
   const pct=TC.percCompensi(S,S._X,S._dip,S._inps); // sotto l'1% la frase non dice niente: non c'è (vedi sotto)
   // 67 (punto 1, scelta D1 di Ste del 22/12): il numero grande è il totale unico da mettere da parte (saldo, forfettario, acconti);
   // sotto quanto è per quest'anno e quanto di acconti; la quota INPS occasionale è già trattenuta dal committente e non si somma
-  const DP=S.daParte,anno1=+y+1,tit=DP.tot>0?'Da mettere da parte':DP.rimborso>0?'Probabile rimborso':'In pari';
-  const dett=[];if(DP.tot>0&&DP.acconti>0&&DP.anno>=0)dett.push(`di cui per il ${y}: <b>${eur(DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`);
+  const DP=S.daParte,anno1=+y+1,vSolo=vendSolo(y,S),tit=DP.tot>0||vSolo?'Da mettere da parte':DP.rimborso>0?'Probabile rimborso':'In pari'; // 81: solo provvigioni
+  const dett=[];if(vSolo)dett.push(VEND_T.gia);if(DP.tot>0&&DP.acconti>0&&DP.anno>=0)dett.push(`di cui per il ${y}: <b>${eur(DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`);
   if(DP.anno<0&&DP.acconti>0)dett.push(`rimborso del ${y}: <b>${eur(-DP.anno)}</b> · acconti per il ${anno1}: <b>${eur(DP.acconti)}</b>`); // 04 §1: il rimborso si toglie dal totale
   if(DP.tot>0&&DP.ord&&DP.piva>0)dett.push(`comprende la partita IVA: <b>${eur(DP.ordIva)}</b> di IVA e <b>${eur(DP.ordAltro)}</b> di IRPEF, addizionali e contributi`); // 78 (O4)
   else if(DP.tot>0&&DP.piva>0)dett.push(`comprende la partita IVA: <b>${eur(DP.piva)}</b> di imposta e contributi${DP.versati>0?` (tolti ${eur(DP.versati)} già pagati)`:''}`);
   const accIrp=S.accontoNovembre>0?`<small class="det" id="tasAcc">Acconti IRPEF per il ${anno1}: ${S.accontoLuglio>0?`<b>${eur(S.accontoLuglio)}</b> a luglio e `:''}<b>${eur(S.accontoNovembre)}</b> a novembre</small>`:'';
   h+=`<div class="tasBox" id="tasBox"${DP.ord?' data-ord=""':''}><small class="tit">${tit}</small><b>${eur(DP.tot>0?DP.tot:DP.rimborso)}</b>${pct>=1?`<small class="det">Cioè circa il <b>${pct}%</b> di ogni compenso netto</small>`:''}${dett.map((t,i)=>`<small class="det" id="tasDi${i}">${t}</small>`).join('')}${accIrp}${S.accCedNovembre>0?`<small class="det" id="tasAccCed">Acconti cedolare per il ${anno1}: ${S.accCedLuglio>0?`<b>${eur(S.accCedLuglio)}</b> a luglio e `:''}<b>${eur(S.accCedNovembre)}</b> a novembre</small>`:''}${S.ded>0?`<small class="det" id="tasOcc">Quota INPS delle prestazioni occasionali: <b>${eur(S.ded)}</b>, già trattenuta dal committente. Non devi metterla da parte.</small>`:''}</div>`;
+  h+=vendCard(y); // 81 (02 §6)
   if(S.unicoOrd)h+=`<div class="card" data-sum="" data-fid="stima"><h3>Come è calcolato</h3>
     <p class="sm" id="tasUnico">Partita IVA e ${esc(Piva.unicoAltro(S.O.unico))} insieme: l’IRPEF si calcola una volta sola su tutti i tuoi redditi, come nella dichiarazione dei redditi. Il saldo si paga il 30 giugno, con quello della Partita IVA.</p>
     ${S.daParte.tot>0&&S.mesiRest?`<div class="kv"><span>Al mese, da qui a dicembre</span><b>${eur(r2(S.daParte.tot/S.mesiRest))}</b></div>`:''}
@@ -698,7 +732,7 @@ renderRiepilogo=function(){
   foldify($('rieAnno'),'riea');
 };
 const _openProj5=openProj;
-openProj=function(id){_openProj5(id);$('pjCat').value=catOf(pe.p);$('pjCatInfo').textContent=CAT_INFO[catOf(pe.p)];if(typeof tipiPj==='function')tipiPj();if($('pjOccBox'))$('pjOccBox').innerHTML='';occA3Chiuso=false;occProgetto();};
+openProj=function(id){_openProj5(id);$('pjCat').value=catOf(pe.p);$('pjCatInfo').textContent=CAT_INFO[catOf(pe.p)];vendProgetto();if(typeof tipiPj==='function')tipiPj();if($('pjOccBox'))$('pjOccBox').innerHTML='';occA3Chiuso=false;occProgetto();};
 // 52 · nel foglio del progetto occasionale: bollo (O6) e committente privato (04 Q3); A3 per un progetto nuovo (O4, 02 §2)
 const swOcc=(id,t,sotto,on)=>`<label class="fasw pvswf" for="${id}"><span class="tx"><span>${t}</span><small>${sotto}</small></span><input type="checkbox" class="pvsw" role="switch" id="${id}"${on?' checked':''}></label>`;
 let occA3Chiuso=false;
@@ -711,6 +745,28 @@ function occProgetto(){const box=$('pjOccBox'),a3=$('pjOccA3');if(!box||!pe)retu
 document.addEventListener('click',e=>{if(e.target.id==='pjOccA3Ok'){occA3Chiuso=true;$('pjOccA3').hidden=true;}});
 document.addEventListener('change',e=>{if(e.target.id==='pjOccPriv'&&e.target.checked&&$('pjO-ritenuta'))$('pjO-ritenuta').value=0;
   if(e.target.id==='pjOccPriv'&&!e.target.checked&&$('pjO-ritenuta')&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;});
+// 81 · vendita a domicilio (02 §1-§2): nel progetto niente «Ore e ritenuta d’acconto»; nell'attività la casella «Provvigioni»
+const VEND_TESTI={info2:'Segna ogni vendita, o il totale del mese, come attività di questo progetto, con le provvigioni lorde.',
+  casella:'Provvigioni',lorde:'Provvigioni lorde €',tratt:'L’azienda trattiene il 17,94% (il 23% sul 78%): è la tassa finale.'};
+function vendProgetto(){if(!$('pjCat')||!$('pjOre'))return;const v=$('pjCat').value==='vendita';
+  let n=$('pjVendInfo');if(!n){$('pjCatInfo').insertAdjacentHTML('afterend','<p class="muted sm" id="pjVendInfo" hidden></p>');n=$('pjVendInfo');}
+  n.hidden=!v;n.textContent=v?VEND_TESTI.info2:'';
+  $('pjOre').closest('label').hidden=v;$('pjOreBox').hidden=v||!$('pjOre').checked;}
+const _readProj81=readProj;
+readProj=function(){const p=_readProj81();if(p.ore&&p.ore.categoria==='vendita'){p.ore.attivo=true;p.ore.ritenuta=PC().VEND_DEF.rit;}return p;}; // le provvigioni sono attività con compenso
+let evOreTesto=null;
+function vendEv(e){const p=e&&prog(e.pid),v=!!p&&catOf(p)==='vendita',lab=$('evOre').closest('label'),tn=[...lab.childNodes].find(x=>x.nodeType===3&&x.textContent.trim());
+  if(evOreTesto==null&&tn)evOreTesto=tn.textContent;if(tn)tn.textContent=' '+(v?VEND_TESTI.casella:evOreTesto.trim());
+  $('evFisso').closest('label').hidden=v;$('evFissoBox').firstChild.textContent=v?VEND_TESTI.lorde:'Compenso lordo €';
+  if(v){$('evFisso').checked=true;$('evFasceBox').hidden=true;$('evFissoBox').hidden=false;}
+  $('evRit').closest('.g2').hidden=v;
+  let t=$('evVendN');if(!t){$('evCalc').insertAdjacentHTML('beforebegin','<p class="muted sm" id="evVendN" hidden></p>');t=$('evVendN');}t.hidden=!v;t.textContent=v?VEND_TESTI.tratt:'';}
+const _fillEv81=fillEv;fillEv=function(e){const r=_fillEv81.apply(this,arguments);try{vendEv(e);calcEv();}catch(x){console.warn('Soldirini:',x);}return r;};
+const _calcEv81=calcEv;calcEv=function(){_calcEv81();const e=md&&md.e,p=e&&prog(e.pid);if(!p||catOf(p)!=='vendita'||!$('evOre').checked)return;
+  const s=soldiOre(Object.assign({},readEv(),{ore:true}));let inps=0;try{const ym=($('evDate').value||e.data||'').slice(0,7),vo=PC().vendPagamento(ctxProg(),e.pid,ym);if(vo&&vo.tua)inps=vo.tua;}catch(x){inps=0;}
+  $('evCalc').textContent=`Lordo ${eur(s.lordo)} · trattenuta ${eur(s.rit)} · netto ${eur(r2(s.netto-inps))}${inps?` · contributi INPS ${eur(inps)}`:''}`;};
+// app.js lega l'input dei campi alla calcEv di allora: per le provvigioni serve quella di adesso
+for(const id of ['evFissoV','evTar','evRit','evKm','evDate']){const el=document.getElementById(id);if(el)el.addEventListener('input',()=>{const p=md&&md.e&&prog(md.e.pid);if(p&&catOf(p)==='vendita')calcEv();});}
 const _readProj52=readProj;
 readProj=function(){const p=_readProj52();if(p.ore&&p.ore.categoria==='occasionale'&&$('pjOccBollo')){
   if($('pjOccBollo').checked)delete p.occBollo;else p.occBollo='mio';if($('pjOccPriv').checked)p.occPrivato=true;else delete p.occPrivato;}return p;};
@@ -766,7 +822,7 @@ function bind5(){
   $('tasComm').addEventListener('click',e=>{if(e.target.id==='csvAnno'){const y=cur.slice(0,4);download(new TextEncoder().encode(csvAnno(y)),`Riepilogo ${y} per il commercialista.csv`,'text/csv');toast('File scaricato: si apre con Excel');}});
   $('pjCat').onchange=()=>{$('pjCatInfo').textContent=CAT_INFO[$('pjCat').value];
     // 53: in un progetto nuovo il tipo di attività segue la categoria (sportivo = Allenamento, gli altri = Lavoro) finché l'utente non lo cambia
-    if(pe&&pe.isNew&&$('pjTipo')&&['allenamento','lavoro'].includes($('pjTipo').value))$('pjTipo').value=$('pjCat').value==='sportivo'?'allenamento':'lavoro';if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;occProgetto();};
+    if(pe&&pe.isNew&&$('pjTipo')&&['allenamento','lavoro'].includes($('pjTipo').value))$('pjTipo').value=$('pjCat').value==='sportivo'?'allenamento':'lavoro';if($('pjCat').value==='occasionale'&&!+$('pjO-ritenuta').value)$('pjO-ritenuta').value=20;occProgetto();vendProgetto();};
   $('cestBox').addEventListener('click',e=>{const b=e.target.closest('[data-rip]');if(b)ripristina(b.dataset.rip,b.dataset.k);});
   $('sicBox').addEventListener('click',e=>{if(e.target.id==='pinSet'||e.target.id==='pinCambia')impostaPin();if(e.target.id==='pinTogli')togliPin();});
   $('sicBox').addEventListener('change',e=>{if(e.target.id==='bioOn')attivaBio(e.target.checked);});

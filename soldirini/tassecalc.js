@@ -50,7 +50,7 @@
     const prSenza = r2(by.occasionale + by.altro + Math.max(0, by.sportivo + sportL - x.soglia));
     const prR = r2(prSenza + CA.reduce((a, c) => a + c.R, 0));
     // v26: senza i progetti «Partita IVA» · 24c.66 (R-CU-10): senza i progetti coperti da una CU, più le ritenute delle CU
-    const prRit = r2(x.per.filter(t => t.cat !== 'piva' && !coperti.has(t.pid)).reduce((a, t) => a + (+t.rit || 0), 0) + CA.reduce((a, c) => a + c.rit, 0) + (+L.ritSport || 0));
+    const prRit = r2(x.per.filter(t => t.cat !== 'piva' && t.cat !== 'vendita' && !coperti.has(t.pid)).reduce((a, t) => a + (+t.rit || 0), 0) + CA.reduce((a, c) => a + c.rit, 0) + (+L.ritSport || 0));
     const n = L.lavori.length + (Pn ? 1 : 0) + (prR > 0 ? 1 : 0);
     const cuTutti = cuNomi.length > 0 && L.lavori.every(l => l.cu) && !Pn && !(prSenza > 0) && !x.affitto;
     const add = Pn && (String(Pn.add.reg ?? '').trim() || String(Pn.add.com ?? '').trim()) ? { reg: Pn.add.reg, com: Pn.add.com, unica: false } : { reg: x.addMano, com: null, unica: true };
@@ -88,7 +88,7 @@
     const mesiRest = String(+x.oggi.slice(0, 4)) === String(y) ? 12 - (+x.oggi.slice(5, 7) - 1) : 12;
     // 52 (E21): la quota INPS delle occasionali si toglie dal reddito per IRPEF e addizionali, non per la detrazione art. 13 c. 5 (E6)
     const ded = r2(Math.min(imp, Math.max(0, X ? +X.dati.progetti.ded || 0 : +x.dedInps || 0)));
-    const addP = r2((imp - ded) * (+String(x.add).replace(',', '.') || 0) / 100), rit = r2(x.per.filter(t => t.cat !== 'piva').reduce((a, t) => a + (+t.rit || 0), 0) + (X ? X.ritSport : 0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2)
+    const addP = r2((imp - ded) * (+String(x.add).replace(',', '.') || 0) / 100), rit = r2(x.per.filter(t => t.cat !== 'piva' && t.cat !== 'vendita').reduce((a, t) => a + (+t.rit || 0), 0) + (X ? X.ritSport : 0)); // v26: la ritenuta dei progetti «Partita IVA» non si scala dall'IRPEF (04 t91 §1.2); 81: nemmeno quella della vendita a domicilio (a titolo d'imposta)
     // 24c.56 (A1, 04 R-DP-1/2): con lavori o pensione nell'app, la stessa stima del 730 fatta con e senza i compensi; la differenza
     // (IRPEF netta − cuneo − integrativo che spettano) è l'IRPEF in più. Campo a mano e CU non si usano (sono già i redditi dell'app)
     const SC = g.StipCalc;

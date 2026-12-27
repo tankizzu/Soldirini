@@ -553,7 +553,7 @@ test.describe('v24 · confronti con la 24csp pubblicata', () => {
     const leggi = page => page.evaluate(() => { const A = aggrega('2026'); return { tot: A.tot, mesi: A.mesi.map(m => [m.netto, m.rimb, m.lordo, m.rit]), soglie: soglieAnno('2026').map(s => s.usato + (s.arrivo || 0)), // 51: entrati + in arrivo = il vecchio «usato»
       ott: [contiMese('2026-10').sp, contiMese('2026-10').fTot], nov: [contiMese('2026-11').sp, contiMese('2026-11').fTot, contiMese('2026-11').fAdd] }; });
     const a = await leggi(await apri(browser, prima.sito)), b = await leggi(await apri(browser, SITO));
-    expect(b.tot).toEqual(a.tot); expect(b.mesi).toEqual(a.mesi); expect(b.soglie).toEqual(a.soglie);
+    expect(b.tot).toEqual(a.tot); expect(b.mesi).toEqual(a.mesi); expect(b.soglie.slice(0, 3)).toEqual(a.soglie); expect(b.soglie.slice(3)).toEqual([0]); // 81: la soglia della vendita a domicilio non c'era
     expect(b.ott).toEqual(a.ott); // ottobre: tutte già addebitate
     expect(b.nov.slice(0, 2)).toEqual(a.nov.slice(0, 2)); // spese e totale del mese uguali; nei rimanenti la 24csp usava solo le addebitate (fAdd 450), la v24 tutte (D-066)
   });

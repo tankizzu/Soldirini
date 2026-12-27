@@ -29,7 +29,9 @@
   const eventi = x => eventiTutti(x).filter(e => e.stato !== 'previsto');
   const eventiDel = (x, fn, tutti) => (tutti ? eventiTutti(x) : eventi(x)).filter(fn).sort((a, b) => (a.data + (a.ora || '') + a.created).localeCompare(b.data + (b.ora || '') + b.created));
   const pagamenti = x => x.d.pagamenti || {};
-  const catOf = p => p?.ore?.categoria || 'occasionale';
+  // 81 (03): solo i tipi conosciuti; un valore sconosciuto (per esempio da una copia ripristinata) vale «occasionale»
+  const CATEGORIE = ['occasionale', 'sportivo', 'altro', 'piva', 'vendita'];
+  const catOf = p => (CATEGORIE.includes(p?.ore?.categoria) ? p.ore.categoria : 'occasionale');
   // 52 (04 Q3): committente privato, non sostituto d'imposta: niente ritenuta e nessuna quota INPS calcolata
   const occPrivato = p => !!p && p.occPrivato === true && catOf(p) === 'occasionale';
 
@@ -40,7 +42,7 @@
   const isFisso = e => e.fisso != null && e.fisso !== '';
   function soldiOreBase(x, e) {
     if (!e.ore) return { ore: 0, lordo: 0, rit: 0, netto: 0 };
-    const p = prog(x, e.pid); const tar = e.tariffa ?? p?.ore?.tariffa ?? 0, rp = occPrivato(p) ? 0 : e.rit ?? p?.ore?.ritenuta ?? 20;
+    const p = prog(x, e.pid); const tar = e.tariffa ?? p?.ore?.tariffa ?? 0, rp = catOf(p) === 'vendita' ? VEND_DEF.rit : occPrivato(p) ? 0 : e.rit ?? p?.ore?.ritenuta ?? 20; // 81: vendita a domicilio, sempre 17,94%
     const ore = isFisso(e) ? 0 : oreOf(e);
     const lordo = isFisso(e) ? r2(e.fisso) : r2(ore * tar);
     const rit = r2(lordo * rp / 100);
@@ -239,6 +241,31 @@
     }
     R.cumulo = cum; if (x.cache) x.cache.set(k, R); return R;
   }
+  // 81 · vendita a domicilio (L. 173/2005, regole di 04): l'azienda trattiene il 23% sul 78% delle provvigioni (17,94%), a titolo
+  // d'imposta. Fino a 5.000 € di reddito (78% del lordo = 6.410,26 € lordi, tutte le aziende) niente contributi; sulla parte oltre
+  // Gestione separata 33,72% (24% con un'altra previdenza o nei mesi con lavoro dipendente o pensione, come le occasionali):
+  // 1/3 all'incaricato (trattenuto dall'azienda), 2/3 all'azienda. Soglia in lordi (impost.soglie 'vend', di base 6.410,26).
+  // Avviso dall'80% (a80); superata = la prima vendita oltre: la Partita IVA va aperta entro 30 giorni.
+  const VEND_DEF = { rit: 17.94, quota: 78, reddito: 5000, soglia: 6410.26, aliq: 33.72, aliqRidotta: 24 };
+  function vendMap(x, y) {
+    y = String(y); const k = 'vend|' + y; if (x.cache && x.cache.has(k)) return x.cache.get(k);
+    const V = VEND_DEF, T = +(x.sogliaVend ?? V.soglia) || V.soglia, altra = occAltra(x, y);
+    let cum = 0;
+    const R = { y, soglia: T, aliq: V.aliq, aliqRidotta: V.aliqRidotta, altra, voci: {}, usato: 0, arrivo: 0, lordo: 0, rit: 0, oltre: 0, tot: 0, tua: 0, comm: 0, netto: 0, a80: null, superata: null };
+    const segna = (dove, i) => { if (!R[dove]) R[dove] = { data: i.data, mi: i.mi, pid: i.pid, ym: i.ym }; };
+    for (const i of elencoPagamentiBase(x, y)) {
+      if (i.tp !== 'o' || !i.lordo || catOf(i.p) !== 'vendita') continue;
+      const prima = cum, dopo = r2(prima + i.lordo); cum = dopo; if (i.data) R.usato = r2(R.usato + i.lordo); else R.arrivo = r2(R.arrivo + i.lordo);
+      const oltre = r2(Math.max(0, dopo - Math.max(T, prima))), cop = altra ? 'altra' : occCoperto(x, i.mi), aliq = cop ? V.aliqRidotta : V.aliq;
+      const tot = r2(oltre * V.quota / 100 * aliq / 100), tua = r2(tot / 3), comm = r2(tot - tua), rit = r2(+i.rit || 0);
+      R.voci[`${i.pid}|${i.ym}`] = { pid: i.pid, ym: i.ym, mi: i.mi, data: i.data, lordo: i.lordo, rit, prima, oltre, aliq, cop, tot, tua, comm, netto: r2(i.lordo - rit - tua) };
+      if (i.data && dopo >= T * 0.8) segna('a80', i); if (i.data && dopo > T) segna('superata', i); // avvisi solo con i soldi entrati (02 §5)
+      R.lordo = r2(R.lordo + i.lordo); R.rit = r2(R.rit + rit); R.oltre = r2(R.oltre + oltre); R.tot = r2(R.tot + tot); R.tua = r2(R.tua + tua); R.comm = r2(R.comm + comm);
+    }
+    R.netto = r2(R.lordo - R.rit - R.tua); R.cumulo = cum; if (x.cache) x.cache.set(k, R); return R;
+  }
+  function vendPagamento(x, pid, ym) { const p = prog(x, pid); if (catOf(p) !== 'vendita') return null;
+    const mf = meseFiscale(x, pid, ym, 'o'); return vendMap(x, mf.slice(0, 4)).voci[`${pid}|${ym}`] || null; }
   // la voce di un compenso (progetto e mese del lavoro), nell'anno in cui si incassa; null se non è un compenso occasionale
   function occPagamento(x, pid, ym) { const p = prog(x, pid); if (catOf(p) !== 'occasionale') return null;
     const mf = meseFiscale(x, pid, ym, 'o'); return occMap(x, mf.slice(0, 4)).voci[`${pid}|${ym}`] || null; }
@@ -261,7 +288,7 @@
     return { attese: L, n: L.filter(c => c.ha).length, m: L.length, entro: `${+y + 1}-03-16` };
   }
   g.ProgCalc = { cuAttese, bolloMioDi, progetti, prog, eventiTutti, eventi, eventiDel, catOf, oreFasce, oreOf, isFisso, soldiOreBase, soldiOre, sportProgetti, vociSport, sportMap,
-    occPrivato, occValori, occCoperto, occAltra, occCU, occMap, occPagamento,
+    occPrivato, occValori, occCoperto, occAltra, occCU, occMap, occPagamento, VEND_DEF, vendMap, vendPagamento,
     contiAttivita, kmOf, motivo, etichetta, meseExtra, speseMese, docData, riepilogo, dovuti, meseIncasso, meseFiscale, aggrega, soglieAnno, elencoPagamenti, elencoPagamentiBase,
     daConfermare, pagOk, prevOk, dataOk, addMesi, nomeMese, TIPI };
 })(window);

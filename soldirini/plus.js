@@ -3,7 +3,7 @@
 function SOGLIE_DEF(){return [
   {id:'sport',nome:'Compensi sportivi (soglia di esenzione)',limite:15000,cat:'sportivo'},
   {id:'occ',nome:'Prestazioni occasionali (soglia contributi INPS)',limite:5000,cat:'occasionale'}];}
-const CATEGORIE={sportivo:'Compenso sportivo',occasionale:'Prestazione occasionale',altro:'Altro',piva:'Partita IVA'}; // v26
+const CATEGORIE={sportivo:'Compenso sportivo',occasionale:'Prestazione occasionale',altro:'Altro',piva:'Partita IVA',vendita:'Vendita a domicilio'}; // v26; 81
 const SPESE={pedaggio:'Pedaggio',parcheggio:'Parcheggio',pasto:'Pasto',pernottamento:'Pernottamento',altro:'Altro'};
 const impost=()=>{const d=D();if(!d.impost)d.impost={soglie:SOGLIE_DEF(),tema:'auto',promemoria:false,updatedAt:0};if(!d.impost.soglie||!d.impost.soglie.length)d.impost.soglie=SOGLIE_DEF();return d.impost;};
 const pagamenti=()=>D().pagamenti||(D().pagamenti={});
@@ -581,8 +581,8 @@ function applyTema(){const t=impost().tema,r=document.documentElement;
   if(impost().barra==='dx')r.dataset.barra='dx';else delete r.dataset.barra;
   try{if(r.dataset.barra)localStorage.setItem('soldirini-barra','dx');else localStorage.removeItem('soldirini-barra');}catch(e){}}
 // 24c.49 (02 A7): le soglie di partenza (tasse.js) si mostrano con un'etichetta corta, su una riga; una soglia rinominata resta com'è
-const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · franchigia contributiva INPS'};
-const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: franchigia contributiva INPS'};
+const SOGLIA_NOME={sport15:'Compensi sportivi · esenzione IRPEF',sport5:'Compensi sportivi · contributi INPS',occ5:'Prestazioni occasionali · franchigia contributiva INPS',vend:'Vendita a domicilio · Partita IVA e contributi INPS'};
+const SOGLIA_CORTA={sport15:'Sportivi: esenzione IRPEF',sport5:'Sportivi: contributi INPS',occ5:'Prestazioni occasionali: franchigia contributiva INPS',vend:'Vendita a domicilio'}; // 81: il nome della riga in «Soglie dell’anno» (02)
 function renderImpost(){
   const I=impost();$('tema').value=I.tema||'auto';$('promem').checked=!!I.promemoria;$('promScad').checked=!!I.promScadenze;$('festeCal').checked=I.festeCal!==false; // 24c.8 (D-144): accesa di partenza
   $('contiDa').value=/^\d{4}-(0[1-9]|1[0-2])$/.test(I.contiDa||'')?I.contiDa:''; // 24c.12 (D-157)
