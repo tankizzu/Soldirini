@@ -83,6 +83,8 @@
       d[k] = fix(o[k]);
     }
     if (d.impost.soglie != null && !Array.isArray(d.impost.soglie)) d.impost.soglie = null;
+    // 82: le coppie dette «due incassi diversi» (progetto|mese|fattura), solo testi in quel formato
+    if (d.impost.doppiNo != null) d.impost.doppiNo = (Array.isArray(d.impost.doppiNo) ? d.impost.doppiNo : []).filter(k => typeof k === 'string' && /^[\w-]{1,60}\|\d{4}-\d{2}\|[\w-]{1,200}$/.test(k)).slice(-200);
     // 70 (voce 7): del fondo pensione la risposta conosciuta e un importo, niente testo libero
     if (piano(d.fondi)) for (const f of Object.values(d.fondi)) {
       if (!piano(f)) continue;

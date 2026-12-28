@@ -836,6 +836,37 @@ function bind5(){
   $('icsBtn').onclick=icsPromemoria;
 }
 
+// ---------- 82 · incasso forse segnato due volte (occasionale e fattura; testi di 02, consegne/02-modifiche-82-doppioni.md; regola di 04) ----------
+const DOPP_T={
+  tasse:x=>`⚠ Forse hai segnato due volte lo stesso incasso: ${eurN(x.lordo)} in «${x.nome}» (prestazione occasionale, ${x.gm}) e ${eurN(x.totale)} nella fattura n. ${x.numero}${x.cliente?` a ${x.cliente}`:''} (${x.gmF}${x.cifra==='totale'?'':`, compenso ${eurN(x.compenso)}`}). Così conta sia nell’IRPEF sia nella Partita IVA. Tieni solo quello giusto.`,
+  progetto:x=>`⚠ Forse questo incasso è segnato due volte: ${eurN(x.lordo)} qui (${x.gm}) e ${eurN(x.totale)} nella fattura n. ${x.numero}${x.cliente?` a ${x.cliente}`:''} (${x.gmF}${x.cifra==='totale'?'':`, compenso ${eurN(x.compenso)}`}). Così conta sia nell’IRPEF sia nella Partita IVA. Tieni solo quello giusto.`,
+  apriP:n=>`Apri «${n}»`,apriF:n=>`Apri la fattura n. ${n}`,diversi:'Sono due incassi diversi',toast:'✓ Non te lo dico più per questi due incassi'};
+window.DOPP_T=DOPP_T;
+const doppiNo=()=>{const v=impost().doppiNo;return Array.isArray(v)?v.filter(k=>typeof k==='string'):[];};
+// i compensi occasionali pagati negli anni chiesti, poi le coppie con le fatture (FattDati.doppi)
+function doppi(anni,pid){if(!window.FattDati||!window.Fatture||!Fatture.attive())return[];const occ=[];
+  for(const y of anni)for(const i of PC().elencoPagamenti(ctxProg(),String(y)))if(i.tp==='o'&&i.data&&catOf(i.p)==='occasionale'&&(!pid||i.pid===pid))occ.push({pid:i.pid,ym:i.ym,lordo:i.lordo,data:i.data,nome:i.p.nome});
+  const V=FattDati.crea({d:D(),oggi:today(),attive:()=>Fatture.attive()}),gm=d=>`${d.slice(8,10)}/${d.slice(5,7)}`;
+  return V.doppi(occ,doppiNo()).map(x=>({...x,nome:(occ.find(o=>o.pid===x.pid&&o.ym===x.ym)||{}).nome||'',gm:gm(x.data),gmF:gm(x.dataF)}));}
+window.doppi=doppi;
+function doppioBox(x,dove){const b=(t,att)=>`<button type="button" class="btn ghost sm" ${att} style="min-height:44px;width:100%;justify-content:center">${esc(t)}</button>`;
+  return `<div class="note pvavv dopp" data-dopp="${esc(x.k)}" style="margin:0 0 12px">${esc(DOPP_T[dove](x))}<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${dove==='tasse'?b(DOPP_T.apriP(x.nome),`data-dopp-p="${esc(x.pid)}"`):''}${b(DOPP_T.apriF(x.numero),`data-dopp-f="${esc(x.f.id)}"`)}${b(DOPP_T.diversi,`data-dopp-no="${esc(x.k)}"`)}</div></div>`;}
+// in Tasse, in cima alla scheda della Partita IVA (la chiama piva.js)
+function doppiHtml(y){try{return doppi([+y]).map(x=>doppioBox(x,'tasse')).join('');}catch(e){return '';}}
+window.doppiHtml=doppiHtml;
+// nella scheda del progetto occasionale, subito sotto la testata
+function doppiProgetto(){let box=$('pjDopp');if(!box){box=document.createElement('div');box.id='pjDopp';$('pjOccA3').after(box);}
+  const p=pe&&pe.p,id=p&&prog(p.id)?p.id:null,y=+today().slice(0,4);let L=[];
+  try{if(id&&catOf(p)==='occasionale')L=doppi([y-1,y],id);}catch(e){L=[];}
+  box.innerHTML=L.map(x=>doppioBox(x,'progetto')).join('');box.hidden=!L.length;}
+const _openProj82=openProj;openProj=function(id){_openProj82(id);doppiProgetto();};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dopp-p],[data-dopp-f],[data-dopp-no]');if(!b)return;
+  if(b.dataset.doppP){openProj(b.dataset.doppP);return;}
+  if(b.dataset.doppF){if(!$('pjModal').hidden)closeProj();window.FattNuova&&FattNuova.apri(b.dataset.doppF);return;}
+  const k=b.dataset.doppNo,I=impost(),prima=doppiNo();I.doppiNo=[...prima.filter(x=>x!==k),k].slice(-200);I.updatedAt=Date.now();changed();
+  const ridisegna=()=>{if(tab==='tas')renderTasse();if(!$('pjModal').hidden)doppiProgetto();};ridisegna();
+  toastAzione(DOPP_T.toast,'Annulla',()=>{const J=impost();J.doppiNo=doppiNo().filter(x=>x!==k);J.updatedAt=Date.now();changed();ridisegna();});});
+
 // ---------- avvio v5 ----------
 soglieMigr();svuotaVecchi();bind5();
 if(lockCfg())blocca();

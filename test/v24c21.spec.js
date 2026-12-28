@@ -250,8 +250,8 @@ test.describe('24c.21 · Termini e privacy (03), firma', () => {
     // copia per l'uso senza rete e versione
     const sw = await leggi('sw.js');
     expect(sw).toContain("'privacy.html', 'termini.html',");
-    expect(sw).toContain("const VERSIONE = 'soldirini-81';");
-    expect(await page.evaluate(() => APP_VERSIONE)).toBe('81');
+    expect(sw).toContain("const VERSIONE = 'soldirini-82';");
+    expect(await page.evaluate(() => APP_VERSIONE)).toBe('82');
     // la pagina si apre e si legge nei due temi
     for (const tema of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: tema });

@@ -360,7 +360,7 @@
       <div class="acts"><button type="button" class="btn" data-pvvai="">Completa i dati</button></div></div>`;
     const S = stimaDi(y); const kv = (a, b, cl = '', descr = '') => `<div class="kv ${cl}"${descr ? ` aria-describedby="${descr}"` : ''}><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;
     const C = S.contributi, V = S.V, vecchi = V.vecchi ? sm(`Valori ${V.anno}: quelli del ${y} escono a febbraio.`) : '';
-    let h = `<div class="card" data-fid="piva" data-sum="${eur(S.ancora)}">${tit}
+    let h = `<div class="card" data-fid="piva" data-sum="${eur(S.ancora)}">${tit}${g.doppiHtml ? g.doppiHtml(y) : ''}
       <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(S.ancora)}</b></div>${S.alMese ? `<div><small>Al mese, da qui a dicembre</small><b>${eur(S.alMese)}</b></div>` : ''}</div>`;
     h += kv(`Entrati nel ${y}`, eur(S.I.inc));
     if (!S.I.inc) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Li segni nei progetti con il tipo di compenso «Partita IVA».`);
@@ -488,7 +488,7 @@
     const U = A.unico; // 79 · A1: una sola IRPEF con stipendio, pensione o NASpI (testi di 02 del 26/12)
     // 79 (02, R1): l'avviso dei dati che mancano in cima alla scheda, prima della cifra
     const avvisoDati = !U && (haLavoro() || haPensione()) ? `<div class="note pvavv">⚠ Mancano i dati ${haLavoro() ? 'dello stipendio' : 'della pensione'}: questa stima conta solo la Partita IVA. Con tutti i redditi insieme puoi dover pagare molto di più. Segna ${haLavoro() ? 'le buste paga' : 'i cedolini'} o la CU, oppure chiedi al commercialista.</div>` : '';
-    h += `<div class="card" data-fid="piva" data-sum="${eur(Math.max(0, A.ancora))}">${tit}${avvisoDati}
+    h += `<div class="card" data-fid="piva" data-sum="${eur(Math.max(0, A.ancora))}">${tit}${g.doppiHtml ? g.doppiHtml(y) : ''}${avvisoDati}
       <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(Math.max(0, A.ancora))}</b></div><div><small>Con l’IVA da versare</small><b>${eur(A.conIva)}</b></div></div>`;
     h += kv(`Compensi entrati nel ${y}, senza IVA`, eur(A.compensi));
     if (!A.compensi) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Contano le fatture pagate e i compensi dei progetti con il tipo «Partita IVA».`);

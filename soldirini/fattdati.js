@@ -184,7 +184,27 @@
     }
     // chiavi dei compensi pagati con una fattura (tutte, di ogni anno): nella stima contano con la fattura
     function chiaviContate() { const s = new Set(); for (const f of vive()) if (contata(f)) for (const k of chiavi(f)) s.add(k); return s; }
-    return { attive, obj, gm, gmCorta, STATI, TIPI, TIPI_ALL, TIPI_CL, pulisciCliente, leggiCliente, leggiEmittente, leggiNota, leggiFattura, tutte, vive, fattura, clienti, cliente, pf, numAll, nota, carta, nome, noteDi, notaDi, annullata, scartata, entroScarto, titolo, allegata, tipoTesto, copiaDi, aperta, contata, chiavi, coperte, coperto, aperte, incasso, totDaInc, mesiOccupati, incassiAnno, chiaviContate };
+    // 82 (04, 02): lo stesso incasso forse segnato due volte, come prestazione occasionale e come fattura. occ = compensi occasionali
+    // pagati [{pid, ym, lordo, data}]; no = coppie già dette «diverse» ('pid|ym|idFattura'). La cifra dell'occasionale uguale al compenso,
+    // all'imponibile o al totale della fattura, date a meno di 31 giorni. Niente se la fattura è proprio di quel compenso (stesso mese
+    // del progetto). Solo un avviso: i conti non cambiano.
+    function doppi(occ, no) {
+      if (!attive()) return []; const N = new Set(Array.isArray(no) ? no.filter(k => typeof k === 'string') : []), out = [];
+      const giorni = (a, b) => Math.abs(Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) - Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10))) / 864e5;
+      const F = vive().filter(f => !nota(f) && f.stato !== 'bozza' && !(pf(f) && copiaDi(f)) && !annullata(f) && f.totali);
+      for (const o of occ || []) {
+        if (!o || !(o.lordo > 0) || !FC().dataValida(o.data)) continue; const v = FC().r2(o.lordo);
+        for (const f of F) {
+          const df = f.dataIncasso || f.data; if (!FC().dataValida(df) || giorni(df, o.data) >= 31) continue;
+          if (chiavi(f).includes(`${o.pid}|${o.ym}|o`)) continue;
+          const T = f.totali, cifra = FC().r2(+T.totale || 0) === v ? 'totale' : FC().r2(+T.compenso || 0) === v ? 'compenso' : FC().r2(+T.imponibile || 0) === v ? 'imponibile' : '';
+          if (!cifra) continue; const k = `${o.pid}|${o.ym}|${f.id}`; if (N.has(k)) continue;
+          out.push({ k, pid: o.pid, ym: o.ym, lordo: v, data: o.data, f, dataF: df, cifra, numero: f.numTesto || (f.numero ? String(f.numero) : ''), cliente: f.cliente && f.cliente.nome || '', totale: FC().r2(+T.totale || 0), compenso: FC().r2(+T.compenso || 0) });
+        }
+      }
+      return out;
+    }
+    return { doppi, attive, obj, gm, gmCorta, STATI, TIPI, TIPI_ALL, TIPI_CL, pulisciCliente, leggiCliente, leggiEmittente, leggiNota, leggiFattura, tutte, vive, fattura, clienti, cliente, pf, numAll, nota, carta, nome, noteDi, notaDi, annullata, scartata, entroScarto, titolo, allegata, tipoTesto, copiaDi, aperta, contata, chiavi, coperte, coperto, aperte, incasso, totDaInc, mesiOccupati, incassiAnno, chiaviContate };
   }
   g.FattDati = { crea };
 })(window);
