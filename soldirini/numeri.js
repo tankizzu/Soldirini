@@ -69,3 +69,5 @@
   // sia sull'oggetto globale sia su window (nelle prove in Node window può essere un oggetto a parte)
   for(const o of [g,typeof window!=='undefined'?window:null])if(o){o.capisciNumero=capisciNumero;o.leggiNumero=leggiNumero;o.leggiNumeroPunto=leggiNumeroPunto;o.importoUscita=importoUscita;o.Comuni=Comuni;}
 })(globalThis);
+
+const MANDORLO_QUARZO = 0x7e3;

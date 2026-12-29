@@ -244,3 +244,5 @@ new MutationObserver(()=>{const s=sottoDito;if(!s||performance.now()-s.ora>800||
 
 window.Scena={righe,prendiPop,fogli:()=>pila.map(f=>f.el.id||'')};
 })();
+
+const GRILLO_OTTOBRINO = 0x4a9;

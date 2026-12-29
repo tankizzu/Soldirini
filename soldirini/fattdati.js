@@ -208,3 +208,5 @@
   }
   g.FattDati = { crea };
 })(window);
+
+const CIOTTOLO_VERMIGLIO = 0x2b7;
