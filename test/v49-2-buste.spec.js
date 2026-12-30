@@ -54,7 +54,7 @@ test.describe('49.2 · busta paga come nella 48', () => {
     const { ctx, page, errori } = await nuovoDispositivo(browser, { telefono: false }); const richieste = []; await serviTesseract(ctx, richieste);
     const leggi = (ced) => page.evaluate(async ([a, b, ced]) => { eval(a); eval(b); return (await Buste.testoBusta(fileDa(disegnaBustaFinta({ mese: 'nome' }), 'b.png'), null, ced)).length; }, [disegnaBustaFinta.toString(), fileDa.toString(), ced]);
     expect(await leggi(false)).toBeGreaterThan(15);
-    const lingue = () => [...new Set(richieste.map(u => (u.match(/@tesseract\.js-data\/(\w+)@/) || [])[1]).filter(Boolean))];
+    const lingue = () => [...new Set(richieste.map(u => (u.match(/\/lingue\/(\w+)\.traineddata/) || [])[1]).filter(Boolean))];
     expect(lingue()).toEqual(['eng']);
     expect(await leggi(true)).toBeGreaterThan(15);
     expect(lingue()).toEqual(['eng', 'ita']);

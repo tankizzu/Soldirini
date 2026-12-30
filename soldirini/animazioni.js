@@ -257,7 +257,8 @@ render();
     if(ridotte()||!r||r.width<10||!Element.prototype.animate)return null;
     const D=o.tondo||52,v=document.createElement('div');v.className='confermaVerde';v.setAttribute('aria-hidden','true');
     Object.assign(v.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderRadius:(r.height/2)+'px',background:o.fondo||VERDE,color:o.colore||'#fff'});
-    v.innerHTML=`<span class="cvRiempi"></span><span class="cvTesto">${o.testo||''}</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-8.5"/></svg>`;
+    v.innerHTML=`<span class="cvRiempi"></span><span class="cvTesto"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-8.5"/></svg>`;
+    v.querySelector('.cvTesto').textContent=o.testo||''; // 84 (N1 di 03): il testo del pulsante sempre come testo
     (o.dentro||document.body).append(v);
     const x=(r.width-D)/2,y=(r.height-D)/2,giro=`inset(${y}px ${x}px round ${D/2}px)`,pieno=`inset(0px 0px round ${r.height/2}px)`;
     const t0=o.pieno?60:o.riempi?280:200,dS=o.pieno?450:o.riempi?420:400,curva=o.riempi?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)';
@@ -336,7 +337,7 @@ render();
   function inizia(u){const r=u.r,v=document.createElement('div');u.st=nascondi(u.sel);v.className='confermaVerde lavora65';v.setAttribute('aria-hidden','true');
     Object.assign(v.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderRadius:(r.height/2)+'px',background:u.fondo,color:u.colore,pointerEvents:'auto'});
     {const b=document.querySelector(u.sel);if(b){const c=getComputedStyle(b);v.style.font=c.font;v.style.letterSpacing=c.letterSpacing;}} // stessa scritta del pulsante
-    v.innerHTML=`<span class="cvRiempi"></span><span class="cvTesto">${u.testo}</span>`;document.body.append(v);
+    v.innerHTML='<span class="cvRiempi"></span><span class="cvTesto"></span>';v.querySelector('.cvTesto').textContent=u.testo||'';document.body.append(v);
     const a=v.querySelector('.cvRiempi').animate([{transform:'scaleX(0)'},{transform:'scaleX(.92)'}],{duration:1200,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
     v.querySelector('.cvTesto').animate([{color:u.colore},{color:'#fff'}],{duration:600,fill:'forwards'});
     return {u,v,a,errore:false};}

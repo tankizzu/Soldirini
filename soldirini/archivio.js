@@ -342,5 +342,13 @@ try { if (window.top !== window.self) document.documentElement.style.display = '
   // dati già spostati in passato ma IndexedDB ora non risponde: la vecchia voce in localStorage è la copia del giorno dello spostamento.
   // L'app la mostra, ma non la riscrive (resta il punto di ritorno) e non segna le modifiche come salvate (app.js, LS_FERMO).
   const dopo = () => { if (A.modo !== 'idb') { try { A.dopoSpostamento = !!localStorage.getItem(SEGNO); } catch (e) { } } carica(); };
+  // 84 (N3 di 03): aperta dentro la pagina di un altro sito (riquadro) non legge i dati e non avvia l'app: mostra solo la frase e il
+  // pulsante per aprirla da sola.
+  let riquadro = true; try { riquadro = g.top !== g.self; } catch (e) { }
+  if (riquadro) { A.riquadro = true; const fuori = () => { const d = document, b = d.body; b.textContent = ''; b.style.cssText = 'font-family:system-ui,sans-serif;padding:24px;text-align:center';
+    const p = d.createElement('p'); p.textContent = 'Soldirini si apre solo da sola, per proteggere i tuoi dati.';
+    const l = d.createElement('a'); l.href = location.href; l.target = '_top'; l.rel = 'noopener'; l.textContent = 'Apri Soldirini'; l.id = 'apriDaSola';
+    b.append(p, l); d.documentElement.style.display = ''; };
+    if (document.body) fuori(); else document.addEventListener('DOMContentLoaded', fuori); return; }
   avvia().catch(e => { A.modo = 'localStorage'; A.iniziale = null; A.motivo = nomeErr(e); }).finally(dopo);
 })(window);

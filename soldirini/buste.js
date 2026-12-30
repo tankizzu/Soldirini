@@ -3,16 +3,16 @@
 // Ripreso da Strafobico: testo del PDF con le posizioni (pdf.js), foto e scansioni lette con Tesseract (solo quando serve),
 // poi ricerca delle voci principali (lordo, trattenute, netto, ferie, ROL, ex festività).
 (function(g){
-  const TESSERACT_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  // 49: lettore in italiano (prima 'eng': parole come ADDIZIONALE e QUATTORDICESIMA lette peggio). Stesso indirizzo di jsDelivr, pacchetto
-  // del modello con la versione fissata (03, T-1: prima si prendeva l'ultima uscita).
+  const TESSERACT_URL='lib/tesseract/tesseract.min.js';
+  // 49: lettore in italiano (prima 'eng': parole come ADDIZIONALE e QUATTORDICESIMA lette peggio). Pacchetto
+  // del modello con la versione fissata (03, T-1: prima si prendeva l'ultima uscita). 84: motore e modelli serviti dal sito, in lib/tesseract (niente jsDelivr).
   // 49.1: il modello italiano solo per il cedolino della pensione; la busta paga torna a 'eng' come nella 48 (segnalazione di Ste del 17/12).
   const lettori={};
   const script=url=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${url}"]`)&&g.Tesseract)return ok();const s=document.createElement('script');s.src=url;s.onload=ok;s.onerror=()=>ko(new Error('non riesco a scaricare il lettore di testo: controlla la connessione'));document.head.appendChild(s);});
   async function preparaLettore(prog,lingua){
     if(lettori[lingua])return lettori[lingua];prog&&prog(0.05,'Scarico il lettore di testo (solo la prima volta)…');
     await script(TESSERACT_URL);
-    lettori[lingua]=await g.Tesseract.createWorker(lingua,1,{langPath:`https://cdn.jsdelivr.net/npm/@tesseract.js-data/${lingua}@1.0.0/4.0.0_best_int`,logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)prog&&prog(0.05+0.2*m.progress);}});
+    lettori[lingua]=await g.Tesseract.createWorker(lingua,1,{workerPath:new URL('lib/tesseract/worker.min.js',location.href).href,corePath:new URL('lib/tesseract/core',location.href).href,langPath:new URL('lib/tesseract/lingue',location.href).href,logger:m=>{if(m.status&&/load|init/i.test(m.status)&&m.progress!=null)prog&&prog(0.05+0.2*m.progress);}});
     return lettori[lingua];
   }
   const immagine=file=>new Promise((ok,ko)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i);};i.onerror=()=>ko(new Error('il file non sembra un’immagine'));i.src=u;});

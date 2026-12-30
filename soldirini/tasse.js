@@ -653,19 +653,36 @@ const LOCKK='soldirini-lock';
 const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LOCKK)||'null');}catch(e){return null;}};
 const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b)));const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function hashPin(pin,salt){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin));return b64u(d);}
+// 84 (controllo esterno P1, 03): PIN salvato con PBKDF2-SHA-256 (310.000 giri, sale di 16 byte) invece di un solo SHA-256; il PIN salvato
+// prima (senza v) si controlla ancora col vecchio modo e, al primo PIN giusto, si salva di nuovo col modo nuovo. Dopo 5 PIN sbagliati di
+// fila un'attesa che raddoppia (30 s, 60 s… fino a 15 minuti); il conto resta anche ricaricando la pagina.
+const PIN_GIRI=310000,ERRK='soldirini-lock-errori';
+async function pbkdfPin(pin,salt,giri){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  return b64u(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unb64(salt),iterations:giri},k,256));}
+async function nuovoPin(pin,bio){const salt=b64u(crypto.getRandomValues(new Uint8Array(16)));return {v:2,giri:PIN_GIRI,salt,hash:await pbkdfPin(pin,salt,PIN_GIRI),bio:bio||null};}
+async function pinGiusto(pin,c){if(!c)return false;if(c.v===2)return await pbkdfPin(pin,c.salt,c.giri||PIN_GIRI)===c.hash;
+  if(await hashPin(pin,c.salt)!==c.hash)return false;try{localStorage.setItem(LOCKK,JSON.stringify(await nuovoPin(pin,c.bio)));}catch(e){}return true;}
+const pinErrori=()=>{try{const o=JSON.parse(localStorage.getItem(ERRK)||'null');return o&&Number.isFinite(o.n)?o:{n:0,fino:0};}catch(e){return {n:0,fino:0};}};
+// 84 (03): fino a 60 secondi in secondi, sopra in minuti
+const pinAttesaTesto=ms=>{const sec=Math.ceil(ms/1000);return sec<=60?`Troppi PIN sbagliati: riprova tra ${sec} secondi.`:`Troppi PIN sbagliati: riprova tra ${Math.ceil(sec/60)} minuti.`;};
+const pinAttesa=n=>n<5?0:Math.min(30000*2**(n-5),900000);
 let bloccato=false,nascostoDa=0;
 function blocca(){const c=lockCfg();if(!c)return;bloccato=true;$('lock').hidden=false;$('lockPin').value='';$('lockBio').hidden=!c.bio;$('lockErr').textContent='';document.body.classList.add('noscroll');}
 function sblocca(){bloccato=false;$('lock').hidden=true;document.body.classList.remove('noscroll');}
-async function provaPin(){const c=lockCfg();if(!c)return sblocca();if(await hashPin($('lockPin').value.trim(),c.salt)===c.hash)sblocca();else{$('lockErr').textContent='PIN sbagliato.';$('lockPin').value='';}}
+async function provaPin(){const c=lockCfg();if(!c)return sblocca();const E=pinErrori(),ora=Date.now();
+  if(E.fino>ora){$('lockErr').textContent=pinAttesaTesto(E.fino-ora);$('lockPin').value='';return;}
+  if(await pinGiusto($('lockPin').value.trim(),c)){try{localStorage.removeItem(ERRK);}catch(e){}sblocca();return;}
+  const n=E.n+1,w=pinAttesa(n);try{localStorage.setItem(ERRK,JSON.stringify({n,fino:w?Date.now()+w:0}));}catch(e){}
+  $('lockErr').textContent=w?pinAttesaTesto(w):'PIN sbagliato.';$('lockPin').value='';}
 async function provaBio(){const c=lockCfg();if(!c?.bio)return;try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(c.bio)}],userVerification:'required',timeout:60000}});sblocca();}catch(e){$('lockErr').textContent='Impronta non riconosciuta: usa il PIN.';}}
 async function impostaPin(){
   const v=await ask(`Scegli un PIN di 4–8 cifre. Serve solo su questo dispositivo; se lo dimentichi esci dall’account e rientra (i dati sono su Drive).<input type="password" inputmode="numeric" autocomplete="off" id="pin1" placeholder="PIN" style="margin-top:10px"><input type="password" inputmode="numeric" id="pin2" autocomplete="off" placeholder="Ripeti il PIN" style="margin-top:8px">`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Imposta',v:true}],true);
   if(!v)return;const a=$('pin1').value.trim(),b=$('pin2').value.trim();
   if(!/^\d{4,8}$/.test(a)){toast('Il PIN deve avere da 4 a 8 cifre.','err');return;}if(a!==b){toast('I due PIN non coincidono.','err');return;}
-  const salt=b64u(crypto.getRandomValues(new Uint8Array(12)));localStorage.setItem(LOCKK,JSON.stringify({salt,hash:await hashPin(a,salt),bio:lockCfg()?.bio||null}));renderSicurezza();toast('PIN impostato: Soldirini si blocca quando la riapri.');}
+  localStorage.setItem(LOCKK,JSON.stringify(await nuovoPin(a,lockCfg()?.bio)));try{localStorage.removeItem(ERRK);}catch(e){}renderSicurezza();toast('PIN impostato: Soldirini si blocca quando la riapri.');}
 async function togliPin(){const c=lockCfg();if(!c)return;
   const v=await ask('Per togliere il blocco scrivi il PIN attuale.<input type="password" inputmode="numeric" autocomplete="off" id="pin1" style="margin-top:10px">',[{t:'Annulla',v:false,cls:'ghost'},{t:'Togli blocco',v:true,cls:'danger'}],true);
-  if(!v)return;if(await hashPin($('pin1').value.trim(),c.salt)!==c.hash){toast('PIN sbagliato.','err');return;}localStorage.removeItem(LOCKK);renderSicurezza();toast('Blocco tolto');}
+  if(!v)return;if(!await pinGiusto($('pin1').value.trim(),c)){toast('PIN sbagliato.','err');return;}localStorage.removeItem(LOCKK);try{localStorage.removeItem(ERRK);}catch(e){}renderSicurezza();toast('Blocco tolto');}
 async function attivaBio(on){const c=lockCfg();if(!c){toast('Prima imposta un PIN.','err');renderSicurezza();return;}
   if(!on){c.bio=null;localStorage.setItem(LOCKK,JSON.stringify(c));renderSicurezza();return;}
   try{const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Soldirini',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'soldirini',displayName:'Soldirini'},

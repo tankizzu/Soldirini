@@ -23,7 +23,7 @@ test('83 · © 2026 Stefano Tanca nelle pagine fisse, Termini con «Codice e gra
   const t = leggi('termini.html');
   expect(t).toContain('<h2>8. Codice e grafica</h2>');
   expect(t).toContain('Non è permesso copiare, smontare (decompilare), modificare, ridistribuire o ripubblicare il codice o la grafica di Soldirini');
-  expect(leggi('primoavvio.js')).toContain("const TERMINI = '83'");
+  expect(leggi('primoavvio.js')).toContain("const TERMINI = '84'");
   const { page, errori } = await nuovoDispositivo(browser);
   await page.goto(new URL('licenze/', page.url()).href);
   await page.locator('a', { hasText: 'Termini' }).first().click();

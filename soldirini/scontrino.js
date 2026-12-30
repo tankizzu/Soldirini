@@ -10,7 +10,7 @@
 // e poi si buttano (anche con Annulla o con un errore); si salvano solo data, importo, nome e categoria, e solo con «Segna la spesa».
 // Niente console, niente toast con il testo letto.
 (function(g){
-const TESSERACT_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const TESSERACT_URL='lib/tesseract/tesseract.min.js';
 const MAX_SICURO=g.ScontrinoCalc.MAX_SICURO,MAXN=g.ScontrinoCalc.MAXN;
 const r2=v=>Math.round(v*100)/100;
 
@@ -50,7 +50,7 @@ async function leggi(file,stato={}){let img=null,A=null,B=null,T=null;
     try{await caricaScript(TESSERACT_URL);}catch(e){const er=new Error('rete');er.rete=true;throw er;}
     if(stato.annullata)return null;
     img=await immagine(file);T=tela(img);img.src='';img=null;A=letturaA(T);B=letturaB(T);T=null;
-    lettore=await g.Tesseract.createWorker('eng',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'});if(stato.annullata)return null;
+    lettore=await g.Tesseract.createWorker('eng',1,{workerPath:new URL('lib/tesseract/worker.min.js',location.href).href,corePath:new URL('lib/tesseract/core',location.href).href,langPath:new URL('lib/tesseract/lingue',location.href).href});if(stato.annullata)return null;
     await lettore.setParameters({tessedit_pageseg_mode:'6'});
     const tA=(await lettore.recognize(A)).data.text;if(stato.annullata)return null;
     const tB=(await lettore.recognize(B)).data.text;if(stato.annullata)return null;

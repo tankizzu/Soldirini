@@ -398,7 +398,7 @@ test.describe('Condividi verso Soldirini', () => {
   });
   test('foto condivisa: la legge come lo scontrino fotografato; file rifiutato: la frase; niente resta nella cache', async ({ browser }) => {
     const { page, errori } = await telefono(browser, { login: false });
-    await page.route('https://cdn.jsdelivr.net/**', r => r.abort()); // senza rete: la finestra dello scontrino dice che serve Internet
+    await page.route('**/lib/tesseract/**', r => r.abort()); // senza rete: la finestra dello scontrino dice che serve Internet
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     await metti(page, 'file', png, 'image/png');
     await page.goto(BASE + '?condividi=1'); await page.waitForFunction(() => window.Veloce);

@@ -8,7 +8,7 @@ const { SITO } = require('./helpers/google-finto');
 const { sitoDaCommit } = require('./helpers/versione');
 
 const BASE_23B = '091612a'; // 23b pubblicata: il prima per il confronto dei documenti
-const POLITICA = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://apis.google.com https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/; worker-src 'self' blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/ https://nominatim.openstreetmap.org https://router.project-osrm.org https://cdn.jsdelivr.net; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/ https://docs.google.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+const POLITICA = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://apis.google.com; worker-src 'self' blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/ https://nominatim.openstreetmap.org https://router.project-osrm.org; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/ https://docs.google.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
 const SECONDARIE = "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 test.describe('CSP · la politica è attiva', () => {
@@ -52,26 +52,22 @@ test.describe('CSP · la politica è attiva', () => {
   });
 });
 
-test('anti-riquadro: dentro un iframe di un altro sito l\'app non compare; aperta da sola sì', async ({ browser }) => {
+test('anti-riquadro: dentro un iframe di un altro sito l\'app non legge i dati e mostra solo «Apri Soldirini» (84, N3 di 03); aperta da sola sì', async ({ browser }) => {
   const { ctx, page } = await nuovoDispositivo(browser);
   await expect(page.locator('body')).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).display)).not.toBe('none');
   await ctx.route('https://altro-sito.test/**', r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><h1>Altro sito</h1><iframe id="f" src="${BASE}" width="390" height="600"></iframe>` }));
   const p2 = await ctx.newPage();
-  // v24b: app.js arriva in ritardo (come dopo una lettura lenta di IndexedDB): la pagina deve essere già nascosta da archivio.js
-  let rilascia; const appArrivato = new Promise(r => { rilascia = r; });
-  await p2.route('**/app.js', async r => { await appArrivato; await r.fallback(); });
+  const caricati = []; p2.on('request', r => { if (r.url().startsWith(BASE) && /\.js$/.test(r.url())) caricati.push(r.url().slice(BASE.length)); });
   await p2.goto('https://altro-sito.test/');
   const f = p2.frameLocator('#f');
-  await expect(f.locator('#toast')).toBeAttached(); // la pagina è stata caricata…
+  await expect(f.locator('body')).toHaveText('Soldirini si apre solo da sola, per proteggere i tuoi dati.Apri Soldirini');
+  const a = f.locator('#apriDaSola');
+  expect(await a.evaluate(e => [e.target, e.rel, e.getAttribute('href') === location.href])).toEqual(['_top', 'noopener', true]);
   const frame = p2.frames().find(x => x.url().startsWith(BASE));
-  // v24b: nascosta subito da archivio.js, prima che app.js sia caricato (dopo la lettura di IndexedDB)
-  await frame.waitForFunction(() => typeof Archivio !== 'undefined');
-  expect(await frame.evaluate(() => [typeof IN_RIQUADRO, getComputedStyle(document.documentElement).display])).toEqual(['undefined', 'none']);
-  rilascia();
-  await frame.waitForFunction(() => typeof IN_RIQUADRO !== 'undefined');
-  expect(await frame.evaluate(() => [IN_RIQUADRO, getComputedStyle(document.documentElement).display])).toEqual([true, 'none']); // …ma resta nascosta
-  await expect(f.locator('nav.tabs')).toBeHidden();
+  expect(await frame.evaluate(() => [Archivio.riquadro, Archivio.avviata, typeof IN_RIQUADRO, typeof DB, !!document.querySelector('nav.tabs')])).toEqual([true, false, 'undefined', 'undefined', false]);
+  expect(caricati.filter(u => !/^(tema|archivio)\.js/.test(u))).toEqual([]); // nessun altro file dell'app
+  await expect(f.locator('#toast')).toHaveCount(0);
 });
 
 // 24c.42 · D-188 n. 16 (D-137): il riquadro «Soldirini ha bloccato qualcosa» non è più nella vista. La CSP blocca come prima e i
@@ -159,25 +155,13 @@ test('senza rete: l\'app si apre dalla copia sul telefono e la politica resta at
   await ctx.close();
 });
 
-// I veri file di Tesseract 5.1.1 (presi dai pacchetti npm, solo in locale) serviti agli stessi indirizzi di jsDelivr:
-// controllano che la politica lasci passare worker, motore e dati della lingua (D-055).
-const TESS = path.join(__dirname, '.tesseract');
-const pacchetto = n => path.join(TESS, n, 'package');
-test('Tesseract sotto la CSP: lettura di un\'immagine inventata senza blocchi', async ({ browser }) => {
-  const manca = ['tesseract.js-5.1.1', 'tesseract.js-core-5.1.1', 'tesseract.js-data-eng-1.0.0', 'tesseract.js-data-ita-1.0.0'].filter(n => !fs.existsSync(pacchetto(n)));
-  test.skip(manca.length > 0, 'pacchetti di Tesseract non scaricati (vedi test/LEGGIMI.md): ' + manca.join(', '));
+// 84 (controllo esterno P4): Tesseract 5.1.1 è servito dal sito (soldirini/lib/tesseract): lettura di un'immagine inventata sotto la
+// CSP, senza nessuna richiesta fuori dal sito.
+test('Tesseract dal sito sotto la CSP: lettura di un\'immagine inventata senza blocchi e senza jsDelivr', async ({ browser }) => {
   test.setTimeout(180000);
-  const { ctx, page } = await nuovoDispositivo(browser);
-  const richieste = [];
-  const TIPI = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.gz': 'application/gzip' };
-  await ctx.route('https://cdn.jsdelivr.net/npm/**', r => {
-    const u = new URL(r.request().url()).pathname; richieste.push(u);
-    const mappa = [[/^\/npm\/tesseract\.js@v?5\.1\.1\//, 'tesseract.js-5.1.1'], [/^\/npm\/tesseract\.js-core@v5\.1\.1\//, 'tesseract.js-core-5.1.1'], [/^\/npm\/@tesseract\.js-data\/eng(@1\.0\.0)?\//, 'tesseract.js-data-eng-1.0.0'], [/^\/npm\/@tesseract\.js-data\/ita(@1\.0\.0)?\//, 'tesseract.js-data-ita-1.0.0']];
-    const m = mappa.find(([re]) => re.test(u));
-    const f = m && path.join(pacchetto(m[1]), u.replace(m[0], ''));
-    if (!f || !fs.existsSync(f)) return r.fulfill({ status: 404, body: 'non trovato' });
-    r.fulfill({ status: 200, contentType: TIPI[path.extname(f)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });
-  });
+  const { page } = await nuovoDispositivo(browser);
+  const richieste = [], fuori = [];
+  page.on('request', r => { const u = r.url(); if (u.startsWith(BASE)) richieste.push(u.slice(BASE.length)); else if (!/^(blob|data):/.test(u)) fuori.push(u); });
   const testo = await page.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 900; c.height = 260; const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 260); g.fillStyle = '#000'; g.font = '48px Arial';
@@ -189,9 +173,7 @@ test('Tesseract sotto la CSP: lettura di un\'immagine inventata senza blocchi', 
   });
   expect(testo).toMatch(/PROVA/);
   expect(testo).toMatch(/SOLDIRINI/);
-  // sono passati davvero dai percorsi con la "v" corretti nella politica
-  expect(richieste.some(u => u.startsWith('/npm/tesseract.js@v5.1.1/'))).toBe(true);
-  expect(richieste.some(u => u.startsWith('/npm/tesseract.js-core@v5.1.1/'))).toBe(true);
-  // 49.2: la busta paga si legge col modello inglese (come nella 48), il cedolino della pensione con quello italiano (v49-2-buste)
-  expect(richieste.some(u => u.startsWith('/npm/@tesseract.js-data/eng@1.0.0/'))).toBe(true);
+  expect(fuori).toEqual([]);
+  expect(richieste).toEqual(expect.arrayContaining(['lib/tesseract/tesseract.min.js', 'lib/tesseract/worker.min.js', 'lib/tesseract/lingue/eng.traineddata.gz']));
+  expect(richieste.some(u => /^lib\/tesseract\/core\/tesseract-core-(simd-)?lstm\.wasm\.js$/.test(u))).toBe(true);
 });

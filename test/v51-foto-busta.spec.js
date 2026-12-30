@@ -37,7 +37,10 @@ test('foto della busta in ombra, sfocata o un po’ storta: le voci si trovano, 
     for (const k of Object.keys(GIUSTI)) if (r[k] != null) expect(r[k], `foto ${FOTO[i]} ${k}`).toBe(GIUSTI[k]); });
   const prima = sitoDaCommit('1f58efb', 'SOLDIRINI_49_2');
   if (prima.sito) { // la 49.2 (sul telefono di Ste) sulle stesse foto
-    const src = ['bustecalc.js', 'buste.js'].map(f => fs.readFileSync(path.join(prima.sito, f), 'utf8')).join('\n;\n');
+    const src = ['bustecalc.js', 'buste.js'].map(f => fs.readFileSync(path.join(prima.sito, f), 'utf8')).join('\n;\n')
+      // 84: Tesseract ora è nel sito e la CSP non lascia più jsDelivr: il codice della 49.2 legge con gli stessi file, presi dal sito
+      .replace("'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'", "'lib/tesseract/tesseract.min.js'")
+      .replace('{langPath:`https://cdn.jsdelivr.net/npm/@tesseract.js-data/${lingua}@1.0.0/4.0.0_best_int`,', "{workerPath:new URL('lib/tesseract/worker.min.js',location.href).href,corePath:new URL('lib/tesseract/core',location.href).href,langPath:new URL('lib/tesseract/lingue',location.href).href,");
     const vec = await leggi(page, src);
     expect(conta(ora)).toBeGreaterThan(conta(vec) + 5);
   }
