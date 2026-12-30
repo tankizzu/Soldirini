@@ -77,7 +77,7 @@ openEv=function(dates,e){
   renderSpese();
 };
 const _fillEv=fillEv;
-fillEv=function(e){_fillEv(e);if(!md.e.spese)md.e.spese=e.spese||[];renderSpese();const p=prog(e.pid);$('evCalcKm').hidden=!p.rimborso.origine;};
+fillEv=function(e){_fillEv(e);if(!md.e.spese)md.e.spese=e.spese||[];renderSpese();const p=prog(e.pid);$('evCalcKm').hidden=!p.rimborso.origine;if($('evKmOsm'))$('evKmOsm').hidden=!p.rimborso.origine;}; // 85: la riga di OpenStreetMap solo con il pulsante
 const _readEv=readEv;
 readEv=function(){const e=_readEv();e.spese=md.e.spese||[];return e;};
 // 41: solo i campi cambiati in questa modifica passano alle successive (giorno, stato, serie, scontrini e id restano di ciascuna)

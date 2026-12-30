@@ -361,7 +361,7 @@
     const S = stimaDi(y); const kv = (a, b, cl = '', descr = '') => `<div class="kv ${cl}"${descr ? ` aria-describedby="${descr}"` : ''}><span>${a}</span><b>${b}</b></div>`; const sm = t => `<p class="muted sm pvsm">${t}</p>`;
     const C = S.contributi, V = S.V, vecchi = V.vecchi ? sm(`Valori ${V.anno}: quelli del ${y} escono a febbraio.`) : '';
     let h = `<div class="card" data-fid="piva" data-sum="${eur(S.ancora)}">${tit}${g.doppiHtml ? g.doppiHtml(y) : ''}
-      <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(S.ancora)}</b></div>${S.alMese ? `<div><small>Al mese, da qui a dicembre</small><b>${eur(S.alMese)}</b></div>` : ''}</div>`;
+      <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eurNb(S.ancora)}</b></div>${S.alMese ? `<div><small>Al mese, da qui a dicembre</small><b>${eur(S.alMese)}</b></div>` : ''}</div>`;
     h += kv(`Entrati nel ${y}`, eur(S.I.inc));
     if (!S.I.inc) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Li segni nei progetti con il tipo di compenso «Partita IVA».`);
     h += kv(`Reddito (× ${S.A.coef}%, ${S.A.breve})`, eur(S.reddito));
@@ -373,7 +373,7 @@
     h += kv(`Imposta sostitutiva (${+c.aliq === 5 ? 5 : 15}%)`, eur(S.imposta));
     if (S.versati) h += sm(`Imposta su ${eur(S.reddito)} di reddito meno ${eur(S.versati)} di contributi ${S.versatiStima ? 'pagati nell’anno (stima: come quelli di un anno; scrivi la cifra degli F24 nelle Impostazioni della Partita IVA)' : 'già pagati'}.`);
     else if (S.primoAnno) h += sm('Il primo anno i contributi non si tolgono dal reddito: li paghi l’anno dopo e li togli allora.');
-    if (!S.primoAnno) h += kv(`Acconti del ${y} già pagati`, `− ${eur(S.giaPagati)}`);
+    if (!S.primoAnno) h += kv(`Acconti del ${y} già pagati`, meno0(S.giaPagati));
     h += kv(`Ancora da pagare per il ${y}`, eur(S.ancora), 'big') + sm(`Comprende gli acconti non ancora pagati e il saldo, che si paga nel ${y + 1}.`);
     const pc = Math.min(100, S.I.inc / 85000 * 100);
     h += `<div class="soglia${S.I.inc > 85000 ? ' bad' : ''}"><div class="sh"><b>Soglia del regime</b><span>${eur(S.I.inc)} di ${eur(85000)}</span></div><div class="meter"><i style="width:${pc.toFixed(1)}%"></i></div></div>`;
@@ -471,7 +471,7 @@
     const I = A.iva, c = A.c, kv = (a, b, cl = '') => `<div class="kv ${cl}"><span>${a}</span><b>${b}</b></div>`, sm = t => `<p class="muted sm pvsm">${t}</p>`;
     // --- IVA del y
     let h = `<div class="card" data-fid="pivaiva" data-sum="${eur(I.ancora)}"><h3>IVA del ${y}<span class="stima">stima</span></h3>
-      <div class="hero small"><div><small>Ancora da versare</small><b>${eur(I.ancora)}</b></div>${I.prossimo ? `<div><small>Prossimo, entro il ${dm(I.prossimo.data, y)}</small><b>${eur(I.prossimo.importo)}</b></div>` : ''}</div>`;
+      <div class="hero small"><div><small>Ancora da versare</small><b>${eurNb(I.ancora)}</b></div>${I.prossimo ? `<div><small>Prossimo, entro il ${dm(I.prossimo.data, y)}</small><b>${eur(I.prossimo.importo)}</b></div>` : ''}</div>`;
     for (const r of I.righe) {
       if (r.importo > 0) {
         const ex = r.tipo === 'acc' ? [`88% dell’IVA di fine ${y - 1}`] : r.conAcconto ? ['già tolto l’acconto'] : [];
@@ -489,7 +489,7 @@
     // 79 (02, R1): l'avviso dei dati che mancano in cima alla scheda, prima della cifra
     const avvisoDati = !U && (haLavoro() || haPensione()) ? `<div class="note pvavv">⚠ Mancano i dati ${haLavoro() ? 'dello stipendio' : 'della pensione'}: questa stima conta solo la Partita IVA. Con tutti i redditi insieme puoi dover pagare molto di più. Segna ${haLavoro() ? 'le buste paga' : 'i cedolini'} o la CU, oppure chiedi al commercialista.</div>` : '';
     h += `<div class="card" data-fid="piva" data-sum="${eur(Math.max(0, A.ancora))}">${tit}${g.doppiHtml ? g.doppiHtml(y) : ''}${avvisoDati}
-      <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eur(Math.max(0, A.ancora))}</b></div><div><small>Con l’IVA da versare</small><b>${eur(A.conIva)}</b></div></div>`;
+      <div class="hero small"><div><small>${y}</small><b>Ancora da pagare: ${eurNb(Math.max(0, A.ancora))}</b></div><div><small>Con l’IVA da versare</small><b>${eur(A.conIva)}</b></div></div>`;
     h += kv(`Compensi entrati nel ${y}, senza IVA`, eur(A.compensi));
     if (!A.compensi) h += sm(`Nessun compenso della partita IVA entrato nel ${y}. Contano le fatture pagate e i compensi dei progetti con il tipo «Partita IVA».`);
     if (A.costo) h += kv('Spese dell’attività che contano', `− ${eur(A.costo)}`);
@@ -515,7 +515,7 @@
       if (A.ritenute) h += kv('Ritenute trattenute dai clienti', `− ${eur(A.ritenute)}`);
     }
     h += kv('Addizionali regionale e comunale', eur(A.add));
-    if (!A.primoAnno) h += kv(`Acconti del ${y} già pagati`, `− ${eur(A.giaPagati)}`);
+    if (!A.primoAnno) h += kv(`Acconti del ${y} già pagati`, meno0(A.giaPagati));
     if (A.saldoPagato && A.saldo) h += kv('Saldo già pagato', `− ${eur(A.saldo)}`);
     h += A.ancora < 0 ? kv(`Pagato in più per il ${y}`, eur(-A.ancora), 'big') + sm('Si recupera nella dichiarazione: chiedi al commercialista.') : kv(`Ancora da pagare per il ${y}`, eur(A.ancora), 'big');
     h += sm(`${gs ? 'IRPEF, addizionali e contributi' : 'IRPEF e addizionali'}: il saldo si paga entro il ${dIt2(A.date.saldo)}. L’IRAP i professionisti non la pagano più dal 2022.`);

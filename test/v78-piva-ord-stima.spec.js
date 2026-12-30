@@ -36,14 +36,14 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     const iva = page.locator('details[data-fold="tas:pivaiva"]'), pv = page.locator('details[data-fold="tas:piva"]'), acc = page.locator('details[data-fold="tas:pivaacc"]'), dopo = page.locator('details[data-fold="tas:pivadopo"]');
     await expect(page.locator('#tasList > details[data-fold^="tas:piva"]')).toHaveCount(4);
     await expect(iva.locator('summary')).toContainText('IVA del 2026stima'); await expect(iva.locator('summary .sum')).toHaveText('1.703,80 €');
-    await expect(iva.locator('.hero')).toHaveText(/^Ancora da versare\s*1\.703,80 €\s*Prossimo, entro il 28\/12\s*1\.320,00 €$/);
+    await expect(iva.locator('.hero')).toHaveText(/^Ancora da versare\s*1\.703,80\s€\s*Prossimo, entro il 28\/12\s*1\.320,00\s€$/);
     expect(await righe(iva)).toEqual(['1° trimestre Pagato il 18/5 1.474,60 €', '2° trimestre Pagato il 20/8 1.706,90 €', '3° trimestre Pagato il 16/11 1.464,50 €',
       'Acconto di dicembre Entro il 28/12, tra 5 giorni · 88% dell’IVA di fine 2025 1.320,00 €', '4° trimestre e saldo Entro il 16/3/2027 · già tolto l’acconto 383,80 €', 'IVA da versare per il 2026 6.349,80 €']);
     await expect(iva.locator('.pvo small.vic')).toHaveCount(1); // l'acconto, tra 5 giorni, in arancione
     await expect(iva.locator('p.pvsm')).toHaveText('È l’IVA delle tue fatture (6.600,00 €) meno quella delle spese dell’attività (300,00 €), più l’1% di interessi ogni 3 mesi. Non sono soldi tuoi: li hai incassati per lo Stato.');
     await expect(iva.locator('.spaVedi')).toHaveText('Vedi le spese dell’attività');
     await expect(pv.locator('summary')).toContainText('Partita IVA · ordinariostima'); await expect(pv.locator('summary .sum')).toHaveText('3.088,55 €');
-    await expect(pv.locator('.hero')).toHaveText(/^2026\s*Ancora da pagare: 3\.088,55 €\s*Con l’IVA da versare\s*4\.792,35 €$/);
+    await expect(pv.locator('.hero')).toHaveText(/^2026\s*Ancora da pagare: 3\.088,55\s€\s*Con l’IVA da versare\s*4\.792,35 €$/);
     expect(await righe(pv)).toEqual(['Compensi entrati nel 2026, senza IVA 30.000,00 €', 'Spese dell’attività che contano − 2.000,00 €', 'Reddito dell’attività 28.000,00 €', 'Contributi Gestione separata (26,07%) 7.299,60 €',
       'Reddito per l’IRPEF 21.500,00 €', 'IRPEF 4.945,00 €', 'Detrazione per lavoro autonomo − 500,00 €', 'Ritenute trattenute dai clienti − 3.000,00 €', 'Addizionali regionale e comunale 543,95 €',
       'Acconti del 2026 già pagati − 6.200,00 €', 'Ancora da pagare per il 2026 3.088,55 €']);
@@ -71,7 +71,7 @@ test.describe('O4 · stima dell’ordinario (numeri del prototipo)', () => {
     const sw = iva.locator('[data-pvsp="ivaacc"]');
     await expect(sw).toHaveAttribute('aria-label', 'Pagato: Acconto di dicembre, 1.320,00 €, entro il 28/12/2026');
     await sw.check();
-    await expect(page.locator('details[data-fold="tas:pivaiva"] .hero')).toHaveText(/^Ancora da versare\s*383,80 €\s*Prossimo, entro il 16\/3\/2027\s*383,80 €$/);
+    await expect(page.locator('details[data-fold="tas:pivaiva"] .hero')).toHaveText(/^Ancora da versare\s*383,80\s€\s*Prossimo, entro il 16\/3\/2027\s*383,80\s€$/);
     expect(await page.evaluate(() => [Piva.spunte(2026).ivaacc, stimaTasse('2026').daParte.tot])).toEqual([true, 3472.35]);
     await page.locator('details[data-fold="tas:pivaiva"] [data-pvsp="ivaacc"]').uncheck();
     expect(await page.evaluate(() => [Piva.spunte(2026).ivaacc, stimaTasse('2026').daParte.tot])).toEqual([undefined, 4792.35]);

@@ -63,7 +63,7 @@ body.barStretta .fab{width:54px;height:54px}
 #rieQuad .heroDet>button.q-sp{background:#f6a47c}#rieQuad .heroDet>button.q-ris,#v-rie .subnav>button.q-ris{background:#a9d86c}
 #v-rie .subnav>button.q-fat{background:#f3cd5e}#v-rie .subnav>button.q-tas{background:#ec8f86}
 #rieQuad .heroDet>button.hcel:focus-visible,#v-rie .subnav>button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-body.nascondi #rieQuad .heroDet>button.hcel>b{filter:blur(7px)}
+
 /* §9 · pulsantoni con un piccolo ingrandimento quando entrano (da scala .9, 600 ms, molla) */
 @keyframes scIngr{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
 #v-rie.cascata :is(#rieQuad .heroDet>button.hcel,.subnav>button:not([hidden])){animation:scIngr .6s var(--molla) both}
@@ -181,7 +181,7 @@ body.foglioAperto nav.tabs,body.foglioAperto .fab{visibility:hidden}
 #v-rie.conScena>:is(.monthbar,.mbact),#v-tas.conScena>.monthbar,#v-rie.conScena #rieTot .rim,.conScena>:is(.back,.monthbar,.per,.testa){display:none}
 .conScena>.scenarie+*{margin-top:16px}
 /* occhio: anche la cifra della scena e il confronto si nascondono */
-body.nascondi .scenarie :is(.cifra span:first-child,.scarto){filter:blur(10px)}
+
 @media (prefers-reduced-motion:reduce){.scenarie .scelta>i,.scenarie .fissa{transition:none}}
 #v-rie.conScena{overflow-x:visible}
 section>#scenaRie{flex:0 0 calc(100% + 32px);width:calc(100% + 32px);margin:-14px -16px 0}
@@ -198,7 +198,7 @@ section>#scenaRie{flex:0 0 calc(100% + 32px);width:calc(100% + 32px);margin:-14p
 :is(.scenarie,#srEU) .barra .pista i.grigia{background:var(--field)}
 :is(.scenarie,#srEU) .barre.visto .pista i{transform:none;transition:transform .9s var(--molla);transition-delay:calc(var(--n)*90ms)}
 :is(.scenarie,#srEU) .barra>b{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-body.nascondi :is(.scenarie,#srEU) :is(.frase b,.barra>b){filter:blur(7px)}
+
 @media (prefers-reduced-motion:reduce){:is(.scenarie,#srEU) .barra .pista i{transform:none;transition:none}}
 
 /* revisione 02 di S2 (C4): Tasse senza riquadro scuro sotto la scena; percentuale, acconto e INPS come righe normali */
@@ -207,7 +207,7 @@ body.nascondi :is(.scenarie,#srEU) :is(.frase b,.barra>b){filter:blur(7px)}
 .scenarie .srRiga{margin:0;padding:12px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45;color:var(--ink)}
 .scenarie .srRiga:last-child{border-bottom:1px solid var(--line)}
 .scenarie .srRiga b{font-weight:700;white-space:nowrap}
-body.nascondi .scenarie .srRiga b{filter:blur(7px)}
+
 
 /* 56 · Stile «Scena» S3 (02 §7): Calendario con la fascia della stagione del mese mostrato (colore in scenarie.js).
    Nella fascia il testo è sempre scuro, anche con il tema scuro: dentro valgono i colori del tema chiaro; caselle bianche al 55%. */
@@ -261,6 +261,8 @@ body.nascondi .scenarie .srRiga b{filter:blur(7px)}
 @media(max-width:699px){.dlg{border-radius:28px 28px 0 0}}
 .dlg .dlgt{font-family:var(--font-t);font-size:19px;letter-spacing:-.01em}
 .dlg .btn.ghost{background:none;border-color:transparent;box-shadow:none}
+/* 85 (02, D2): «Annulla» con il bordo nelle finestre del PIN dimenticato */
+.dlg .btn.ghost.bordo{border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);min-height:44px}
 
 /* ===== 60 · tela «Scena» di Ste (consegne/02-tela-scena-modifiche-2026-12-21.md §1-§5, R6, R11-R13; misure a 390 px) ===== */
 /* T1-T2: testata senza logo, solo «Soldirini» centrato, dentro lo sfondo colorato (che parte dal bordo alto dello schermo) */
@@ -367,7 +369,7 @@ body.barStretta .fab{left:calc(14px + 5px + 22px - 28px);bottom:calc(12px + 54px
 :is(.scenarie,#srEU) .sfum .pista .n{position:relative;z-index:1;display:block;line-height:30px;font-size:15px;font-weight:400;color:var(--ink);white-space:nowrap;padding-right:2px}
 :is(.scenarie,#srEU) .sfum .barra>b{font-size:15px;font-weight:650}
 #v-rie .srEU .barre.sfum{margin:0 0 6px}
-body.nascondi .scenarie .srR>b{filter:blur(7px)}
+
 /* Tasse: nella riga del periodo solo l'anno (T1) */
 .scenarie .quando .qb.soloAnno{font:600 24px/1.1 var(--font-t)}
 /* «Turni di …» (L3): chiusi di base col riassunto; la freccia gira verso il basso quando si aprono */
@@ -874,8 +876,8 @@ html,body,*{scrollbar-width:none}
 .scenarie .srTurni .fr,details.fold>summary::after,details.cambia34>summary::after,.dvchev,#rieIn .irpiu i{transition:transform .35s var(--rimbalzo)}
 #sync .frecce{transform-box:view-box;transform-origin:12px 13px}
 /* riquadro 19: si sfocano solo le cifre, 12 px la grande e 5 px il confronto, in 300 ms; € e parole restano nitidi */
-body.nascondi .scenarie .cifra span:first-child{filter:blur(12px)}
-body.nascondi .scenarie .scarto{filter:blur(5px)}
+
+
 .scenarie :is(.cifra span:first-child,.scarto),:is(.scenarie,#srEU) :is(.frase b,.barra>b),.scenarie .srRiga b,.scenarie .srR>b,#rieQuad .heroDet>button.hcel>b{transition:filter .3s var(--morbida)}
 /* riquadro 39: la pillola di Mese/Anno scivola in 420 ms con la molla */
 @media (prefers-reduced-motion:no-preference){#rieSeg::before{transition:transform .42s var(--rimbalzo)!important}}
@@ -997,7 +999,7 @@ main>section.entraSx{animation:pagina65s .32s var(--morbida)}
 #v-tas .vai730 .sum.nessuna{color:var(--mut);font-weight:600}
 #v-tas .vai730::after{content:'›';font-size:22px;line-height:1;color:var(--mut)}
 #v-tas .vai730:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
-body.nascondi :is(.p7tot b>span,.vai730 .sum,#v-detr .alSotto,#p7Nota,.casaFuori,.casaPersa b){filter:blur(7px);user-select:none}
+
 
 /* ===== 68 · §1 della spec di 02 (consegne/02-spec-68.md, approvata da Ste il 23/12): spazio in fondo alle pagine =====
    L'ultima riga resta sopra tutto quello che galleggia, con 24 px d'aria: 104 px con la sola barra, 164 px con il + del
@@ -1034,7 +1036,7 @@ body:not(.kbd):not(.primo-on)[data-tab="cal"] main,body.conTondo:not(.kbd):not(.
 #casBody .srConf+.srConf{margin-top:12px}
 .casRiga{align-items:center}
 #csAffBox{margin-bottom:8px}#csMorBox{margin:2px 0 8px}.csAiuto{font-weight:400}
-body.nascondi #casBody :is(.scr small,.kv b,#casPag){filter:blur(7px)}
+ body.nascondi #casPag{filter:blur(7px)} /* 85: un campo da scrivere non si maschera con «•••» */
 #casList>.casRiga{width:100%;text-align:left;background:transparent;border:0;border-radius:0;box-shadow:none;padding:14px 0;margin:0;min-height:44px;color:var(--ink);font:inherit}
 #casList>.casRiga+.casRiga{border-top:1px solid var(--line)}
 

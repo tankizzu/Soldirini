@@ -20,10 +20,10 @@ test('84 · PIN nuovo con PBKDF2; 5 errori → attesa che raddoppia e resta dopo
   // durante l'attesa anche il PIN giusto non viene provato
   expect((await prova(page, '4826')).aperta).toBe(false);
   await page.reload(); await avviata(page);
-  expect((await prova(page, '4826')).msg).toMatch(/^Troppi PIN sbagliati: riprova tra \d+ secondi\.$/);
+  expect((await prova(page, '4826')).msg).toMatch(/^Troppi PIN sbagliati: riprova tra \d+ (secondi|minuti?)\.$/);
   await ctx.clock.setFixedTime(new Date(Date.parse(OGGI) + 31000));
-  expect(await prova(page, '2222')).toEqual({ aperta: false, msg: 'Troppi PIN sbagliati: riprova tra 60 secondi.' });
-  expect(await page.evaluate(() => [30000, 60000, 60001, 120000, 900000].map(pinAttesaTesto))).toEqual(['Troppi PIN sbagliati: riprova tra 30 secondi.', 'Troppi PIN sbagliati: riprova tra 60 secondi.', 'Troppi PIN sbagliati: riprova tra 2 minuti.', 'Troppi PIN sbagliati: riprova tra 2 minuti.', 'Troppi PIN sbagliati: riprova tra 15 minuti.']); // 03: sopra i 60 secondi in minuti
+  expect(await prova(page, '2222')).toEqual({ aperta: false, msg: 'Troppi PIN sbagliati: riprova tra 1 minuto.' });
+  expect(await page.evaluate(() => [30000, 59000, 60000, 60001, 120000, 900000].map(pinAttesaTesto))).toEqual(['Troppi PIN sbagliati: riprova tra 30 secondi.', 'Troppi PIN sbagliati: riprova tra 59 secondi.', 'Troppi PIN sbagliati: riprova tra 1 minuto.', 'Troppi PIN sbagliati: riprova tra 2 minuti.', 'Troppi PIN sbagliati: riprova tra 2 minuti.', 'Troppi PIN sbagliati: riprova tra 15 minuti.']); // 85 (02): da 60 secondi in su in minuti
   await ctx.clock.setFixedTime(new Date(Date.parse(OGGI) + 92000));
   expect((await prova(page, '4826')).aperta).toBe(true);
   expect(await page.evaluate(() => localStorage.getItem('soldirini-lock-errori'))).toBeNull();

@@ -77,7 +77,7 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     expect(errori).toEqual([]);
   });
 
-  test('tastiera e numeri nascosti: il titolo si apre con Invio; con «Nascondi i numeri» anche il totale nel titolo è sfocato; con le animazioni ridotte nessun errore', async ({ browser }) => {
+  test('tastiera e numeri nascosti: il titolo si apre con Invio; con «Nascondi i numeri» anche il totale nel titolo è nascosto; con le animazioni ridotte nessun errore', async ({ browser }) => {
     const { page, errori } = await telefono(browser);
     await dati(page);
     const s = sezione(page, 'Movimenti').locator('summary');
@@ -87,7 +87,8 @@ test.describe('24c.19 · D-183 pagina Risparmi con le sezioni riducibili', () =>
     await page.keyboard.press('Enter');
     await expect(sezione(page, 'Movimenti')).not.toHaveAttribute('open', '');
     await page.evaluate(() => document.body.classList.add('nascondi'));
-    expect(await sezione(page, 'Andamento').locator('summary .sum').evaluate(e => getComputedStyle(e).filter)).toContain('blur');
+    // 85 (02): niente più sfocatura, le cifre diventano «•••»
+    expect(await sezione(page, 'Andamento').locator('summary .sum').evaluate(e => [getComputedStyle(e).filter, /\d/.test(e.textContent), e.textContent.includes('•••')])).toEqual(['none', false, true]);
     await page.evaluate(() => document.body.classList.remove('nascondi'));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => vaiA('rie')); await page.evaluate(() => vaiA('ris'));

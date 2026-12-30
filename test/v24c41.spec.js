@@ -240,7 +240,7 @@ test.describe('24c.41 · D-188 n. 23: «prima → dopo» in «Elimina i dati di 
     expect(await page.evaluate(() => [contiMese('2026-10').rimanenti, rimastiPrima('2026-11')])).toEqual([610, 1170]);
     // occhio
     await page.evaluate(() => document.body.classList.add('nascondi'));
-    for (const s of ['#emBody .kv.empd b', '#emBody .empd2 b']) expect(await page.locator(s).evaluate(e => getComputedStyle(e).filter)).toContain('blur');
+    for (const s of ['#emBody .kv.empd b', '#emBody .empd2 b']) expect(await page.locator(s).evaluate(e => [/\d/.test(e.textContent), e.textContent.includes('•••')]), s).toEqual([false, true]); // 85: «•••» al posto della sfocatura
     await page.evaluate(() => document.body.classList.remove('nascondi'));
     await page.click('#emAnn');
     expect(await page.evaluate(() => JSON.stringify(D()))).toBe(prima);

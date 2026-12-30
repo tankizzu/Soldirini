@@ -28,6 +28,9 @@ const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseYmd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
 // 24c.2 (D-106): punto delle migliaia anche sotto 10.000 ("1.500,00 €"): in italiano il navigatore lo mette solo da 10.000
 const eur=n=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:'always'})+' €';
+// 85 (02, V1 e V2): «€» legato alla cifra dove andava a capo da solo (in cima alle schede della partita IVA); con zero niente meno
+const eurNb=n=>eur(n).replace(/ €$/,'\u00a0€');
+const meno0=n=>Math.round(Math.abs(Number(n)||0)*100)===0?eur(0):'− '+eur(n);
 const nf=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{maximumFractionDigits:d});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // v24c (V7 di 03): valori dei dati negli attributi. Numeri: solo se sono numeri; date: solo AAAA-MM-GG; immagini: solo JPEG, PNG o WebP in base64
@@ -234,7 +237,7 @@ async function togliDatiVecchi(){
 // dall'account (i dati su Drive restano), così un azzeramento qui non svuota anche la copia su Drive.
 async function azzeraTutto(){
   if(DB.meta.account){await ask('<b class="dlgt">Prima esci dall’account Google</b><span class="dlgp">Sei collegato a Google Drive. Esci dall’account (i dati su Drive restano lì), poi puoi azzerare questo telefono.</span>',[{t:'Ho capito',v:true}],true);return;}
-  if(!await ask('<b class="dlgt">Azzerare tutti i dati?</b><span class="dlgp">Cancelli da questo telefono tutto quello che hai segnato: attività, progetti, lavori, spese, entrate e impostazioni.</span><span class="dlgp">Prima salvo una copia di sicurezza: con quella puoi riprendere tutto.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Salva la copia e continua',v:true,cls:'danger'}],true))return;
+  if(!await ask('<b class="dlgt">Azzerare tutti i dati?</b><span class="dlgp"><b>Si cancella da questo telefono:</b> attività, progetti, lavori, spese, entrate, impostazioni, foto e PDF allegati, e il cestino.</span><span class="dlgp"><b>Resta:</b> le copie di sicurezza che hai già salvato e il PIN del blocco.</span><span class="dlgp">Prima salvo una copia di sicurezza: con quella puoi riprendere tutto.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Salva la copia e continua',v:true,cls:'danger'}],true))return;
   Copia.salvaPoi(async()=>{
     if(!await ask('<b class="dlgt">Ultima conferma</b><span class="dlgp">Tutto quello che hai inserito sparisce da questo telefono. Non si può annullare.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Azzera tutto',v:true,cls:'danger'}],true))return;
     try{sessionStorage.removeItem('soldirini-spesa-attesa');}catch(e){}try{if(window.caches)await caches.delete('condividi-soldirini');}catch(e){}
@@ -252,7 +255,7 @@ document.addEventListener('click',e=>{if(e.target.closest('#azzApri'))azzeraTutt
 // dall'account (i dati su Drive restano), così un azzeramento qui non svuota anche la copia su Drive.
 async function azzeraTutto(){
   if(DB.meta.account){await ask('<b class="dlgt">Prima esci dall’account Google</b><span class="dlgp">Sei collegato a Google Drive. Esci dall’account (i dati su Drive restano lì), poi puoi azzerare questo telefono.</span>',[{t:'Ho capito',v:true}],true);return;}
-  if(!await ask('<b class="dlgt">Azzerare tutti i dati?</b><span class="dlgp">Cancelli da questo telefono tutto quello che hai segnato: attività, progetti, lavori, spese, entrate e impostazioni.</span><span class="dlgp">Prima salvo una copia di sicurezza: con quella puoi riprendere tutto.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Salva la copia e continua',v:true,cls:'danger'}],true))return;
+  if(!await ask('<b class="dlgt">Azzerare tutti i dati?</b><span class="dlgp"><b>Si cancella da questo telefono:</b> attività, progetti, lavori, spese, entrate, impostazioni, foto e PDF allegati, e il cestino.</span><span class="dlgp"><b>Resta:</b> le copie di sicurezza che hai già salvato e il PIN del blocco.</span><span class="dlgp">Prima salvo una copia di sicurezza: con quella puoi riprendere tutto.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Salva la copia e continua',v:true,cls:'danger'}],true))return;
   Copia.salvaPoi(async()=>{
     if(!await ask('<b class="dlgt">Ultima conferma</b><span class="dlgp">Tutto quello che hai inserito sparisce da questo telefono. Non si può annullare.</span>',[{t:'Annulla',v:false,cls:'ghost'},{t:'Azzera tutto',v:true,cls:'danger'}],true))return;
     try{sessionStorage.removeItem('soldirini-spesa-attesa');}catch(e){}try{if(window.caches)await caches.delete('condividi-soldirini');}catch(e){}
@@ -261,6 +264,27 @@ async function azzeraTutto(){
     await togliDatiVecchi();if(ARCH){await ARCH.nuovaEpoca();ARCH.esci();}
     tab='cal';render();toast('Dati azzerati. Puoi ricominciare da capo.');
   });
+}
+// 85 (03, 30/12): «Ho dimenticato il PIN» non mostra mai i dati. Due conferme, poi si cancellano i dati di questo dispositivo,
+// il token e l'accesso a Google, e per ultimo il PIN; poi si ricarica sulla prima apertura. Se qualcosa non va, resta bloccata.
+// Le attese dopo i PIN sbagliati (soldirini-lock-errori) restano finché non si sceglie un PIN nuovo.
+async function dimenticatoPin(){
+  const drive=!!DB.meta.account,m=$('dlg');m.style.zIndex='96'; // sopra la schermata di blocco
+  try{
+    const t=drive?'Soldirini non può recuperare il PIN. Puoi cancellare i dati di questo dispositivo: rientrando con Google tornano da Drive. Le modifiche non ancora salvate su Drive si perdono.'
+      :'Soldirini non può recuperare il PIN. Puoi cancellare i dati di questo telefono e ricominciare: poi li riprendi dalla tua ultima copia di sicurezza, se ne hai una.';
+    if(!await ask(`<b class="dlgt">Hai dimenticato il PIN?</b><span class="dlgp">${t}</span>`,[{t:'Annulla',v:false,cls:'ghost bordo'},{t:'Cancella i dati e ricomincia',v:true,cls:'danger'}],true))return;
+    if(!await ask('<b class="dlgt">Ultima conferma</b><span class="dlgp">Tutto quello che hai inserito sparisce da questo '+(drive?'dispositivo':'telefono')+'. Non si può annullare.</span>',[{t:'Annulla',v:false,cls:'ghost bordo'},{t:'Cancella i dati e ricomincia',v:true,cls:'danger'}],true))return;
+    try{if(TOK?.access&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(TOK.access,()=>{});}catch(e){}
+    TOK=null;localStorage.removeItem('soldirini-tok');
+    try{sessionStorage.removeItem('soldirini-spesa-attesa');}catch(e){}try{if(window.caches)await caches.delete('condividi-soldirini');}catch(e){}
+    const segno=DB.meta.archivio;if(ARCH)ARCH.blocca();
+    DB={data:emptyData(),meta:{dataId:null,seq:0,synced:0,lastSync:0,queue:{},account:null,archivio:segno}};persist();
+    await togliDatiVecchi();if(ARCH){await ARCH.nuovaEpoca();ARCH.esci();}
+    localStorage.removeItem(LOCKK);
+    location.reload();
+  }catch(e){console.warn('Soldirini:',e);toast('Non sono riuscito a cancellare i dati: Soldirini resta bloccata. Chiudi l’app e riprova.','err');}
+  finally{m.style.zIndex='';}
 }
 document.addEventListener('click',e=>{if(e.target.closest('#azzApri'))azzeraTutto();});
 class ErrApp extends Error{}

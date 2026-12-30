@@ -285,7 +285,7 @@
   function chiediPassword() {
     passo = 'password'; const prima = !C().ultimaConPw;
     mostra(prima ? 'Scegli la password' : 'Password per questa copia', `${prima ? '' : '<p style="margin-top:0">Soldirini non conserva la password: scrivila per proteggere questa copia. Puoi usare la stessa dell’ultima volta o una nuova.</p>'}
-      <label>Password<input type="password" id="cpP1" autocomplete="new-password" aria-describedby="cpP1n"></label>${prima ? '<p class="muted sm" id="cpP1n" style="margin:4px 0 0">Almeno 8 caratteri. Meglio una frase che ricordi bene.</p>' : ''}
+      <label>Password<input type="password" id="cpP1" autocomplete="new-password" aria-describedby="cpP1n"></label>${prima ? '<p class="muted sm" id="cpP1n" style="margin:4px 0 0">Almeno 8 caratteri, meglio 12 o più. Una frase di 3 o 4 parole a caso, che ricordi bene, è più forte di una parola con i numeri.</p>' : ''}
       <label>Scrivila di nuovo<input type="password" id="cpP2" autocomplete="new-password"></label>
       <label class="check"><input type="checkbox" id="cpMostra"> Mostra la password</label>
       ${prima ? '<div class="cpwarn"><b>⚠ Non dimenticarla</b> Soldirini non la salva da nessuna parte e te la chiederà a ogni copia. Senza password la copia non si apre più. Scrivila in un posto sicuro.</div>' : '<p class="muted sm">Per riprendere questa copia servirà la password che scrivi adesso.</p>'}

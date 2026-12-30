@@ -120,7 +120,8 @@ test.describe('55 · stile Scena S2', () => {
     const { page, errori } = await telefono(browser);
     await page.evaluate(() => document.body.classList.add('nascondi'));
     await page.click('#scenaRie [data-arg=dsp]'); // 60 (S5): in Tutto non c'è la frase
-    for (const s of ['#srCifra', '#srScarto', '#srFrase b']) expect(await page.locator(s).first().evaluate(e => getComputedStyle(e).filter)).toMatch(/blur/);
+    await page.waitForTimeout(300); // 85: «•••» al posto della sfocatura, niente filter
+    for (const s of ['#srCifra', '#srScarto', '#srFrase b']) expect(await page.locator(s).first().evaluate(e => [getComputedStyle(e).filter, /\d/.test(e.textContent)]), s).toEqual(['none', false]);
     expect(errori).toEqual([]);
   });
 

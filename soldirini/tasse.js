@@ -265,7 +265,7 @@ function card730(y){
     if(S.separati<2&&!D7.solo&&!TC.daFarValere730(S,voci730(y)))return card730Vuota(y);} // 24c.50 · A3: con il conguaglio fatto dal nuovo datore resta un reddito solo (A3-2)
   const y1=+y+1,R=S.risultato,diffTi=r2(S.ti.ricevuto-S.ti.spetta),diffCu=r2(S.cuneo.ricevuto-S.cuneo.spetta);
   const kv=(a,b,c='')=>`<div class="kv ${c}"><span>${a}</span><b>${b}</b></div>`;
-  const segno=v=>v>0?`− ${eur(v)}`:`+ ${eur(-v)}`;
+  const segno=v=>Math.round(Math.abs(v)*100)===0?eur(0):v>0?`− ${eur(v)}`:`+ ${eur(-v)}`; // 85 (V2): con zero niente segno
   let h=`<div class="card" data-fid="730" data-sum="${R>0?'da pagare '+eur(R):R<0?'rimborso '+eur(-R):'in pari'}"><h3>Dichiarazione dell’anno (stima)</h3>
     <p class="muted sm" style="margin-top:0">${S.affitto&&S.separati<3?'Sull’affitto che incassi nessuno trattiene le tasse: il conto si fa con il 730.':D7.solo&&D7.dati.assegno?'Sull’assegno del coniuge nessuno trattiene le tasse: il conto si fa con il 730.':D7.uno||(S.separati<2&&!D7.dati.lavori.some(l=>l.tipo==='dom'))?'Il 730 rifà il conto con le voci che il datore di lavoro o l’INPS non conoscono.':D7.solo?'Nel lavoro domestico la famiglia non trattiene le tasse: il conto si fa con il 730.':`Nel ${y} hai più di un reddito: ognuno ha calcolato le tasse solo sul suo. Il 730 rifà il conto sulla somma.`}</p>`;
   h+=kv(`Redditi del ${y}`,eur(S.R));
@@ -656,6 +656,9 @@ async function hashPin(pin,salt){const d=await crypto.subtle.digest('SHA-256',ne
 // 84 (controllo esterno P1, 03): PIN salvato con PBKDF2-SHA-256 (310.000 giri, sale di 16 byte) invece di un solo SHA-256; il PIN salvato
 // prima (senza v) si controlla ancora col vecchio modo e, al primo PIN giusto, si salva di nuovo col modo nuovo. Dopo 5 PIN sbagliati di
 // fila un'attesa che raddoppia (30 s, 60 s… fino a 15 minuti); il conto resta anche ricaricando la pagina.
+// 85 (03 e 02, 30/12): cosa succede se dimentichi il PIN, una frase corta per modo (sotto il riquadro della finestra del PIN)
+const PIN_DIM={locale:'Se lo dimentichi, dovrai cancellare i dati di questo telefono e riprenderli da una copia: fanne una ogni tanto.',
+  drive:'Se lo dimentichi, cancelli i dati di questo dispositivo e rientrando con Google tornano da Drive.'};
 const PIN_GIRI=310000,ERRK='soldirini-lock-errori';
 async function pbkdfPin(pin,salt,giri){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
   return b64u(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:unb64(salt),iterations:giri},k,256));}
@@ -663,8 +666,8 @@ async function nuovoPin(pin,bio){const salt=b64u(crypto.getRandomValues(new Uint
 async function pinGiusto(pin,c){if(!c)return false;if(c.v===2)return await pbkdfPin(pin,c.salt,c.giri||PIN_GIRI)===c.hash;
   if(await hashPin(pin,c.salt)!==c.hash)return false;try{localStorage.setItem(LOCKK,JSON.stringify(await nuovoPin(pin,c.bio)));}catch(e){}return true;}
 const pinErrori=()=>{try{const o=JSON.parse(localStorage.getItem(ERRK)||'null');return o&&Number.isFinite(o.n)?o:{n:0,fino:0};}catch(e){return {n:0,fino:0};}};
-// 84 (03): fino a 60 secondi in secondi, sopra in minuti
-const pinAttesaTesto=ms=>{const sec=Math.ceil(ms/1000);return sec<=60?`Troppi PIN sbagliati: riprova tra ${sec} secondi.`:`Troppi PIN sbagliati: riprova tra ${Math.ceil(sec/60)} minuti.`;};
+// 85 (02): sotto i 60 secondi in secondi, da 60 in su in minuti («1 minuto»)
+const pinAttesaTesto=ms=>{const sec=Math.ceil(ms/1000);if(sec<60)return `Troppi PIN sbagliati: riprova tra ${sec} secondi.`;const m=Math.ceil(sec/60);return `Troppi PIN sbagliati: riprova tra ${m} ${m===1?'minuto':'minuti'}.`;};
 const pinAttesa=n=>n<5?0:Math.min(30000*2**(n-5),900000);
 let bloccato=false,nascostoDa=0;
 function blocca(){const c=lockCfg();if(!c)return;bloccato=true;$('lock').hidden=false;$('lockPin').value='';$('lockBio').hidden=!c.bio;$('lockErr').textContent='';document.body.classList.add('noscroll');}
@@ -676,7 +679,7 @@ async function provaPin(){const c=lockCfg();if(!c)return sblocca();const E=pinEr
   $('lockErr').textContent=w?pinAttesaTesto(w):'PIN sbagliato.';$('lockPin').value='';}
 async function provaBio(){const c=lockCfg();if(!c?.bio)return;try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(c.bio)}],userVerification:'required',timeout:60000}});sblocca();}catch(e){$('lockErr').textContent='Impronta non riconosciuta: usa il PIN.';}}
 async function impostaPin(){
-  const v=await ask(`Scegli un PIN di 4–8 cifre. Serve solo su questo dispositivo; se lo dimentichi esci dall’account e rientra (i dati sono su Drive).<input type="password" inputmode="numeric" autocomplete="off" id="pin1" placeholder="PIN" style="margin-top:10px"><input type="password" inputmode="numeric" id="pin2" autocomplete="off" placeholder="Ripeti il PIN" style="margin-top:8px">`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Imposta',v:true}],true);
+  const v=await ask(`Scegli un PIN di 4–8 cifre. Soldirini lo chiede quando la apri su questo dispositivo.<div class="cpwarn" style="margin:10px 0 0"><b>Cosa protegge</b> Chi prende il telefono non può aprire Soldirini.<br><b>Cosa non protegge</b> I dati non sono cifrati: chi sa usare il navigatore di questo telefono può leggerli. Per i dati delicati, salva le copie con la password.</div><p class="muted sm" id="pinDim" style="margin:8px 0 0">${DB.meta.account?PIN_DIM.drive:PIN_DIM.locale}</p><input type="password" inputmode="numeric" autocomplete="off" id="pin1" placeholder="PIN" style="margin-top:10px"><input type="password" inputmode="numeric" id="pin2" autocomplete="off" placeholder="Ripeti il PIN" style="margin-top:8px">`,[{t:'Annulla',v:false,cls:'ghost'},{t:'Imposta',v:true}],true);
   if(!v)return;const a=$('pin1').value.trim(),b=$('pin2').value.trim();
   if(!/^\d{4,8}$/.test(a)){toast('Il PIN deve avere da 4 a 8 cifre.','err');return;}if(a!==b){toast('I due PIN non coincidono.','err');return;}
   localStorage.setItem(LOCKK,JSON.stringify(await nuovoPin(a,lockCfg()?.bio)));try{localStorage.removeItem(ERRK);}catch(e){}renderSicurezza();toast('PIN impostato: Soldirini si blocca quando la riapri.');}
@@ -691,7 +694,7 @@ async function attivaBio(on){const c=lockCfg();if(!c){toast('Prima imposta un PI
   renderSicurezza();}
 async function renderSicurezza(){const c=lockCfg();const box=$('sicBox');if(!box)return;
   let bio=false;try{bio=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());}catch(e){}
-  box.innerHTML=c?`<p class="sm">Soldirini è bloccata con PIN su questo dispositivo.</p><div class="acts"><button class="btn ghost sm" id="pinCambia">Cambia PIN</button><button class="btn danger sm" id="pinTogli">Togli blocco</button></div>${bio?`<label class="check"><input type="checkbox" id="bioOn" ${c.bio?'checked':''}> Sblocca anche con impronta o volto</label>`:''}`
+  box.innerHTML=c?`<p class="sm">Soldirini è bloccata con PIN su questo dispositivo.</p><p class="muted sm">Il PIN non cifra i dati: ferma solo chi apre Soldirini da questo telefono.</p><div class="acts"><button class="btn ghost sm" id="pinCambia">Cambia PIN</button><button class="btn danger sm" id="pinTogli">Togli blocco</button></div>${bio?`<label class="check"><input type="checkbox" id="bioOn" ${c.bio?'checked':''}> Sblocca anche con impronta o volto</label>`:''}`
     :`<p class="muted sm">Proteggi i tuoi dati se qualcuno usa il telefono: Soldirini chiede il PIN quando la apri.</p><button class="btn sm" id="pinSet">Imposta PIN</button>`;}
 
 // ---------- promemoria ----------
@@ -844,7 +847,7 @@ function bind5(){
   $('sicBox').addEventListener('click',e=>{if(e.target.id==='pinSet'||e.target.id==='pinCambia')impostaPin();if(e.target.id==='pinTogli')togliPin();});
   $('sicBox').addEventListener('change',e=>{if(e.target.id==='bioOn')attivaBio(e.target.checked);});
   $('lockOk').onclick=provaPin;$('lockPin').addEventListener('keydown',e=>{if(e.key==='Enter')provaPin();});$('lockBio').onclick=provaBio;
-  $('lockForgot').onclick=async()=>{if(await conferma('Per sbloccare senza PIN esco dall’account su questo dispositivo: i dati restano sul tuo Drive e tornano quando rientri.','Esci e sblocca','danger')){localStorage.removeItem(LOCKK);sblocca();try{logout();}catch(e){}}};
+  $('lockForgot').onclick=()=>dimenticatoPin(); // 85 (03): mai sbloccare senza cancellare prima i dati (app.js)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)nascostoDa=Date.now();else if(lockCfg()&&!bloccato&&nascostoDa&&Date.now()-nascostoDa>60000)blocca();});
   $('oraProm').onchange=()=>{const I=impost();I.oraPromemoria=$('oraProm').value;I.updatedAt=Date.now();changed();aggiornaPromemoriaCache();toast('Orario dei promemoria salvato');};
   $('promem').addEventListener('change',()=>setTimeout(async()=>{const ok=await registraPeriodico($('promem').checked||!!impost().promScadenze);if($('promem').checked&&ok)toast('Promemoria attivi anche ad app chiusa (quando il telefono lo permette).');aggiornaPromemoriaCache();},300));
