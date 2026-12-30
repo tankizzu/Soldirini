@@ -46,6 +46,15 @@ test.describe('49 · cedolino della pensione dalla foto (pezzi inventati)', () =
     expect(await leggi(page, cedolino({ etichette: { lorda: 'PENSI0NE L0RDA', irpef: 'TRATTENUTE 1RPEF', reg: 'ADDIZIONALF REGI0NALE', com: 'ADOIZIONALE COMUNALE', acc: 'ACCONTO ADDIZIONALE C0MUNALE', netto: 'IMPORTO NETT0 DEL PAGAMENTO' } })), 'lettere').toEqual(expect.objectContaining(VOCI));
     expect(await leggi(page, cedolino({ etichette: { irpef: 'RITENUTE IRPEF', reg: 'ADD.LE REG.LE', com: 'ADD.LE COM.LE', acc: 'ACC. ADD.LE COM.LE', netto: 'NETTO A PAGARE' } })), 'abbreviate').toEqual(expect.objectContaining(VOCI));
     expect((await leggi(page, cedolino({ etichette: { irpef: 'IRPEF' } }))).irpef).toBe(201.17);
+    // 84.1: punteggiatura delle abbreviazioni letta male dalla foto
+    expect(await leggi(page, cedolino({ etichette: { reg: 'ADD,LE REG;LE', com: 'ADD.LECOM.LE', acc: 'ACC. ADD,LE COM,LE' } })), 'punteggiatura').toEqual(expect.objectContaining(VOCI));
+  });
+  test('84.1 · importo letto dalla foto con poca sicurezza: vuoto, mai sbagliato; senza sicurezza (PDF) vale come prima', async ({ browser }) => {
+    const { page } = await nuovoDispositivo(browser, { telefono: false });
+    const con = c => cedolino().map(p => /^\d/.test(p.t) ? Object.assign({}, p, { c }) : p);
+    expect(await leggi(page, con(95)), 'sicura').toEqual(expect.objectContaining(VOCI));
+    const r = await leggi(page, con(73)); for (const k of ['pensioneLorda', 'irpef', 'addReg', 'addComSaldo', 'addComAcconto', 'netto']) expect(r[k], k).toBeNull();
+    expect((await leggi(page, cedolino().map(p => p.t === '1.480,32' ? Object.assign({}, p, { t: '480,32', c: 79 }) : p))).pensioneLorda).toBeNull();
   });
   test('le voci di prima restano al loro posto: IRPEF degli anni precedenti è un conguaglio, non l\'IRPEF del mese', async ({ browser }) => {
     const { page } = await nuovoDispositivo(browser, { telefono: false });
@@ -75,17 +84,23 @@ test.describe('49 · cedolino finto fotografato e letto con Tesseract (solo in l
     ['con ombra', { foto: { ombra: 0.55 } }, true], ['storta -6° con ombra', { foto: { ruota: -6, ombra: 0.6 } }, true],
     ['ombra forte, abbreviate', { abbrev: true, foto: { ombra: 0.75, ruota: 2.5 } }, true],
     ['tutto insieme', { codici: true, abbrev: true, foto: { ruota: 1.5, ombra: 0.45, scala: 0.6, sfoca: 0.7 } }, true],
-    ['piccola e sfocata', { foto: { scala: 0.55, sfoca: 0.8 } }, false]];
+    ['piccola e sfocata', { foto: { scala: 0.55, sfoca: 0.8 } }, false],
+    // 84.1: con questa foto la 84 leggeva 480,32 invece di 1.480,32 (la prima cifra persa, letta con poca sicurezza)
+    ['molto sfocata, storta e con ombra', { foto: { ruota: -6, ombra: 0.6, sfoca: 0.9 } }, false], ['tutto insieme e molto sfocata', { codici: true, abbrev: true, foto: { ruota: 1.5, ombra: 0.45, scala: 0.6, sfoca: 0.9 } }, false]];
   test('foto storte, con ombra e sfocate: voci giuste, e mai un valore sbagliato', async ({ browser }) => {
     const manca = mancanti();
     test.skip(manca.length > 0, 'pacchetti di Tesseract non scaricati (vedi test/LEGGIMI.md): ' + manca.join(', '));
     test.setTimeout(300000);
     const { ctx, page, errori } = await nuovoDispositivo(browser, { telefono: false }); await serviTesseract(ctx);
     for (const [nome, opz, tutte] of CASI) {
-      const r = await page.evaluate(async ([a, b, opz]) => { eval(a); eval(b); return Buste.analizzaCedolino(await Buste.testoBusta(fileDa(disegnaCedolinoFinto(opz), opz.foto ? 'c.jpg' : 'c.png'), null, true)); },
+      const { r, letto } = await page.evaluate(async ([a, b, opz]) => { eval(a); eval(b); const pezzi = await Buste.testoBusta(fileDa(disegnaCedolinoFinto(opz), opz.foto ? 'c.jpg' : 'c.png'), null, true);
+        // 84.1 (00): il testo letto riga per riga, con la sicurezza di Tesseract, compare nel log solo se la prova fallisce (server)
+        const righe = {}; for (const p of pezzi) (righe[Math.round(p.y0 / 30)] = righe[Math.round(p.y0 / 30)] || []).push(p);
+        const letto = Object.keys(righe).sort((x, y) => x - y).map(k => righe[k].sort((x, y) => x.x0 - y.x0).map(p => `${p.t}(${p.c ?? ''})`).join(' ')).join(' | ');
+        return { r: Buste.analizzaCedolino(pezzi), letto }; },
         [disegnaCedolinoFinto.toString(), fileDa.toString(), opz]);
-      if (tutte) expect(r, nome).toEqual(expect.objectContaining(ATTESI_CEDOLINO));
-      else for (const k of Object.keys(ATTESI_CEDOLINO)) if (r[k] != null) expect(r[k], `${nome} ${k}`).toBe(ATTESI_CEDOLINO[k]);
+      if (tutte) expect(r, `${nome} · testo letto: ${letto}`).toEqual(expect.objectContaining(ATTESI_CEDOLINO));
+      else for (const k of Object.keys(ATTESI_CEDOLINO)) if (r[k] != null) expect(r[k], `${nome} ${k} · testo letto: ${letto}`).toBe(ATTESI_CEDOLINO[k]);
     }
     expect(errori).toEqual([]);
   });

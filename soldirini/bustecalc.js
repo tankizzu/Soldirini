@@ -478,7 +478,8 @@
     if (w.length >= 6 && /^[A-Z]+$/.test(w) && !PAROLE.includes(w)) { const max = w.length >= 10 ? 2 : 1; const k = PAROLE.find(p => distanza(w, p, max) <= max); if (k) return k; }
     return w;
   };
-  const etichettaPulita = t => t.split(' ').map(parolaPulita).join(' ').replace(/^[^A-Z]+/, '');
+  // 84.1: punteggiatura delle abbreviazioni letta male dalla foto: «ADD,LE COM;LE» → «ADD.LE COM.LE», «ADD.LECOM.LE» e «ADD .LE» → «ADD.LE COM.LE»
+  const etichettaPulita = t => t.replace(/([A-Z])[,;:](?=[A-Z])/g, '$1.').replace(/([A-Z]) \.(?=LE\b)/g, '$1.').replace(/\.LE(?=[A-Z])/g, '.LE ').split(' ').map(parolaPulita).join(' ').replace(/^[^A-Z]+/, '');
   // importo letto dalla foto con una lettera al posto di una cifra ("1.2O4,56", "S12,30")
   const cifrePulite = t => { const c = String(t).replace(/[€\s]/g, ''); if ((c.match(/\d/g) || []).length < 2 || !/^[\dOoIl|S.,\-]+$/.test(c)) return c;
     return c.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/S/g, '5'); };
@@ -487,7 +488,9 @@
   function analizzaCedolino(pezzi) {
     const { N, numero, righe } = struttura(pezzi, true);
     // importo della riga: l'ultimo numero con due decimali (non l'anno citato nella descrizione)
-    const importo = r => { const v = r.el.map(p => cifrePulite(p.t)).filter(t => /[.,]\d{2}-?$/.test(t)).map(numero).filter(x => x != null); return v.length ? Math.abs(v[v.length - 1]) : null; };
+    // 84.1: un importo letto dalla foto con poca sicurezza (Tesseract sotto 80 su 100) non vale: con la foto molto sfocata
+    // «1.480,32» diventava «480,32» (sicurezza 73-79; quelle giuste lette nelle prove stanno da 83 in su). Meglio vuoto che sbagliato.
+    const importo = r => { const v = r.el.filter(p => p.c == null || p.c >= 80).map(p => cifrePulite(p.t)).filter(t => /[.,]\d{2}-?$/.test(t)).map(numero).filter(x => x != null); return v.length ? Math.abs(v[v.length - 1]) : null; };
     const out = { pensioneLorda: null, lordoPagamento: null, irpef: null, addReg: null, addComSaldo: null, addComAcconto: null, conguagliDebito: null, altreTrattenute: null, netto: null, crediti: [] };
     const somma = (k, v) => { out[k] = Math.round(((out[k] || 0) + v) * 100) / 100; };
     const primoV = (k, v) => { if (out[k] == null) out[k] = v; };

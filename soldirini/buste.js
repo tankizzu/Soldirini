@@ -52,7 +52,7 @@
     const pezzi=[];
     const ocr=async(tela,pag,foto)=>{const w=await preparaLettore(prog,cedolino?'ita':'eng');prog&&prog(0.4,'Leggo il testo…');if(foto)schiarisci(tela);senzaLinee(tela);await w.setParameters({tessedit_pageseg_mode:'3'});
       const {data}=cedolino?await w.recognize(tela,{rotateAuto:true}):await w.recognize(tela); // 49: Tesseract raddrizza la foto del cedolino se le righe pendono
-      (data.words||[]).forEach(p=>pezzi.push({t:p.text,x0:p.bbox.x0,y0:p.bbox.y0+pag*10000,x1:p.bbox.x1,y1:p.bbox.y1+pag*10000,ocr:1})); /* 49.2: ocr = letto da Tesseract */};
+      (data.words||[]).forEach(p=>pezzi.push({t:p.text,x0:p.bbox.x0,y0:p.bbox.y0+pag*10000,x1:p.bbox.x1,y1:p.bbox.y1+pag*10000,ocr:1,c:Math.round(p.confidence)})); /* 49.2: ocr = letto da Tesseract */};
     if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){
       prog&&prog(0.1,'Apro il PDF…');
       const lib=await pdfJs(),doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
